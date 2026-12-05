@@ -4,12 +4,14 @@
 // posts light the street at night while standing (`lamps`). A prop with a Blender model (packs
 // `model`, art/street.py) is drawn as that, turned to face its road; the rest as their box parts.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { STREET_PROPS } from '../../shared/packs';
 import type { Breakables } from '../../shared/world/breakables';
 import { groundAt } from '../../shared/world/terrain';
 import { lambert, UNIT } from './instancing';
 import { lampHeadMaterial } from './lampLight';
 import { streetModel } from './models';
+import { addStreetBatch } from './nearbyStreetProps';
 
 /** How much of a street lamp's light a lamp on a wall gives (lampLight.ts `dim`). */
 const WALL_LAMP_DIM = 0.15;
@@ -80,18 +82,32 @@ export class StreetPropsView {
       const mesh = new THREE.InstancedMesh(geo, material, Math.max(1, n));
       mesh.castShadow = true; mesh.receiveShadow = true;
       mesh.count = n;
-      scene.add(mesh);
       this.meshes.push(mesh);
       return mesh;
     };
     const meshes = { cyl: make(UNIT.cyl(8), count.cyl), box: make(UNIT.box(), count.box), head: make(UNIT.box(), count.head, lampHeadMaterial),
       stopFace: count.stopFace ? (() => { const sign = stopSign(); return make(sign.geometry, count.stopFace, sign.materials); })() : undefined };
     const used = { cyl: 0, box: 0, stopFace: 0, head: 0 };
-    // A model's pieces, one instanced mesh each per kind of prop (the lens: the lamp heads' glow).
+    // Group each model's painted pieces; its glowing lamp heads keep their own material.
     const pieces = new Map<number, THREE.InstancedMesh[]>(), usedOf = new Map<number, number>();
+    const painted = new THREE.MeshLambertMaterial({ vertexColors: true });
     for (const [k, n] of ofKind) {
       const model = modelOf(k);
-      if (model) pieces.set(k, model.parts.map((pt) => make(pt.geometry, n, pt.role === 'lamp' ? lampHeadMaterial : new THREE.MeshLambertMaterial({ color: pt.color }))));
+      if (!model) continue;
+      const parts = model.parts.filter(pt => pt.role !== 'lamp');
+      const meshes = model.parts.filter(pt => pt.role === 'lamp').map(pt => make(pt.geometry, n, lampHeadMaterial));
+      // All painted pieces fall together. Bake their flat material colors into a single draw.
+      const geos = parts.map(pt => {
+        const geo = pt.geometry.clone(), colors = new Float32Array(3 * geo.attributes.position.count);
+        for (let offset = 0; offset < colors.length; offset += 3) pt.color.toArray(colors, offset);
+        geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+        return geo;
+      });
+      const merged = geos.length ? mergeGeometries(geos) : null;
+      for (const geo of geos) geo.dispose();
+      if (merged) meshes.push(make(merged, n, painted));
+      else for (const pt of parts) meshes.push(make(pt.geometry, n, new THREE.MeshLambertMaterial({ color: pt.color })));
+      pieces.set(k, meshes);
     }
     const col = new THREE.Color();
     props.list.forEach((p, i) => {
@@ -119,7 +135,7 @@ export class StreetPropsView {
       this.slots.push(slots);
       this.place(i);
     });
-    for (const mesh of this.meshes) { mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; }
+    for (const mesh of this.meshes) addStreetBatch(scene, mesh);
   }
 
   /** Something was knocked over: by your own car (`mine`, at once), or by anyone else (the server's
@@ -145,20 +161,22 @@ export class StreetPropsView {
     if (!this.down.has(i) && !this.mine.has(i)) { this.falling.set(i, 0); this.onHit(i, true); }
     this.mine.set(i, angle);
     this.place(i);
-    this.dirty();
   }
 
   /** The server's list of what's down. Newly down ones fall (not the ones already lying there
    *  when you arrive). */
   setDown(list: [number, number][]): void {
-    const before = new Set([...this.down.keys(), ...this.mine.keys()]);
+    if (!list.length && !this.down.size && !this.mine.size) { this.synced = true; return; }
+    const previous = this.down, predicted = this.mine;
+    const before = new Set([...previous.keys(), ...predicted.keys()]);
     this.down = new Map(list.map(([i, a]) => [i, a / 100]));
-    this.mine.clear();
+    this.mine = new Map();
     for (const i of this.down.keys()) if (!before.has(i) && this.synced) { this.falling.set(i, 0); this.onHit(i, false); }
     for (const i of before) if (!this.down.has(i)) this.falling.delete(i);
     this.synced = true;
-    for (const i of new Set([...before, ...this.down.keys()])) this.place(i);
-    this.dirty();
+    for (const i of new Set([...before, ...this.down.keys()])) {
+      if ((previous.get(i) ?? predicted.get(i)) !== this.down.get(i)) this.place(i);
+    }
   }
 
   /** Every frame: props on their way down. */
@@ -169,7 +187,6 @@ export class StreetPropsView {
       if (done) this.falling.delete(i); else this.falling.set(i, t + dt);
       this.place(i);
     }
-    this.dirty();
   }
 
   /** Props falling: how long since they were hit (s). */
@@ -193,8 +210,6 @@ export class StreetPropsView {
     return Math.PI / 2 - 0.12 * Math.sin(Math.PI * b) * (1 - b);
   }
 
-  private dirty(): void { for (const mesh of this.meshes) mesh.instanceMatrix.needsUpdate = true; }
-
   /** Puts a prop's parts standing, or tipped over about its foot the way it was hit. */
   private place(i: number): void {
     const p = this.props.list[i];
@@ -213,6 +228,7 @@ export class StreetPropsView {
         .multiply(this.r4.makeRotationY(-this.twist(i, fell) * Math.min(1, th / (Math.PI / 2))));
     } else pivot.makeTranslation(p.x, z, p.y);
     for (const s of this.slots[i]) {
+      s.mesh.instanceMatrix.needsUpdate = true;
       const { part } = s;
       if (!part) {
         this.m.compose(this.v.set(0, 0, 0), this.q.setFromAxisAngle(this.yAxis, s.turn ?? 0), this.sc.set(1, 1, 1));

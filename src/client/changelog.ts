@@ -5,6 +5,10 @@
 export interface ChangeEntry { id: number; date: string; title: string; items: string[]; pinned?: boolean }
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 335, date: '2026-12-04', title: 'A lighter street view', items: [
+    'Street furniture and signals draw in the neighborhood around your camera as you walk or drive.',
+    'Live mirrors focus on nearby traffic and refresh at a capped rate to give the main view more time to draw.',
+  ] },
   { id: 334, date: '2026-12-04', title: 'A steadier server', items: [
     'The server no longer goes down on a bad message or a bad web address. It skips it and carries on.',
     'A fault in one part of a game no longer ends the whole game. That part is skipped and everyone keeps playing.',

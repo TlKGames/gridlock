@@ -10,6 +10,7 @@ import { signalPosts } from '../../shared/world/breakables';
 import type { City, RoadNode } from '../../shared/world/cityTypes';
 import { groundAt } from '../../shared/world/terrain';
 import { lightState } from '../../shared/world/traffic';
+import { addStreetBatch } from './nearbyStreetProps';
 
 /** One head: its middle (x, y on the map, z up), the way its lenses face (unit fx, fy), the ground
  *  its post stands on (`g`: on the raised sidewalk). */
@@ -62,7 +63,7 @@ export class SignalHeads {
     const mesh = (geo: THREE.BufferGeometry, mat: THREE.Material, count: number, shadow = false) => {
       const m = new THREE.InstancedMesh(geo, mat, count);
       m.castShadow = shadow;
-      this.parts.push(m); scene.add(m);
+      this.parts.push(m);
       return m;
     };
     const r = L / 2 + 0.025, D = L * 0.85;
@@ -115,7 +116,7 @@ export class SignalHeads {
       h++;
     }));
     this.shown = this.signals.map(() => -1);
-    for (const p of this.parts) p.computeBoundingSphere();
+    for (const p of this.parts) addStreetBatch(scene, p);
   }
 
   /** Which way the post is from its side head, along the head's own x (+1 or -1). */

@@ -4,6 +4,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import type { Sky } from '../../shared/world/weather';
 import { xray } from './xray';
 import { mirrors } from './mirrorView';
+import { updateStreetBatches } from './nearbyStreetProps';
 import { atEyeLevel, watchEyeLevel } from './eyeLevel';
 import { cullDetail } from './detailReach';
 import { SkyDome } from './skyDome';
@@ -243,11 +244,13 @@ export class Stage {
     fog.near = EYE_HAZE[0]; fog.far = EYE_HAZE[1];
     this.renderer.setClearColor(fog.color);
     this.sky.update(camera, fog.color, this.lighting.night, 0);
+    updateStreetBatches(this.scene, camera);
     this.renderer.render(this.scene, camera);
     watchEyeLevel(this.camera);
   }
 
   render(): void {
+    updateStreetBatches(this.scene, this.camera);
     mirrors.draw(this.renderer, this.scene, this.quality === 'high');
     this.renderer.render(this.scene, this.camera);
     xray.draw(this.renderer, this.camera);
