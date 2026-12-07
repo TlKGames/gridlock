@@ -940,6 +940,9 @@ item reports before-and-after numbers measured the same way. The tester checks n
   - The trawler and the lobster boat have no helm (art/workboat.py).
   - The tow truck, the heavy wrecker and the yard tractor are still box models: they need Blender
     models.
+- **Easter egg names** (planned). In character creation, certain names select a specific character
+  model and outfit. An individual name may also grant themed starting items.
+
 - **3v3 hockey** (planned). Two teams of three play ice hockey at a Bayhaven rink.
 
 

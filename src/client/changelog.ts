@@ -5,6 +5,9 @@
 export interface ChangeEntry { id: number; date: string; title: string; items: string[]; pinned?: boolean }
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 508, date: '2026-12-07', title: 'Easter egg names on the roadmap', items: [
+    'Find Easter egg names under You and your phone on the Roadmap.',
+  ] },
   { id: 507, date: '2026-12-06', title: 'Room calendars, driving displays and nearby pedestrians', items: [
     'New games follow actual month lengths, including leap years. Hosts can choose shorter months when creating a game or in the Online menu. The HUD shows the full in-game date and time.',
     'Choose U.S. customary or metric measurements in HUD settings. Vehicle mirrors start with reflections off. You can enable them in Graphics.',
