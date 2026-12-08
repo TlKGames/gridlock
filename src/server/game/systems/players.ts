@@ -32,13 +32,12 @@ import { righting } from './righting';
 import { footMove } from './parkour';
 import { chargePending, clearHeat, crime } from './wanted';
 
-import { discardInputTime, inputCount, INPUT_HOLD_TICKS, orderInputs } from '../../playerInputs';
+import { discardInputTime, inputCount, INPUT_HOLD_TICKS } from '../../playerInputs';
 
 export function processPlayers(w: World, dt: number): void {
   for (const pl of w.players.values()) {
     const p = w.peds.get(pl.pid);
     if (!p) continue;
-    orderInputs(pl);
     // Into a car whose radio someone retuned: tune in to the same station.
     if (p.vehicle !== (pl.radioVid ?? 0)) {
       pl.radioVid = p.vehicle;

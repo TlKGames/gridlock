@@ -8,7 +8,7 @@ const MAX_CREDIT = INPUT_HOLD_TICKS / TICK_HZ;
 const MAX_STEPS = 2;
 const credits = new WeakMap<Player, number>();
 
-/** The socket decoder bounds and sanitizes the queue. Before simulation, discard replayed,
+/** The socket decoder bounds and sanitizes the queue. At the RoomHost boundary discard replayed,
  *  out-of-order and invalid sequence numbers, including duplicates within one queued batch.
  *  Unconsumed valid inputs remain queued; only the last processed acknowledgment is final. */
 export function orderInputs(pl: Player): void {

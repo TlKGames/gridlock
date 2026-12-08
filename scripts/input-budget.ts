@@ -1,27 +1,29 @@
-// Client packets never create simulation time. Real Room.onMessage and player stepping, no network.
+// Client packets never create simulation time. Real RoomHost message admission and player stepping.
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { InputMsg } from '../src/shared/protocol';
+import type { Player } from '../src/server/game/entities';
 
 const dir = mkdtempSync(join(tmpdir(), 'gridlock-input-budget-'));
 process.env.GRIDLOCK_DATA = dir;
-const { Room } = await import('../src/server/room');
+const { LocalRoom } = await import('../src/server/roomHost');
 const { RULES } = await import('../src/shared/packs');
 const { Mode, TICK_HZ } = await import('../src/shared/protocol');
 const { processPlayers } = await import('../src/server/game/systems/players');
 const { discardInputTime, INPUT_HOLD_TICKS } = await import('../src/server/playerInputs');
-const room = new Room('IBUD', RULES.citySeed);
+const host = new LocalRoom('IBUD', RULES.citySeed), room = host.room;
 room.stop();
 try {
-  const pl = room.join('Budget Driver', { send() {}, close() {} });
-  if (typeof pl === 'string') throw new Error(pl);
+  const joined = host.join('Budget Driver', { send() {}, close() {} }, undefined);
+  if ('error' in joined) throw new Error(joined.error);
+  const pl = joined.seat as Player;
   room.stop();
   const w = room.world, p = w.peds.get(pl.pid)!, origin = { ...p.body }, dt = 1 / TICK_HZ;
   let seq = 0;
   const input = (s = ++seq): InputMsg => [s, 1, 0, 0, 0, 0, 0, -1];
-  const send = (inputs: InputMsg[]) => room.onMessage(pl, { t: 'in', i: inputs });
+  const send = (inputs: InputMsg[]) => host.onMessage(pl, { t: 'in', i: inputs });
   const step = () => processPlayers(w, dt);
   const reset = () => {
     discardInputTime(pl); pl.queue.length = 0; pl.starved = 0; pl.mode = Mode.Foot;
