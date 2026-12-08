@@ -64,6 +64,10 @@ const POLICE = ['src/server/game/systems/{wanted,dispatch,stationFleet,jail,sigh
 
 /** @type {Check[]} */
 export const CHECKS = [
+  { script: 'input-budget', covers: ['src/server/game/inputQueue.ts', 'src/server/game/systems/players.ts', 'src/server/{room,roomHost,roomWorker}.ts'] },
+  { script: 'settlement-entitlements', covers: [...SERVER_TOP, 'src/server/game/items/{gear,gearSave}.ts', 'src/server/game/systems/bail.ts'] },
+  { script: 'gun-transfer', covers: ['src/server/game/items/**'] },
+  { script: 'insurance-backlog', covers: ['src/server/characters.ts', 'src/server/game/systems/{insurance,carDelivery,valet}.ts', 'src/server/game/combat/damage.ts'] },
   { script: 'character-alias', engine: false, covers: ['src/client/front/builder/builder.ts', 'src/server/game/story/story.ts', 'content/story/act1/1.6.json'] },
   { script: 'vehicle-cabins', engine: false, covers: ['art/{car,cabin,cabin_seats,parts,build}.py', 'art/specs/{cabins,vehicles}.json', 'src/client/{models/vehicles.glb,game/carEye.ts,render/seated.ts}'] },
   { script: 'wardrobe-fit', engine: false, covers: ['src/client/render/{pedDress,pedMesh,pedGear}.ts', 'src/shared/packs/{wardrobe,hairstyles}.ts'] },
@@ -77,7 +81,7 @@ export const CHECKS = [
   { script: 'race-traffic', engine: false, covers: ['src/server/game/systems/{races,raceDriver,raceTraffic}.ts'] },
   { script: 'race-field', covers: ['src/server/game/systems/{races,raceGrid,raceDriver,raceTraffic,contacts,movement}.ts', 'src/server/game/combat/{damage,parts}.ts'] },
   { script: 'races', covers: ['src/server/game/systems/{races,raceGrid,raceDriver,raceTraffic}.ts', 'src/shared/{race,verbs}.ts', 'src/shared/world/{circuit,circuitTrack}.ts', 'src/shared/sim/physics.ts', 'src/universes/bayhaven/speedway.ts'] },
-  { script: 'prison', covers: ['src/shared/world/{walledSite,lotgen,placegen,interiors}.ts', 'src/server/game/systems/jail.ts', 'src/server/fate.ts', 'src/universes/bayhaven/{prison,prisonPlan}.ts'] },
+  { script: 'prison', covers: ['src/shared/world/{walledSite,lotgen,placegen,interiors}.ts', 'src/universes/bayhaven/{prison,prisonPlan}.ts', 'src/server/game/systems/jail.ts', 'src/server/fate.ts'] },
   { script: 'check-out', covers: ['src/server/{checkOut,startOver,fate}.ts', 'src/server/game/systems/jail.ts', 'src/shared/hardcore.ts'] },
   { script: 'jail-restart', covers: ['src/server/fate.ts', 'src/server/characters.ts', 'src/server/game/systems/{jail,players}.ts', 'src/shared/hardcore.ts', 'src/server/game/items/gearSave.ts'] },
   { script: 'market', covers: ['src/server/game/systems/market.ts', 'src/server/game/serviceRoster.ts', 'src/shared/world/{market,stalls,squareLayout}.ts'] },

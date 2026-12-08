@@ -3,6 +3,14 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 518, date: '2026-12-07', title: 'Fair inputs and protected purchases', items: [
+    'Network input bursts no longer grant extra movement or faster weapon cooldowns. Brief packet delays can still catch up.',
+    'Bought equipment inside a found backpack is kept when a game is deleted or its world resets.',
+    'Outstanding full-bail refunds are returned when a game is deleted or reset. Bondsman fees remain nonrefundable.',
+    'Transferring a duplicate gun now requires room for every attachment before ammo or money changes hands.',
+    'Destroyed owned cars still create replacement claims when more than 20 claims are outstanding, and those claims survive a reload.',
+    'No world wipe or new character is required.',
+  ] },
   { id: 517, date: '2026-12-07', title: 'Cleaner passing at the speedway', items: [
     'Computer racers choose passing lanes from their actual position on the course instead of repeatedly moving their target toward the wall.',
     'Drivers check for cars alongside and slow down behind blocked traffic until they have room to pass.',

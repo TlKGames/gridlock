@@ -5,6 +5,7 @@ import { UNIVERSE } from '../shared/packs';
 import type { C2S } from '../shared/protocol';
 import { sanitizeCharacter } from './characters';
 import type { Player } from './game/entities';
+import { queueInputs } from './game/inputQueue';
 import { type Conn, Room, type Watcher } from './room';
 
 const isWatcher = (seat: Seat): seat is Watcher => !!seat && typeof seat === 'object' && (seat as Watcher).watcher === true;
@@ -66,6 +67,8 @@ export class LocalRoom implements RoomHost {
 
   onMessage(seat: Seat, msg: C2S): void {
     if (isWatcher(seat)) this.room.watchers.message(seat, msg, Math.round(this.room.world.time * 1000));
+    // Both worker-hosted and in-process network rooms share this admission boundary.
+    else if (msg.t === 'in') queueInputs(seat as Player, msg.i);
     else this.room.onMessage(seat as Player, msg);
   }
 
