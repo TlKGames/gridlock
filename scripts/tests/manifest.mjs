@@ -64,6 +64,10 @@ const POLICE = ['src/server/game/systems/{wanted,dispatch,stationFleet,jail,sigh
 
 /** @type {Check[]} */
 export const CHECKS = [
+  { script: 'input-budget', covers: ['src/server/playerInputs.ts', 'src/server/game/systems/players.ts'] },
+  { script: 'settlement-entitlements', covers: ['src/server/{reset,deleteGame,handovers}.ts', 'src/server/game/items/gearSave.ts', 'src/server/game/systems/bail.ts'] },
+  { script: 'attachment-transfers', covers: ['src/server/game/items/{gear,gearGuns,trade,inventory}.ts'] },
+  { script: 'insurance-claims', covers: ['src/server/game/systems/insurance.ts', 'src/server/characters.ts', 'src/client/lobby/characterStore.ts'] },
   { script: 'character-alias', engine: false, covers: ['src/client/front/builder/builder.ts', 'src/server/game/story/story.ts', 'content/story/act1/1.6.json'] },
   { script: 'vehicle-cabins', engine: false, covers: ['art/{car,cabin,cabin_seats,parts,build}.py', 'art/specs/{cabins,vehicles}.json', 'src/client/{models/vehicles.glb,game/carEye.ts,render/seated.ts}'] },
   { script: 'wardrobe-fit', engine: false, covers: ['src/client/render/{pedDress,pedMesh,pedGear}.ts', 'src/shared/packs/{wardrobe,hairstyles}.ts'] },

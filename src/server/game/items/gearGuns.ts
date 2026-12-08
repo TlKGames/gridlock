@@ -70,9 +70,15 @@ export function stowThing(gear: Gear, t: Thing, p?: Ped): number {
   if (isGun(t)) {
     const had = gunsIn(gear).find((g) => g.h.w === t.h.w);
     if (had) {
-      had.h.ammo += t.h.ammo + t.h.clip; if (t.h.bought) had.h.bought = true; got = 1;
-      // The second gun's parts come off it and go with your things (they're yours too).
-      for (const i of t.h.parts ?? []) stowItem(carried(gear), i, 1, { bought: !!t.h.bought });
+      // Every loose part must fit before anything changes. Trial all parts together so two
+      // attachments cannot both claim the last free cell (or the last space on a stack).
+      const grids = carried(gear), parts = t.h.parts ?? [], bought = !!t.h.bought;
+      if (parts.length) {
+        const trial = structuredClone(grids);
+        if (parts.some((i) => stowItem(trial, i, 1, { bought }) !== 1)) return 0;
+        for (const i of parts) stowItem(grids, i, 1, { bought });
+      }
+      had.h.ammo += t.h.ammo + t.h.clip; if (bought) had.h.bought = true; got = 1;
     }
     else {
       const slot = GUN_SLOTS.find((s) => !gear.slots[s] && fitsSlot(s, t));

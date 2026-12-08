@@ -7,18 +7,17 @@ import type { Ped, Player } from '../entities';
 import type { World } from '../world';
 import { find, type Gear, isBought, isGun, nameOf, type Thing, takeOff } from './gear';
 import { arm, stowThing } from './gearGuns';
-import { loadGear, loadThing, saveGear, saveThing } from './gearSave';
 
 const setBought = (t: Thing, b: boolean) => {
   if (isGun(t)) { if (b) t.h.bought = true; else delete t.h.bought; } else if (b) t.bought = true; else delete t.bought;
 };
 
 /** Whether all `n` of a thing would fit on someone (tried on a copy of what they carry). */
-function wouldTake(gear: Gear, t: Thing, n: number): boolean {
-  const copy = loadThing(saveThing(t), { left: 300 });
-  if (!copy) return false;
+function wouldTake(gear: Gear, t: Thing, n: number, bought?: boolean): boolean {
+  const copy = structuredClone(t);
   if (!isGun(copy)) copy.n = n;
-  return stowThing(loadGear(saveGear(gear)), copy) === (isGun(copy) ? 1 : n);
+  if (bought !== undefined) setBought(copy, bought);
+  return stowThing(structuredClone(gear), copy) === (isGun(copy) ? 1 : n);
 }
 
 /** How close (m) you must be to hand something over. */
@@ -65,6 +64,9 @@ export class Trades {
   /** Moves `n` of thing `u` from one player to another (`bought`: marked so, or not): how many went.
    *  What didn't fit goes back. */
   private hand(from: Player, to: Player, u: number, n: number, bought?: boolean): number {
+    const found = find(from.gear, u);
+    // A rejected gun never leaves its original slot, even if the giver owns duplicates too.
+    if (found && isGun(found.t) && !wouldTake(to.gear, found.t, 1, bought)) return 0;
     const moved = takeOff(from.gear, u, n);
     if (!moved) return 0;
     if (bought !== undefined) setBought(moved, bought);
@@ -112,14 +114,16 @@ export class Trades {
     if (!f || (!isGun(f.t) && f.t.n < o.n)) return 'They don\'t have it any more.';
     if (pl.cash + pl.bank < o.price) return 'Not enough money.';
     const name = label(f.t, o.n);
-    if (!wouldTake(pl.gear, f.t, o.n)) return 'No room on you.';
-    this.hand(seller, pl, o.u, o.n, o.price > 0 || isBought(f.t)); // paid for: yours to keep
+    const bought = o.price > 0 || isBought(f.t);
+    // Purchased and found stacks differ: test the ownership the buyer will actually receive.
+    if (!wouldTake(pl.gear, f.t, o.n, bought)) return 'No room on you.';
+    if (this.hand(seller, pl, o.u, o.n, bought) !== o.n) return 'No room on you.';
     const fromCash = Math.min(pl.cash, o.price);
     pl.cash -= fromCash;
     pl.bank -= o.price - fromCash;
     this.w.earn(seller, o.price);
     this.w.notify('money', `${pl.name} bought ${name}: +$${o.price.toLocaleString('en-US')}`, seller);
-    this.changed(seller);
+    this.changed(seller); this.changed(pl);
     return null;
   }
 
