@@ -4,6 +4,7 @@
 import { UNIVERSE } from '../shared/packs';
 import type { C2S } from '../shared/protocol';
 import { sanitizeCharacter } from './characters';
+import { freshInputs } from './inputSequence';
 import type { Player } from './game/entities';
 import { type Conn, Room, type Watcher } from './room';
 
@@ -66,7 +67,10 @@ export class LocalRoom implements RoomHost {
 
   onMessage(seat: Seat, msg: C2S): void {
     if (isWatcher(seat)) this.room.watchers.message(seat, msg, Math.round(this.room.world.time * 1000));
-    else this.room.onMessage(seat as Player, msg);
+    else {
+      const pl = seat as Player;
+      this.room.onMessage(pl, msg.t === 'in' ? { ...msg, i: freshInputs(pl, msg.i) } : msg);
+    }
   }
 
   leave(seat: Seat): void {

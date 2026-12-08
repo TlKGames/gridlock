@@ -3,6 +3,14 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 518, date: '2026-12-07', title: 'Fairer multiplayer and safer belongings', items: [
+    'Sending extra controls no longer speeds up a character or their weapon cooldowns. Delayed inputs still have a short catch-up window.',
+    'Bought gear inside a found backpack is preserved when a game is deleted or its world resets.',
+    'Full bail still owed back is refunded when a game is deleted or reset. Bondsman fees stay nonrefundable.',
+    'Trading a duplicate gun now checks room for every attachment before taking the gun or charging the buyer.',
+    'Insurance keeps replacement claims beyond the old 20-claim limit, including after leaving and rejoining.',
+    'No world wipe or new character is needed for this update.',
+  ] },
   { id: 517, date: '2026-12-07', title: 'Cleaner passing at the speedway', items: [
     'Computer racers choose passing lanes from their actual position on the course instead of repeatedly moving their target toward the wall.',
     'Drivers check for cars alongside and slow down behind blocked traffic until they have room to pass.',
