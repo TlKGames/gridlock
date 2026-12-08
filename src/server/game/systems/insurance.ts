@@ -12,9 +12,6 @@ import type { World } from '../world';
 import { ensureOwned } from './carDelivery';
 import { wreckVehicle } from '../combat/damage';
 
-/** Most claims kept open at once. */
-const MAX_CLAIMS = 20;
-
 const count = (list: number[], vi: number) => list.filter((x) => x === vi).length;
 const takeOne = (list: number[], vi: number) => { const k = list.indexOf(vi); if (k >= 0) list.splice(k, 1); return k >= 0; };
 
@@ -48,7 +45,8 @@ export function carDestroyed(w: World, v: Vehicle): void {
     w.onCars(culprit);
     fee = 0;
   }
-  if (pl.cover.claims.length < MAX_CLAIMS) pl.cover.claims.push([v.type, fee, 0]);
+  // Every removed car gets an entitlement, including cars beyond the old 20-claim limit.
+  pl.cover.claims.push([v.type, fee, 0]);
   textTo(pl, ins.name, `Your ${name} has been destroyed. Claim it in the Insurance app${fee ? ` ($${fee.toLocaleString('en-US')} excess)` : `, the excess is covered`}.`);
   w.onCars(pl);
 }
@@ -101,10 +99,11 @@ export function devWreck(w: World, pl: Player): void {
 /** Cover from a save, made safe: insured cars only ones in the garage, claims well-formed. */
 export function loadCover(raw: CarCover | undefined, garage: number[]): CarCover {
   const insured: number[] = [];
-  for (const vi of raw?.insured ?? []) if (Number.isInteger(vi) && count(insured, vi) < count(garage, vi)) insured.push(vi);
-  const claims = (raw?.claims ?? []).filter((c): c is [number, number, number] => Array.isArray(c) && VEHICLES[c[0]] !== undefined
-    && Number.isFinite(c[1]) && Number.isFinite(c[2])).slice(0, MAX_CLAIMS)
+  for (const vi of Array.isArray(raw?.insured) ? raw.insured : []) if (Number.isInteger(vi) && count(insured, vi) < count(garage, vi)) insured.push(vi);
+  // Keep every valid entitlement across reconnects; truncating here would lose cars again.
+  const claims = (Array.isArray(raw?.claims) ? raw.claims : []).filter((c): c is [number, number, number] => Array.isArray(c)
+    && Number.isInteger(c[0]) && c[0] >= 0 && c[0] < VEHICLES.length
+    && Number.isFinite(c[1]) && Number.isFinite(c[2]))
     .map(([vi, fee, ready]) => [vi, Math.max(0, Math.min(fee, excessOf(vi))), Math.max(0, ready)] as [number, number, number]);
   return { insured, claims };
 }
-

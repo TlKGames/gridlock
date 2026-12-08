@@ -7,18 +7,18 @@ import type { Ped, Player } from '../entities';
 import type { World } from '../world';
 import { find, type Gear, isBought, isGun, nameOf, type Thing, takeOff } from './gear';
 import { arm, stowThing } from './gearGuns';
-import { loadGear, loadThing, saveGear, saveThing } from './gearSave';
 
 const setBought = (t: Thing, b: boolean) => {
   if (isGun(t)) { if (b) t.h.bought = true; else delete t.h.bought; } else if (b) t.bought = true; else delete t.bought;
 };
 
 /** Whether all `n` of a thing would fit on someone (tried on a copy of what they carry). */
-function wouldTake(gear: Gear, t: Thing, n: number): boolean {
-  const copy = loadThing(saveThing(t), { left: 300 });
-  if (!copy) return false;
+function wouldTake(gear: Gear, t: Thing, n: number, bought = isBought(t)): boolean {
+  const copy = structuredClone(t);
   if (!isGun(copy)) copy.n = n;
-  return stowThing(loadGear(saveGear(gear)), copy) === (isGun(copy) ? 1 : n);
+  // Paid things stack separately from found things. Probe their final ownership, not the old one.
+  setBought(copy, bought);
+  return stowThing(structuredClone(gear), copy) === (isGun(copy) ? 1 : n);
 }
 
 /** How close (m) you must be to hand something over. */
@@ -80,6 +80,7 @@ export class Trades {
     if (typeof o === 'string') return o;
     const f = find(pl.gear, u);
     if (!f) return 'Nothing there.';
+    if (isGun(f.t) && !wouldTake(o.gear, f.t, 1)) return `${o.name} can't carry that.`;
     const t = f.t, k = this.hand(pl, o, u, n); // a present's as kept as it was
     if (k < 1) return `${o.name} can't carry that.`;
     this.w.notify('info', `${pl.name} gave you ${label(t, k)}`, o);
@@ -112,8 +113,9 @@ export class Trades {
     if (!f || (!isGun(f.t) && f.t.n < o.n)) return 'They don\'t have it any more.';
     if (pl.cash + pl.bank < o.price) return 'Not enough money.';
     const name = label(f.t, o.n);
-    if (!wouldTake(pl.gear, f.t, o.n)) return 'No room on you.';
-    this.hand(seller, pl, o.u, o.n, o.price > 0 || isBought(f.t)); // paid for: yours to keep
+    const bought = o.price > 0 || isBought(f.t);
+    if (!wouldTake(pl.gear, f.t, o.n, bought)) return 'No room on you.';
+    if (this.hand(seller, pl, o.u, o.n, bought) !== o.n) return 'No room on you.';
     const fromCash = Math.min(pl.cash, o.price);
     pl.cash -= fromCash;
     pl.bank -= o.price - fromCash;

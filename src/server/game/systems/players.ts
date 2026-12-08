@@ -32,8 +32,7 @@ import { righting } from './righting';
 import { footMove } from './parkour';
 import { chargePending, clearHeat, crime } from './wanted';
 
-/** How long a player's held waiting for their next input before the server carries on without it. */
-const HOLD_TICKS = 8;
+import { inputSteps, INPUT_HOLD_TICKS, resetInputBudget } from './inputBudget';
 
 export function processPlayers(w: World, dt: number): void {
   for (const pl of w.players.values()) {
@@ -46,6 +45,7 @@ export function processPlayers(w: World, dt: number): void {
       if (station !== undefined) pl.send({ t: 'radio', vid: p.vehicle, station } satisfies S2C);
     }
     if (pl.mode === Mode.Dead || pl.mode === Mode.Busted) {
+      resetInputBudget(pl);
       // Nothing moves them, but the action key still counts: held while down, it's giving up
       // (systems/revive.ts). With no input this tick it stays as it was.
       const last = pl.queue.at(-1);
@@ -69,16 +69,15 @@ export function processPlayers(w: World, dt: number): void {
     // per input, so the server must move it exactly one step per input too: an extra step taken
     // on a guess is a jump on the player's screen when the next snapshot lands. So when the inputs
     // run dry for a moment (a long frame in the browser, a late packet) the player just waits for
-    // them; the backlog that follows is caught up two a tick (more when it's long). A player gone
+    // them; delayed inputs catch up only using unspent server time, at most four per tick. A player gone
     // quiet for longer (a hidden tab, a frozen browser) lets go of the controls: their car coasts to
     // a stop (or they stand), so when they're back the snap to where the server has them is the
     // short roll, not a drive they never made. Only in the air do they carry on with their last
     // input (letting go there would stall a plane), still without the trigger.
-    const n = pl.queue.length;
-    const count = n > 8 ? n - 2 : n > 2 ? 2 : Math.min(1, n);
+    const count = inputSteps(pl, dt);
     if (count === 0) {
       pl.starved = (pl.starved ?? 0) + 1;
-      if (pl.starved <= HOLD_TICKS) pl.held = (pl.held ?? 0) + 1;
+      if (pl.starved <= INPUT_HOLD_TICKS) pl.held = (pl.held ?? 0) + 1;
       else {
         pl.stale = (pl.stale ?? 0) + 1;
         const v = p.vehicle ? w.vehicles.get(p.vehicle) : undefined;
