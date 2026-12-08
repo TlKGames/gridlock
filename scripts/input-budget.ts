@@ -77,6 +77,9 @@ try {
   const before = p.fireCd;
   send(Array.from({ length: 30 }, () => input())); step();
   assert.ok(Math.abs(before - p.fireCd - dt) < 1e-8, 'stale fallback time cannot be spent twice');
+  assert.ok(pl.queue.length <= 1, 'a long-stall backlog must not leave controls permanently delayed');
+  assert.equal(pl.ack, seq - 1, 'old excess inputs are retired when a recent one is processed');
+  for (let k = 0; k < 10; k++) { send([input()]); step(); assert.ok(pl.queue.length <= 1); }
   reset(); pl.mode = Mode.Dead; p.dead = true; pl.respawnT = 1000;
   for (let k = 0; k < 60; k++) step();
   p.dead = false; pl.mode = Mode.Foot;

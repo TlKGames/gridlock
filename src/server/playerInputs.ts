@@ -25,7 +25,13 @@ export function orderInputs(pl: Player): void {
  *  Delayed inputs may catch up two at a time using only time already held for this player. */
 export function inputCount(pl: Player, dt: number): number {
   const credit = Math.min(MAX_CREDIT, (credits.get(pl) ?? 0) + dt);
-  const count = Math.min(pl.queue.length, MAX_STEPS, Math.floor((credit + 1e-9) / dt));
+  const available = Math.floor((credit + 1e-9) / dt);
+  // After a long stall, stale controls cannot catch up without inventing simulation time.
+  // Keep only the earned catch-up window and a two-input cushion for ordinary batching.
+  // The next processed sequence acknowledges skipped old inputs for client reconciliation.
+  const keep = Math.max(MAX_STEPS, available);
+  if (pl.queue.length > keep) pl.queue.splice(0, pl.queue.length - keep);
+  const count = Math.min(pl.queue.length, MAX_STEPS, available);
   credits.set(pl, Math.max(0, credit - count * dt));
   return count;
 }
