@@ -14,12 +14,13 @@
 import { PROPERTIES, RULES, SERVICES, type SavedPlaced, VEHICLES } from '../shared/packs';
 import type { ZooSpec } from '../shared/packs/zooTypes';
 import { firmPrice, staffOf } from './game/firms';
-import { isBought, newGrid, placeIn, type Thing } from './game/items/gear';
+import { isBought, isGun, newGrid, placeIn, type Thing } from './game/items/gear';
 import { loadGrid, loadThing, saveGrid } from './game/items/gearSave';
 import { depositKey, isDepositOf } from './game/items/stashes';
 import { trunkVin } from './game/items/trunks';
 import type { RoomSave, SavedProfile } from './persist';
 import type { Registration } from './game/vehicleRegistry';
+import { loadRefunds } from './game/systems/bail';
 
 const $ = (n: number) => '$' + Math.round(n).toLocaleString('en-US');
 const ZOOS = SERVICES.flatMap((s) => (s.zoo ? [s.zoo] : [])) as ZooSpec[];
@@ -54,7 +55,7 @@ function storedCars(old: Partial<RoomSave>): Registration[] {
 /** `why` opens each note: the city changed, or the game was deleted (server/deleteGame.ts). */
 export function settle(old: Partial<RoomSave>, why = 'The city changed'): Settled {
   const profiles: Record<string, SavedProfile> = {};
-  for (const [key, p] of Object.entries(old.profiles ?? {})) if (p && typeof p === 'object') profiles[key] = { ...p, owned: [] };
+  for (const [key, p] of Object.entries(old.profiles ?? {})) if (p && typeof p === 'object') profiles[key] = { ...p, ...(p.notes ? { notes: [...p.notes] } : {}), owned: [] };
   const profile = (key: string) => (profiles[key] ??= { cash: RULES.startCash, garage: [], owned: [], felonies: {}, deaths: 0 });
   const refund = (key: string, sum: number, note: string) => {
     const p = profile(key);
@@ -68,6 +69,12 @@ export function settle(old: Partial<RoomSave>, why = 'The city changed'): Settle
   }
   for (const [key, amount] of old.deals?.due ?? []) {
     refund(key, amount, `${why}: the ${$(amount)} owed to you through ${RULES.listings.name} was paid into your bank.`);
+  }
+
+  // Only outstanding full-bail deposits are in this list; bondsman fees never are. The old
+  // world will no longer run its refund timer, so return these through the usual settlement.
+  for (const [key, amount, , name] of loadRefunds(old.bails)) {
+    refund(key, amount, `${why}: your refundable bail for ${name}, ${$(amount)}, was returned to your bank.`);
   }
 
   // Property, and the cash in its safe.
@@ -117,7 +124,13 @@ export function settle(old: Partial<RoomSave>, why = 'The city changed'): Settle
     const vin = trunkVin(key), owner = vin ? carOwner.get(vin) : key.split('|')[0];
     if (!owner) continue;
     const m = /\|(\d+)x(\d+)$/.exec(key), deposit = isDepositOf(key, owner);
-    for (const p of loadGrid(rows, m ? [Number(m[1]), Number(m[2])] : RULES.stashGrid).at) if (deposit || isBought(p.t)) hold(owner, p.t);
+    // A found bag can hold bought gear. Keep a retained bag whole (no duplicate children),
+    // otherwise descend through it to rescue the independently owned contents.
+    const keep = (t: Thing): void => {
+      if (deposit || isBought(t)) { hold(owner, t); return; }
+      if (!isGun(t)) for (const grid of t.grids ?? []) for (const p of grid.at) keep(p.t);
+    };
+    for (const p of loadGrid(rows, m ? [Number(m[1]), Number(m[2])] : RULES.stashGrid).at) keep(p.t);
   }
   for (const [id, , , , , owner, bought] of old.placed ?? []) if (bought) hold(owner, loadThing({ i: id, b: 1 }, { left: 1e6 }));
 
