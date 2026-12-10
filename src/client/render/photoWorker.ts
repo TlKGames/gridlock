@@ -17,7 +17,9 @@ scope.onmessage = (event) => {
     if (!ctx) throw Error('OffscreenCanvas 2D context unavailable');
     const upright = topDownPixels(new Uint8Array(pixels), PHOTO_W, PHOTO_H, bottomUp);
     const graded = gradePixels(upright, PHOTO_W, PHOTO_H, dusk);
-    ctx.putImageData(new ImageData(graded, PHOTO_W, PHOTO_H), 0, 0);
+    const image = new ImageData(PHOTO_W, PHOTO_H);
+    image.data.set(graded);
+    ctx.putImageData(image, 0, 0);
     const blob = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.86 });
     if (!blob.type.includes('jpeg')) throw Error('Worker JPEG encoding unavailable');
     scope.postMessage({ id, blob });

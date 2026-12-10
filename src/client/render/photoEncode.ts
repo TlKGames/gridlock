@@ -74,7 +74,9 @@ export class PhotoEncoder {
     out.width = PHOTO_W; out.height = PHOTO_H;
     const g = out.getContext('2d', { willReadFrequently: true })!;
     const upright = topDownPixels(photo.bytes, PHOTO_W, PHOTO_H, photo.bottomUp);
-    g.putImageData(new ImageData(gradePixels(upright, PHOTO_W, PHOTO_H, dusk), PHOTO_W, PHOTO_H), 0, 0);
+    const image = new ImageData(PHOTO_W, PHOTO_H);
+    image.data.set(gradePixels(upright, PHOTO_W, PHOTO_H, dusk));
+    g.putImageData(image, 0, 0);
     return out.toDataURL('image/jpeg', 0.86);
   }
 
