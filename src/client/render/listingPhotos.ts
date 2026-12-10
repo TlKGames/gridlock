@@ -130,9 +130,10 @@ export class ListingPhotos {
       for (const o of this.crowd()) if (o.visible) { o.visible = false; hidden.push(o); }
       this.uNight.value = s.dusk ? 1 : 0;
       // Time and lighting are restored by the next normal game frame, as before.
-      // GPU readback is asynchronous; the scene and crowd are restored immediately.
-      const raw = this.capture.take(s.cam, s.minutes, s.focus.x, s.focus.y);
-      return raw.then((pixels) => this.encoder.encode(pixels, s.dusk));
+      // Capture completes before actors and lighting are restored. A worker later
+      // grades and encodes the pixels, with a bounded main-thread fallback.
+      const pixels = this.capture.take(s.cam, s.minutes, s.focus.x, s.focus.y);
+      return this.encoder.encode(pixels, s.dusk);
     } finally {
       for (const o of hidden) o.visible = true;
       this.uNight.value = night;

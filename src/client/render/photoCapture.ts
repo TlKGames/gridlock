@@ -27,27 +27,27 @@ export class PhotoCapture {
     this.output.renderToScreen = false;
   }
 
-  /** Returns top-down bytes from the legacy canvas path, or bottom-up bytes from WebGL. */
-  take(cam: THREE.PerspectiveCamera, minutes: number, x: number, y: number): Promise<RawPhoto> {
+  /** Returns pixels before the scene's hidden people and lighting are restored. */
+  take(cam: THREE.PerspectiveCamera, minutes: number, x: number, y: number): RawPhoto {
     const renderer = this.stage.renderer, was = renderer.getRenderTarget();
-    if (!this.linear || !this.color || !this.output) return Promise.resolve(this.legacy(cam, minutes, x, y));
+    if (!this.linear || !this.color || !this.output) return this.legacy(cam, minutes, x, y);
     try {
       renderer.setRenderTarget(this.linear);
       this.stage.snapshot(cam, minutes, x, y);
       this.output.render(renderer, this.color, this.linear, 0, false);
       const bytes = new Uint8Array(PHOTO_W * PHOTO_H * 4);
-      // WebGL2 pixel-pack buffers avoid waiting for the graphics card in this frame.
-      return renderer.readRenderTargetPixelsAsync(this.color, 0, 0, PHOTO_W, PHOTO_H, bytes)
-        .then(() => ({ bytes, bottomUp: true }))
-        .catch((err: unknown) => {
-          console.warn('Sellow photo GPU read failed; using canvas capture', err);
-          this.disableFastPath();
-          return this.legacy(cam, minutes, x, y);
-        });
+      // Read only the finished 480x320 target. The asynchronous GPU path could leave
+      // a promise pending forever on some drivers, blocking every later listing.
+      // The JPEG grading and compression still happen in a worker.
+      renderer.readRenderTargetPixels(this.color, 0, 0, PHOTO_W, PHOTO_H, bytes);
+      const middleAlpha = bytes[(Math.floor(PHOTO_H / 2) * PHOTO_W + Math.floor(PHOTO_W / 2)) * 4 + 3];
+      if (!bytes[3] && !middleAlpha && !bytes[bytes.length - 1])
+        throw new Error('Empty Sellow render target');
+      return { bytes, bottomUp: true };
     } catch (err) {
       console.warn('Sellow photo render target unavailable; using canvas capture', err);
       this.disableFastPath();
-      return Promise.resolve(this.legacy(cam, minutes, x, y));
+      return this.legacy(cam, minutes, x, y);
     } finally {
       renderer.setRenderTarget(was);
     }

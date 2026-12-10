@@ -61,3 +61,51 @@ for (const screenAspect of [0.5, 0.75, 1, 1.25, 1.5, 16 / 9, 21 / 9, 3]) {
   assert.ok(Math.abs(oldHalfTan * cropY - Math.tan(vfov / 2)) < 1e-12);
 }
 console.log('Sellow photos: ' + compared + ' sample pixels across day, golden hour and dusk; crop and orientation match.');
+
+// A worker that never replies must not leave the entire Sellow queue stuck.
+// Force the short test deadline, then verify the legacy JPEG encoder is used.
+{
+  const priorWorker = (globalThis as Record<string, unknown>).Worker;
+  const priorOffscreen = (globalThis as Record<string, unknown>).OffscreenCanvas;
+  const priorImageData = (globalThis as Record<string, unknown>).ImageData;
+  const priorDocument = (globalThis as Record<string, unknown>).document;
+  let terminated = 0, encoded = 0;
+  class SilentWorker {
+    onmessage: ((event: MessageEvent) => void) | null = null;
+    onerror: ((event: ErrorEvent) => void) | null = null;
+    postMessage(): void { /* Simulate a module worker hanging during JPEG encoding. */ }
+    terminate(): void { terminated++; }
+  }
+  class FakeImageData {
+    data: Uint8ClampedArray;
+    constructor(w: number, h: number) { this.data = new Uint8ClampedArray(w * h * 4); }
+  }
+  Object.assign(globalThis, {
+    Worker: SilentWorker, OffscreenCanvas: class {},
+    ImageData: FakeImageData,
+    document: { createElement: () => ({
+      width: 0, height: 0,
+      getContext: () => ({ putImageData: () => { encoded++; } }),
+      toDataURL: () => 'data:image/jpeg;base64,/9j/',
+    }) },
+  });
+  try {
+    const { PhotoEncoder } = await import('../src/client/render/photoEncode');
+    const encoder = new PhotoEncoder(20);
+    const raw = { bytes: new Uint8Array(PHOTO_W * PHOTO_H * 4).fill(128), bottomUp: false };
+    const jpeg = await Promise.race([
+      encoder.encode(raw, false),
+      new Promise<string>((_, reject) => setTimeout(() => reject(Error('Worker timeout fallback did not resolve')), 2000)),
+    ]);
+    assert.equal(jpeg, 'data:image/jpeg;base64,/9j/');
+    assert.equal(terminated, 1, 'stalled worker must be terminated');
+    assert.equal(encoded, 1, 'fallback must encode the same pixels on the main thread');
+    encoder.dispose();
+  } finally {
+    Object.assign(globalThis, {
+      Worker: priorWorker, OffscreenCanvas: priorOffscreen,
+      ImageData: priorImageData, document: priorDocument,
+    });
+  }
+}
+console.log('Sellow photo encoding: stalled-worker fallback resolves instead of blocking previews.');

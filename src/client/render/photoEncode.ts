@@ -10,6 +10,7 @@ interface Pending {
   photo: RawPhoto;
   dusk: boolean;
   resolve: (url: string) => void;
+  timeout: ReturnType<typeof setTimeout>;
 }
 interface Result { id: number; blob?: Blob; error?: string }
 
@@ -21,7 +22,7 @@ export class PhotoEncoder {
   private canvas?: HTMLCanvasElement;
   private disposed = false;
 
-  constructor() {
+  constructor(private readonly timeoutMs = 1800) {
     if (typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined') return;
     try {
       const worker = new Worker(new URL('./photoWorker.ts', import.meta.url), { type: 'module' });
@@ -36,7 +37,10 @@ export class PhotoEncoder {
     if (!this.worker) return Promise.resolve(this.encodeHere(photo, dusk));
     return new Promise((resolve) => {
       const id = ++this.serial;
-      this.pending = { id, photo, dusk, resolve };
+      // Do not let a stalled worker hold up all subsequent listing previews.
+      // A worker can load yet never answer (including while encoding JPEG).
+      this.pending = { id, photo, dusk, resolve,
+        timeout: setTimeout(() => this.failWorker(), this.timeoutMs) };
       // Keep the original bytes in case the worker fails after accepting the transfer.
       const bytes = photo.bytes.slice();
       try {
@@ -50,7 +54,8 @@ export class PhotoEncoder {
   private complete(result: Result): void {
     const p = this.pending;
     if (!p || p.id !== result.id) return;
-    if (result.error || !result.blob) { this.failWorker(); return; }
+    if (result.error || !result.blob || result.blob.size === 0) { this.failWorker(); return; }
+    clearTimeout(p.timeout);
     this.pending = null;
     try {
       const url = URL.createObjectURL(result.blob);
@@ -66,7 +71,10 @@ export class PhotoEncoder {
     this.worker = null;
     const p = this.pending;
     this.pending = null;
-    if (p) p.resolve(this.disposed ? '' : this.encodeHere(p.photo, p.dusk));
+    if (p) {
+      clearTimeout(p.timeout);
+      p.resolve(this.disposed ? '' : this.encodeHere(p.photo, p.dusk));
+    }
   }
 
   private encodeHere(photo: RawPhoto, dusk: boolean): string {
@@ -83,7 +91,8 @@ export class PhotoEncoder {
   dispose(): void {
     this.disposed = true;
     this.worker?.terminate(); this.worker = null;
-    this.pending?.resolve(''); this.pending = null;
+    if (this.pending) { clearTimeout(this.pending.timeout); this.pending.resolve(''); }
+    this.pending = null;
     for (const url of this.urls) URL.revokeObjectURL(url);
     this.urls.clear();
     this.canvas = undefined;
