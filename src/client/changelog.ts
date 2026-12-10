@@ -3,6 +3,9 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 564, date: '2026-12-10', title: 'Smoother property listing photos', items: [
+    'Sellow now takes its building photos at their own resolution, then finishes the color and JPEG work without holding up the game when your browser supports it. The same views, lighting and photo styles are kept.',
+  ] },
   { id: 563, date: '2026-12-10', title: 'Less work for off-screen people and traffic', items: [
     'In top-down view, the game skips updating the hidden parts of people, vehicles and delivery robots outside the camera. They come back normally when you move or switch views.',
   ] },

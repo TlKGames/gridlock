@@ -1,6 +1,7 @@
 // Exercise the production far-terrain cache and mirror scheduler with the browser boundaries stubbed.
 import assert from 'node:assert/strict';
 import './actor-visibility';
+import './listing-photo-tests';
 import * as THREE from 'three';
 import { CityMap, generateCity } from '../src/shared/world/city';
 import { GroundAtlas } from '../src/client/render/groundAtlas';

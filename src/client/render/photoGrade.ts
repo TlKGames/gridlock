@@ -5,8 +5,8 @@ const WARM: [number, number, number] = [1.06, 1.02, 0.93];
 const DUSK: [number, number, number] = [1.03, 1.0, 0.97];
 const CONTRAST = 1.08, SHARPEN = 0.35, VIGNETTE = 0.28;
 
-export function gradePhoto(g: CanvasRenderingContext2D, w: number, h: number, dusk: boolean): void {
-  const img = g.getImageData(0, 0, w, h), src = img.data, out = new Uint8ClampedArray(src);
+export function gradePixels(src: Uint8ClampedArray, w: number, h: number, dusk: boolean): Uint8ClampedArray {
+  const out = new Uint8ClampedArray(src);
   const [kr, kg, kb] = dusk ? DUSK : WARM;
   const cx = w / 2, cy = h / 2, r2 = cx * cx + cy * cy;
   for (let y = 0; y < h; y++) {
@@ -26,6 +26,22 @@ export function gradePhoto(g: CanvasRenderingContext2D, w: number, h: number, du
       }
     }
   }
-  img.data.set(out);
+  return out;
+}
+
+/** WebGL readPixels writes rows bottom-first; canvas ImageData is top-first. */
+export function topDownPixels(src: Uint8Array, w: number, h: number, bottomUp: boolean): Uint8ClampedArray {
+  const row = w * 4, out = new Uint8ClampedArray(src.length);
+  for (let y = 0; y < h; y++) {
+    const from = (bottomUp ? h - 1 - y : y) * row;
+    out.set(src.subarray(from, from + row), y * row);
+  }
+  return out;
+}
+
+/** Legacy canvas grading remains the reference used by regression checks. */
+export function gradePhoto(g: CanvasRenderingContext2D, w: number, h: number, dusk: boolean): void {
+  const img = g.getImageData(0, 0, w, h);
+  img.data.set(gradePixels(img.data, w, h, dusk));
   g.putImageData(img, 0, 0);
 }

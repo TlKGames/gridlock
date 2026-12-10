@@ -1565,6 +1565,7 @@ export class Game {
     this.keyboardMode.dispose();
     this.performancePanel.remove();
     this.ground.far?.stopWorker();
+    this.photos.dispose();
     this.combatDebug.dispose();
     this.view.dispose();
     this.inspect.remove();
