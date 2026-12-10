@@ -14,14 +14,12 @@ import type { Rect } from '../../shared/math';
 import { groundAt } from '../../shared/world/terrain';
 import type { Ground } from './ground';
 import type { Stage } from './scene';
-import { PhotoCapture } from './photoCapture';
-import { PHOTO_ASPECT as ASPECT, PHOTO_FOV as FOV } from './photoSpec';
-import { PhotoEncoder } from './photoEncode';
+import { gradePhoto } from './photoGrade';
 
 /** What a photo's asked for with: a listing's key, its door or gate, its price. */
 export interface PhotoAsk { key: string; x: number; y: number; price: number }
 
-// The dedicated target uses the same 3:2 crop and lens regardless of window size.
+const W = 480, H = 320, ASPECT = W / H, FOV = 56;
 const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 
 interface Shot { key: string; cam: THREE.PerspectiveCamera; focus: { x: number; y: number }; area: Rect; minutes: number; dusk: boolean }
@@ -30,25 +28,21 @@ export class ListingPhotos {
   private cache = new Map<string, string>();
   private queue: PhotoAsk[] = [];
   private shot: Shot | null = null;
-  private active: string | null = null;
-  private disposed = false;
-  private capture: PhotoCapture;
-  private encoder = new PhotoEncoder();
+  private out = document.createElement('canvas');
   /** A photo's ready (the phone redraws). */
   onReady: () => void = () => {};
 
-  constructor(stage: Stage, private ground: Ground, private city: City, private uNight: { value: number },
+  constructor(private stage: Stage, private ground: Ground, private city: City, private uNight: { value: number },
     /** Who and what's about in the street (hidden for a shot). */
     private crowd: () => Iterable<THREE.Object3D>) {
-    this.capture = new PhotoCapture(stage);
+    this.out.width = W; this.out.height = H;
   }
 
-  /** The listing's image URL, or '' while it's being captured/encoded. */
+  /** The listing's photo (a data URL), or '' till it's taken: asking queues it. */
   photo(ask: PhotoAsk): string {
-    if (this.disposed) return '';
     const done = this.cache.get(ask.key);
     if (done !== undefined) return done;
-    if (this.active !== ask.key && this.shot?.key !== ask.key && !this.queue.some((q) => q.key === ask.key)) this.queue.unshift(ask);
+    if (this.shot?.key !== ask.key && !this.queue.some((q) => q.key === ask.key)) this.queue.unshift(ask);
     this.queue.length = Math.min(this.queue.length, 6); // only what's being looked at now
     return '';
   }
@@ -56,7 +50,6 @@ export class ListingPhotos {
   /** Each frame, before the game's own render: readies the next shot's ground a chunk at a time,
    *  then takes it. */
   pump(): void {
-    if (this.disposed || this.active !== null) return;
     if (!this.shot) {
       const next = this.queue.shift();
       if (!next) return;
@@ -66,15 +59,8 @@ export class ListingPhotos {
     if (!this.ground.prepare(this.shot.area)) return;
     const s = this.shot;
     this.shot = null;
-    this.active = s.key;
-    void this.take(s).then((url) => {
-      if (this.disposed) return;
-      this.cache.set(s.key, url);
-      this.onReady();
-    }).catch((error: unknown) => {
-      console.warn('Sellow photo failed', error);
-      if (!this.disposed) { this.cache.set(s.key, ''); this.onReady(); }
-    }).finally(() => { this.active = null; });
+    this.cache.set(s.key, this.take(s));
+    this.onReady();
   }
 
   /** The building a listing's door is at: the lot whose building's nearest, else the lot it's on. */
@@ -122,30 +108,25 @@ export class ListingPhotos {
       area: { x0: Math.min(px, cx) - m * 0.5, y0: Math.min(py, cy) - m * 0.5, x1: Math.max(px, cx) + m * 0.5, y1: Math.max(py, cy) + m * 0.5 } };
   }
 
-  /** Capture one building and restore every visible game object before the next frame. */
-  private take(s: Shot): Promise<string> {
+  /** Takes it: the city alone, its light, onto the canvas and off again, then graded. */
+  private take(s: Shot): string {
+    const { stage } = this, canvas = stage.renderer.domElement;
+    // The canvas's own shape: shot to fill it, the photo's 3:2 cut from the middle.
+    const cw = canvas.width, ch = canvas.height, aspect = cw / ch;
+    s.cam.aspect = aspect;
+    if (aspect < ASPECT) s.cam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(FOV) / 2) * ASPECT / aspect));
+    s.cam.updateProjectionMatrix();
     const hidden: THREE.Object3D[] = [];
+    for (const o of this.crowd()) if (o.visible) { o.visible = false; hidden.push(o); }
     const night = this.uNight.value;
-    try {
-      for (const o of this.crowd()) if (o.visible) { o.visible = false; hidden.push(o); }
-      this.uNight.value = s.dusk ? 1 : 0;
-      // Time and lighting are restored by the next normal game frame, as before.
-      // Capture completes before actors and lighting are restored. A worker later
-      // grades and encodes the pixels, with a bounded main-thread fallback.
-      const pixels = this.capture.take(s.cam, s.minutes, s.focus.x, s.focus.y);
-      return this.encoder.encode(pixels, s.dusk);
-    } finally {
-      for (const o of hidden) o.visible = true;
-      this.uNight.value = night;
-    }
+    this.uNight.value = s.dusk ? 1 : 0;
+    stage.snapshot(s.cam, s.minutes, s.focus.x, s.focus.y);
+    const sw = aspect > ASPECT ? ch * ASPECT : cw, sh = aspect > ASPECT ? ch : cw / ASPECT;
+    const g = this.out.getContext('2d', { willReadFrequently: true })!;
+    g.drawImage(canvas, (cw - sw) / 2, (ch - sh) / 2, sw, sh, 0, 0, W, H);
+    for (const o of hidden) o.visible = true;
+    this.uNight.value = night;
+    gradePhoto(g, W, H, s.dusk);
+    return this.out.toDataURL('image/jpeg', 0.86);
   }
-
-  dispose(): void {
-    this.disposed = true;
-    this.queue.length = 0; this.shot = null;
-    this.encoder.dispose();
-    this.capture.dispose();
-    this.cache.clear();
-  }
-
 }

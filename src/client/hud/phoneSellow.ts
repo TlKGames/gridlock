@@ -53,7 +53,7 @@ export class SellowApp {
   private saved = new Set(loadSaved());
   /** Puts a waypoint on the map (the game's). */
   mark: (x: number, y: number) => void = () => {};
-  /** A listing's photo (render/listingPhotos.ts): its image URL, or '' till it's taken. */
+  /** A listing's photo (render/listingPhotos.ts): its data URL, or '' till it's taken. */
   photo: (l: SellowListing) => string = () => '';
 
   constructor(private send: SellowSend) {}

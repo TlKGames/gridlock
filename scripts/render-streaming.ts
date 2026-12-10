@@ -1,7 +1,6 @@
 // Exercise the production far-terrain cache and mirror scheduler with the browser boundaries stubbed.
 import assert from 'node:assert/strict';
 import './actor-visibility';
-import './listing-photo-tests';
 import * as THREE from 'three';
 import { CityMap, generateCity } from '../src/shared/world/city';
 import { GroundAtlas } from '../src/client/render/groundAtlas';
@@ -601,3 +600,6 @@ console.log('Distant pedestrians preserve articulated poses, held props and deta
   assert.deepEqual(performance.getEntriesByName('front:reveal').map(mark => (mark as PerformanceMark).detail), ['steady']);
   console.log('The title waits for steady foreground frames and enables navigation exactly once.');
 }
+
+// Keep the phone's actual photo placeholder -> ready-image path covered.
+await import('./sellow-preview-check');
