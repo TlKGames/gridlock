@@ -230,8 +230,8 @@ export class Predictor {
   /** How far each vehicle you've just hit should be drawn from where the snapshots have it: the
    *  push and the speed your hit gave it, over the time (`lag`, s: the interpolation delay and the
    *  round trip) before the snapshots show it themselves; then it hands back to them. */
-  kickOffsets(now: number, lag: number): Map<number, { dx: number; dy: number; da: number }> {
-    const out = new Map<number, { dx: number; dy: number; da: number }>();
+  kickOffsets(now: number, lag: number): Map<number, { dx: number; dy: number; da: number; vx: number; vy: number }> {
+    const out = new Map<number, { dx: number; dy: number; da: number; vx: number; vy: number }>();
     const run = (a: number) => KICK_FADE * (1 - Math.exp(-Math.max(0, a) / KICK_FADE));
     this.kicks = this.kicks.filter((k) => (now - k.t0) / 1000 < lag + KICK_FADE * 4);
     for (const k of this.kicks) {
@@ -240,12 +240,20 @@ export class Predictor {
       const moved = run(age) - run(age - lag);
       // The push out of the overlap, until the snapshots carry it (a quick hand-over after).
       const pushed = age < lag ? 1 : Math.max(0, 1 - (age - lag) / 0.15);
-      const o = out.get(k.id) ?? { dx: 0, dy: 0, da: 0 };
+      const o = out.get(k.id) ?? { dx: 0, dy: 0, da: 0, vx: 0, vy: 0 };
       o.dx += k.dvx * moved + k.px * pushed;
       o.dy += k.dvy * moved + k.py * pushed;
       // The struck car starts turning before its next snapshot; retain the
       // same decay as the translational speed so the visual pose hands over.
       o.da += k.dav * moved;
+      // The other car has already gained this velocity in our predicted
+      // impact. Secondary contacts need that momentum now, not only the
+      // slowly growing positional offset. Fade before server snapshots take
+      // over, and ease it in to avoid a one-frame visual jump.
+      const lead = age < lag ? Math.exp(-Math.max(0, age) / KICK_FADE) *
+        (1 - Math.exp(-Math.max(0, age) / .045)) : 0;
+      o.vx += k.dvx * lead;
+      o.vy += k.dvy * lead;
       out.set(k.id, o);
     }
     return out;

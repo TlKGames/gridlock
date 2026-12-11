@@ -409,4 +409,46 @@ function fakeWorld(...vehicles: Vehicle[]): World {
   assert.ok(cars[0].y < 1000, 'impact propagates all the way through the row');
   assert.ok(source.y < prior, 'source truly crosses the original near-side position');
 }
-console.log('Vehicle collisions: swept server anti-tunneling and multi-car visual separation scenarios passed.');
+// The first struck car has already gained velocity from the local player's
+// impact, but it has not yet visibly penetrated the next one. The whole
+// closely spaced row must begin reacting before server snapshots arrive.
+{
+  const e = (id: number, y: number): ViewEntity => ({
+    id, kind: EK.Veh, samples: [], data: [id, EK.Veh, type],
+    x: 1000, y, angle: 0, alt: 0, vx: 0, vy: 0,
+    turret: 0, trailer: 0, seen: 1,
+  } as ViewEntity);
+  const gap = .025;
+  const cars = Array.from({ length: 4 }, (_, i) => e(i + 1, 1000 + i * (spec.width + gap)));
+  const before = cars.map(c => c.y);
+  const store = { all: new Map(cars.map(v => [v.id, v])) } as unknown as EntityStore;
+  propagateVehicleKicks(store,
+    new Map([[cars[3].id, { dx: 0, dy: 0, vx: 0, vy: -12 }]]), 99,
+    { groundAt: () => 0 } as unknown as StaticWorld);
+  assert.ok(cars[2].y < before[2] - .01, 'first downstream car starts reacting to momentum');
+  assert.ok(cars[1].y < before[1] - .01, 'second downstream car reacts in same frame');
+  assert.ok(cars[0].y < before[0] - .005, 'third downstream car reacts without a network roundtrip');
+  for (let i = 0; i < 3; i++) {
+    const a = { x: cars[i].x, y: cars[i].y, angle: 0, hl: L / 2, hw: spec.width / 2 };
+    const b = { x: cars[i+1].x, y: cars[i+1].y, angle: 0, hl: L / 2, hw: spec.width / 2 };
+    assert.ok((obbVsObb(a,b)?.depth ?? 0) < .03, 'immediate response cannot leave new visual overlap');
+  }
+}
+// A predicted impulse is not a general traffic movement: outside its short
+// collision horizon it must not move a vehicle or propagate to pedestrians.
+{
+  const e = (id: number, y: number): ViewEntity => ({
+    id, kind: EK.Veh, samples: [], data: [id, EK.Veh, type],
+    x: 1000, y, angle: 0, alt: 0, vx: 0, vy: 0,
+    turret: 0, trailer: 0, seen: 1,
+  } as ViewEntity);
+  const near = e(1, 1000), far = e(2, 1000 + spec.width + 2), mover = e(3, 1000 + 2 * (spec.width + 2));
+  const store = { all: new Map([near,far,mover].map(v => [v.id,v])) } as unknown as EntityStore;
+  propagateVehicleKicks(store,
+    new Map([[mover.id, { dx: 0, dy: 0, vx: 0, vy: -7 }]]), 99,
+    { groundAt: () => 0 } as unknown as StaticWorld);
+  assert.equal(far.y, 1000 + spec.width + 2, 'car beyond lookahead must remain still');
+  assert.equal(near.y, 1000, 'unrelated vehicle is unaffected');
+}
+
+console.log('Vehicle collisions: immediate secondary reactions and no false contact outside lookahead passed.');

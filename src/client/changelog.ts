@@ -3,6 +3,9 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 571, date: '2026-12-10', title: 'Faster reactions in multi-car crashes', items: [
+    'When your vehicle strikes traffic, nearby cars now receive a short predicted push before the next network snapshot. The impulse follows each contact through a chain, using vehicle weight, while untouched traffic remains unaffected. New hits are drawn in the same frame as the local input.',
+  ] },
   { id: 570, date: '2026-12-10', title: 'Cars stop crossing through other cars', items: [
     'Fast moving vehicles now check their full path between simulation steps, catching impacts that an end-position check could miss. Collision chains reuse the first contact direction and keep secondary vehicles separated without changing ordinary driving physics.',
   ] },

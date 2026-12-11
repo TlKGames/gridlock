@@ -1013,14 +1013,13 @@ export class Game {
     const focus = this.predict.active ? this.ownState(1) : null;
     const contactLead = obstacleLead(this.conn.rtt, this.store.delay);
     this.store.update(now, focus ? { x: focus.x, y: focus.y, vid: focus.vid, leadMs: contactLead * 1000 } : undefined);
-    const kicks = this.predict.kickOffsets(now, contactLead);
-    for (const [id, k] of kicks) {
+    // Existing predicted kicks are still part of the pose used by this
+    // frame's vehicle collision input; only NEW kicks are added after ticking.
+    const beforeKicks = this.predict.kickOffsets(now, contactLead);
+    for (const [id, k] of beforeKicks) {
       const e = this.store.all.get(id);
       if (e) { e.x += k.dx; e.y += k.dy; e.angle += k.da; }
     }
-    // A just-hit car can immediately push the next car visually, rather than
-    // showing its nose inside that car while its authoritative snapshot arrives.
-    if (kicks.size) propagateVehicleKicks(this.store, kicks, this.you?.vid ?? 0, this.statics, this.you?.pid ?? 0);
     this.acc += dt;
     this.statics.doors.clock = now / 1000; // doors your own steps open wait for the server (world/doorState.ts)
     let n = 0;
@@ -1030,6 +1029,20 @@ export class Game {
       this.tick(this.ownState(1));
     }
     if (this.acc > STEP * 4) this.acc = 0;
+    // Apply only the additional collision impulses created by today's local
+    // ticks. Do not render them a frame late or double-apply earlier kicks.
+    const kicks = n ? this.predict.kickOffsets(now, contactLead) : beforeKicks;
+    if (n) for (const [id, k] of kicks) {
+      const old = beforeKicks.get(id);
+      const e = this.store.all.get(id);
+      if (e) {
+        e.x += k.dx - (old?.dx ?? 0);
+        e.y += k.dy - (old?.dy ?? 0);
+        e.angle += k.da - (old?.da ?? 0);
+      }
+    }
+    // Continue a fresh hit through nearby vehicles before this frame draws.
+    if (kicks.size) propagateVehicleKicks(this.store, kicks, this.you?.vid ?? 0, this.statics, this.you?.pid ?? 0);
     this.predict.decay(dt);
     this.snotify.update(dt, this.sound.musicLevel);
     this.radio.quiet = this.snotify.playing;

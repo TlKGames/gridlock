@@ -2,7 +2,7 @@
 // local prediction. Contacts must use the same pose the player sees.
 import { VEHICLES } from '../../shared/packs';
 import { EK } from '../../shared/protocol';
-import { vehicleContact, type Obb } from '../../shared/sim/dynamic';
+import { bumpMasses, vehicleContact, type Obb } from '../../shared/sim/dynamic';
 import { sweptVehicleContact } from '../../shared/sim/sweptContact';
 import { pedTop } from '../../shared/sim/aimRay';
 import { DT, PED_RADIUS } from '../../shared/sim/physics';
@@ -58,21 +58,22 @@ export function vehicleObstacles(store: EntityStore, x: number, y: number, ownVi
  *
  *  Operates only on frame-local interpolated poses, never authoritative
  *  physics, damage or snapshot history. No local kick means no work. */
-export function propagateVehicleKicks(store: EntityStore, kicks: ReadonlyMap<number, { dx: number; dy: number }>,
+export function propagateVehicleKicks(store: EntityStore, kicks: ReadonlyMap<number, { dx: number; dy: number; vx?: number; vy?: number }>,
     ownVid: number, statics: StaticWorld, ownPid = 0): void {
   if (!kicks.size) return;
   // Every queued displacement records how far THIS frame moved the source.
   // Only increased penetration due to that movement may propagate; a stale
   // snapshot overlap must never teleport an unrelated vehicle sideways.
-  const queue: { e: ViewEntity; dx: number; dy: number; x: number; y: number }[] = [];
+  const queue: { e: ViewEntity; dx: number; dy: number; vx: number; vy: number; x: number; y: number }[] = [];
   const roots = new Set<number>(), pairPasses = new Map<string, number>();
   const displaced = new Map<number, { dx: number; dy: number }>();
   for (const [id, k] of kicks) {
     const e = store.all.get(id);
-    if (!e || e.kind !== EK.Veh || id === ownVid || Math.hypot(k.dx, k.dy) < 1e-5) continue;
+    if (!e || e.kind !== EK.Veh || id === ownVid ||
+        Math.hypot(k.dx, k.dy, k.vx ?? 0, k.vy ?? 0) < 1e-5) continue;
     roots.add(id);
     displaced.set(id, { dx: k.dx, dy: k.dy });
-    queue.push({ e, dx: k.dx, dy: k.dy, x: e.x, y: e.y });
+    queue.push({ e, dx: k.dx, dy: k.dy, vx: k.vx ?? 0, vy: k.vy ?? 0, x: e.x, y: e.y });
   }
   if (!queue.length) return;
   const vehicles: ViewEntity[] = [];
@@ -83,7 +84,7 @@ export function propagateVehicleKicks(store: EntityStore, kicks: ReadonlyMap<num
   // A collision may run across more than three queued cars. The cap limits
   // pathological piles while keeping ordinary traffic entirely unchanged.
   for (let i = 0; i < queue.length && i < 96; i++) {
-    const { e: a, dx, dy, x, y } = queue[i], sa = VEHICLES[a.data[2]];
+    const { e: a, dx, dy, vx, vy, x, y } = queue[i], sa = VEHICLES[a.data[2]];
     if (!sa) continue;
     const floatA = floats(sa), airA = flies(sa) && a.alt > 2;
     // This queued kick owns the pose at which it happened. Another hit may
@@ -93,7 +94,7 @@ export function propagateVehicleKicks(store: EntityStore, kicks: ReadonlyMap<num
     // Resolve the earliest downstream contact FIRST. Moving every car on the
     // swept path independently creates a pile of cars at the same position
     // instead of passing the shove from one bumper/side to the next.
-    let nearest: { e: ViewEntity; key: string; t: number; dx: number; dy: number } | undefined;
+    let nearest: { e: ViewEntity; key: string; t: number; dx: number; dy: number; vx: number; vy: number } | undefined;
     for (const b of vehicles) {
       if (roots.has(b.id) || b.id === a.id) continue;
       const key = a.id < b.id ? `${a.id}:${b.id}` : `${b.id}:${a.id}`;
@@ -105,8 +106,11 @@ export function propagateVehicleKicks(store: EntityStore, kicks: ReadonlyMap<num
       // position. A large T-bone displacement can cross a narrow vehicle
       // completely between rendered frames.
       const prevX = x - dx, prevY = y - dy;
-      if (Math.abs((x + prevX) / 2 - b.x) > span + Math.abs(dx) / 2 ||
-          Math.abs((y + prevY) / 2 - b.y) > span + Math.abs(dy) / 2) continue;
+      // Include a short predicted motion window to let a newly struck car
+      // transfer its impulse to the next bumper without network delay.
+      const LOOKAHEAD = .08;
+      if (Math.abs((x + prevX) / 2 - b.x) > span + Math.abs(dx) / 2 + Math.abs(vx) * LOOKAHEAD ||
+          Math.abs((y + prevY) / 2 - b.y) > span + Math.abs(dy) / 2 + Math.abs(vy) * LOOKAHEAD) continue;
       const za = statics.groundAt(a.x, a.y) + a.alt, zb = statics.groundAt(b.x, b.y) + b.alt;
       if (za >= zb + sb.height || zb >= za + sa.height) continue;
       const other = { x: b.x, y: b.y, angle: b.angle, hl: sb.length / 2, hw: sb.width / 2 };
@@ -117,12 +121,19 @@ export function propagateVehicleKicks(store: EntityStore, kicks: ReadonlyMap<num
       // Keep the first incoming normal even when final SAT flips faces.
       const swept = prior ? null : sweptVehicleContact(
         current, movedFrom.x, movedFrom.y, other, other.x, other.y);
-      const hit = prior ?? (swept ? { nx: swept.nx, ny: swept.ny, depth: 0 } : end);
+      const forecast = !prior && !end && !swept && (vx * vx + vy * vy > .01)
+        ? sweptVehicleContact(
+          { ...current, x: current.x + vx * LOOKAHEAD, y: current.y + vy * LOOKAHEAD },
+          current.x, current.y, other, other.x, other.y)
+        : null;
+      const hit = prior ?? (swept ? { nx: swept.nx, ny: swept.ny, depth: 0 }
+        : forecast ? { nx: forecast.nx, ny: forecast.ny, depth: 0 } : end);
       if (!hit) continue;
       const remaining = swept ? 1 - swept.t : 1;
       // hit.normal points from b toward a. Only kick b when a moves INTO it.
       const approach = -(dx * hit.nx + dy * hit.ny);
-      if (approach <= 1e-4) continue;
+      const closing = -(vx * hit.nx + vy * hit.ny);
+      if (approach <= 1e-4 && (!forecast || closing <= .01)) continue;
       // Pre-existing interpolation overlap is not a new impact. For a new
       // intersection, use travel remaining after first touch; this also
       // handles a fast side hit that fully crossed the neighbor's footprint.
@@ -148,13 +159,18 @@ export function propagateVehicleKicks(store: EntityStore, kicks: ReadonlyMap<num
       // A car that has passed *through* another needs the full separation
       // distance measured on the entry face. Clamping to approach alone
       // leaves the downstream car inside the next one and breaks long chains.
-      const extra = prior
+      const [ma, mb] = bumpMasses(sa, sb);
+      const share = ma / (ma + mb);
+      const transferredSpeed = Math.max(0, closing) * 1.14 * share;
+      const anticipated = forecast ? transferredSpeed * LOOKAHEAD * (1 - forecast.t) : 0;
+      const extra = forecast ? anticipated : prior
         ? Math.min(approach, Math.max(0, induced))
         : Math.max(induced, penetration > 0 ? penetration : 0);
-      if (extra <= 1e-4) continue;
-      const t = prior ? 0 : swept?.t ?? 1;
+      if (extra <= 1e-4 && transferredSpeed <= .01) continue;
+      const t = prior ? 0 : swept?.t ?? forecast?.t ?? 1;
       if (!nearest || t < nearest.t) nearest = {
         e: b, key, t, dx: -hit.nx * extra, dy: -hit.ny * extra,
+        vx: -hit.nx * transferredSpeed, vy: -hit.ny * transferredSpeed,
       };
     }
     if (nearest) {
@@ -164,7 +180,7 @@ export function propagateVehicleKicks(store: EntityStore, kicks: ReadonlyMap<num
       const total = displaced.get(b.id) ?? { dx: 0, dy: 0 };
       total.dx += ox; total.dy += oy;
       displaced.set(b.id, total);
-      queue.push({ e: b, dx: ox, dy: oy, x: b.x, y: b.y });
+      queue.push({ e: b, dx: ox, dy: oy, vx: nearest.vx, vy: nearest.vy, x: b.x, y: b.y });
     }
   }
 
