@@ -11,6 +11,7 @@ import { resolveContacts } from '../src/server/game/systems/contacts';
 import type { Vehicle, Ped } from '../src/server/game/entities';
 import type { World } from '../src/server/game/world';
 import { propagateVehicleKicks } from '../src/client/game/obstacles';
+import { impactPushBlend } from '../src/client/game/predict';
 import type { EntityStore, ViewEntity } from '../src/client/net/entities';
 import type { StaticWorld } from '../src/shared/world/collision';
 import { EK } from '../src/shared/protocol';
@@ -451,4 +452,19 @@ function fakeWorld(...vehicles: Vehicle[]): World {
   assert.equal(near.y, 1000, 'unrelated vehicle is unaffected');
 }
 
-console.log('Vehicle collisions: immediate secondary reactions and no false contact outside lookahead passed.');
+// Initial impact presentation must not jump a full car-separation distance
+// on the very first frame, but must reach its complete offset quickly and
+// hand back to authoritative snapshots after the normal interpolation lag.
+{
+  const lag = .25;
+  assert.equal(impactPushBlend(0, lag), 0, 'no teleport on the impact frame');
+  assert.ok(impactPushBlend(.016, lag) > 0 && impactPushBlend(.016, lag) < .3,
+    'first frame begins smoothly, without a large correction');
+  assert.ok(impactPushBlend(.035, lag) > impactPushBlend(.016, lag),
+    'impact correction grows smoothly');
+  assert.equal(impactPushBlend(.055, lag), 1, 'the full contact separation arrives promptly');
+  assert.equal(impactPushBlend(.2, lag), 1, 'contact stays resolved before the snapshot');
+  assert.ok(impactPushBlend(.3, lag) < 1, 'snapshot takeover fades visual corrections');
+  assert.equal(impactPushBlend(.4, lag), 0, 'old predicted contact no longer offsets the car');
+}
+console.log('Vehicle collisions: initial impact offset eases in and hands over without a full-frame jump.');

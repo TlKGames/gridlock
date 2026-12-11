@@ -26,6 +26,16 @@ interface Pending { seq: number; inp: InputMsg; held: boolean; obstacles: Obb[] 
 
 /** How quickly a hit car loses the speed your hit gave it (s), for drawing it ahead of the snapshots. */
 const KICK_FADE = 0.6;
+/** The very first positional correction arrives in one prediction tick.
+ * Ease only its presentation over a few frames; the impulse, collision
+ * damage and chain-contact physics still happen immediately. */
+const PUSH_EASE = 0.055;
+export function impactPushBlend(age: number, lag: number): number {
+  const t = Math.max(0, Math.min(1, age / PUSH_EASE));
+  const eased = t * t * (3 - 2 * t);
+  const handoff = age < lag ? 1 : Math.max(0, 1 - (age - lag) / 0.15);
+  return eased * handoff;
+}
 
 export class Predictor {
   readonly body: Body = newBody(0, 0);
@@ -238,8 +248,10 @@ export class Predictor {
       const age = (now - k.t0) / 1000;
       // The way it's gone since the hit, less what the snapshots already show (from `lag` ago).
       const moved = run(age) - run(age - lag);
-      // The push out of the overlap, until the snapshots carry it (a quick hand-over after).
-      const pushed = age < lag ? 1 : Math.max(0, 1 - (age - lag) / 0.15);
+      // Ease the initial pose correction instead of teleporting the struck
+      // car by the full separation on the first rendered impact frame.
+      // The server still sees the complete separation immediately.
+      const pushed = impactPushBlend(age, lag);
       const o = out.get(k.id) ?? { dx: 0, dy: 0, da: 0, vx: 0, vy: 0 };
       o.dx += k.dvx * moved + k.px * pushed;
       o.dy += k.dvy * moved + k.py * pushed;
