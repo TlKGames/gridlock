@@ -3,6 +3,9 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 608, date: '2026-12-13', title: 'Bayhaven simulation performance', items: [
+    'Crowded streets use less temporary memory as pedestrians check paths, doors and hedges and vehicles check for collisions.',
+  ] },
   { id: 607, date: '2026-12-13', title: 'Bayhaven traffic and walking performance', items: [
     'Drivers can continue a busy curbside parking search on the next update and check the latest traffic before pulling in.',
     'Commuters reuse route calculations and skip repeated sidewalk checks while following a clear path.',

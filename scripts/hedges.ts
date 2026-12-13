@@ -26,6 +26,23 @@ const yards = city.lots.filter(hedged).length;
 check(HEDGE.on && a.list.length > yards * 4, `${a.list.length} lengths of hedge round ${yards} yards`);
 check(JSON.stringify(a.list) === JSON.stringify(b.list), 'built twice, the same lengths (server, prediction and drawing agree)');
 
+// Compare the hot path with the general, deduplicated query across cell
+// boundaries, partial flattening and gaps. Keep the gameplay fixture intact.
+for (let i = 0; i < b.flat.length; i++) b.flat[i] = (i % 5) / 4;
+for (const h of b.list.slice(0, 256)) {
+  for (const r of [PED_RADIUS, 1.2, 17]) {
+    const x = h.x1, y = h.y0;
+    let expected = 0;
+    b.near(x - r, y - r, x + r, y + r, i => {
+      const v = b.list[i];
+      const dx = Math.max(0, v.x0 - x, x - v.x1), dy = Math.max(0, v.y0 - y, y - v.y1);
+      if (dx * dx + dy * dy < r * r) expected = Math.max(expected, 1 - b.flat[i]);
+    });
+    deepStrictEqual(b.densityAt(x, y, r), expected);
+  }
+}
+b.flat.fill(0);
+
 /** A length in the middle of town, along x (crossed going +y), with open ground a few meters either
  *  side of its middle: nothing solid and no other hedge (bar its neighbor's, back to back with it). */
 const world = new StaticWorld(city);

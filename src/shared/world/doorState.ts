@@ -41,7 +41,9 @@ export class DoorWorld {
   near(x: number, y: number, r: number, fn: (d: Door) => void): void {
     for (let j = Math.floor((y - r) / CELL); j <= Math.floor((y + r) / CELL); j++) {
       for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++) {
-        for (const id of this.cells.get(j * 100000 + i) ?? []) {
+        const cell = this.cells.get(j * 100000 + i);
+        if (!cell) continue;
+        for (const id of cell) {
           const d = this.list[id];
           if (Math.abs(d.x - x) <= r && Math.abs(d.y - y) <= r) fn(d);
         }

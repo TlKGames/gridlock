@@ -45,7 +45,7 @@ function touchesCar(point: Point, v: Vehicle): boolean {
 export function openFootWaypoint(w: World, goal: Point, from: Point): Point {
   let obstacle: Vehicle | undefined;
   w.vehiclesNear(goal.x, goal.y, 12, v => {
-    if (v.body.alt < 2 && Math.hypot(v.body.vx, v.body.vy) < 0.5 && touchesCar(goal, v)) obstacle = v;
+    if (v.body.alt < 2 && touchesCar(goal, v) && Math.hypot(v.body.vx, v.body.vy) < 0.5) obstacle = v;
   });
   if (!obstacle) return goal;
   const { body, spec } = obstacle, c = Math.cos(body.angle), s = Math.sin(body.angle);
@@ -67,6 +67,21 @@ export function openFootWaypoint(w: World, goal: Point, from: Point): Point {
  *  round one if they can, and push through only when there's no way round. */
 const HEDGE_THICK = 0.5;
 
+// A clear-path check runs to completion before the detour generator can
+// yield. Reuse its synchronous vehicle visitor and sample point per world.
+class SegmentProbe {
+  cx = 0; cy = 0; halfX = 0; halfY = 0;
+  readonly point = { x: 0, y: 0 };
+  readonly cars: Vehicle[] = [];
+  readonly collect = (v: Vehicle) => {
+    if (v.body.alt >= 2 || v.spec.movement === 'boat') return;
+    const reach = (v.spec.length + v.spec.width) / 2 + PED_RADIUS + 0.08 + 1e-7;
+    if (Math.abs(v.body.x - this.cx) <= reach + this.halfX &&
+        Math.abs(v.body.y - this.cy) <= reach + this.halfY) this.cars.push(v);
+  };
+}
+const probes = new WeakMap<World, SegmentProbe>();
+
 /** `hedges`: standing hedges count as in the way. */
 function clear(w: World, a: Point, b: Point, sidewalk: boolean, rooms: Rooms, limit = Infinity, hedges = false): boolean {
   const dx = b.x - a.x, dy = b.y - a.y, distance = Math.hypot(dx, dy);
@@ -76,19 +91,17 @@ function clear(w: World, a: Point, b: Point, sidewalk: boolean, rooms: Rooms, li
   // the broad search cannot touch any sample, even on a diagonal.
   const mx = dx / distance * length / 2, my = dy / distance * length / 2;
   const cx = a.x + mx, cy = a.y + my;
-  let cars: Vehicle[] | undefined;
-  w.vehiclesNear(cx, cy, length / 2 + 12, v => {
-    if (v.body.alt >= 2 || v.spec.movement === 'boat') return;
-    const reach = (v.spec.length + v.spec.width) / 2 + PED_RADIUS + 0.08 + 1e-7;
-    if (Math.abs(v.body.x - cx) <= reach + Math.abs(mx) &&
-        Math.abs(v.body.y - cy) <= reach + Math.abs(my)) (cars ??= []).push(v);
-  });
+  let probe = probes.get(w);
+  if (!probe) probes.set(w, probe = new SegmentProbe());
+  probe.cx = cx; probe.cy = cy; probe.halfX = Math.abs(mx); probe.halfY = Math.abs(my);
+  const { cars, point } = probe;
+  while (cars.length) cars.pop();
+  w.vehiclesNear(cx, cy, length / 2 + 12, probe.collect);
   const count = Math.ceil(length / PED_RADIUS);
-  const point = { x: a.x, y: a.y };
   for (let i = 1; i <= count; i++) {
     const t = length / distance * i / count;
     point.x = a.x + dx * t; point.y = a.y + dy * t;
-    if (cars) for (const v of cars) if (touchesCar(point, v)) return false;
+    for (let j = 0; j < cars.length; j++) if (touchesCar(point, cars[j])) return false;
     if (w.map.isWater(point.x, point.y) || (sidewalk && !w.map.blockAt(point.x, point.y)) ||
         w.statics.resolveCircle(point, PED_RADIUS)) return false;
     if (hedges && w.statics.hedges.densityAt(point.x, point.y, PED_RADIUS) > HEDGE_THICK) return false;
@@ -221,7 +234,9 @@ export function footDirection(w: World, p: Ped, goal: Point, speed: number): Poi
     checked.delete(p);
   } else if (!reuse && target === goal) {
     if (plan?.retry === Infinity) detours.delete(p);
-    checked.set(p, { x: b.x, y: b.y, goal, until: w.time + 0.15 });
+    if (recent) {
+      recent.x = b.x; recent.y = b.y; recent.goal = goal; recent.until = w.time + 0.15;
+    } else checked.set(p, { x: b.x, y: b.y, goal, until: w.time + 0.15 });
   }
   const dx = target.x - b.x, dy = target.y - b.y, length = Math.hypot(dx, dy);
   if (!length) return { x: 0, y: 0 };

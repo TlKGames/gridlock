@@ -29,7 +29,7 @@ export function spawnPed(w: World, arch: number, x: number, y: number, angle = 0
     if (w.rng.chance(l.chance)) giveWeapon({ weapons } as Ped, weaponIndex(l.weapon), l.ammo);
   }
   const p: Ped = {
-    id: w.id(), kind: 'ped', arch, spec, faction: spec.faction,
+    id: w.id(), kind: 'ped', walkDeferred: false, arch, spec, faction: spec.faction,
     body: newBody(x, y, angle), ctl: emptyControls(),
     hp: spec.hp, armor: spec.armor, dead: false, deadT: 0, down: 0, burning: 0,
     weapons, wi: weapons.length - 1, fireCd: 0, reloadT: 0, trigger: false, triggerPrev: false, aim: angle,

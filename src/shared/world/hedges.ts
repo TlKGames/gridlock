@@ -111,12 +111,26 @@ export class Hedges {
 
   /** How thick the hedge is where a circle stands: 0 none, 1 a full one (the thickest it touches). */
   densityAt(x: number, y: number, r: number): number {
+    // Taking the maximum is idempotent. A hedge straddling two cells can be
+    // visited twice without allocating a visitor or clearing the query set.
+    if (!this.cells.size) return 0;
+    const right = Math.floor((x + r) / CELL), bottom = Math.floor((y + r) / CELL);
     let d = 0;
-    this.near(x - r, y - r, x + r, y + r, (i) => {
-      const h = this.list[i];
-      const cx = clamp(x, h.x0, h.x1), cy = clamp(y, h.y0, h.y1);
-      if ((x - cx) ** 2 + (y - cy) ** 2 < r * r) d = Math.max(d, 1 - this.flat[i]);
-    });
+    for (let j = Math.floor((y - r) / CELL); j <= bottom; j++) {
+      for (let k = Math.floor((x - r) / CELL); k <= right; k++) {
+        const cell = this.cells.get(j * 4096 + k);
+        if (!cell) continue;
+        for (const i of cell) {
+          if (this.flat[i] >= GONE) continue;
+          const h = this.list[i];
+          const cx = clamp(x, h.x0, h.x1), cy = clamp(y, h.y0, h.y1);
+          if ((x - cx) ** 2 + (y - cy) ** 2 < r * r) {
+            d = Math.max(d, 1 - this.flat[i]);
+            if (d === 1) return d;
+          }
+        }
+      }
+    }
     return d;
   }
 

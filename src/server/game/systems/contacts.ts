@@ -161,57 +161,63 @@ export function resolveContacts(w: World): void {
     }
     if (longest > .25) {
       const checked = new Set<string>();
-      for (const source of w.vehicles.values()) {
-        const start = starts.get(source);
-        if (!start || start.time !== w.time || source.towedBy && !source.liftedEnd) continue;
-        const sx = source.body.x - start.x, sy = source.body.y - start.y;
+      // Spatial queries are synchronous. Keep the moving pair visitor
+      // for this pass instead of capturing each vehicle's start pose anew.
+      let source: Vehicle, start: Pick<Vehicle['body'], 'x' | 'y' | 'angle'>;
+      let sx: number, sy: number, midX: number, midY: number;
+      const checkSweep = (other: Vehicle) => {
+        if (other.id === source.id || touchedIds.has(other.id)) return;
+        if ((other.towedBy && !other.liftedEnd) || source.towedBy === other.id ||
+            other.towedBy === source.id || flying(source) !== flying(other) ||
+            afloat(source) !== afloat(other)) return;
+        const begin = starts.get(other);
+        if (!begin || begin.time !== w.time) return;
+        const ox = other.body.x - begin.x, oy = other.body.y - begin.y;
+        const otherTravel = Math.hypot(ox, oy);
+        if (otherTravel > 12) return; // teleport, recovery placement or scripted jump
+        // Cheap swept-center rejection before terrain sampling and oriented
+        // contact boxes. This pass is only for pairs close enough to cross.
+        const span = (source.spec.length + source.spec.width +
+                      other.spec.length + other.spec.width) / 2;
+        if (Math.abs(midX - (other.body.x + begin.x) / 2) > span + (Math.abs(sx) + Math.abs(ox)) / 2 ||
+            Math.abs(midY - (other.body.y + begin.y) / 2) > span + (Math.abs(sy) + Math.abs(oy)) / 2) return;
+        const key = source.id < other.id ? `${source.id}:${other.id}` : `${other.id}:${source.id}`;
+        if (checked.has(key) || handled.has(key)) return;
+        checked.add(key);
+        const za = w.statics.groundAt(source.body.x, source.body.y) + source.body.alt;
+        const zb = w.statics.groundAt(other.body.x, other.body.y) + other.body.alt;
+        if (za >= zb + other.spec.height || zb >= za + source.spec.height) return;
+        const endA = contactBox(source, other), endB = contactBox(other, source);
+        // Normal ending overlaps are already handled by the contact pass or
+        // its chain solver. Only rewind an actual *missed* swept contact.
+        if (vehicleContact(endA, endB)) return;
+        const startA = contactBox(source, other, start);
+        const startB = contactBox(other, source, begin);
+        const hit = sweptVehicleContact(endA, startA.x, startA.y, endB, startB.x, startB.y);
+        if (!hit) return;
+        // Return both bodies to the first collision (rather than allowing
+        // one to teleport through), then apply the usual weight-dependent
+        // collision impulse/damage and let the chain solver finish the pile.
+        const t = Math.max(0, hit.t - 1e-4);
+        source.body.x = start.x + sx * t; source.body.y = start.y + sy * t;
+        other.body.x = begin.x + (other.body.x - begin.x) * t;
+        other.body.y = begin.y + (other.body.y - begin.y) * t;
+        handled.add(key);
+        touch(source); touch(other);
+        vehicleHit(w, source, other, { nx: hit.nx, ny: hit.ny, depth: 0 });
+      };
+      for (source of w.vehicles.values()) {
+        const pose = starts.get(source);
+        if (!pose || pose.time !== w.time || source.towedBy && !source.liftedEnd) continue;
+        start = pose;
+        sx = source.body.x - start.x; sy = source.body.y - start.y;
         if (!sx && !sy) continue;
         const travel = Math.hypot(sx, sy);
         if (travel < .25 || travel > 12 || touchedIds.has(source.id)) continue;
-        const midX = (source.body.x + start.x) / 2;
-        const midY = (source.body.y + start.y) / 2;
+        midX = (source.body.x + start.x) / 2;
+        midY = (source.body.y + start.y) / 2;
         const radius = source.spec.length / 2 + 12 + travel / 2 + longest;
-        w.vehHash.query(midX, midY, radius, (other) => {
-          if (other.id === source.id || touchedIds.has(other.id)) return;
-          if ((other.towedBy && !other.liftedEnd) || source.towedBy === other.id ||
-              other.towedBy === source.id || flying(source) !== flying(other) ||
-              afloat(source) !== afloat(other)) return;
-          const begin = starts.get(other);
-          if (!begin || begin.time !== w.time) return;
-          const ox = other.body.x - begin.x, oy = other.body.y - begin.y;
-          const otherTravel = Math.hypot(ox, oy);
-          if (otherTravel > 12) return; // teleport, recovery placement or scripted jump
-          // Cheap swept-center rejection before terrain sampling and oriented
-          // contact boxes. This pass is only for pairs close enough to cross.
-          const span = (source.spec.length + source.spec.width +
-                        other.spec.length + other.spec.width) / 2;
-          if (Math.abs(midX - (other.body.x + begin.x) / 2) > span + (Math.abs(sx) + Math.abs(ox)) / 2 ||
-              Math.abs(midY - (other.body.y + begin.y) / 2) > span + (Math.abs(sy) + Math.abs(oy)) / 2) return;
-          const key = source.id < other.id ? `${source.id}:${other.id}` : `${other.id}:${source.id}`;
-          if (checked.has(key) || handled.has(key)) return;
-          checked.add(key);
-          const za = w.statics.groundAt(source.body.x, source.body.y) + source.body.alt;
-          const zb = w.statics.groundAt(other.body.x, other.body.y) + other.body.alt;
-          if (za >= zb + other.spec.height || zb >= za + source.spec.height) return;
-          const endA = contactBox(source, other), endB = contactBox(other, source);
-          // Normal ending overlaps are already handled by the contact pass or
-          // its chain solver. Only rewind an actual *missed* swept contact.
-          if (vehicleContact(endA, endB)) return;
-          const startA = contactBox(source, other, start);
-          const startB = contactBox(other, source, begin);
-          const hit = sweptVehicleContact(endA, startA.x, startA.y, endB, startB.x, startB.y);
-          if (!hit) return;
-          // Return both bodies to the first collision (rather than allowing
-          // one to teleport through), then apply the usual weight-dependent
-          // collision impulse/damage and let the chain solver finish the pile.
-          const t = Math.max(0, hit.t - 1e-4);
-          source.body.x = start.x + sx * t; source.body.y = start.y + sy * t;
-          other.body.x = begin.x + (other.body.x - begin.x) * t;
-          other.body.y = begin.y + (other.body.y - begin.y) * t;
-          handled.add(key);
-          touch(source); touch(other);
-          vehicleHit(w, source, other, { nx: hit.nx, ny: hit.ny, depth: 0 });
-        });
+        w.vehHash.query(midX, midY, radius, checkSweep);
       }
     }
   }

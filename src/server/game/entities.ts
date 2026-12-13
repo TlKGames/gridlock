@@ -82,6 +82,7 @@ export interface Ai {
 export interface Ped {
   id: number;
   kind: 'ped';
+  walkDeferred?: boolean; // transient AI scheduling state
   arch: number;
   spec: PedArchetype;
   faction: string;

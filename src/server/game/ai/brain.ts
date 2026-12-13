@@ -41,10 +41,6 @@ function canWaitAtRest(p: Ped, v: Vehicle): boolean {
     v.burning < 0 && v.spec.movement === 'wheels' && v.body.vx * v.body.vx + v.body.vy * v.body.vy < 0.06 ** 2;
 }
 
-// Keep steering between routine decisions. Never defer the same walker twice
-// in a row, and always run perception, emergencies and crossing decisions.
-const deferredWalk = new WeakSet<Ped>();
-
 export function updateAi(w: World, dt: number, traceWalk?: TraceWalk): void {
   const shared = w.rng;
   beginTrafficDecisions(w);
@@ -119,14 +115,17 @@ function decide(w: World, dt: number, traceWalk?: TraceWalk): void {
       service.ctl.handbrake = true;
       continue;
     }
-    queue.delete(p);
-    if (!deferredWalk.delete(p) && !p.vehicle && !p.busTrip && !p.railTrip &&
+    if (queue.size) queue.delete(p);
+    // Keep steering between routine decisions. A deferred walker always
+    // gets its next decision, without churning a weak set every other tick.
+    if (p.walkDeferred) p.walkDeferred = false;
+    else if (!p.vehicle && !p.busTrip && !p.railTrip &&
         !p.duty && !p.ownRng && !p.trigger && !ai.squad && !ai.crew && ai.panicT <= 0 &&
         ai.task === 'wander' && ai.crossing === 'none' && p.spec.behaviour === 'civilian' &&
         (p.commute ? cruisingOnFoot(p) && ((p.id + tick) % 2 === 0 || aiNow() >= deadline)
           : aiNow() >= deadline || (stagger && (tick + p.id) % 2 === 0 &&
             (p.ctl.mx || p.ctl.my) && w.nearestPlayerDist2(p.body.x, p.body.y) > 75 ** 2))) {
-      deferredWalk.add(p);
+      p.walkDeferred = true;
       continue;
     }
     if (p.vehicle) vehicleTask(w, p, dt);
