@@ -163,6 +163,7 @@ export const CHECKS = [
   { script: 'swiftbox-secrets', covers: ['src/server/game/systems/{salvage,rovers,roverMinds,weather,unit404}.ts', 'src/universes/bayhaven/salvage.ts', 'src/client/render/{weather,roverView}.ts', 'src/shared/{radioSeason,jukebox}.ts'] },
   { script: 'help-swifty', covers: ['src/server/game/systems/{righting,roverChat,roverTalk,unit404,faceTalk,players}.ts'] },
   { script: 'revive', covers: ['src/server/game/systems/{revive,dispatch}.ts', 'src/server/game/ai/medicalScene.ts', 'src/server/fate.ts', 'src/server/game/missions/engine.ts'] },
+  { script: 'interior-medics', covers: [...INDOORS, 'src/server/game/systems/{dispatch,stationFleet,revive}.ts', 'src/server/game/ai/{tasks,medicalScene}.ts'] },
   { script: 'medics', weight: 3, covers: ['src/server/game/systems/{revive,dispatch,stationFleet,players}.ts', 'src/server/game/ai/{medicalScene,gurney,tasks,brain,driving}.ts', 'src/server/game/residentPool.ts', 'src/server/game/combat/damage.ts', 'src/shared/packs/defaults.ts'] },
   { script: 'revive-memory', covers: ['src/server/game/systems/{revive,meet}.ts', 'src/server/game/{feelings,kinship,inspection,lifeEvents}.ts', 'src/server/game/ai/medicalScene.ts'] },
   { script: 'revive-memory', via: 'redrock', covers: ['src/server/game/systems/{revive,meet}.ts', 'src/server/game/feelings.ts', 'src/universes/redrock/chatter.ts'] },

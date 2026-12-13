@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 606, date: '2026-12-13', title: 'Help at the right door', items: [
+    'Paramedics can reach patients inside farmhouses without interrupting other ambulance calls.',
+    'Pedestrians now use the correct entrance on lots with several buildings, including the prison.',
+  ] },
   { id: 605, date: '2026-12-13', title: 'Handbrake feedback and clearer paths', items: [
     'Pulling the handbrake at speed in a straight line now leaves skid marks and makes the tires squeal.',
     'Lamps and planters around the central plaza now leave room for diagonal paths in rectangular town squares.',

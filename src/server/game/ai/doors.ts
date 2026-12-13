@@ -15,11 +15,13 @@ const doors = new WeakMap<Interior, Door>();
 export function doorOf(w: World, i: Interior): Door {
   let d = doors.get(i) ?? i.door;
   if (!d) {
-    const lot = w.city.lots[i.place.lot];
-    const r = lot.building!.rect;
-    const [fx, fy] = DIR_VEC[lot.front];
-    const x = lot.front === Dir.W ? r.x0 : lot.front === Dir.E ? r.x1 : i.place.x;
-    const y = lot.front === Dir.N ? r.y0 : lot.front === Dir.S ? r.y1 : i.place.y;
+    // A farm or prison can have several buildings, each with its own frontage.
+    const building = w.city.buildings[i.building];
+    const front = building.front ?? w.city.lots[i.place.lot].front;
+    const r = building.rect;
+    const [fx, fy] = DIR_VEC[front];
+    const x = front === Dir.W ? r.x0 : front === Dir.E ? r.x1 : i.place.x;
+    const y = front === Dir.N ? r.y0 : front === Dir.S ? r.y1 : i.place.y;
     d = { x, y, fx, fy };
     doors.set(i, d);
   }

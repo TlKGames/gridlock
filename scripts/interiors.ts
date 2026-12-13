@@ -3,6 +3,7 @@
 // counter (the gun shop sells there), and bullets stopped by the walls. `npx tsx scripts/interiors.ts`
 export {};
 const { Room } = await import('../src/server/room');
+const { doorOf, streetGoal, doorway } = await import('../src/server/game/ai/doors');
 const { SERVICES, VEHICLES } = await import('../src/shared/packs');
 const { stepFoot } = await import('../src/shared/sim/physics');
 const { DIR_VEC } = await import('../src/shared/world/cityTypes');
@@ -45,6 +46,17 @@ function entry(i: (typeof city.interiors)[number]) {
   const [fx, fy] = DIR_VEC[city.buildings[i.building].front ?? city.lots[i.place.lot].front];
   return { x: i.place.x, y: i.place.y, fx, fy };
 }
+// Compare runtime routing with the generated entrance, including lots with multiple buildings.
+check(city.interiors.every(i => {
+  const expected = entry(i), d = doorOf(w, i);
+  const x = (i.room.x0 + i.room.x1) / 2, y = (i.room.y0 + i.room.y1) / 2;
+  const goal = streetGoal(w, x, y);
+  const exit = doorway(w, { ...me, body: { ...me.body, x, y } }, x + 60, y + 60);
+  return d.fx === expected.fx && d.fy === expected.fy &&
+    Math.hypot(d.x - expected.x, d.y - expected.y) <= 1.6 &&
+    goal.indoors && !!exit && Math.hypot(exit.x - d.x, exit.y - d.y) < 3;
+}), 'drivers and walkers route through each interior’s own entrance');
+
 let walkedIn = 0, reached = 0, walled = 0;
 for (const i of city.interiors) {
   const door = entry(i), c = i.counter, { fx, fy } = door;
