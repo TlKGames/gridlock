@@ -4,6 +4,10 @@
 // Builds the client, serves it on its own port with a scratch save folder, and drives this
 // machine's Chrome (or Edge) headless over the DevTools protocol (no packages). Software WebGL may take several minutes.
 // `node --import tsx scripts/perf-guard-draws.ts [--no-build] [url]`
+// --vendor-audio traces the first encounter with each music van in isolation.
+// --vendor-fallback performs the same trace with worker creation blocked.
+// --route replays a compact westbound from Crown Center to Market Street in
+// all three views at noon and 22:00. Diagnostic only. GUARD_FRAMES per pass.
 // --snapshot takes 40 post-teleport snapshots from the disposable server and
 // holds that scene across all views. This isolates drawing from live network updates.
 // --profile reports the largest draw groups during the last warm-up frame.
@@ -37,13 +41,18 @@ const BUDGET: Record<string, Record<'calls' | 'trisK' | 'objectsK', [number, num
 };
 
 const args = process.argv.slice(2);
+const fallback = args.includes('--vendor-fallback');
+const audio = fallback || args.includes('--vendor-audio');
 const quick = args.includes('--quick');
 const hour = Number(process.env.GUARD_HOUR ?? 12);
 if (!Number.isInteger(hour) || hour < 0 || hour > 23) throw Error('Invalid GUARD_HOUR');
 const timeout = Number(process.env.GUARD_TIMEOUT_MS ?? 600_000);
 if (!Number.isFinite(timeout) || timeout < 1000) throw Error('Invalid GUARD_TIMEOUT_MS');
 const given = args.find((a) => a.startsWith('http'));
-const snapshot = args.includes('--snapshot');
+const route = args.includes('--route');
+if (audio && (route || given || args.includes('--snapshot'))) throw Error('Run --vendor-audio separately');
+const snapshot = route || args.includes('--snapshot');
+let recording = 'null';
 if (snapshot && given) throw Error('--snapshot requires the disposable local server');
 const PORT = Number(process.env.GUARD_PORT ?? 5254);
 const SPOT = process.env.GUARD_SPOT ?? 'Crown Center', FRAMES = Number(process.env.GUARD_FRAMES ?? 10);
@@ -65,7 +74,7 @@ const exit = async (code: number): Promise<never> => {
 process.once('SIGINT', () => void exit(130));
 process.once('unhandledRejection', (e) => { console.log(e); void exit(1); });
 
-if (!given) {
+if (!given && !audio) {
   if (!args.includes('--no-build')) {
     const b = spawnSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--logLevel', 'error'], { stdio: 'inherit' });
     if (b.status) await exit(1);
@@ -73,6 +82,14 @@ if (!given) {
   // Never drive someone else's server.
   if (await fetch(`${base}/api/health`).then(() => true, () => false)) { console.log(`FAIL port ${PORT} is in use (GUARD_PORT=another)`); await exit(1); }
   const data = mkdtempSync(join(tmpdir(), 'gridlock-guard-draws-'));
+  if (route) {
+    if (FRAMES < 2) throw Error('A route requires two or more frames');
+    const path = join(data, 'drive.json');
+    const recorded = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/camera-route.ts', String(FRAMES), path],
+      { env: { ...process.env, GRIDLOCK_DATA: data, GRIDLOCK_STORE: 'memory' }, stdio: 'inherit' });
+    if (recorded.status !== 0) await exit(1);
+    recording = readFileSync(path, 'utf8');
+  }
   const server = spawn(process.execPath, ['--import', 'tsx', 'src/server/main.ts'], {
     env: { ...process.env, GRIDLOCK_PORT: String(PORT), GRIDLOCK_DEV: '1', GRIDLOCK_DATA: data, GRIDLOCK_STORE: 'memory' }, stdio: ['ignore','ignore','inherit'] });
   children.push(server);
@@ -90,7 +107,7 @@ const profile = mkdtempSync(join(tmpdir(), 'gridlock-guard-chrome-'));
 // Port 0: Chrome picks a free port and writes it to DevToolsActivePort in its profile, so this never
 // attaches to another tool's browser.
 const chrome = spawn(exe!, ['--remote-debugging-port=0', `--user-data-dir=${profile}`, '--headless=new', '--window-size=1024,768',
-  '--no-first-run', '--no-default-browser-check', '--mute-audio', 'about:blank'], { stdio: 'ignore' });
+  '--no-first-run', '--no-default-browser-check', '--mute-audio', ...(audio ? ['--autoplay-policy=no-user-gesture-required'] : []), 'about:blank'], { stdio: 'ignore' });
 children.push(chrome);
 dirs.push(profile);
 
@@ -141,6 +158,11 @@ setTimeout(() => { console.log('FAIL timed out'); void exit(1); }, timeout).unre
 await send('Page.enable');
 await send('Runtime.enable');
 await send('Inspector.enable');
+if (audio) {
+  const { vendorTrace } = await import('./vendor-trace');
+  await vendorTrace(ws, send, evaluate, fallback);
+  await exit(0);
+}
 await send('Emulation.setDeviceMetricsOverride', { width: 1024, height: 768, deviceScaleFactor: 1, mobile: false });
 // A software renderer may still be building the city when a live server
 // disconnects the stalled reader. Take a short, ordered stream at the target
@@ -230,6 +252,51 @@ const MEASURE = `(async () => {
   await step(${quick ? 8 : 90});
   const out = {};
   if (gl.isContextLost()) return { error: 'WebGL context lost at startup' };
+  const route = ${recording};
+  if (route) {
+    const med = a => [...a].sort((a,b) => a-b)[a.length >> 1];
+    await nextFrame();
+    const sample = async m => {
+      // Each sample is a recorded driver pose, independent of local input.
+      g.store.ingest(g.store.serverNow(), m.e, m.k, m.names, m.oc);
+      g.you = m.you;
+      g.predict.active = false;
+      g.predict.reconcile(m.you, Number.MAX_SAFE_INTEGER);
+      g.input.fpYaw = Math.PI; g.input.fpPitch = 0;
+      const t = performance.now();
+      g.frame(t);
+      const ms = performance.now() - t;
+      if (gl.isContextLost() || !info.render.calls || !g.ownState(1)?.driving ||
+          Math.abs(g.ownState(1).x - m.you.body[0]) > 4) throw Error('Invalid driver frame at ' + m.you.body[0]);
+      const calls = info.render.calls, tris = info.render.triangles;
+      if (syncWarmup) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      await nextFrame();
+      return { ms, calls, tris, interval: performance.now() - t };
+    };
+    for (const hour of [12, 22]) {
+      window.__forceTime = hour * 60;
+      g.viewMode = 'first'; g.input.setFirstPerson(true);
+      await sample(route[0]);
+      for (const v of ['top','chase','first']) {
+        // Reset the position before changing views. Exclude both reset and
+        // switch from the following moving-frame distribution.
+        await sample(route[0]);
+        g.viewMode = v; g.input.setFirstPerson(v !== 'top');
+        const switched = await sample(route[0]);
+        const frames = [];
+        for (const m of route.slice(1)) frames.push(await sample(m));
+        if (g.viewMode !== v) throw Error('View changed during replay');
+        const ms = frames.map(f => f.ms).sort((a,b) => a-b);
+        const intervals = frames.map(f => f.interval).sort((a,b) => a-b);
+        const p95 = a => a[Math.ceil(a.length * .95) - 1];
+        out[hour + '-' + v] = { switchMs: switched.ms, medianMs: med(ms), p95Ms: p95(ms),
+          switchInterval: switched.interval, medianInterval: med(intervals), p95Interval: p95(intervals),
+          n: frames.length, calls: med(frames.map(f => f.calls)), trisK: Math.round(med(frames.map(f => f.tris))/1000) };
+        console.log('draw-guard', hour + ' ' + v + ' ' + JSON.stringify(out[hour + '-' + v]));
+      }
+    }
+    return out;
+  }
   for (const v of ['top', 'chase', 'first']) {
     console.log('draw-guard', v);
     g.viewMode = v;
@@ -303,6 +370,11 @@ interface View { p95: number; pacedFps: number; switchMs: number; calls: number;
 const res = await evaluate(MEASURE) as Record<string, View> | { error: string };
 if ('error' in res) { console.log(`FAIL ${res.error}`); await exit(1); }
 
+if (route) {
+  if (Object.keys(res).length !== 6) throw Error('Incomplete route');
+  console.log('Route diagnostic complete. Frame submissions and next-frame intervals. No draw budgets checked.');
+  await exit(0);
+}
 let failed = 0;
 const checked = hour === 12 && !quick && SPOT === 'Crown Center';
 console.log(`client draw guard: ${snapshot ? 'snapshot' : 'live'} ${base}, ${SPOT} at ${hour}:00${checked ? '' : ' (not checked)'}, 1024×768, quality high, ${FRAMES} frames, ${((performance.now() - started) / 1000).toFixed(0)} s`);

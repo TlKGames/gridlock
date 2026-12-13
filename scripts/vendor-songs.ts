@@ -1,8 +1,8 @@
-// Silent check of the ice cream van's songs (client/audio/vendorMusic.ts renders them; Bayhaven's
+// Silent check of the ice cream van's songs (client/audio/vendorSynth.ts renders them; Bayhaven's
 // are in universes/bayhaven/vendorSongs.ts): each parses, loops in whole bars, its bass fits inside
 // the tune, and it renders clean (no NaN, not silent, no click where the loop joins).
 // `npx tsx scripts/vendor-songs.ts`
-import { parseNotes, renderSong, songSteps } from '../src/client/audio/vendorMusic';
+import { parseNotes, renderSong, songSteps } from '../src/client/audio/vendorSynth';
 import { ICE_CREAM_SONGS } from '../src/universes/bayhaven/vendorSongs';
 
 let failures = 0;
@@ -16,9 +16,17 @@ for (const s of ICE_CREAM_SONGS) {
   const t0 = performance.now();
   const out = renderSong(s, RATE);
   const ms = performance.now() - t0;
-  let worst = 0; const it = songSteps(s, RATE);
-  for (;;) { const a = performance.now(); const r = it.next(); worst = Math.max(worst, performance.now() - a); if (r.done) break; }
-  check(worst < 12, `${s.name}: no step stalls the game (at most a dropped frame) (slowest ${worst.toFixed(1)} ms)`);
+  let worst = 0;
+  const it = songSteps(s, RATE);
+  for (;;) {
+    const a = performance.now(), r = it.next();
+    worst = Math.max(worst, performance.now() - a);
+    if (r.done) {
+      check(Buffer.from(out.buffer).equals(Buffer.from(r.value.buffer)), `${s.name}: fallback samples match`);
+      break;
+    }
+  }
+  check(worst < 12, `${s.name}: fallback step below 12 ms (slowest ${worst.toFixed(1)} ms)`);
   let peak = 0, nan = false, rms = 0;
   for (const v of out) { if (!Number.isFinite(v)) nan = true; peak = Math.max(peak, Math.abs(v)); rms += v * v; }
   rms = Math.sqrt(rms / out.length);

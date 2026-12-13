@@ -1613,6 +1613,7 @@ export class Game {
     this.running = false;
     this.soundtrack.stop();
     this.venueMusic.stop();
+    this.vendorMusic.dispose();
     this.choirSongs.stop();
     this.conn.close();
     this.onLeave();
