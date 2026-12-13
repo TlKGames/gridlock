@@ -4,6 +4,12 @@
 // streets don't react, and nobody pulls over for a siren that's off. `npx tsx scripts/sirens.ts`
 export {};
 process.env.GRIDLOCK_DATA = 'data-smoke/sirens';
+if (process.argv.includes('--deterministic')) {
+  (await import('../src/server/game/determinism')).deterministic();
+  const { Rng } = await import('../src/shared/rng');
+  const rng = new Rng(1337);
+  Math.random = () => rng.next();
+}
 const { Room } = await import('../src/server/room');
 const { RULES, vehicleIndex } = await import('../src/shared/packs');
 const { spawnVehicle } = await import('../src/server/game/factory');

@@ -8,15 +8,16 @@ import { FX } from '../src/shared/protocol';
 import { deterministic } from '../src/server/game/determinism';
 import { Rng } from '../src/shared/rng';
 
+const seed = Number(process.argv.find(a => a.startsWith('--seed='))?.slice(7) ?? 1337);
 if (process.argv.includes('--deterministic')) {
   deterministic();
-  const rng = new Rng(1337);
+  const rng = new Rng(seed);
   Math.random = () => rng.next();
 }
 
 process.env.GRIDLOCK_DATA = 'data-smoke';
 const SECONDS = Number(process.argv[2] ?? 180);
-const room = new Room('TRAF', 1337);
+const room = new Room('TRAF', seed);
 room.stop();
 const w = room.world;
 // Players parked in different districts (they never move).
@@ -50,6 +51,7 @@ for (let k = 0; k < SECONDS * 30; k++) {
     const d = driverOf(v);
     if (d && !d.player && (hpBefore.get(v.id) ?? v.hp) - v.hp > 15) {
       crashes++;
+      console.log('Damage', (k / 30).toFixed(2), v.id, v.spec.id, v.body.x.toFixed(1), v.body.y.toFixed(1), d.ai?.drive?.why);
       const key = `${d.ai?.task}:${d.ai?.drive?.why ?? '-'}:${inNode(v) ? 'junction' : 'road'}:${d.ai?.panicT && d.ai.panicT > 0 ? 'panic' : 'calm'}`;
       crashWhy.set(key, (crashWhy.get(key) ?? 0) + 1);
     }

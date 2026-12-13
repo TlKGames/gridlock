@@ -341,7 +341,7 @@ isolated(() => { for (const axis of ['h', 'v'] as const) for (const dir of [-1, 
 } });
 
 // A diagonal pickup on the crosswalk adjacent to the impound, as in the corner playtest.
-isolated(() => { for (const blocked of [false, true]) {
+function crosswalk(blocked: boolean) {
   const scene = new World(1337), yard = impound(scene.city)!;
   const corner = scene.map.nearestNode(yard.x, yard.y);
   const target = spawnVehicle(scene, vehicleIndex('pickup'), corner.x + 3, corner.y - corner.wh / 2, 0.45, 3, {owner: 'test:crosswalk'});
@@ -447,7 +447,11 @@ isolated(() => { for (const blocked of [false, true]) {
       alternate ||= reversed && Math.abs(b.y-obstacle.body.y) > truck.spec.width;
     }
   }
-  assert(returnedThroughGate && crossedDrive && road && (blocked || passed) && loaded && scene.registry.get(target)?.slot, 'clear the driveway and deliver the adjacent crosswalk pickup');
+  assert(crossedDrive && road && (blocked || passed), 'leave through the driveway after passing traffic clears');
+  assert(loaded, 'load the adjacent crosswalk pickup');
+  assert(returnedThroughGate, 'return through the driveway with the load');
+  assert(scene.registry.get(target)?.slot, 'unload into the reserved impound slot within 290 seconds');
+  console.log('Crosswalk', blocked ? 'blocked' : 'clear', scene.time.toFixed(2), 'seconds');
   if (!blocked) {
     assert(sentTraffic && yielded.size === 2, 'both approaches leave the flatbed room');
     const waiting = drivers.map(a => ({...a.car.body}));
@@ -461,7 +465,14 @@ isolated(() => { for (const blocked of [false, true]) {
       'waiting traffic resumes after the flatbed clears the entrance');
   }
   if (blocked) assert(obstacle && reversed && alternate, 'back out of blocked approach and use a different line');
-} });
+}
+// One ordinary run plus scarce planning time. Keep the same driving,
+// clearance, delivery deadline and waiting-traffic assertions at every rate.
+for (const rate of [0, 2, 5]) for (const blocked of [false, true]) {
+  let stamp = 0;
+  const clock = rate ? mock.method(performance, 'now', () => stamp += rate) : undefined;
+  try { crosswalk(blocked); } finally { clock?.mock.restore(); }
+}
 
 // A flatbed angled across the western crosswalk, with a van beside
 // its rear quarter and another car behind the van (night-time playtest).

@@ -187,6 +187,7 @@ export const CHECKS = [
   { script: 'npc-interactions', covers: ['src/server/game/ai/{reactions,junctionPass}.ts', 'src/server/game/feelings.ts'] },
   { script: 'npc-driving', serial: true, weight: 4, covers: [...PARKING, 'src/server/game/ai/{junctionPass,crossings}.ts', 'src/server/game/systems/{ways,breakables}.ts', 'src/shared/world/{ways,wayTypes,breakables,curbFurniture}.ts'] },
   { script: 'head-on-queue', covers: [...PARKING, 'src/server/game/ai/driving.ts'] },
+  { script: 'delivery-siren', covers: ['src/server/game/ai/{brain,driving}.ts', 'src/server/game/systems/{stationFleet,deliveryRounds}.ts'] },
   { script: 'semi', covers: ['src/shared/sim/{physics,trailer}.ts', 'src/server/game/systems/trailers.ts'] },
   { script: 'semi-recovery', weight: 4, covers: TOWING },
   // Trailers: honest backing, off-tracking, walls (shared/sim/trailer.ts), and the horse trailers.

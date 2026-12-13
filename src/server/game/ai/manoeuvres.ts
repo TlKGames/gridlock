@@ -246,6 +246,13 @@ function* searchMoves(w: World, v: Vehicle, e: Maneuver, nearby: Traffic,
   const speeds = e.docking ? [1.6, -1.4] : [3, -2.5];
   const resolution = e.docking ? 4 : 1;
   const steering = e.docking || e.curbAllowance !== undefined ? [0, -0.35, 0.35, -0.8, 0.8] : [0, -0.8, 0.8];
+  // A single candidate per tick can outlive the pickup timeout. Compare a
+  // flatbed turn's forward and reverse arcs from the same traffic snapshot.
+  // Loaded docking has more steering angles, so split it by direction.
+  // Every node still yields, and run() rechecks each move against live traffic.
+  const flatbed = v.recoveryDriver && v.spec.id === 'towtruck';
+  const batch = flatbed && e.completeTurn ? speeds.length * steering.length :
+    flatbed && e.load ? steering.length : 1;
   type Node = { b: Body; cost: number; time: number; rank: number; parent?: Node; move?: Move };
   const nodes: Node[] = [{ b: { ...v.body }, cost: 0, time: 0, rank: start }];
   // The previous stable sort popped the most recently added move on a tie.
@@ -255,9 +262,13 @@ function* searchMoves(w: World, v: Vehicle, e: Maneuver, nearby: Traffic,
   let best = start, choice: Node | undefined;
   search: for (let n = 0; n < maxExpansions && open.size && (precise || best > 0.9); n++) {
     const node = nodes[open.pop()[0]];
+    let candidates = 0;
     for (const speed of speeds) for (const steer of steering) {
-      // Expanding one node can run up to ten separate physics rollouts.
-      if (sliceCandidates && (speed !== speeds[0] || steer !== steering[0])) nearby = yield;
+      if (sliceCandidates && candidates === batch) {
+        nearby = yield;
+        candidates = 0;
+      }
+      candidates++;
       nearby.projected ??= new Map();
       const move = { speed, steer, duration: ticks * 0.1 };
       const b = rollout(w, v, node.b, move, ticks, e, nearby, e.completeTurn ? node.time : 0);
@@ -1196,6 +1207,9 @@ export function returnToBay(w: World, job: Pickup, gate: Apron, target: ParkingP
   if (steps.length) {
     const remaining = error(job.truck.body, steps[0]);
     if (remaining < entry.best - 0.5) { entry.best = remaining; entry.since = w.time; }
+    // Waiting for the next slice is not a failed approach. Replacing
+    // the waypoint here would discard the unfinished search and back out.
+    if (parkingSearches.has(steps[0])) entry.since += dt;
     if (w.time-entry.since > 7 && steps.includes(entry.gateStep)) {
       if (steps[0] !== entry.gateStep) steps.shift();
       const {seg} = w.map.nearestSegment(gate.x, gate.y);
@@ -1695,7 +1709,7 @@ function run(w: World, v: Vehicle, e: Maneuver, dt: number, search?: 'bounded' |
 // the same roles until the pass is complete, even as their headings change.
 interface Standoff {
   a: Vehicle; b: Vehicle; nextCheck: number; mover?: Vehicle; retryLast?: Vehicle; startX: number; startY: number;
-  plan?: Maneuver; backing: boolean; lastX: number; lastY: number; progress: number;
+  plan?: Maneuver; backing: boolean; best: number; progress: number;
 }
 const standoffs = new WeakMap<Vehicle, Standoff>();
 const participating = new WeakMap<Vehicle, number>();
@@ -1977,7 +1991,7 @@ export function resolveStandoff(w: World, v: Vehicle, dt: number): boolean {
     if (!opponent) return false;
     // Allow the normal three-second pause on ambiguous centerline encounters.
     const delay = wrongSide(w, v) === wrongSide(w, opponent) ? 3 : 1;
-    pair = {a:v, b:opponent, nextCheck:w.time + delay, startX:0, startY:0, lastX:0, lastY:0, progress:w.time, backing:true};
+    pair = {a:v, b:opponent, nextCheck:w.time + delay, startX:0, startY:0, best:Infinity, progress:w.time, backing:true};
     standoffs.set(v, pair); standoffs.set(opponent, pair);
   }
   const peer = v === pair.a ? pair.b : pair.a;
@@ -1997,7 +2011,10 @@ export function resolveStandoff(w: World, v: Vehicle, dt: number): boolean {
     for (const car of [first, first === pair.a ? pair.b : pair.a]) {
       if ((participating.get(car) ?? -Infinity) < w.time - 0.2 || w.peds.get(car.seats[0])?.player) continue;
       const other = car === pair.a ? pair.b : pair.a;
-      const hx = Math.cos(car.body.angle), hy = Math.sin(car.body.angle);
+      // A driver can have already turned toward the kerb. Aim down the
+      // street instead of projecting that heading across the opposite verge.
+      const angle = Math.round(car.body.angle / (Math.PI / 2)) * (Math.PI / 2);
+      const hx = Math.cos(angle), hy = Math.sin(angle);
       const lateral = (other.spec.width + car.spec.width) / 2 + 0.75;
       const ahead = (other.spec.length + car.spec.length) / 2 + 2;
       const nearby = surroundings(w, car);
@@ -2008,7 +2025,7 @@ export function resolveStandoff(w: World, v: Vehicle, dt: number): boolean {
         candidate.onStreet = true;
         const edge = car.spec.width / 2 + 0.15;
         if (![-edge, edge].every(k => w.map.onRoad(x - k * hy, y + k * hx)) ||
-            !parkingFits(w, car.spec, {x, y, angle:car.body.angle}, car)) continue;
+            !parkingFits(w, car.spec, {x, y, angle}, car)) continue;
         // Wait for traffic closing down the passing corridor before entering it.
         let closingTraffic = false;
         w.vehiclesNear(x, y, 85, vehicle => {
@@ -2029,7 +2046,7 @@ export function resolveStandoff(w: World, v: Vehicle, dt: number): boolean {
       if (!plan) continue;
       pair.mover = car;
       pair.plan = plan;
-      pair.startX = pair.lastX = car.body.x; pair.startY = pair.lastY = car.body.y;
+      pair.startX = car.body.x; pair.startY = car.body.y; pair.best = Infinity;
       pair.progress = w.time;
       break;
     }
@@ -2051,9 +2068,11 @@ export function resolveStandoff(w: World, v: Vehicle, dt: number): boolean {
     }
   }
   if (pair.mover !== v || !pair.plan) { waitForPass(v); return true; }
-  if (Math.hypot(v.body.x - pair.lastX, v.body.y - pair.lastY) > 0.4) {
-    pair.lastX = v.body.x; pair.lastY = v.body.y; pair.progress = w.time;
-  }
+  // Shuttling over the same few metres cannot keep the other driver
+  // waiting forever. Measure progress toward this leg's actual goal.
+  const backed = Math.hypot(v.body.x - pair.startX, v.body.y - pair.startY);
+  const remaining = pair.backing ? 3 - backed : error(v.body, pair.plan);
+  if (remaining < pair.best - 0.4) { pair.best = remaining; pair.progress = w.time; }
   if (w.time - pair.progress > 4) {
     pair.retryLast = v;
     pair.mover = undefined;
@@ -2067,13 +2086,13 @@ export function resolveStandoff(w: World, v: Vehicle, dt: number): boolean {
     releasePair(pair);
     return false;
   }
-  if (pair.backing && Math.hypot(v.body.x - pair.startX, v.body.y - pair.startY) < 3) {
+  if (pair.backing && backed < 3) {
     if (rollout(w, v, v.body, reverseMove, 5, pair.plan, surroundings(w, v))) {
       v.ctl.throttle = throttle(v.body, -2); v.ctl.steer = 0; v.ctl.handbrake = false;
     } else waitForPass(v);
     return true;
   }
-  pair.backing = false;
+  if (pair.backing) { pair.backing = false; pair.best = Infinity; }
   if (run(w, v, pair.plan, dt, 'bounded')) return true;
   releasePair(pair);
   return false;

@@ -16,7 +16,7 @@ import { interruptCommute, walkCommute } from './commute';
 import { streetGoal } from './doors';
 import { waitForTrain } from './crossings';
 import { finishParking, finishingParking, readyToFinishParking } from './manoeuvres';
-import { beginTrafficDecisions, endTrafficDecisions, cruise, driveTo } from './driving';
+import { beginTrafficDecisions, endTrafficDecisions, cruise, driveTo, newDrive, sirenApproaching } from './driving';
 import { soldierHostile } from './soldiers';
 import { armBest, attack, extinguish, flee, returnToVehicle, revive, setTask, standAt, wander } from './tasks';
 import { arrest } from './arrest';
@@ -232,8 +232,22 @@ function vehicleTask(w: World, p: Ped, dt: number): void {
           const distance = driveTo(w,v,p,goal.x,goal.y,dt,{stopAt:5,ram:false});
           if (goal.returning && distance < 12) { v.ctl.up = false; v.ctl.down = true; }
         } else if (goal.returning || (goal.stop && !goal.bay)) {
+          // Direct delivery routing has no lane preview. Enter the ordinary
+          // traffic controller on the current street for the whole pull-over.
+          if (goal.stop && !v.spec.siren && (ai.drive?.yieldT || sirenApproaching(w, v))) {
+            if (!ai.drive?.yieldT) ai.drive = newDrive(w, v);
+            cruise(w, v, p, dt);
+            if (ai.drive && !ai.drive.yieldT) ai.drive = null;
+            break;
+          }
           const remaining = Math.hypot(v.body.x - goal.x, v.body.y - goal.y);
-          driveTo(w,v,p,goal.x,goal.y,dt,{stopAt:6,ram:false,speed:remaining < 20 ? 5 : 14,
+          // A sweeper can finish a run just before a junction. Keep the
+          // lane path and working speed until the depot approach.
+          if (goal.returning && v.crawl && remaining > 20) {
+            cruise(w, v, p, dt);
+            break;
+          }
+          driveTo(w,v,p,goal.x,goal.y,dt,{stopAt:6,ram:false,speed:remaining <= 20 ? 5 : 14,
             frontage:w.map.nearestSegment(goal.x,goal.y).seg});
         } else cruise(w,v,p,dt); // in traffic, turning toward the goal's side of its street (a valet's too)
         break;

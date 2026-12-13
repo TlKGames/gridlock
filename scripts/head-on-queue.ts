@@ -67,3 +67,34 @@ function replay(gap: number, blocked = false) {
 }
 for (const gap of [0, 6, 7, 9, 12]) replay(gap);
 replay(6, true);
+
+// Seed 1337 at 31 seconds. The hatchback already steered away, so its
+// heading points across the verge. The wagon blocks the sweeper's reverse.
+function sweeperQueue() {
+  w.vehicles.clear();
+  w.peds.clear();
+  function at(model: string, x: number, y: number, angle: number) {
+    const car = spawnVehicle(w, vehicleIndex(model), x, y, angle);
+    const ped = spawnPed(w, pedIndex('civilian'), x, y);
+    seatPed(w, ped, car, 0);
+    return { car, ped };
+  }
+  const sweeper = at('sweeper', 1461.242, 457.718, -3.15177);
+  const wagon = at('wagon', 1467.598, 456.600, -2.21455);
+  const hatch = at('hatchback', 1454.943, 458.239, 5.94854);
+  const drivers = [sweeper, wagon, hatch];
+  for (let tick = 0; tick < 20 * 30; tick++) {
+    w.time += dt;
+    w.rebuildHashes();
+    for (const { car, ped } of drivers) cruise(w, car, ped, dt);
+    for (const { car } of drivers) assert(!stepVehicle(car.body, car.spec, car.ctl, dt, w.statics, true));
+    const boxes = drivers.map(({ car }) => ({ ...car.body, hl: car.spec.length / 2, hw: car.spec.width / 2 }));
+    for (const [i, box] of boxes.entries()) for (let j = 0; j < i; j++) assert(!obbVsObb(box, boxes[j]));
+    if (hatch.car.body.x > sweeper.car.body.x + 6 && sweeper.car.body.x < 1456 && wagon.car.body.x < 1461) {
+      console.log('Sweeper and hatchback passed and wagon resumed at', ((tick + 1) * dt).toFixed(2), 's');
+      return;
+    }
+  }
+  assert.fail('Sweeper, hatchback and following wagon must all make progress');
+}
+sweeperQueue();

@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 609, date: '2026-12-13', title: 'Clearing the road in Bayhaven', items: [
+    'Drivers facing a sweeper can steer around it and let the queue move again.',
+    'Flatbeds keep working on their turn into the impound yard when planning takes several updates.',
+    'Swiftbox vans pull over for sirens and continue to the same delivery address after traffic clears.',
+  ] },
   { id: 608, date: '2026-12-13', title: 'Bayhaven simulation performance', items: [
     'Crowded streets use less temporary memory as pedestrians check paths, doors and hedges and vehicles check for collisions.',
   ] },
