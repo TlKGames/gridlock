@@ -5,7 +5,7 @@ import { RULES, SERVICES, type SavedPlaced } from '../../../shared/packs';
 import { roomAt } from '../ai/doors';
 import type { Ped, Player } from '../entities';
 import type { HousingMarket } from '../housing';
-import { homeDoor } from '../housing';
+import { homeDoor, homeInterior } from '../housing';
 import type { World } from '../world';
 import { type Grid, newGrid, placeIn, type Thing } from './gear';
 import { loadGrid, saveGrid } from './gearSave';
@@ -55,6 +55,8 @@ export class Stashes {
     }
     for (const h of this.housing?.homesOf(pl.ownerKey) ?? []) {
       const door = homeDoor(w, h);
+      const home = homeInterior(w.city, h.lot);
+      if (room && home && room !== home) continue;
       if (inside === h.lot || Math.hypot(door.x - x, door.y - y) < AT_DOOR) return { key: `${pl.ownerKey}|h${h.id}`, name: `Home, unit ${h.unit}` };
     }
     // What a reset held for them (server/reset.ts): their safe deposit box, in any bank.

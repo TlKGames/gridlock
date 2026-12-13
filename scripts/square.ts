@@ -11,7 +11,7 @@ import { parkPlan } from '../src/shared/world/parkLayout';
 import { outdoorSeatsNear } from '../src/shared/world/seats';
 
 if (!SQUARES.length) { console.log('No squares in this universe: skipped.'); process.exit(0); }
-const seeds = process.argv.length > 2 ? process.argv.slice(2).map(Number) : [...new Set([RULES.citySeed, 1337, 1345, 4242])];
+const seeds = process.argv.length > 2 ? process.argv.slice(2).map(Number) : [...new Set([RULES.citySeed, 1337, 1345, 1386, 1428, 4242])];
 for (const seed of seeds) {
   const c = generateCity(seed), map = new CityMap(c);
   const lots = c.lots.filter((l) => l.square !== undefined);
@@ -37,7 +37,12 @@ for (const seed of seeds) {
     for (const o of solid) assert(inside(o.rect.x0, o.rect.y0) && inside(o.rect.x1, o.rect.y1), `${tag}: nothing solid out in the street`);
     // The walks clear: past the plazas, nothing solid, no tree trunk, no bench, lamp or trash can on them.
     const trees = c.trees.filter((t) => inside(t.x, t.y));
-    assert(trees.length >= 8, `${tag}: old trees on the lawns (${trees.length})`);
+    // Tree capacity depends on the space left between walks, furniture and plazas.
+    assert(trees.length > 0 && plan.trees!.every(p => trees.some(t => t.x === p.x && t.y === p.y)), `${tag}: planned trees on the lawns`);
+    for (const [x, y] of [[mx, r.y0], [mx, r.y1], [r.x0, my], [r.x1, my]]) {
+      assert(plan.walks!.some(w => (w.x0 === x && w.y0 === y) || (w.x1 === x && w.y1 === y)), `${tag}: walk to each street`);
+      assert(!map.isWater(x, y), `${tag}: dry entrance`);
+    }
     for (const t of trees) assert(inside(t.x, t.y, -1), `${tag}: trees in from the street`);
     for (const w of plan.walks!) {
       const len = Math.hypot(w.x1 - w.x0, w.y1 - w.y0);
@@ -75,7 +80,7 @@ for (const seed of seeds) {
       const overlap = (width + span) / 2 - Math.abs(x * dy - y * dx);
       return gap >= 0 && gap <= 34 && overlap > Math.min(4, width / 2);
     });
-    assert(facing.length > 0, `${tag}: no facing lots`);
+    // A neighbouring block can have only side or rear edges along this street.
     assert.deepEqual(facing.map(l => l.id), expected.map(l => l.id), `${tag}: street frontage`);
     console.log(`${tag}: ${Math.round(r.x1 - r.x0)}×${Math.round(r.y1 - r.y0)} m, ${benches.length} benches, ${trees.length} trees, ${facing.length} lots facing it`);
   }

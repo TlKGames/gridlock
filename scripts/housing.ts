@@ -9,7 +9,7 @@ const dir = mkdtempSync(join(tmpdir(), 'gridlock-homes-'));
 process.env.GRIDLOCK_DATA = dir;
 const { Room } = await import('../src/server/room');
 const { RULES, ZONES } = await import('../src/shared/packs');
-const { homeArea, homeDoor, homePrice } = await import('../src/server/game/housing');
+const { homeArea, homePrice } = await import('../src/server/game/housing');
 const { inspectBuilding } = await import('../src/server/game/inspection');
 try {
   const room = new Room('HOME', RULES.citySeed);
@@ -81,7 +81,9 @@ try {
   pl = again.join('Buyer', conn);
   again.stop();
   if (typeof pl === 'string') throw Error(pl);
-  const door = homeDoor(again.world, mine), at = again.world.peds.get(pl.pid)!.body;
+  const city = again.world.city, at = again.world.peds.get(pl.pid)!.body;
+  const door = city.interiors.find(i => i.place.lot === mine.lot && (i.layout === 'home' || i.layout === 'flats'))?.place ?? city.lots[mine.lot].door;
+  assert(door, 'expected a residential entrance');
   assert.ok(Math.hypot(at.x - door.x, at.y - door.y) < 2, 'a player with a home starts there');
   again.onMessage(pl, { t: 'sellow', op: 'sell', key: 'home:' + mine.id });
   const sold = again.census.households[mine.id - 1];

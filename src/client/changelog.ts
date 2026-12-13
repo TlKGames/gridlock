@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 610, date: '2026-12-13', title: 'Finding your farmhouse', items: [
+    'SellOw listings and home pins now point to the farmhouse. You return by the house when you rejoin.',
+    'Your home stash opens at the house and stays private from the workshop and other farm buildings.',
+  ] },
   { id: 609, date: '2026-12-13', title: 'Clearing the road in Bayhaven', items: [
     'Drivers facing a sweeper can steer around it and let the queue move again.',
     'Flatbeds keep working on their turn into the impound yard when planning takes several updates.',

@@ -8,7 +8,7 @@ import type { FirmListing } from '../../shared/protocol';
 import type { Census, Resident } from './census';
 import type { Player } from './entities';
 import { type Firm, dailyNet, firmOwner, firmPrice, firmSpec, staffOf, wageOf } from './firms';
-import { homeDoor } from './housing';
+import { workplaceDoor } from './housing';
 import { textTo } from './missions/cell';
 import { settleProfession } from './professions';
 import type { World } from './world';
@@ -78,7 +78,7 @@ export class FirmBook {
     const staff = staffOf(this.census), me = this.w.peds.get(pl.pid);
     const at = me ? this.w.pedPos(me) : { x: 0, y: 0 };
     const row = (f: Firm): FirmListing => {
-      const door = homeDoor(this.w, f), people = staff.get(f.id) ?? [], mine = f.player === pl.ownerKey;
+      const door = workplaceDoor(this.w, f), people = staff.get(f.id) ?? [], mine = f.player === pl.ownerKey;
       const price = firmPrice(f, people);
       return { id: f.id, lot: f.lot, suite: f.suite, x: door.x, y: door.y, name: f.name, trade: firmSpec(f)?.trade ?? 'Business',
         zone: ZONES[this.w.city.lots[f.lot].zone]?.name ?? '', staff: people.length, net: dailyNet(f, people),
@@ -93,7 +93,7 @@ export class FirmBook {
 
   /** The player's firms on the maps: [door x, door y, name]. */
   doors(pl: Player): [number, number, string][] {
-    return this.firms.filter(f => f.player === pl.ownerKey).map(f => { const d = homeDoor(this.w, f); return [Math.round(d.x), Math.round(d.y), f.name]; });
+    return this.firms.filter(f => f.player === pl.ownerKey).map(f => { const d = workplaceDoor(this.w, f); return [Math.round(d.x), Math.round(d.y), f.name]; });
   }
 
   /** Who owns a firm among the players (their profile key), if anyone. */

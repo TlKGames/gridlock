@@ -55,9 +55,31 @@ export function homePrice(city: City, census: Census, h: Household): number {
   return Math.max(5000, Math.round(rate * homeArea(city, census, h) / 500) * 500);
 }
 
-const entrances = new WeakMap<City, Map<number, { x: number; y: number }>>();
+// A farm's house, stalls and workshop all share a lot. Keep the actual
+// residential interior so storage can also distinguish those buildings.
+const residences = new WeakMap<City, Map<number, City['interiors'][number]>>();
+export function homeInterior(city: City, lot: number) {
+  let homes = residences.get(city);
+  if (!homes) {
+    homes = new Map();
+    for (const i of city.interiors) {
+      if (i.layout === 'home' || i.layout === 'flats') homes.set(i.place.lot, i);
+    }
+    residences.set(city, homes);
+  }
+  return homes.get(lot);
+}
+
 /** Where you'd stand at the home: its door, or the street nearest a building without one. */
 export function homeDoor(w: World, h: { lot: number }): { x: number; y: number } {
+  const home = homeInterior(w.city, h.lot);
+  if (home) return { x: home.place.x, y: home.place.y };
+  return workplaceDoor(w, h);
+}
+
+const entrances = new WeakMap<City, Map<number, { x: number; y: number }>>();
+/** Firms and lots without a residential interior use the general entrance. */
+export function workplaceDoor(w: World, h: { lot: number }): { x: number; y: number } {
   const lot = w.city.lots[h.lot];
   if (lot.door) return lot.door;
   // Generic apartments and offices have their entrance on the interior.

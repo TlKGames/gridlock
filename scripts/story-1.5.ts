@@ -22,6 +22,8 @@ let failures = 0;
 const check = (ok: boolean, what: string) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failures++; };
 
 const got: S2C[] = [];
+const { deterministic } = await import('../src/server/game/determinism');
+deterministic();
 const room = new Room('ST15', RULES.citySeed);
 room.stop();
 const pl = room.join('Driver', { send: (s: string) => got.push(JSON.parse(s)), close: () => {} });
@@ -69,9 +71,19 @@ function follow(back = 16): void {
   const c = Math.cos(truck.body.angle), s = Math.sin(truck.body.angle);
   Object.assign(car.body, { x: truck.body.x - c * back, y: truck.body.y - s * back, angle: truck.body.angle, vx: truck.body.vx, vy: truck.body.vy });
 }
-const from = { x: truck.body.x, y: truck.body.y };
-for (let k = 0; k < 40 * 30 && step()?.do === 'tail'; k++) { follow(); tick(); }
-check(far(truck.body, from) > 60, `the truck drives its loop (${Math.round(far(truck.body, from))} m)`);
+// A route can double back. Count travel between distinct checkpoints and
+// reject a single jump or repeated jitter at the starting position.
+let previous = { x: truck.body.x, y: truck.body.y }, travelled = 0;
+const checkpoints = [previous];
+for (let k = 0; k < 40 * 30 && step()?.do === 'tail'; k++) {
+  follow(); tick();
+  const distance = far(truck.body, previous);
+  if (distance > 3) throw new Error('truck jumped during the follow');
+  travelled += distance;
+  previous = { x: truck.body.x, y: truck.body.y };
+  if (checkpoints.every(point => far(previous, point) >= 15)) checkpoints.push(previous);
+}
+check(travelled > 60 && checkpoints.length >= 4, `the truck drives its loop (${Math.round(travelled)} m, ${checkpoints.length} checkpoints)`);
 check(step()?.do !== 'tail' && said('Benny', 'Like you\'re going the same way'), 'followed it long enough');
 for (let k = 0; k < 10 * 30 && step()?.do !== 'doors'; k++) { follow(); tick(); }
 check(said('Benny', 'The back doors'), 'Benny: now, the back doors');
