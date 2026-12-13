@@ -3,6 +3,9 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 612, date: '2026-12-13', title: 'Buying your rented home', items: [
+    'Buying the home you rent now ends your lease and keeps your belongings in place. Existing saves also clear leases on homes you already own.',
+  ] },
   { id: 611, date: '2026-12-13', title: 'Ice cream van music', items: [
     'Ice cream vans now prepare their tunes in the background to reduce stutters when you first hear them.',
   ] },

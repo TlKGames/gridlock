@@ -127,7 +127,10 @@ export class HousingMarket {
   constructor(private w: World, private census: Census, private street: Street) {
     // A new city's empty homes (census.ts, RULES.homeVacancy) are on the market from the start.
     const living = this.living(), now = this.now();
-    for (const h of census.households) if (this.market(h) && !h.sale && !h.let && !living.has(h.id)) this.list(h, now);
+    for (const h of census.households) {
+      this.clearOwnerLease(h); // Repair homes bought by their tenants in older saves.
+      if (this.market(h) && !h.sale && !h.let && !living.has(h.id)) this.list(h, now);
+    }
   }
 
   /** An empty home goes on the market: for rent (RULES.listings.rent.share of them), or for sale. */
@@ -404,12 +407,21 @@ export class HousingMarket {
     return playerHomes(this.census).filter(h => !h.gone && ((h.owner === key && !h.tenant) || h.tenant?.key === key));
   }
 
+  // The tenant stays in place as owner. Normal lease termination would move their
+  // belongings out and advertise the home for rent again.
+  private clearOwnerLease(h: Household): void {
+    if (!h.owner || h.tenant?.key !== h.owner) return;
+    delete h.tenant;
+    delete h.let;
+  }
+
   /** A player's home changes hands (sold to another player in the property app, game/sellowDeals.ts). */
   transfer(id: number, to: string, paid: number): void {
     const h = this.census.households[id - 1];
     if (!h || h.gone) return;
     const from = h.owner;
     h.owner = to; h.paid = paid;
+    this.clearOwnerLease(h);
     if (from && from !== to) this.onVacate(from, h);
     this.onChange(true);
   }

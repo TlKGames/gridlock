@@ -166,5 +166,60 @@ try {
   assert.ok(!stashes.has(`${me}|h${id}`) && room.placements.countOn(lotOf(id)) === 0, 'nothing of the seller\'s left there');
   assert.equal(box(me), 2, 'it\'s in their safe deposit box');
   assert.equal(notes(a2, /safe deposit box/), 1, 'and they\'re told');
+  // A sale to another landlord preserves the tenancy. A sale to the tenant ends it in place.
+  const buyer = join('Resident'), other = join('Other');
+  const key = home.key, owner = buyer.pl.ownerKey, stash = `${owner}|h${id}`;
+  const row = room.census.households[id - 1];
+  const sellTo = (seller: typeof a, bidder: typeof a) => {
+    say(seller, { op: 'ask', key, amount: 10000 });
+    say(bidder, { op: 'offer', key, amount: 10000 });
+    say(seller, { op: 'accept', key, id: room.deals.offersOn(key)[0].id });
+    assert.equal(row.owner, bidder.pl.ownerKey);
+  };
+  buyer.pl.bank = 10250;
+  other.pl.bank = 10000;
+  say(back2, { op: 'letout', key, amount: 250 });
+  say(buyer, { op: 'rent', key });
+  assert.ok(putAway(owner, id));
+  putDown(owner, lotOf(id));
+  sellTo(back2, other);
+  assert.equal(row.tenant?.key, owner, 'another landlord inherits the existing lease');
+  sellTo(other, buyer);
+  assert.equal(other.pl.bank, 10000);
+  assert.equal(buyer.pl.bank, 0);
+  assert.equal(row.tenant, undefined, 'buying the rented home ends the lease');
+  assert.equal(row.let, undefined);
+  assert.ok(buyer.app().find(l => l.key === key)?.mine);
+  assert.ok(!buyer.app().find(l => l.key === key)?.renting);
+  const checkHome = (r: InstanceType<typeof Room>) => {
+    const h = r.census.households[id - 1];
+    assert.equal(h.owner, owner);
+    assert.equal(h.paid, 10000);
+    assert.equal(h.tenant, undefined);
+    assert.equal(h.let, undefined);
+    assert.ok(r.housing!.homesOf(owner).includes(h));
+    assert.equal(r.items.stashes.get(stash).at.length, 1);
+    assert.equal(r.placements.countOn(h.lot), 1);
+  };
+  for (let day = 0; day <= RULES.listings.rent.evictDays; day++) midnight();
+  checkHome(room);
+  assert.equal(texts(buyer, /behind|evicted/), 0);
+  assert.equal(box(owner), 0);
+  assert.match(String(say(other, { op: 'rent', key }).text), /isn't up for rent/);
+
+  // A pre-fix save with arrears and an expired absence must be repaired before billing.
+  row.tenant = { key: owner, rent: 250, owed: 500, seen: 1 };
+  row.let = { rent: 250, since: 1 };
+  await room.persist();
+  const loaded = new Room('RENT', RULES.citySeed);
+  loaded.stop();
+  checkHome(loaded);
+  loaded.rentals!.update();
+  checkHome(loaded);
+  await loaded.persist();
+  const reopened = new Room('RENT', RULES.citySeed);
+  reopened.stop();
+  checkHome(reopened);
+  console.log('Tenant purchase, third-party lease, belongings and legacy lease repair passed.');
   console.log(`Market rentals ${forRent.length}; let, rented, paid, fell behind, evicted (things to the deposit box), nothing due while away, moved out, lease ended after ${RULES.listings.rent.awayRealDays} real days away, sold on.`);
 } finally { rmSync(dir, { recursive: true, force: true }); }
