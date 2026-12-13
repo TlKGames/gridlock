@@ -36,17 +36,30 @@ export function segBetween(w: World, a: number, b: number): Segment | null {
 /** How much longer a back alley counts for, planning a route. */
 const ALLEY_COST = 3;
 
+// Reuse the graph workspace for ordinary trips. Custom costs can call
+// back into routing, so give those searches their own independent arrays.
+function workspace(n: number) {
+  return { g: new Float64Array(n), f: new Float64Array(n), prev: new Int32Array(n), closed: new Uint8Array(n) };
+}
+const searches = new WeakMap<World, ReturnType<typeof workspace>>();
+
 export function findRoute(w: World, from: number, to: number, avoid?: number, segmentCost?: (road: Segment) => number): number[] {
   if (from === to) return [to];
   const nodes = w.city.nodes;
   const n = nodes.length;
-  const g = new Float64Array(n).fill(Infinity);
-  const prev = new Int32Array(n).fill(-1);
-  const closed = new Uint8Array(n);
+  let scratch = segmentCost ? undefined : searches.get(w);
+  if (!scratch || scratch.g.length !== n) {
+    scratch = workspace(n);
+    if (!segmentCost) searches.set(w, scratch);
+  }
+  const { g, f, prev, closed } = scratch;
+  g.fill(Infinity);
+  prev.fill(-1);
+  closed.fill(0);
   const open: number[] = [from];
   const goal = nodes[to];
   const h = (i: number) => Math.abs(nodes[i].x - goal.x) + Math.abs(nodes[i].y - goal.y);
-  const f = new Float64Array(n).fill(Infinity);
+  // Every open node receives its score before insertion.
   g[from] = 0;
   f[from] = h(from);
   while (open.length) {

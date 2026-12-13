@@ -250,7 +250,7 @@ export class ResidentPool {
     const staff = !!(r.job?.role || r.side?.role);
     const pos = r.walk && !r.deceased && (continuing || staff) ? walkPosition(w, r.walk) : null;
     if (pos && !continuing) {
-      const goal = footDestination(w, target);
+      const goal = { ...this.footGoal(target) };
       if (goal.indoors) goal.entrance = this.indoorPosition(goal, r);
       const trip = walkingTrip(w, pos, goal);
       if (Number.isFinite(trip.length)) {
@@ -283,7 +283,8 @@ export class ResidentPool {
     setTask(ped, 'wander');
   }
 
-  // Occupancy and on-foot staff only need the doorway and its sidewalk.
+  // Household sweeps and staff reuse the doorway and sidewalk. Copy the
+  // destination before choosing a particular resident’s indoor position.
   private footGoal(lot: number): Destination {
     let goal = this.footGoals.get(lot);
     if (!goal) { goal = footDestination(this.w, lot); this.footGoals.set(lot, goal); }
@@ -312,7 +313,7 @@ export class ResidentPool {
     const key = origin + ':' + target;
     let walk = this.walkable.get(key);
     if (walk === undefined) {
-      const start = footDestination(this.w, origin).entrance, goal = footDestination(this.w, target);
+      const start = this.footGoal(origin).entrance, goal = this.footGoal(target);
       walk = Math.hypot(goal.entrance.x - start.x, goal.entrance.y - start.y) <= WALK_TO_WORK &&
         walkingTrip(this.w, start, goal).length <= WALK_TO_WORK;
       this.walkable.set(key, walk);
@@ -346,7 +347,7 @@ export class ResidentPool {
         if (p) return groundOf(p.body.x, p.body.y);
         const pos = r.walk && walkPosition(w, r.walk);
         if (pos) return pos;
-        return footDestination(w,r.walk?.lot ?? r.occupiedLot ?? scheduledLot(this.census,r,w.gameMinutes)).entrance;
+        return this.footGoal(r.walk?.lot ?? r.occupiedLot ?? scheduledLot(this.census,r,w.gameMinutes)).entrance;
       };
       const distance = (r: Resident) => { const p = from(r); return Math.hypot(p.x-car.parked.x,p.y-car.parked.y); };
       if (urgent) members.sort((a,b) => distance(a)-distance(b));
@@ -503,7 +504,7 @@ export class ResidentPool {
     }
     if (!car && r.occupiedLot !== undefined) {
       parking.releasePickup(r);
-      const trip = walkingTrip(this.w, footDestination(this.w, r.occupiedLot).entrance, footDestination(this.w, lot));
+      const trip = walkingTrip(this.w, this.footGoal(r.occupiedLot).entrance, this.footGoal(lot));
       if (Number.isFinite(trip.length)) {
         r.walk = { lot, minute: this.w.gameDay * 1440 + this.w.gameMinutes,
           speed: PEDS[r.archetype ? pedIndex(r.archetype) : pedWith('civilian')].walkSpeed / RULES.gameMinutesPerSecond,
@@ -611,9 +612,9 @@ export class ResidentPool {
     const origin = this.footGoal(old);
     const near = this.w.nearestPlayerDist2(origin.entrance.x, origin.entrance.y) < RULES.spawnRadius[1] ** 2;
     if (staffJob && due && !near) {
-      const goal = footDestination(this.w, target);
+      const goal = { ...this.footGoal(target) };
       if (goal.indoors) goal.entrance = this.indoorPosition(goal, r);
-      const trip = walkingTrip(this.w, footDestination(this.w, old).entrance, goal);
+      const trip = walkingTrip(this.w, origin.entrance, goal);
       if (Number.isFinite(trip.length)) {
         r.walk = { lot: target, points: trip.points, minute: this.w.gameDay * 1440 + this.w.gameMinutes,
           speed: PEDS[r.archetype ? pedIndex(r.archetype) : pedWith('civilian')].walkSpeed / RULES.gameMinutesPerSecond };

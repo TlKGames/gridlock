@@ -20,7 +20,7 @@ import { forwardSpeed, stepVehicle } from '../src/shared/sim/physics';
 import { cruise, newDrive, routeTo } from '../src/server/game/ai/driving';
 import { planJunctionPass } from '../src/server/game/ai/junctionPass';
 import { mayEnter, commitJunction, nextJunction } from '../src/server/game/ai/junctions';
-import { laneOf } from '../src/server/game/ai/route';
+import { findRoute, laneOf } from '../src/server/game/ai/route';
 import { giveWeapon, removeVehicle, seatPed, spawnPed, spawnVehicle } from '../src/server/game/factory';
 import { tryFire } from '../src/server/game/combat/fire';
 import { Room } from '../src/server/room';
@@ -29,6 +29,20 @@ process.env.GRIDLOCK_DATA = 'data-smoke/npc-driving';
 const room = new Room('LANE', 1337);
 room.stop();
 const w = room.world;
+
+// Ordinary routing reuses its arrays. A nested route and a failed search must leave no stale path.
+{
+  const from = w.city.segs[0].a, to = w.city.segs[0].b;
+  const direct = findRoute(w, from, to);
+  assert.equal(direct.at(-1), to);
+  assert.deepEqual(findRoute(w, from, to, to), []);
+  const nested = findRoute(w, from, to, undefined, () => {
+    assert.deepEqual(findRoute(w, to, from, from), []);
+    return 0;
+  });
+  assert.deepEqual(nested, direct);
+  assert.deepEqual(findRoute(w, from, to), direct);
+}
 
 // An outer travel lane can lie beyond the last grid line while still belonging to its road.
 {
@@ -273,6 +287,24 @@ console.log('Box truck waits for oncoming traffic, clears an angled taxi and mer
   rig.body.x = x + 150;
   const marked = chooseCurb(scene, car, goal);
   assert(marked?.index !== undefined, 'the driver finds a marked curb bay');
+  // Force a yield between candidates. A remote reservation blocks the preferred bay.
+  // Releasing it on the second tick must not restart the search from the first probe.
+  const available = mock.method(scene.registry, 'availableParking');
+  let stamp = 0;
+  const clock = mock.method(performance, 'now', () => stamp += 1);
+  try {
+    rig.parkingTarget = marked;
+    assert.equal(cruisingCurb(scene, car, goal), undefined);
+    assert.equal(available.mock.callCount(), 1);
+    const first = available.mock.calls[0].arguments[1];
+    scene.time += 1 / 30;
+    delete rig.parkingTarget;
+    const next = cruisingCurb(scene, car, goal);
+    assert.equal(available.mock.callCount(), 2, 'pending search bypasses the miss cooldown');
+    assert.notEqual(available.mock.calls[1].arguments[1], first, 'continues at the next bay');
+    assert.notEqual(next?.index, first);
+  } finally { clock.mock.restore(); available.mock.restore(); }
+  scene.time += 0.3;
   rig.parkingTarget = marked;
   assert.notEqual(chooseCurb(scene, car, goal)?.index, marked.index, 'a new claim immediately excludes the bay');
   delete rig.parkingTarget;

@@ -48,7 +48,7 @@ function publicLots(w: World) {
 }
 /** `via`: points walked through from the curb to the entrance (a camp's way: game/campLife.ts). */
 export interface Destination { via?: Point[]; urgentPickup?: boolean; publicLot?: PublicLot; fallback?: { pullOver: Point; parkingStreet?: Segment }; lot: number; entrance: Point; curb: Point; pullOver: Point; parkingStreet?: Segment; street: Segment; indoors: boolean }
-const routes = new WeakMap<Ped, { goal: Destination; steps: Waypoint[]; crossing: boolean; checkCrossingAt?: number }>();
+const routes = new WeakMap<Ped, { goal: Destination; steps: Waypoint[]; crossing: boolean; checkCrossingAt?: number; onRoad?: boolean }>();
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
 // The first public interior on each lot is fixed for this city. Thousands
@@ -284,12 +284,14 @@ export function walkCommute(w: World, p: Ped, goal: Destination, dt: number): vo
     route.checkCrossingAt = undefined;
     route.crossing = true;
   }
-  p.ai!.crossing = route.crossing || w.map.onRoad(next.x, next.y) ? 'walking' : 'none';
+  // The waypoint stays fixed until this leg ends. Signal and traffic checks above remain live.
+  p.ai!.crossing = route.crossing || (route.onRoad ??= w.map.onRoad(next.x, next.y)) ? 'walking' : 'none';
   const target = distance(p.body, next) < 12 && (route.steps.length > 1 || !goal.indoors)
     ? openFootWaypoint(w, next, p.body) : next;
   moveToward(w, p, target.x, target.y, goal.urgentPickup ? Math.min(p.spec.runSpeed, p.spec.walkSpeed * 1.45) : p.spec.walkSpeed, dt);
   if (distance(p.body, target) < 0.9) {
     route.steps.shift();
+    route.onRoad = undefined;
     route.crossing = false;
     if (!route.steps.length) {
       p.arrivedAt = goal.lot;

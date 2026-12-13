@@ -82,7 +82,9 @@ export function stepNpcPed(w: World, p: Ped, dt: number): void {
 }
 
 export function updateNpcPeds(w: World, dt: number): void {
+  w.traceStep?.('room', 'On-foot NPC movement');
   for (const p of w.peds.values()) if (!p.vehicle) stepNpcPed(w, p, dt);
+  w.traceStep?.('room', 'Seated NPC updates');
   // Keep the original on-foot then vehicle ordering.
   for (const p of w.peds.values()) if (p.vehicle) stepNpcPed(w, p, dt);
 }

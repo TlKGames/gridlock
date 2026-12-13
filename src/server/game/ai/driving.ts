@@ -928,7 +928,7 @@ export function cruise(w: World, v: Vehicle, p: Ped, dt: number, panic = false, 
     tx = pt.x + ax * (along + 6) - ay * PULL_OVER;
     ty = pt.y + ay * (along + 6) + ax * PULL_OVER;
   }
-  if (v.parkingTarget?.lot !== goal?.lot || panic) delete v.parkingTarget;
+  if (v.parkingTarget?.lot !== goal?.lot || panic) v.parkingTarget = undefined;
   if (goal && !goal.publicLot && !held && !d.borrowedLane && pt.axis && Math.hypot(P.x - goal.pullOver.x, P.y - goal.pullOver.y) < CURB_APPROACH_RADIUS) {
     w.traceStep?.(p.id, 'Choose curb parking');
     const spot = v.parkingTarget = cruisingCurb(w, v, goal);

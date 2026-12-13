@@ -349,7 +349,7 @@ export function finishingParking(v: Vehicle, pose: ParkingPose): boolean {
 export function finishParking(w: World, v: Vehicle, pose: ParkingPose, dt: number, driveway?: Apron): boolean {
   let state = docking.get(v);
   if (!parkingFits(w, v.spec, pose, v)) {
-    delete v.parkingTarget;
+    v.parkingTarget = undefined;
     docking.delete(v);
     waitForPass(v);
     return false;
@@ -584,7 +584,7 @@ function useCurbInstead(w: World, v: Vehicle, goal: Destination) {
   entranceWait.delete(v);
   apronRetreats.delete(v);
   apronWait.delete(v);
-  delete v.parkingTarget;
+  v.parkingTarget = undefined;
   failures.set(v, { goal, until: w.time + 180, curb: { ...goal, ...goal.fallback, publicLot: undefined } });
 }
 
@@ -828,7 +828,7 @@ export function cancelDeparture(v: Vehicle) {
   bayRetreats.delete(v);
   departures.delete(v);
   exits.delete(v);
-  delete v.departureBay;
+  v.departureBay = undefined;
 }
 
 export function leaveParking(w: World, v: Vehicle, dt: number): boolean {

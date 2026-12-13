@@ -187,16 +187,19 @@ export function advanceFootRoutes(w: World): void {
 
 export function footDirection(w: World, p: Ped, goal: Point, speed: number): Point {
   const b = p.body, ai = p.ai!;
-  const sidewalk = ai.task === 'wander' && ai.crossing !== 'walking' && !w.map.onRoad(b.x, b.y);
+  // Skip the road lookup while reusing a verified stretch with no detour or neighbour.
+  let sidewalk = ai.task !== 'wander' || ai.crossing === 'walking' ? false : undefined;
   let rooms: Rooms | undefined;
   const yieldSpot = pullAside.get(p);
   if (yieldSpot && w.time < yieldSpot.until) {
+    sidewalk ??= !w.map.onRoad(b.x, b.y);
     const dx = yieldSpot.spot.x - b.x, dy = yieldSpot.spot.y - b.y, d = Math.hypot(dx, dy);
     if (d < 0.15) return { x: 0, y: 0 };
     if (clear(w, b, yieldSpot.spot, sidewalk, rooms ??= roomsFor(w, b, goal))) return { x: dx / d, y: dy / d };
   }
   if (yieldSpot) pullAside.delete(p);
   let plan = detours.get(p);
+  if (plan) sidewalk ??= !w.map.onRoad(b.x, b.y);
   if (plan && (sidewalk !== plan.sidewalk || Math.hypot(goal.x - plan.goal.x, goal.y - plan.goal.y) > 3)) {
     detours.delete(p);
     plan = undefined;
@@ -209,7 +212,7 @@ export function footDirection(w: World, p: Ped, goal: Point, speed: number): Poi
     Math.hypot(b.x - recent.x, b.y - recent.y) < 0.8;
   // Round the hedges if there's a way (not once you're in one, or there's no way round).
   const hedges = !reuse && (plan?.hedges ?? true) && w.statics.hedges.densityAt(b.x, b.y, PED_RADIUS) <= HEDGE_THICK;
-  if (!reuse && !clear(w, b, target, sidewalk, rooms ??= roomsFor(w, b, goal), 2, hedges)) {
+  if (!reuse && !clear(w, b, target, sidewalk ??= !w.map.onRoad(b.x, b.y), rooms ??= roomsFor(w, b, goal), 2, hedges)) {
     if (!plan || w.time >= plan.retry) requestDetour(w, p, goal, sidewalk, hedges);
     advanceFootRoutes(w);
     const now = detours.get(p), next = now?.steps[0];
@@ -235,6 +238,7 @@ export function footDirection(w: World, p: Ped, goal: Point, speed: number): Poi
     side = across < 0.15 ? 1 : -1;
   });
   if (near === Infinity) return { x: mx, y: my };
+  sidewalk ??= !w.map.onRoad(b.x, b.y);
   rooms ??= roomsFor(w, b, goal);
   const norm = Math.hypot(1, 1.2);
   for (const turn of [side, -side]) {

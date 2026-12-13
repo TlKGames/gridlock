@@ -15,6 +15,7 @@ import type { Vehicle } from '../entities';
 import type { World } from '../world';
 import { curbSpots } from '../../../shared/world/city';
 import type { ParkSpot, Segment } from '../../../shared/world/cityTypes';
+import { aiNow } from '../determinism';
 import type { Destination } from './commute';
 
 // Only the marked bay and its painted restrictions are fixed. Claims and
@@ -151,13 +152,14 @@ export function parkingFits(w: World, spec: VehicleSpec, pose: Pose, self?: { vi
     if (w.statics.resolveObb({...box},box.hl,box.hw)) return false;
   }
   for (const other of w.vehicles.values()) {
-    if (other.vin === self?.vin || other.vin === loader?.vin || other.body.alt > 2) continue;
+    if (other.body.alt > 2) continue;
     // Reject distant cars before building their oriented boxes. A reserved
     // target can still be nearby even if the vehicle itself is across town.
     const reach = (length + parkedLength(other.spec) + 4) * 1.5;
     for (let i = 0; i < 2; i++) {
       const at = i === 0 ? other.body : other.parkingTarget;
       if (!at || Math.abs(at.x-pose.x)+Math.abs(at.y-pose.y) > reach) continue;
+      if (other.vin === self?.vin || other.vin === loader?.vin) break;
       const obstacles = vehicleBoxes(other.spec, at, at === other.body ? other.trailer : at.angle);
       for (const a of boxes) for (const b of obstacles) if (obbVsObb(a, b)) return false;
     }
@@ -195,8 +197,9 @@ function curbTraffic(w: World, v: Vehicle) {
   const local: Vehicle[] = [], claims = new Set<number>();
   const radius = CURB_APPROACH_RADIUS + cornerReach(v.spec) + END_CLEARANCE + SIDE_CLEARANCE;
   for (const other of w.vehicles.values()) {
-    if (other === v || other.vin === v.vin) continue;
+    if (other === v) continue;
     const target = other.parkingTarget;
+    if (target && other.vin === v.vin) continue;
     if (target?.index !== undefined) claims.add(target.index);
     if (target?.spaces) for (const i of target.spaces) claims.add(i);
     if (other.body.alt > 2) continue;
@@ -286,18 +289,26 @@ function clearParkingApproach(w: World, v: Vehicle, pose: Pose, local: Vehicle[]
 export const CURB_APPROACH_RADIUS = 55;
 const missedCurbs = new WeakMap<Vehicle, { lot: number; goalX: number; goalY: number; x: number; y: number; angle: number; retry: number }>();
 
+// Keep only the next bay, never a prior tick's clearance or live claims.
+const pendingCurbs = new WeakMap<Vehicle, { goal: Destination; next: CurbSpot; time: number }>();
+const CURB_SLICE_MS = 0.5;
+
 export function cruisingCurb(w: World, v: Vehicle, goal: Destination) {
   const b = v.body, miss = missedCurbs.get(v);
   if (!v.parkingTarget && miss && miss.lot === goal.lot && miss.goalX === goal.pullOver.x && miss.goalY === goal.pullOver.y &&
       w.time < miss.retry && Math.hypot(b.x - miss.x, b.y - miss.y) < 0.75 && Math.abs(angleDiff(b.angle, miss.angle)) < 0.08) return;
-  const spot = chooseCurb(w, v, goal);
+  const pending = pendingCurbs.get(v);
+  pendingCurbs.delete(v);
+  const resume = !v.parkingTarget && pending?.goal === goal && w.time - pending.time < 0.25 ? pending.next : undefined;
+  const spot = chooseCurb(w, v, goal, aiNow() + CURB_SLICE_MS, resume);
+  if (pendingCurbs.has(v)) return; // Continue next tick without the failed-search cooldown.
   if (spot) missedCurbs.delete(v);
   else missedCurbs.set(v, { lot: goal.lot, goalX: goal.pullOver.x, goalY: goal.pullOver.y, x: b.x, y: b.y,
     angle: b.angle, retry: w.time + (5 + v.id % 3) / 30 });
   return spot;
 }
 
-export function chooseCurb(w: World, v: Vehicle, goal: Destination) {
+export function chooseCurb(w: World, v: Vehicle, goal: Destination, deadline = Infinity, resume?: CurbSpot) {
   const b = v.body;
   const current = v.parkingTarget;
   let traffic: ReturnType<typeof curbTraffic> | undefined;
@@ -321,7 +332,15 @@ export function chooseCurb(w: World, v: Vehicle, goal: Destination) {
     return ahead > 4 && ahead < 22 && Math.abs(angleDiff(b.angle, spot.angle)) < 0.7;
   });
   const distance = (p: Pose) => (p.x - goal.pullOver.x) ** 2 + (p.y - goal.pullOver.y) ** 2;
-  for (const spot of candidates.sort((a, b) => distance(a) - distance(b))) {
+  candidates.sort((a, b) => distance(a) - distance(b));
+  // Refilter after movement. If the next bay is behind us, start from the new best.
+  const first = resume ? Math.max(0, candidates.indexOf(resume)) : 0;
+  for (let i = first; i < candidates.length; i++) {
+    const spot = candidates[i];
+    if (i > first && deadline !== Infinity && aiNow() >= deadline) {
+      pendingCurbs.set(v, { goal, next: spot, time: w.time });
+      return;
+    }
     const indices = spot.indexByLength ??= new Map<number, number>();
     let index = indices.get(v.spec.length);
     if (index === undefined) {

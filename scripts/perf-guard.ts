@@ -1,7 +1,7 @@
 // Server performance guard (docs/PERF-BASELINE.md "Budgets"): one room with six players spread
 // over the map, checked against the budgets in under a minute, to run before a merge. Exit code 1
 // if a check is over its limit.
-// `node --expose-gc --import tsx scripts/perf-guard.ts [days=2] [--hosted] [--trace-slow]` (about 50 s)
+// `node --expose-gc --import tsx scripts/perf-guard.ts [days=2] [--hosted] [--trace-slow] [--task-totals] [--deterministic]` (about 50 s)
 // Each check has a limit and a target:
 //   - limit: today's number plus a margin. Over it, the change made things worse, so it fails.
 //   - target: the budget. Over it, the check only says so.
@@ -33,7 +33,8 @@ const BUDGET = {
 type Check = keyof typeof BUDGET;
 
 const DAYS = Math.max(2, Number(process.argv.slice(2).find(a => !a.startsWith('--')) ?? 2));
-const traceSlow = process.argv.includes('--trace-slow');
+const totals = process.argv.includes('--task-totals');
+const traceSlow = totals || process.argv.includes('--trace-slow');
 const SPREAD = ['Crown Center', 'Northgate', 'Ironworks', 'Pier Nine', 'Ashgrove', 'Cobalt Bay'];
 const WARM_S = 40, MEASURE_S = 20;
 const dir = mkdtempSync(join(tmpdir(), 'gridlock-guard-'));
@@ -60,7 +61,11 @@ try {
     setRoomCatalog(await assetIndex('stations', { ...UNIVERSE, radio: RADIO }));
     console.log('Hosted metadata prepared in', Math.round(performance.now() - start), 'ms');
   }
-  let t = performance.now();
+  if (process.argv.includes('--deterministic')) {
+    (await import('../src/server/game/determinism')).deterministic();
+    console.log('Fixed AI work budgets for replay');
+  }
+  const t = performance.now();
   const room = new Room('GARD', 1337);
   room.stop();
   record('boot (new Room)', performance.now() - t);
@@ -103,8 +108,19 @@ try {
   const slow: { tick: number; ms: number; start: number; thread?: number; phase: string; steps: string[] }[] = [];
   let subject: string | number = '', operation = '', since = 0;
   let steps: string[] = [];
+  // Include short calls. Charge each interval only to the most recent marker.
+  const costs = new Map<string, { count: number; ms: number; peak: number; tick: number; current: number }>();
   const observe = (id: string | number, next: string) => {
     const now = performance.now(), ms = now - since;
+    if (totals && operation && k >= WARM_S * TICK_HZ) {
+      let cost = costs.get(operation);
+      if (!cost) costs.set(operation, cost = { count: 0, ms: 0, peak: 0, tick: k, current: 0 });
+      if (cost.tick !== k) { cost.tick = k; cost.current = 0; }
+      cost.count++;
+      cost.ms += ms;
+      cost.current += ms;
+      cost.peak = Math.max(cost.peak, cost.current);
+    }
     if (operation && ms >= 3) steps.push(`${operation} (${subject}) ${ms.toFixed(1)} ms`);
     subject = id; operation = next; since = now;
   };
@@ -157,6 +173,11 @@ try {
       if (elapsed > 33 && k >= WARM_S * TICK_HZ) {
         late++;
         const used = before && process.threadCpuUsage(before);
+        if (totals) {
+          const top = [...costs].filter(([, c]) => c.tick === k)
+            .sort((a, b) => b[1].current - a[1].current).slice(0, 5);
+          steps.push('Combined by operation: ' + top.map(([name, c]) => `${name} ${c.current.toFixed(2)} ms`).join(', '));
+        }
         slow.push({ tick: k, ms: elapsed, start: s, thread: used ? (used.user + used.system) / 1000 : undefined,
           phase: `${label} ${largest.toFixed(1)} ms`, steps });
         slow.sort((a, b) => b.ms - a.ms);
@@ -212,6 +233,12 @@ try {
   }
   console.log('All ticks above 33 ms after warm-up', late, 'of', measured);
   if (traceSlow) w.traceStep = undefined;
+  if (totals) {
+    console.log('Step totals after warm-up (intervals, total ms, worst combined ms in one tick)');
+    for (const [name, c] of [...costs].sort((a, b) => b[1].ms - a[1].ms)) {
+      console.log(name, c.count, c.ms.toFixed(2), c.peak.toFixed(2));
+    }
+  }
   if (slow.length) {
     console.log('Slowest ten late ticks' + (traceSlow ? ' with steps >= 3 ms' : ''));
     for (const t of slow) {
