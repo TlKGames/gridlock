@@ -22,6 +22,15 @@ const w = room.world, city = w.city, doors = w.statics.doors;
 const me = w.peds.get(pl.pid)!;
 
 const list = doors.list;
+// Crossing the direct lookup boundary must preserve row, column and
+// insertion order, and the exact inclusive range within a cell.
+for (const edge of [0, 4096]) {
+  const sample = [[1, 1], [-1, -1], [0, 0], [-1, 0], [2, 0], [0, -1]]
+    .map(([x, y], id) => ({ ...list[0], id, x: edge + x, y: edge + y }));
+  const seen: number[] = [];
+  new DoorWorld(sample).near(edge, edge, 1, d => seen.push(d.id));
+  check(seen.join(',') === '1,5,3,0,2', `door query across ${edge} m`);
+}
 check(list.length > city.interiors.length, `doors: ${list.length} in ${city.interiors.length} rooms`);
 const places = city.interiors.filter((i) => !i.generic);
 check(places.every((i) => list.some((d) => d.k === city.interiors.indexOf(i) && d.street)), 'every walk-in place has a street door');

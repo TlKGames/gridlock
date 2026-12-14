@@ -43,7 +43,9 @@ function canWaitAtRest(p: Ped, v: Vehicle): boolean {
 
 export function updateAi(w: World, dt: number, traceWalk?: TraceWalk): void {
   const shared = w.rng;
+  w.traceWork?.('traffic-index');
   beginTrafficDecisions(w);
+  w.traceWork?.('traffic-index', w.vehicles.size);
   try { decide(w, dt, traceWalk); }
   finally { endTrafficDecisions(); w.rng = shared; }
 }
@@ -128,8 +130,11 @@ function decide(w: World, dt: number, traceWalk?: TraceWalk): void {
       p.walkDeferred = true;
       continue;
     }
+    const task = p.vehicle ? 'driver' : 'walker';
+    w.traceWork?.(task);
     if (p.vehicle) vehicleTask(w, p, dt);
     else footTask(w, p, dt);
+    w.traceWork?.(task, 1);
     if (walkStart !== undefined) traceWalk!(p, walkStart, performance.now());
   }
   w.rng = shared;
@@ -143,7 +148,9 @@ function decide(w: World, dt: number, traceWalk?: TraceWalk): void {
     giveOldestTurn = false;
     queue.delete(p);
     w.traceStep?.(p.id, 'Resume stopped driver');
+    w.traceWork?.('driver');
     vehicleTask(w, p, dt);
+    w.traceWork?.('driver', 1);
   }
 }
 

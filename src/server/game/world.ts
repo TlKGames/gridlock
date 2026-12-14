@@ -22,6 +22,8 @@ const bodyOf = (actor: Ped | Vehicle) => actor.body;
 
 export class World {
   /** Optional benchmark marker. Starts the next operation inside the current room phase. */
+  /** Replay only. Omit units to start a named span, supply units to finish it. */
+  traceWork?: (name: string, units?: number) => void;
   traceStep?: (subject: string | number, operation: string) => void;
   /** Optional replay observer, before each pair's collision impulse and damage. */
   traceContact?: (a: Vehicle, b: Vehicle) => void;
@@ -145,10 +147,12 @@ export class World {
   }
 
   rebuildHashes(): void {
+    this.traceWork?.('world-index');
     this.pedHash.clear();
     this.vehHash.clear();
     for (const p of this.peds.values()) if (!p.vehicle) this.pedHash.insert(p, p.body.x, p.body.y);
     for (const v of this.vehicles.values()) this.vehHash.insert(v, v.body.x, v.body.y);
+    this.traceWork?.('world-index', this.peds.size + this.vehicles.size);
   }
 
   pedsNear(x: number, y: number, r: number, fn: (p: Ped) => void): void {

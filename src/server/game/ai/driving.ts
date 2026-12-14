@@ -438,26 +438,40 @@ const meetings = new WeakMap<Vehicle, Meeting>();
 // During the decision pass vehicle controls change, but physics has not
 // advanced. Only moving bodies can meet the oncoming speed test. Keep the
 // normal hash for parking, collision, lane clearance and outside this pass.
+const MEETING_SECONDS = 2.5;
 const approaching = new WeakMap<World, SpatialHash<Vehicle>>();
+let maxTravel = 0;
 let decisionWorld: World | undefined;
 
 export function beginTrafficDecisions(w: World): void {
   let index = approaching.get(w);
   if (!index) approaching.set(w, index = new SpatialHash());
   index.clear();
+  let fastest2 = 0, widest = 0;
   for (const v of w.vehicles.values()) {
     const b = v.body;
-    if (b.vx * b.vx + b.vy * b.vy >= 1) index.insert(v, b.x, b.y);
+    const speed2 = b.vx * b.vx + b.vy * b.vy;
+    if (speed2 >= 1) {
+      fastest2 = Math.max(fastest2, speed2);
+      widest = Math.max(widest, v.spec.width);
+      index.insert(v, b.x, b.y);
+    }
   }
+  maxTravel = Math.sqrt(fastest2) * MEETING_SECONDS + widest / 2;
   decisionWorld = w;
 }
 
 export function endTrafficDecisions(): void { decisionWorld = undefined; }
 
 const positionOf = (v: Vehicle) => v.body;
-function movingNear(w: World, x: number, y: number, visit: (o: Vehicle) => void): void {
+function movingNear(w: World, v: Vehicle, visit: (o: Vehicle) => void): void {
+  const { x, y, vx, vy } = v.body;
   if (decisionWorld !== w) return w.vehiclesNear(x, y, 100, visit);
-  approaching.get(w)!.query(x, y, 108, visit, positionOf, 10000);
+  // At a predicted meeting the longitudinal gap is zero. Initial distance
+  // cannot exceed both travel distances plus the allowed lateral gap. Use
+  // speed magnitudes (including sideways motion) and retain the exact test.
+  const reach = Math.min(100, maxTravel + Math.sqrt(vx * vx + vy * vy) * MEETING_SECONDS + v.spec.width / 2 + 0.25 + 1e-6);
+  approaching.get(w)!.query(x, y, reach, visit, positionOf, reach * reach);
 }
 
 function avoidHeadOn(w: World, v: Vehicle, dt: number, turn?: DriveState): boolean {
@@ -465,9 +479,12 @@ function avoidHeadOn(w: World, v: Vehicle, dt: number, turn?: DriveState): boole
   let meeting = meetings.get(v);
   if (!meeting) {
     if (forwardSpeed(b) < 1) return false;
-    let soonest = 2.5;
+    let soonest = MEETING_SECONDS;
     const held = turnHolds.get(v);
-    movingNear(w, b.x, b.y, other => {
+    let candidates = 0;
+    w.traceWork?.('oncoming');
+    movingNear(w, v, other => {
+      candidates++;
       // During a tight turn the straight-line meeting prediction can undo
       // a checked arc. Keep checking the yielding vehicle on that arc.
       if (held?.other === other && held.until >= w.time && Math.abs(b.av) > 1 && yieldingAtLine(w, other)) return;
@@ -483,6 +500,7 @@ function avoidHeadOn(w: World, v: Vehicle, dt: number, turn?: DriveState): boole
       soonest = t;
       meeting = {other, ax, ay, checkedAt: w.time, lastMoving: w.time, side: b.y * ax - b.x * ay + (v.spec.width + other.spec.width) / 4 + 0.55};
     });
+    w.traceWork?.('oncoming', candidates);
     if (!meeting) return false;
     meetings.set(v, meeting);
   }

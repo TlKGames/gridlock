@@ -1,12 +1,13 @@
 // Server performance guard (docs/PERF-BASELINE.md "Budgets"): one room with six players spread
 // over the map, checked against the budgets in under a minute, to run before a merge. Exit code 1
 // if a check is over its limit.
-// `node --expose-gc --import tsx scripts/perf-guard.ts [days=2] [--hosted] [--trace-slow] [--task-totals] [--deterministic] [--host-probe]` (about 50 s)
+// `node --expose-gc --import tsx scripts/perf-guard.ts [days=2] [--hosted] [--trace-slow] [--task-totals] [--deterministic] [--host-probe] [--work-profile] [--samples]` (about 50 s)
 // Each check has a limit and a target:
 //   - limit: today's number plus a margin. Over it, the change made things worse, so it fails.
 //   - target: the budget. Over it, the check only says so.
 // When a fix lands, lower its limit in the same change. Thread CPU is the gate for the steady tick;
 // wall time moves with the machine's load.
+import { WorkProfile } from './perf-work';
 import { once } from 'node:events';
 import { Worker } from 'node:worker_threads';
 import { PerformanceObserver } from 'node:perf_hooks';
@@ -37,6 +38,7 @@ type Check = keyof typeof BUDGET;
 const DAYS = Math.max(2, Number(process.argv.slice(2).find(a => !a.startsWith('--')) ?? 2));
 const totals = process.argv.includes('--task-totals');
 const traceSlow = totals || process.argv.includes('--trace-slow');
+
 const SPREAD = ['Crown Center', 'Northgate', 'Ironworks', 'Pier Nine', 'Ashgrove', 'Cobalt Bay'];
 const WARM_S = 40, MEASURE_S = 20;
 const dir = mkdtempSync(join(tmpdir(), 'gridlock-guard-'));
@@ -72,6 +74,14 @@ try {
   room.stop();
   record('boot (new Room)', performance.now() - t);
   const w = room.world;
+  // Optional per-tick rows for pairing live-budget runs at equal population.
+  // Buffer the rows until the timed replay and reference worker are done.
+  const samples: number[] | undefined = process.argv.includes('--samples') ? [] : undefined;
+  const work = process.argv.includes('--work-profile') ? new WorkProfile() : undefined;
+  if (work) {
+    if (!process.threadCpuUsage) throw Error('--work-profile requires Node with threadCpuUsage');
+    w.traceWork = work.trace;
+  }
 
   const players = SPREAD.map((_, i) => {
     const pl = room.join(`guard${i}`, { send() {}, close() {} });
@@ -192,6 +202,8 @@ try {
         slow.sort((a, b) => b.ms - a.ms);
         if (slow.length > 10) slow.pop();
       }
+      samples?.push(k, w.peds.size + w.vehicles.size, elapsed);
+      work?.finish(k, elapsed, w.peds.size + w.vehicles.size);
       worstSave = Math.max(worstSave, saving);
       await yieldLoop();
     }
@@ -200,7 +212,8 @@ try {
     detail += `, recorded GC overlap ${overlap.toFixed(1)} ms`;
     return { wall, cpuMean: c / ticks, peak, detail };
   };
-  await run(WARM_S * TICK_HZ);
+  const warm = await run(WARM_S * TICK_HZ);
+  const aged: number[] = [];
   // The steady tick in four segments; the cheapest segment's CPU is the least disturbed by
   // whatever else the machine is doing.
   const segs = [];
@@ -223,7 +236,8 @@ try {
     const from = Math.floor(w.gameMinutes / 60) % 24;
     for (let h = from; h < 24; h++) {
       w.gameMinutes = (h + 1) * 60 - 0.5;
-      const { peak, detail } = await run(30);
+      const { peak, detail, wall: window } = await run(30);
+      aged.push(...window);
       if (h === 23) {
         if (peak > worstMidnight) { worstMidnight = peak; midnightDetail = detail; }
         break;
@@ -254,6 +268,14 @@ try {
       console.log('Late tick', miss.tick, 'ms', (miss.end - miss.start).toFixed(2),
         'longest overlapping reference batch ms', longest ? longest.toFixed(3) : 'none');
     }
+  }
+  if (samples) console.log('Tick samples (tick,entities,ms)', JSON.stringify(samples));
+  work?.print();
+  for (const [name, times] of [['Warm-up', warm.wall], ['First minute', warm.wall.concat(wall)], ['Aged', aged]] as const) {
+    if (!times.length) continue;
+    times.sort((a, b) => a - b);
+    console.log(name, 'above 33 ms', times.filter(t => t > 33).length, 'of', times.length,
+      'p99', times[Math.ceil(times.length * .99) - 1].toFixed(2), 'max', times[times.length - 1].toFixed(2));
   }
   console.log('Phase times after warm-up including hourly windows (ms)');
   for (const [name, samples] of phases) {

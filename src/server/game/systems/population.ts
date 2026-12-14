@@ -74,7 +74,9 @@ export class Population {
   private spotState = new Map<number, number>();   // parking spot -> vehicle id (0 = rolled empty)
   private spotBuckets = new Map<number, number[]>();
   /** The bays parked() looked after last time. */
-  private watched = new Set<number>();
+  private watched: Uint8Array;
+  private nextWatched: Uint8Array;
+  private nearbyBays: number[] = [];
   /** When a bay's car was last within the despawn ring of a player (or the point ahead of one) or
    *  seen down the street (world time). */
   private seenAt = new Map<number, number>();
@@ -129,6 +131,8 @@ export class Population {
     }
     const bays = w.city.parking.length;
     this.bayD2 = new Float64Array(bays);
+    this.watched = new Uint8Array(bays);
+    this.nextWatched = new Uint8Array(bays);
     this.bayStamp = new Uint32Array(bays);
     this.bayBare = new Uint8Array(bays);
     this.baySlot = w.city.parking.map((_, i) => 'parking:' + i);
@@ -548,7 +552,8 @@ export class Population {
       const p = w.peds.get(pl.pid);
       if (p) { const at = w.pedPos(p); centers.push(groundOf(at.x, at.y)); }
     }
-    const pass = ++this.pass, stamp = this.bayStamp, d2 = this.bayD2, inRange: number[] = [];
+    const pass = ++this.pass, stamp = this.bayStamp, d2 = this.bayD2, nearby = this.nearbyBays;
+    nearby.length = 0;
     for (const pos of centers) {
       const i0 = Math.floor((pos.x - retain) / BUCKET), i1 = Math.floor((pos.x + retain) / BUCKET);
       const j0 = Math.floor((pos.y - retain) / BUCKET), j1 = Math.floor((pos.y + retain) / BUCKET);
@@ -556,11 +561,16 @@ export class Population {
         for (const si of this.spotBuckets.get(j * 64 + i) ?? []) {
           const bay = w.city.parking[si], d = dist2(pos.x, pos.y, bay.x, bay.y);
           if (d > retain ** 2) continue;
-          if (stamp[si] !== pass) { stamp[si] = pass; d2[si] = d; inRange.push(si); }
+          if (stamp[si] !== pass) { stamp[si] = pass; d2[si] = d; nearby.push(si); }
           else if (d < d2[si]) d2[si] = d;
         }
       }
     }
+    // Compact in place after all observers have contributed. Keep original
+    // encounter order for equal distances, even when a later player is nearer.
+    let count = 0;
+    for (const si of nearby) if (d2[si] <= LOAD_IN ** 2) nearby[count++] = si;
+    nearby.length = count;
     const distanceOf = (si: number) => (stamp[si] === pass ? d2[si] : undefined);
     const release = (si: number, vid: number) => {
       this.spotState.delete(si);
@@ -592,15 +602,18 @@ export class Population {
       return w.vehicles.size < RULES.vehicleCap;
     };
     let restored = 0;
-    const nearby = inRange.filter((si) => d2[si] <= LOAD_IN ** 2).sort((a, b) => d2[a] - d2[b]);
+    nearby.sort((a, b) => d2[a] - d2[b]);
     // A bay already in range last time that fills now (someone's just parked there, out of town, or
     // it's come into view round a corner or through a gap) waits till nobody's looking; one just
     // come in range (or on loading) fills at once.
-    const was = this.watched, inView = (si: number) => !this.restoringParked && was.has(si) && inSight(w, w.city.parking[si].x, w.city.parking[si].y);
-    this.watched = new Set();
+    const was = this.watched, inView = (si: number) => !this.restoringParked && was[si] && inSight(w, w.city.parking[si].x, w.city.parking[si].y);
+    // Swap buffers even on partial restore passes. Only mark visited bays.
+    this.watched = this.nextWatched;
+    this.nextWatched = was;
+    this.watched.fill(0);
     for (const si of nearby) {
       const s = w.city.parking[si];
-      this.watched.add(si);
+      this.watched[si] = 1;
       const far = d2[si] > preload ** 2;
       if (far && this.spotState.has(si)) continue;
       const slot = this.baySlot[si];

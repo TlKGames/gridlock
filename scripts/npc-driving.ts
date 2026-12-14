@@ -17,7 +17,7 @@ import { pedIndex, vehicleIndex, weaponIndex } from '../src/shared/packs';
 import { SpatialHash } from '../src/server/game/spatial';
 import { World } from '../src/server/game/world';
 import { forwardSpeed, stepVehicle } from '../src/shared/sim/physics';
-import { cruise, newDrive, routeTo } from '../src/server/game/ai/driving';
+import { beginTrafficDecisions, endTrafficDecisions, cruise, newDrive, routeTo } from '../src/server/game/ai/driving';
 import { planJunctionPass } from '../src/server/game/ai/junctionPass';
 import { mayEnter, commitJunction, nextJunction } from '../src/server/game/ai/junctions';
 import { findRoute, laneOf } from '../src/server/game/ai/route';
@@ -533,6 +533,25 @@ for (const scenario of ['bus at exit', 'bus mid-turn', 'SUV in junction']) {
     assert(!obbVsObb(box(east.car), box(west.car)));
   }
   assert(east.car.body.x > west.car.body.x + 5, 'both drivers pass and resume travel');
+}
+
+// In a decision pass the broad phase should retain a sliding opponent
+// just inside the prediction horizon but omit a distant moving car.
+{
+  w.vehicles.clear(); w.peds.clear();
+  const x = (seg.x0 + seg.x1) / 2, y = seg.y0;
+  const east = driver(x - 9, y, 0), west = driver(x + 15.9, y + 4.98, Math.PI);
+  east.car.body.vx = 5;
+  Object.assign(west.car.body, { vx: -5, vy: -2 });
+  driver(x + 70, y, Math.PI).car.body.vx = -5;
+  w.rebuildHashes();
+  let checked = 0;
+  w.traceWork = (name, units) => { if (name === 'oncoming' && units !== undefined) checked += units; };
+  beginTrafficDecisions(w);
+  try { cruise(w, east.car, east.ped, 1/30); }
+  finally { endTrafficDecisions(); w.traceWork = undefined; }
+  assert.equal(checked, 2, 'check self and sliding opponent only');
+  assert.equal(east.ped.ai!.drive!.why, 'head-on avoidance');
 }
 
 // A former head-on threat has turned away while still ahead of the driver.

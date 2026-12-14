@@ -63,19 +63,22 @@ class ResidentSweep {
     this.index = 0;
   }
 
-  refresh(budgetMs: number): void {
+  refresh(w: World, budgetMs: number): void {
     if (!this.batch && this.members.size) this.begin();
-    this.advance(budgetMs);
+    this.advance(w, budgetMs);
   }
 
-  advance(budgetMs: number): void {
+  advance(w: World, budgetMs: number): void {
     if (!this.batch) return;
+    const start = this.index;
+    w.traceWork?.('sweep');
     const until = aiNow() + budgetMs;
     while (this.index < this.batch.length) {
       const r = this.batch[this.index++];
       if (this.members.has(r)) this.visit(r);
       if (aiNow() >= until) break;
     }
+    w.traceWork?.('sweep', this.index - start);
     if (this.index === this.batch.length) this.batch = undefined;
   }
 }
@@ -104,8 +107,8 @@ export class ResidentPool {
   }
 
   continueSweeps(budgetMs: number): void {
-    this.occupantSweep.advance(budgetMs);
-    this.walkSweep.advance(budgetMs);
+    this.occupantSweep.advance(this.w, budgetMs);
+    this.walkSweep.advance(this.w, budgetMs);
   }
 
   constructor(private w: World, private census: Census, private parking?: HouseholdParking,
@@ -236,7 +239,7 @@ export class ResidentPool {
   }
 
   resumeWalks(budgetMs = Infinity): void {
-    this.walkSweep.refresh(budgetMs);
+    this.walkSweep.refresh(this.w, budgetMs);
   }
 
   private resumeWalk(r: Resident): void {
@@ -542,9 +545,12 @@ export class ResidentPool {
     this.w.traceStep?.('population', 'Household parking');
     this.updateHouseholdParking();
     this.w.traceStep?.('population', 'Building occupants');
-    this.occupantSweep.refresh(budgetMs);
+    this.occupantSweep.refresh(this.w, budgetMs);
     this.w.traceStep?.('population', 'Active resident routines');
+    this.w.traceWork?.('active');
+    let visited = 0;
     for (const [id, pid] of this.active) {
+      visited++;
       const ped = this.w.peds.get(pid);
       if (!ped?.resident) { this.active.delete(id); continue; }
       if (ped.duty) continue;
@@ -585,6 +591,7 @@ export class ResidentPool {
         this.active.delete(id);
       }
     }
+    this.w.traceWork?.('active', visited);
   }
 
   private updateOccupant(r: Resident): void {

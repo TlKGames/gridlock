@@ -123,13 +123,15 @@ export class HousingMarket {
    *  their safe deposit box (game/movingOut.ts). */
   onVacate: (key: string, h: Household) => void = () => {};
   private hour = -1;
+  private occupied = new Uint8Array(0);
+  private marketRows = new Uint32Array(0);
 
   constructor(private w: World, private census: Census, private street: Street) {
     // A new city's empty homes (census.ts, RULES.homeVacancy) are on the market from the start.
     const living = this.living(), now = this.now();
     for (const h of census.households) {
       this.clearOwnerLease(h); // Repair homes bought by their tenants in older saves.
-      if (this.market(h) && !h.sale && !h.let && !living.has(h.id)) this.list(h, now);
+      if (this.market(h) && !h.sale && !h.let && !living[h.id]) this.list(h, now);
     }
   }
 
@@ -152,11 +154,18 @@ export class HousingMarket {
   }
   /** A home's Sellestimate by its id (households index + 1), before what's been done to it. */
   worth(id: number): number { const h = this.census.households[id - 1]; return h ? this.asking(h) : 0; }
-  private living(): Set<number> {
-    const out = new Set<number>();
+  // Household IDs are one-based and takeOver appends new rows. Rebuild
+  // occupancy before moves, retaining only the storage across hourly scans.
+  private living(): Uint8Array {
+    const size = this.census.households.length + 1;
+    if (size > this.occupied.length) {
+      this.occupied = new Uint8Array(size + 256);
+      this.marketRows = new Uint32Array(size + 256);
+    } else this.occupied.fill(0);
+    const out = this.occupied;
     for (const r of this.census.residents) {
       const view = residentView(this.census, r);
-      if (!view.deceased) out.add(view.household);
+      if (!view.deceased) out[view.household] = 1;
     }
     return out;
   }
@@ -187,15 +196,16 @@ export class HousingMarket {
     if (first) return;
     const living = this.living();
     const rng = new Rng(this.w.seed ^ Math.imul(hour, 0x9e3779b1));
-    const homes: Household[] = [];
-    let listed = 0;
-    for (const h of this.census.households) {
+    const homes = this.marketRows;
+    let count = 0, listed = 0;
+    for (let i = 0; i < this.census.households.length; i++) {
+      const h = this.census.households[i];
       const view = householdView(this.census, h);
       if (!this.market(view)) continue;
-      homes.push(h);
+      homes[count++] = i;
       if (view.sale || view.let) listed++;
     }
-    const target = Math.ceil(homes.length * RULES.homeVacancy), quiet = listed <= target;
+    const target = Math.ceil(count * RULES.homeVacancy), quiet = listed <= target;
     let changed = false;
     // Ease off as listings recover. A single missing listing shouldn't trigger a wave of departures.
     const pressure = RULES.migration && target ? Math.max(0, 1 - listed / target) : 1;
@@ -220,12 +230,13 @@ export class HousingMarket {
         return ++highest;
       },
     };
-    for (const h of homes) {
+    for (let i = 0; i < count; i++) {
+      const h = this.census.households[homes[i]];
       const view = householdView(this.census, h);
       const on = view.sale ?? view.let;
       if (on) {
         if (now - on.since >= RULES.homeListedHours * 60 && rng.chance(quiet ? RULES.homeSaleQuietPerHour : RULES.homeSalePerHour)) changed = this.moveIn(h, rng, leavers, jobs, arrivals) || changed;
-      } else if (living.has(view.id)) { if (view.emptySince !== undefined) delete h.emptySince; }
+      } else if (living[view.id]) { if (view.emptySince !== undefined) delete h.emptySince; }
       else if (view.emptySince === undefined) h.emptySince = now;
       else if (now - view.emptySince >= RULES.homeVacantHours * 60) {
         this.list(h, now);

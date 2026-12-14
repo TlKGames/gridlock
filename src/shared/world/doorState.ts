@@ -11,6 +11,7 @@ const LEAD = 0.22;
 /** How long a door this client opened itself stays open waiting for the server's word (s). */
 const GRACE = 0.8;
 const CELL = 8;
+const SIDE = 512; // Direct lookup in the first 4096 m square, sparse elsewhere.
 
 export class DoorWorld {
   /** Each open door's swing: +1 toward +n, -1 toward -n; 0 shut. */
@@ -23,25 +24,36 @@ export class DoorWorld {
   version = 0;
   /** A locked door someone without a key just walked into (the client rattles it); -1 none. */
   rattled = -1;
+  private rows: (number[][] | undefined)[] = [];
   private cells = new Map<number, number[]>();
 
   constructor(readonly list: Door[]) {
     this.swing = new Int8Array(list.length);
     this.held = new Float64Array(list.length);
     for (const d of list) {
-      const key = DoorWorld.key(d.x, d.y);
+      const i = Math.floor(d.x / CELL), j = Math.floor(d.y / CELL);
+      if (i >= 0 && i < SIDE && j >= 0 && j < SIDE) {
+        const row = this.rows[j] ??= [];
+        (row[i] ??= []).push(d.id);
+        continue;
+      }
+      const key = j * 100000 + i;
       const c = this.cells.get(key);
       if (c) c.push(d.id); else this.cells.set(key, [d.id]);
     }
   }
 
-  private static key(x: number, y: number): number { return Math.floor(y / CELL) * 100000 + Math.floor(x / CELL); }
-
   /** Each door whose middle is within r of (x, y). */
   near(x: number, y: number, r: number, fn: (d: Door) => void): void {
-    for (let j = Math.floor((y - r) / CELL); j <= Math.floor((y + r) / CELL); j++) {
-      for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++) {
-        const cell = this.cells.get(j * 100000 + i);
+    const left = Math.floor((x - r) / CELL), right = Math.floor((x + r) / CELL);
+    const bottom = Math.floor((y + r) / CELL);
+    const local = left >= 0 && right < SIDE;
+    for (let j = Math.floor((y - r) / CELL); j <= bottom; j++) {
+      const inside = j >= 0 && j < SIDE;
+      const row = inside ? this.rows[j] : undefined;
+      if (local && inside && !row) continue;
+      for (let i = left; i <= right; i++) {
+        const cell = inside && i >= 0 && i < SIDE ? row?.[i] : this.cells.get(j * 100000 + i);
         if (!cell) continue;
         for (const id of cell) {
           const d = this.list[id];
