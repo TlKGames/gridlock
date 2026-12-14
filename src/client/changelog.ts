@@ -3,6 +3,9 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 627, date: '2026-12-13', title: 'More room through turns', items: [
+    'Buses check their sides and corners as they turn past waiting traffic. Drivers coming out of fast turns also brake earlier when they might clip a stopped vehicle.',
+  ] },
   { id: 626, date: '2026-12-13', title: 'Safer turns around parked cars', items: [
     'Drivers who change destinations while parking now use the aisle to leave. Drivers also check their turning path before steering around an obstruction.',
   ] },

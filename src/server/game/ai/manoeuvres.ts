@@ -633,6 +633,12 @@ export function bypassClear(w: World, v: Vehicle, speed: number) {
   return !!rollout(w, v, v.body, move, 8, waypoint(v.body.x, v.body.y, 0, 0), surroundings(w, v));
 }
 
+// Check a tighter steering lock against traffic, pedestrians and statics
+// before using it to clear the outside of a turn.
+export function brakeTurnClear(w: World, v: Vehicle, steer: number) {
+  return !!rollout(w, v, v.body, { speed: 0, steer }, 6, waypoint(v.body.x, v.body.y, 0, 0), surroundings(w, v));
+}
+
 export function parkingGoal(w: World, v: Vehicle, goal?: Destination) {
   const failed = failures.get(v);
   return failed && failed.goal === goal && failed.until > w.time ? failed.curb : goal;

@@ -5,7 +5,7 @@ import { followTowPass, towPass } from './towPass';
 import { playerBlocksLane } from './roadObstruction';
 import { planJunctionPass } from './junctionPass';
 import { feederRoute } from '../../../shared/world/busRoute';
-import { interruptLotArrival, bypassClear, turnToPickup, straightenFlatbed, clearTowRoad, resetTowRecovery, clearFlatbedSide, reserveTowCorner, yieldToFlatbed, parkingGoal, enterLot, leaveParking, recovering, yieldToTurn, resolveStandoff, yieldingForDetour, startDetour } from './manoeuvres';
+import { brakeTurnClear, interruptLotArrival, bypassClear, turnToPickup, straightenFlatbed, clearTowRoad, resetTowRecovery, clearFlatbedSide, reserveTowCorner, yieldToFlatbed, parkingGoal, enterLot, leaveParking, recovering, yieldToTurn, resolveStandoff, yieldingForDetour, startDetour } from './manoeuvres';
 import { cruisingCurb, CURB_APPROACH_RADIUS } from './parking';
 import type { Destination } from './commute';
 import { angleDiff, clamp } from '../../../shared/math';
@@ -431,6 +431,9 @@ function steerTo(v: Vehicle, tx: number, ty: number, speed: number, cruiseLane =
 // Keep the chosen side until the noses and tails have passed. Otherwise the
 // normal lane controller can steer straight back into the encounter.
 interface Meeting { other: Vehicle; ax: number; ay: number; side: number; lastMoving: number; checkedAt: number }
+const TURN_STEPS = 18;
+const TURN_DT = 1 / 30;
+const TURN_HORIZON = TURN_STEPS * TURN_DT;
 const meetings = new WeakMap<Vehicle, Meeting>();
 // During the decision pass vehicle controls change, but physics has not
 // advanced. Only moving bodies can meet the oncoming speed test. Keep the
@@ -463,7 +466,11 @@ function avoidHeadOn(w: World, v: Vehicle, dt: number, turn?: DriveState): boole
   if (!meeting) {
     if (forwardSpeed(b) < 1) return false;
     let soonest = 2.5;
+    const held = turnHolds.get(v);
     movingNear(w, b.x, b.y, other => {
+      // During a tight turn the straight-line meeting prediction can undo
+      // a checked arc. Keep checking the yielding vehicle on that arc.
+      if (held?.other === other && held.until >= w.time && Math.abs(b.av) > 1 && yieldingAtLine(w, other)) return;
       if (other === v || other.body.vx * other.body.vx + other.body.vy * other.body.vy < 1) return;
       const dx = other.body.x - b.x, dy = other.body.y - b.y;
       const vx = b.vx - other.body.vx, vy = b.vy - other.body.vy;
@@ -1077,6 +1084,13 @@ export function cruise(w: World, v: Vehicle, p: Ped, dt: number, panic = false, 
   const turnDt = tracking && (!pt.axis || followBend) ? dt : undefined;
   steerTo(v, tx, ty, Math.min(target,towCap), cruiseLane, turnDt, followBend);
   if (creeping && !d.curbBlocker && !v.parkingTarget) v.ctl.steer = 0;
+  // Long bodies swing outside the centerline throughout a bend. For cars,
+  // check the fast exit where straight-lane speed resumes before yaw settles.
+  const longBody = v.spec.length > 2 * LANE_W;
+  const turningOntoLane = pt.stop !== undefined && vf * TURN_HORIZON > v.spec.length && Math.abs(b.av) > 0.5;
+  if (d.why === 'free' && !d.curbBlocker && !v.parkingTarget && (longBody || turningOntoLane)) {
+    checkTurn(w, v, d, vf);
+  }
   if (d.bypassT > 0 && !d.curbBlocker && !bypassClear(w, v, Math.min(target, towCap))) {
     // Give the ordinary four-second detour search time to run before retrying.
     d.retryBypassAt = w.time + 5;
@@ -1086,6 +1100,51 @@ export function cruise(w: World, v: Vehicle, p: Ped, dt: number, panic = false, 
     d.passing = 0;
     v.ctl.throttle = v.ctl.steer = 0;
     v.ctl.handbrake = true;
+  }
+}
+
+function yieldingAtLine(w: World, o: Vehicle) {
+  const why = w.peds.get(o.seats[0])?.ai?.drive?.why;
+  return (why === 'junction' || why === 'light') && o.ctl.throttle <= 0 && Math.hypot(o.body.vx, o.body.vy) <= 5;
+}
+
+// A route centerline can clear a waiting car while the turning body clips it.
+// Probe the commanded arc at short intervals, including the rear overhang.
+const turnHolds = new WeakMap<Vehicle, { other: Vehicle; until: number }>();
+function checkTurn(w: World, v: Vehicle, d: DriveState, vf: number) {
+  const b = v.body, ctl = v.ctl;
+  if (vf < 2 || ctl.handbrake || v.spec.movement !== 'wheels' || v.spec.trailer ||
+      Math.abs(ctl.steer) < 0.12 && Math.abs(b.av) < 0.25) return;
+  const reach = v.spec.length / 2 + vf * TURN_HORIZON + 2;
+  const c = Math.cos(b.angle), s = Math.sin(b.angle);
+  let nearby: Vehicle[] | undefined;
+  w.vehiclesNear(b.x, b.y, reach + 10, o => {
+    if (o === v || !occupiesRoad(o) || o.towedBy === v.id) return;
+    const x = o.body.x - b.x, y = o.body.y - b.y;
+    if (x*c + y*s < -v.spec.length / 2 || Math.hypot(x, y) > reach + o.spec.length / 2) return;
+    const speed = Math.hypot(o.body.vx, o.body.vy);
+    if (speed > 0.5 && !yieldingAtLine(w, o)) return;
+    (nearby ??= []).push(o);
+  });
+  if (!nearby) return;
+  const probe = { ...b, hl: v.spec.length / 2 + 0.15, hw: v.spec.width / 2 + 0.12 };
+  for (let i = 1; i <= TURN_STEPS; i++) {
+    stepVehicle(probe, v.spec, ctl, TURN_DT, w.statics, true);
+    for (const o of nearby) {
+      const t = i * TURN_DT;
+      const obstacle = { x: o.body.x + o.body.vx*t, y: o.body.y + o.body.vy*t,
+        angle: o.body.angle, hl: o.spec.length/2, hw: o.spec.width/2 };
+      if (!obbVsObb(probe, obstacle)) continue;
+      ctl.throttle = -1;
+      // Move halfway toward full lock. Abruptly applying full lock can
+      // swing the rear across an adjacent lane as the brakes take hold.
+      const tighter = (ctl.steer + Math.sign(ctl.steer)) / 2;
+      if (tighter * b.av > 0 && Math.abs(ctl.steer) < 1 && brakeTurnClear(w, v, tighter)) ctl.steer = tighter;
+      turnHolds.set(v, { other: o, until: w.time + TURN_HORIZON });
+      d.why = 'turn clearance';
+      d.blocker = o.id;
+      return;
+    }
   }
 }
 
