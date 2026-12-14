@@ -402,6 +402,20 @@ export class HousingMarket {
   /** A home's player owner (their profile key), if it's a player's. */
   ownerOf(id: number): string | undefined { const h = this.census.households[id - 1]; return h && !h.gone ? h.owner : undefined; }
 
+  // Each relisting creates a new ad, even at the same price in the same game minute.
+  // Keep IDs out of the census and invalidate outstanding quotes on room reload.
+  private readonly rentalIds = new WeakMap<NonNullable<Household['let']>, string>();
+  rentQuote(id: number): string | undefined {
+    const ad = this.census.households[id - 1]?.let;
+    if (!ad) return undefined;
+    let quote = this.rentalIds.get(ad);
+    if (!quote) {
+      quote = crypto.randomUUID();
+      this.rentalIds.set(ad, quote);
+    }
+    return quote;
+  }
+
   /** Public terms of possession, independent of private identity, arrears and billing dates. */
   offerTerms(id: number, buyer: string): string | undefined {
     const h = this.census.households[id - 1];

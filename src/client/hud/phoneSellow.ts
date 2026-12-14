@@ -77,8 +77,10 @@ export class SellowApp {
   setList(list: SellowListing[], trends: number[][], open?: string): void {
     const previous = this.current();
     this.all = list;
-    // A refresh must not swap an offer for a rent button under the player's cursor.
-    if (previous?.terms && this.current()?.terms !== previous.terms) {
+    // Don't replace an action or change the rent under a pending click or controller press.
+    const current = this.current();
+    if (previous && ((previous.terms && current?.terms !== previous.terms) ||
+        (!previous.mine && (previous.rentQuote !== current?.rentQuote || previous.rent !== current?.rent)))) {
       this.viewing = null;
       this.sel = this.from;
     }
@@ -162,7 +164,11 @@ export class SellowApp {
       el.className = `ph-row${i === this.sel ? ' on' : ''}`;
       el.innerHTML = html;
       el.tabIndex = -1;
-      el.addEventListener('click', () => { this.sel = i; this.choose(i); redraw(); });
+      el.addEventListener('click', () => {
+        // A detached button must not select the same row on a replacement listing.
+        if (l?.rentQuote && this.current()?.rentQuote !== l.rentQuote) return;
+        this.sel = i; this.choose(i); redraw();
+      });
       return el;
     };
     const l = this.current();

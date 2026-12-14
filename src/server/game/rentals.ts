@@ -49,7 +49,7 @@ export class Rentals {
   private where(h: Household): string { return homeArea(this.w.city, h.lot); }
 
   /** A player rents a home, lets theirs, takes it off, or moves out. Error or null. */
-  act(pl: Player, op: RentOp, id: number, amount?: number): string | null {
+  act(pl: Player, op: RentOp, id: number, amount?: number, rentQuote?: string): string | null {
     const h = this.home(id), me = pl.ownerKey;
     if (!h || closedCircuitLot(this.w.city, h.lot)) return 'No such home.';
     switch (op) {
@@ -57,6 +57,9 @@ export class Rentals {
         if (!h.let || h.tenant) return 'It isn\'t up for rent.';
         if (h.owner === me) return 'It\'s your own.';
         const rent = h.let.rent;
+        if (!rentQuote) return 'Refresh the game to review the current rental listing.';
+        if (amount !== rent || rentQuote !== this.housing.rentQuote(id))
+          return 'The rental listing changed. Review the daily rent before signing.';
         if (pl.bank < rent) return `You need ${$(rent)} in the bank for the first day.`;
         pl.bank -= rent;
         if (h.owner) { this.credit(h.owner, rent); this.text(h.owner, `${pl.name} is renting your home at ${$(rent)} a day.`); }

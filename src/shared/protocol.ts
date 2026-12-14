@@ -143,7 +143,7 @@ export type C2S =
    *  (`key`) sold in the app, or sell one of yours to the market. Between players (sellowDeals.ts):
    *  `ask` lists yours at `amount`, `withdraw` takes it down; `offer` `amount` on another player's,
    *  `unoffer` takes yours back; `accept` / `decline` an offer (`id`) on yours. */
-  | { t: 'sellow'; op: 'list' | 'buy' | 'sell' | 'ask' | 'withdraw' | 'offer' | 'unoffer' | 'accept' | 'decline' | 'rent' | 'letout' | 'unlet' | 'leave'; terms?: string; key?: string; amount?: number; id?: number }
+  | { t: 'sellow'; op: 'list' | 'buy' | 'sell' | 'ask' | 'withdraw' | 'offer' | 'unoffer' | 'accept' | 'decline' | 'rent' | 'letout' | 'unlet' | 'leave'; terms?: string; rentQuote?: string; key?: string; amount?: number; id?: number }
   /** Putting a thing from your bag down in a room of yours (`u` the thing, room `k`, aimed at x, y,
    *  `r` quarter turns), or picking one of yours back up (shared/placing.ts, server items/placements.ts). */
   | { t: 'place'; op: 'put'; u: number; k: number; x: number; y: number; r: number }
@@ -609,6 +609,8 @@ export interface SellowListing {
   ask?: number; offers?: { id: number; from: string; amount: number }[]; myOffer?: number;
   /** Home offer terms to echo when bidding. Only the landlord sees the tenant's name. */
   terms?: string;
+  /** Echo this rental listing's ID and displayed daily rent when signing. */
+  rentQuote?: string;
   rent?: number; tenant?: string; tenantRent?: number; renting?: boolean; owed?: number;
   /** An apartment: its building, its floor (the street level 1) and its number on the door ("3A";
    *  server game/flats.ts). */

@@ -28,6 +28,8 @@ try {
     if (typeof pl === 'string') throw Error(pl);
     return { pl, sent, app: () => sent.filter(m => m.t === 'sellow').at(-1)!.list! };
   };
+  const { sendAct, labelOf } = await import('../src/client/hud/phoneSellowActions');
+  const { SellowApp } = await import('../src/client/hud/phoneSellow');
   const a = join('Landlord'), b = join('Tenant');
   // What came back: a refusal (the fresh list sent after it is skipped), else the last message.
   const say = (who: typeof a, m: Record<string, unknown>) => {
@@ -66,15 +68,67 @@ try {
   a.pl.bank = pick.price;
   say(a, { op: 'buy', key: pick.key });
   const home = a.app().find(l => l.key.startsWith('home:') && l.mine)!, id = Number(home.key.slice(5));
+  const listing = (who: typeof a, key: string) => {
+    say(who, { op: 'list' });
+    return who.app().find(l => l.key === key)!;
+  };
+  const sign = (who: typeof a, l: SellowListing) =>
+    sendAct(m => room.onMessage(who.pl, m), { a: 'rent' }, l, 0);
+
+  // Reproduce a delayed phone action while the owner changes the daily rate.
+  say(a, { op: 'letout', key: home.key, amount: 250 });
+  const initial = listing(b, home.key);
+  assert.ok(initial.rentQuote);
+  assert.match(labelOf({ a: 'rent' }, initial, 0, false), /\$250 a day/);
+  b.pl.bank = 10000;
+  const ownerBalance = a.pl.bank;
+  const unchanged = () => {
+    assert.equal(b.pl.bank, 10000);
+    assert.equal(a.pl.bank, ownerBalance);
+    assert.equal(room.census.households[id - 1].tenant, undefined);
+    assert.equal(housing.homesOf(b.pl.ownerKey).length, 0);
+    assert.ok(housing.homesOf(a.pl.ownerKey).some(h => h.id === id));
+  };
+  say(a, { op: 'letout', key: home.key, amount: 1000 });
+  sign(b, initial);
+  unchanged();
+  assert.equal(b.sent.at(-2)?.kind, 'warn');
+  const refreshed = b.app().find(l => l.key === home.key)!;
+  assert.equal(refreshed.rent, 1000);
+  assert.notEqual(refreshed.rentQuote, initial.rentQuote);
+  assert.equal(listing(b, home.key).rentQuote, refreshed.rentQuote);
+  const phone = new SellowApp(() => assert.fail('refresh must not sign a different lease'));
+  phone.setList([initial], [], home.key);
+  phone.setList([refreshed], []);
+  assert.equal(phone['viewing'], null);
+  phone.nav('ok');
+  say(b, { op: 'rent', key: home.key });
+  say(b, { op: 'rent', key: home.key, amount: 1000 });
+  say(b, { op: 'rent', key: home.key, amount: 250, rentQuote: refreshed.rentQuote });
+  say(b, { op: 'rent', key: home.key, amount: 1000, rentQuote: forRent[0].rentQuote });
+  unchanged();
+
+  // Same price, same home, same game minute, but a new ad.
+  say(a, { op: 'unlet', key: home.key });
+  sign(b, refreshed);
+  say(a, { op: 'letout', key: home.key, amount: 1000 });
+  sign(b, refreshed);
+  unchanged();
+  const relisted = b.app().find(l => l.key === home.key)!;
+  assert.notEqual(relisted.rentQuote, refreshed.rentQuote);
   say(a, { op: 'letout', key: home.key, amount: 500 });
+  sign(b, relisted);
+  unchanged();
+  const agreed = b.app().find(l => l.key === home.key)!;
   assert.equal(a.app().find(l => l.key === home.key)!.rent, 500, 'let at their rent');
   assert.match(String(say(b, { op: 'letout', key: home.key, amount: 1 }).text), /isn't your home/, 'only the owner lets it');
 
   // The tenant rents it: the first day from their bank, to the landlord.
   b.pl.bank = 400;
-  assert.match(String(say(b, { op: 'rent', key: home.key }).text), /\$500 in the bank/, 'needs the first day');
+  assert.match(String(say(b, { op: 'rent', key: home.key, amount: agreed.rent, rentQuote: agreed.rentQuote }).text), /\$500 in the bank/, 'needs the first day');
   b.pl.bank = 1000; a.pl.bank = 0;
-  say(b, { op: 'rent', key: home.key });
+  sign(b, agreed);
+  sign(b, agreed); // A replay must not collect twice.
   assert.equal(b.pl.bank, 500); assert.equal(a.pl.bank, 500, 'first day paid to the landlord');
   assert.deepEqual(housing.homesOf(b.pl.ownerKey).map(h => h.id), [id], 'the tenant lives there');
   assert.equal(housing.homesOf(a.pl.ownerKey).length, 0, 'the landlord doesn\'t, while it\'s let');
@@ -108,7 +162,7 @@ try {
 
   // A tenant away owes nothing for the days they're away: never evicted while they can't see it.
   b.pl.bank = 500;
-  say(b, { op: 'rent', key: home.key });
+  sign(b, listing(b, home.key));
   room.leave(b.pl);
   const before = a.pl.bank;
   for (let d = 0; d <= RULES.listings.rent.evictDays; d++) midnight();
@@ -129,7 +183,7 @@ try {
   // A market home rented and left goes back on the market.
   const m = forRent[0], mid = Number(m.key.slice(5));
   back.pl.bank = 10000;
-  say(back, { op: 'rent', key: m.key });
+  sign(back, m);
   assert.ok(housing.homes().find(h => h.id === mid)!.tenant, 'rented from the market');
   say(back, { op: 'leave', key: m.key });
   const after = housing.homes().find(h => h.id === mid)!;
@@ -142,7 +196,7 @@ try {
   let clock = Date.now();
   rentals.realNow = () => clock;
   const far = forRent[1], fid = Number(far.key.slice(5)), boxed = box(back.pl.ownerKey);
-  say(back, { op: 'rent', key: far.key });
+  sign(back, far);
   putAway(back.pl.ownerKey, fid);
   room.leave(back.pl);
   clock += (away - 1) * DAY; midnight();
@@ -181,7 +235,7 @@ try {
   buyer.pl.bank = 10250;
   other.pl.bank = 10000;
   say(back2, { op: 'letout', key, amount: 250 });
-  say(buyer, { op: 'rent', key });
+  sign(buyer, listing(buyer, key));
   assert.ok(putAway(owner, id));
   putDown(owner, lotOf(id));
   sellTo(back2, other);

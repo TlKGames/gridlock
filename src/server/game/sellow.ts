@@ -96,7 +96,7 @@ export function sellowList(w: World, m: Market, pl: Player): SellowListing[] {
       ...(flat ? { building: flat.building, floor: flat.floor, apt: flat.apt } : {}),
       price: h.price, area: h.area, rooms: roomsIn(h.area), ...owner(h.key), close: !h.key && h.forSale ? 'app' : '',
       ...(mine ? { sell: Math.round(h.price * RULES.homeSellBack) } : {}),
-      ...(h.rent !== undefined ? { rent: h.rent } : {}),
+      ...(h.rent !== undefined ? { rent: h.rent, rentQuote: m.housing!.rentQuote(h.id) } : {}),
       ...(t && mine ? { tenant: m.ownerName(t.key) } : {}),
       ...(t && (mine || renting || m.deals?.askOf('home:' + h.id)) ? { tenantRent: t.rent } : {}),
       ...(renting ? { renting: true, ...(t.owed > 0 ? { owed: t.owed } : {}) } : {}) });

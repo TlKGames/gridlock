@@ -22,8 +22,9 @@ async function check(code: string, first: number, second: number) {
   }
   let pl = enter('Ellis');
   pl.bank = 100000;
-  const lease = (id: number, op: 'rent' | 'leave' = 'rent') =>
-    room.onMessage(pl, { t: 'sellow', op, key: 'home:' + id });
+  const lease = (id: number, op: 'rent' | 'leave' = 'rent', who = pl) =>
+    room.onMessage(who, { t: 'sellow', op, key: 'home:' + id,
+      amount: room.census.households[id - 1].let?.rent, rentQuote: room.housing!.rentQuote(id) });
   const door = (p: Player) => {
     const body = room.world.peds.get(p.pid)!.body;
     const { x, y } = homeDoor(room.world, room.census.households[first - 1]);
@@ -101,7 +102,7 @@ async function check(code: string, first: number, second: number) {
   move(first, late);
   assert.equal(find('lockpicks'), late, 'stale requests cannot fall back to the remaining unit');
   other.bank = 100000;
-  room.onMessage(other, { t: 'sellow', op: 'rent', key: 'home:' + first });
+  lease(first, 'rent', other);
   assert.equal(stash(other)?.id, 'h' + first);
   assert.equal(stash(other)?.grid.at.length, 0, 'the next tenant inherits no items');
   const own = give('bandages', other);

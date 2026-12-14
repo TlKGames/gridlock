@@ -36,7 +36,8 @@ try {
       return list.find(l => l.key === key)!;
     };
     const bid = (l: SellowListing) => sendAct(m => room.onMessage(pl, m), { a: 'offer' }, l, 10000);
-    return { pl, act, view, bid };
+    const rent = (key: string) => sendAct(m => room.onMessage(pl, m), { a: 'rent' }, view(key), 0);
+    return { pl, act, view, bid, rent };
   };
   let seller = enter('Seller'), buyer = enter('Buyer'), renter = enter('PrivateRenter');
   seller.pl.bank = 5000000;
@@ -60,7 +61,7 @@ try {
   assert.equal(buyer.pl.bank, 20000);
   room.leave(buyer.pl);
   seller.act('letout', key, 250);
-  renter.act('rent', key);
+  renter.rent(key);
   await room.persist();
   room = open();
   seller = enter('Seller');
@@ -128,7 +129,7 @@ try {
   assert.equal(buyer.pl.bank, 20250, 'withdrawing the ad refunds');
   seller.act('letout', second, 250);
   buyer.bid(buyer.view(second));
-  renter.act('rent', second);
+  renter.rent(second);
   assert.equal(buyer.pl.bank, 20250, 'move-in refunds even at unchanged rent');
   buyer.bid(buyer.view(second));
   renter.act('leave', second);

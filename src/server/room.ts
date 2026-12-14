@@ -967,7 +967,7 @@ export class Room {
         const market = this.market, key = String(msg.key ?? '');
         const err = msg.op === 'buy' || msg.op === 'sell' ? sellowAct(market, pl, msg.op, key)
           : DEAL_OPS.includes(msg.op) ? this.deals.act(pl, msg.op as DealOp, key, msg.amount, msg.id, msg.terms)
-          : RENT_OPS.includes(msg.op) ? (key.startsWith('home:') && this.rentals ? this.rentals.act(pl, msg.op as RentOp, Number(key.slice(5)), msg.amount) : 'Only homes are rented.') : null;
+          : RENT_OPS.includes(msg.op) ? (key.startsWith('home:') && this.rentals ? this.rentals.act(pl, msg.op as RentOp, Number(key.slice(5)), msg.amount, msg.rentQuote) : 'Only homes are rented.') : null;
         // Failed, the list is fresh again (someone may have bought it first); bought, it opens on yours.
         if (err) { pl.send({ t: 'msg', kind: 'warn', text: err } satisfies S2C); this.sendSellow(pl); break; }
         if (msg.op === 'buy' || msg.op === 'sell') { this.sendProfile(pl); this.sendSave(pl); this.checkpoint(); }

@@ -3,6 +3,9 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 622, date: '2026-12-13', title: 'Check the rent before signing', items: [
+    'If a home’s rent changes or the landlord relists it, Sellow asks you to review the listing again. You only pay the daily rate you confirmed.',
+  ] },
   { id: 621, date: '2026-12-13', title: 'Confirm the trade you saw', items: [
     'Accept and Decline now apply only to the offer shown in your inventory. If someone replaces it before your reply arrives, you can review the new offer before deciding.',
   ] },
