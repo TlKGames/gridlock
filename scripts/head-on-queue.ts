@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Room } from '../src/server/room';
 import { deterministic } from '../src/server/game/determinism';
 import { spawnVehicle, spawnPed, seatPed } from '../src/server/game/factory';
-import { cruise } from '../src/server/game/ai/driving';
+import { cruise, newDrive } from '../src/server/game/ai/driving';
 import { resolveContacts } from '../src/server/game/systems/contacts';
 import { pedIndex, vehicleIndex } from '../src/shared/packs';
 import { stepVehicle } from '../src/shared/sim/physics';
@@ -98,3 +98,85 @@ function sweeperQueue() {
   assert.fail('Sweeper, hatchback and following wagon must all make progress');
 }
 sweeperQueue();
+
+// The oncoming compact brakes just after both drivers see one another.
+// Its two-second timeout used to put the bike back on a route behind it.
+for (const scenario of ['calm', 'panic', 'interrupted']) {
+  const panic = scenario === 'panic';
+  w.vehicles.clear(); w.peds.clear();
+  const bike = spawnVehicle(w, vehicleIndex('streetbike'), 879.27, 793.77, -1.68);
+  const rider = spawnPed(w, pedIndex('civilian'), bike.body.x, bike.body.y);
+  seatPed(w, rider, bike, 0);
+  const compact = spawnVehicle(w, vehicleIndex('compact'), 876.49, 779.06, -4.99);
+  for (const [v, speed] of [[bike, 1.43], [compact, 4.87]] as const) {
+    v.body.vx = speed * Math.cos(v.body.angle);
+    v.body.vy = speed * Math.sin(v.body.angle);
+  }
+  const hull = (v: typeof bike) => ({ ...v.body, hl: v.spec.length / 2, hw: v.spec.width / 2 });
+  let released = false;
+  for (let i = 0; i < 150; i++) {
+    w.time += dt;
+    w.rebuildHashes();
+    // Another maneuver takes over for half a second during the pass.
+    const interrupted = scenario === 'interrupted' && i === 66;
+    if (interrupted) w.time += 0.5;
+    cruise(w, bike, rider, dt, panic);
+    if (interrupted) {
+      assert.notEqual(rider.ai!.drive?.why, 'head-on avoidance', 'discard an expired maneuver');
+      released = true;
+      break;
+    }
+    if (rider.ai!.drive?.why !== 'head-on avoidance') {
+      assert.notEqual(scenario, 'interrupted');
+      assert(bike.body.y + bike.spec.length / 2 < compact.body.y - compact.spec.length / 2, 'finish passing before returning to the lane');
+      released = true;
+      break;
+    }
+    compact.body.vx = compact.body.vy = 0;
+    stepVehicle(bike.body, bike.spec, bike.ctl, dt, w.statics, true);
+    assert(!obbVsObb(hull(bike), hull(compact)));
+  }
+  assert(released, 'resume driving once clear');
+}
+
+// Straight road, but the route now points behind the coupe. Panic may
+// increase cruising speed, never the speed through a reversal or a pedestrian.
+for (const obstacle of ['clear', 'reverse', 'pedestrian', 'stopped car']) {
+  w.vehicles.clear(); w.peds.clear();
+  const coupe = spawnVehicle(w, vehicleIndex('coupe'), 1124.46, 735, -Math.PI / 2);
+  const driver = spawnPed(w, pedIndex('civilian'), coupe.body.x, coupe.body.y);
+  seatPed(w, driver, coupe, 0);
+  driver.ai!.drive = newDrive(w, coupe);
+  if (obstacle === 'reverse') coupe.body.angle = Math.PI / 2;
+  if (obstacle === 'pedestrian') spawnPed(w, pedIndex('civilian'), coupe.body.x, 727);
+  if (obstacle === 'stopped car') spawnVehicle(w, vehicleIndex('wagon'), coupe.body.x, 725, -Math.PI / 2);
+  coupe.body.vy = obstacle === 'reverse' ? 9 : -9;
+  w.rebuildHashes();
+  cruise(w, coupe, driver, dt, true);
+  if (obstacle === 'clear') assert(coupe.ctl.throttle > 0, 'still accelerates on an open road');
+  else assert(coupe.ctl.throttle < 0, 'brake for ' + obstacle);
+}
+console.log('Stopped compact, recovery turn and panic braking controls passed');
+
+// The lane itself is clear but a parked car is on the outside of the U-turn.
+{
+  w.vehicles.clear(); w.peds.clear();
+  const sedan = spawnVehicle(w, vehicleIndex('sedan'), 1124.46, 735, -Math.PI / 2);
+  const driver = spawnPed(w, pedIndex('civilian'), sedan.body.x, sedan.body.y);
+  seatPed(w, driver, sedan, 0);
+  driver.ai!.drive = newDrive(w, sedan);
+  sedan.body.angle = Math.PI / 2 - 0.01;
+  sedan.body.vy = 11.4;
+  spawnVehicle(w, vehicleIndex('sedan'), sedan.body.x + 9, sedan.body.y + 1, 0);
+  w.rebuildHashes();
+  cruise(w, sedan, driver, dt);
+  assert(sedan.ctl.throttle < 0, 'brake before swinging out toward the parked sedan');
+  sedan.body.vy = 5;
+  cruise(w, sedan, driver, dt);
+  assert(sedan.ctl.throttle <= 0, 'a smaller turning radius must not restart acceleration');
+  sedan.body.angle = -Math.PI / 2;
+  sedan.body.vy = -5;
+  cruise(w, sedan, driver, dt);
+  assert(sedan.ctl.throttle > 0, 'return to cruising after the reversal');
+  console.log('Wide turn braking and release passed');
+}

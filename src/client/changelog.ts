@@ -3,6 +3,9 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 618, date: '2026-12-13', title: 'Safer evasive driving', items: [
+    'Drivers finish passing a stopped oncoming car before steering back. Frightened drivers slow for tight turns and pedestrians, and drivers check for cars in the path of a U-turn.',
+  ] },
   { id: 617, date: '2026-12-13', title: 'Choose your apartment stash', items: [
     'If you have several apartments at one entrance, pick a unit above the stash grid in your inventory. On a controller, press LB or L1 to cycle through them.',
   ] },

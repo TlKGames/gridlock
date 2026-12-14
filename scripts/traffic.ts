@@ -1,6 +1,6 @@
 // Traffic health check: idle players around the city, the sim runs for a few minutes, and we
 // report how many AI cars are stuck, for how long, why, and where the jams are.
-// `npx tsx scripts/traffic.ts [seconds] [--deterministic]`
+// `npx tsx scripts/traffic.ts [seconds] [--deterministic] [--seed=1337] [--contacts] [--watch=894,1048]`
 import { RULES } from '../src/shared/packs';
 import type { Vehicle } from '../src/server/game/entities';
 import { Room } from '../src/server/room';
@@ -38,6 +38,16 @@ w.emit = (...e: number[]) => { if (e[0] === FX.Horn) honks++; emit(...e); };
 
 const stopped = new Map<number, number>(); // vehicle -> seconds stopped
 const driverOf = (v: Vehicle) => (v.seats[0] ? w.peds.get(v.seats[0]) : undefined);
+const watch = process.argv.find(a => a.startsWith('--watch='))?.slice(8).split(',').map(Number) ?? [];
+function describe(v: Vehicle) {
+  const ai = driverOf(v)?.ai, b = v.body;
+  return JSON.stringify({ id: v.id, model: v.spec.id, x: b.x, y: b.y, angle: b.angle, speed: Math.hypot(b.vx, b.vy),
+    throttle: v.ctl.throttle, steer: v.ctl.steer, brake: v.ctl.handbrake, panic: ai?.panicT, why: ai?.drive?.why,
+    blocker: ai?.drive?.blocker, hp: v.hp }, (_, n) => typeof n === 'number' ? +n.toFixed(3) : n);
+}
+if (process.argv.includes('--contacts')) {
+  w.traceContact = (a, b) => console.log('Contact', w.time.toFixed(2), describe(a), describe(b));
+}
 const inNode = (v: Vehicle) => w.city.nodes.some((n) => Math.abs(v.body.x - n.x) < n.wv / 2 && Math.abs(v.body.y - n.y) < n.wh / 2);
 let longestHeadOn = 0;
 let peakJam = 0, sumStuckFrac = 0, samples = 0, crashes = 0;
@@ -47,11 +57,15 @@ const crashWhy = new Map<string, number>();
 for (let k = 0; k < SECONDS * 30; k++) {
   for (const v of w.vehicles.values()) hpBefore.set(v.id, v.hp);
   room.tick();
+  for (const id of watch) {
+    const v = w.vehicles.get(id);
+    if (v) console.log('Watch', w.time.toFixed(2), describe(v));
+  }
   for (const v of w.vehicles.values()) {
     const d = driverOf(v);
     if (d && !d.player && (hpBefore.get(v.id) ?? v.hp) - v.hp > 15) {
       crashes++;
-      console.log('Damage', (k / 30).toFixed(2), v.id, v.spec.id, v.body.x.toFixed(1), v.body.y.toFixed(1), d.ai?.drive?.why);
+      console.log('Damage', w.time.toFixed(2), v.id, v.spec.id, 'HP lost', (hpBefore.get(v.id)! - v.hp).toFixed(2), d.ai?.drive?.why);
       const key = `${d.ai?.task}:${d.ai?.drive?.why ?? '-'}:${inNode(v) ? 'junction' : 'road'}:${d.ai?.panicT && d.ai.panicT > 0 ? 'panic' : 'calm'}`;
       crashWhy.set(key, (crashWhy.get(key) ?? 0) + 1);
     }

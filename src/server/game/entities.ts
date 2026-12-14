@@ -22,6 +22,7 @@ export interface DriveState {
   merging?: boolean;
   curbBlocker?: number;
   borrowedLane?: boolean;
+  wideTurn?: boolean;
   junctionWait?: number;
   blocker?: number;
   stoppedSince?: number;

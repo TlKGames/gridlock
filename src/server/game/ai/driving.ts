@@ -430,7 +430,7 @@ function steerTo(v: Vehicle, tx: number, ty: number, speed: number, cruiseLane =
 
 // Keep the chosen side until the noses and tails have passed. Otherwise the
 // normal lane controller can steer straight back into the encounter.
-interface Meeting { other: Vehicle; ax: number; ay: number; side: number; lastMoving: number }
+interface Meeting { other: Vehicle; ax: number; ay: number; side: number; lastMoving: number; checkedAt: number }
 const meetings = new WeakMap<Vehicle, Meeting>();
 // During the decision pass vehicle controls change, but physics has not
 // advanced. Only moving bodies can meet the oncoming speed test. Keep the
@@ -474,7 +474,7 @@ function avoidHeadOn(w: World, v: Vehicle, dt: number, turn?: DriveState): boole
           (v.spec.width + other.spec.width) / 2 + 0.25) return;
       if (!occupiesRoad(other) || forwardSpeed(other.body) < 1 || Math.cos(other.body.angle - b.angle) > -0.85) return;
       soonest = t;
-      meeting = {other, ax, ay, lastMoving: w.time, side: b.y * ax - b.x * ay + (v.spec.width + other.spec.width) / 4 + 0.55};
+      meeting = {other, ax, ay, checkedAt: w.time, lastMoving: w.time, side: b.y * ax - b.x * ay + (v.spec.width + other.spec.width) / 4 + 0.55};
     });
     if (!meeting) return false;
     meetings.set(v, meeting);
@@ -487,7 +487,15 @@ function avoidHeadOn(w: World, v: Vehicle, dt: number, turn?: DriveState): boole
   const separating = dx * (other.body.vx - b.vx) + dy * (other.body.vy - b.vy) > 0;
   const clearDistance = (Math.hypot(v.spec.length, v.spec.width) +
     Math.hypot(other.spec.length, other.spec.width)) / 2 + 1;
-  if ((separating && Math.hypot(dx, dy) > clearDistance) || w.time - meeting.lastMoving > 2 || !w.vehicles.has(other.id) || !occupiesRoad(other) || dx * hx + dy * hy < -(v.spec.length + other.spec.length) / 2 ||
+  // The opponent can stop just as we reach it. Don't turn back across its
+  // nose while passing. A distant or stalled pair still times out normally.
+  const progress = b.vx * hx + b.vy * hy;
+  // Don't revive an expired dodge after another controller (e.g. a
+  // negotiated standoff) has taken over steering for several ticks.
+  const passing = w.time - meeting.checkedAt <= 2 * dt && progress > 0.6 &&
+    Math.hypot(dx, dy) < clearDistance + progress * 0.35;
+  meeting.checkedAt = w.time;
+  if ((separating && Math.hypot(dx, dy) > clearDistance) || (!passing && w.time - meeting.lastMoving > 2) || !w.vehicles.has(other.id) || !occupiesRoad(other) || dx * hx + dy * hy < -(v.spec.length + other.spec.length) / 2 ||
       Math.hypot(dx, dy) > 100 || Math.abs(dy * hx - dx * hy) > LANE_W * 1.5) {
     meetings.delete(v);
     return false;
@@ -673,7 +681,7 @@ function advanceLane(w: World, v: Vehicle, p: Ped, d: DriveState, P: ReturnType<
     pathDistance += Math.hypot(pt.x - lastX, pt.y - lastY);
     if (pathDistance > 45) break;
     if (!pt.axis) {
-      const bendSpeed = (panic ? 9 : v.spec.minTurnRadius ? 4 : 6) * speedFactor;
+      const bendSpeed = (v.spec.minTurnRadius ? 4 : 6) * speedFactor;
       target = Math.min(target, Math.sqrt(bendSpeed ** 2 + 6 * brakeFactor * Math.max(0, pathDistance - 6)));
       break;
     }
@@ -703,6 +711,20 @@ function advanceLane(w: World, v: Vehicle, p: Ped, d: DriveState, P: ReturnType<
   if (junction && blockedEntry) {
     const distance = Math.hypot(junction.at.x - P.x, junction.at.y - P.y);
     target = Math.min(target, Math.sqrt(8 * brakeFactor * Math.max(0, distance - Math.max(2, v.spec.length / 2 + 0.5))));
+    // Two turning drivers can sweep toward one another before their headings
+    // are opposed enough for head-on avoidance. Check half a second ahead
+    // along both arcs, using the midpoint heading for each displacement.
+    const other = d.blocker && w.vehicles.get(d.blocker);
+    if (other && target > 4 && Math.abs(b.av) > 0.5) {
+      const o = other.body, speed = forwardSpeed(o);
+      if (speed > 1 && b.av * o.av < 0) {
+        const a1 = b.angle + b.av * 0.25, a2 = o.angle + o.av * 0.25;
+        const dx = o.x - b.x + (speed * Math.cos(a2) - vf * Math.cos(a1)) * 0.5;
+        const dy = o.y - b.y + (speed * Math.sin(a2) - vf * Math.sin(a1)) * 0.5;
+        const reach = (Math.hypot(v.spec.length, v.spec.width) + Math.hypot(other.spec.length, other.spec.width)) / 2;
+        if (Math.hypot(dx, dy) < reach + 0.5) target = 4;
+      }
+    }
     yielding = true;
   }
   return { vf, atSign, junctionPass, red, yielding, target };
@@ -788,7 +810,7 @@ export function cruise(w: World, v: Vehicle, p: Ped, dt: number, panic = false, 
   const aim = laneAim(P, d, look);
   const lead = pt.stop !== undefined && Math.hypot(pt.x - P.x, pt.y - P.y) > look ? aim : undefined;
   w.traceStep?.(p.id, 'Check lane clearance');
-  let clear = clearance(w, v, panic, true, d.bypassT > 0 ? undefined : d.pts, d.bypassT > 0 ? d.passing : 0, lead);
+  let clear = clearance(w, v, false, true, d.bypassT > 0 ? undefined : d.pts, d.bypassT > 0 ? d.passing : 0, lead);
   // Prefer a small within-lane adjustment. On a two-way street, a wider vehicle
   // can borrow the opposing lane if it can clear the obstruction and merge before the junction.
   const curbPass = w.vehicles.get(d.curbBlocker ?? clear.blocker);
@@ -823,7 +845,7 @@ export function cruise(w: World, v: Vehicle, p: Ped, dt: number, panic = false, 
     if (canPassHere && (gap || d.curbBlocker === curbPass.id)) {
       const shifted = { x: aim.x + ay * offset, y: aim.y - ax * offset };
       const beyond = { x: shifted.x + ax * (look + reach), y: shifted.y + ay * (look + reach) };
-      const alternate = clearance(w, v, panic, true, [shifted, beyond]);
+      const alternate = clearance(w, v, false, true, [shifted, beyond]);
       if (alternate.cap > clear.cap || d.curbBlocker === curbPass.id) {
         d.curbBlocker = curbPass.id;
         if (borrowing) d.borrowedLane = true;
@@ -844,7 +866,7 @@ export function cruise(w: World, v: Vehicle, p: Ped, dt: number, panic = false, 
         const dir = Math.sign(horizontal ? Math.cos(b.angle) : Math.sin(b.angle));
         aim.x = horizontal ? P.x + dir * 4 : pt.x;
         aim.y = horizontal ? pt.y : P.y + dir * 4;
-        clear = clearance(w, v, panic, true, [aim, ...d.pts]);
+        clear = clearance(w, v, false, true, [aim, ...d.pts]);
         target = Math.min(target, 4);
       }
     }
@@ -946,7 +968,7 @@ export function cruise(w: World, v: Vehicle, p: Ped, dt: number, panic = false, 
       tx = spot.x; ty = spot.y;
       // Check the path into the reserved bay. A line of traffic further along the travel
       // lane can remain stopped for the entire duration of a valid pull-in.
-      const approach = clearance(w, v, panic, true, [spot]);
+      const approach = clearance(w, v, false, true, [spot]);
       target = Math.min(roadSpeed, approach.cap, 4, Math.sqrt(5 * Math.max(0, Math.hypot(tx - P.x, ty - P.y) - 0.5)));
     }
   }
@@ -974,6 +996,41 @@ export function cruise(w: World, v: Vehicle, p: Ped, dt: number, panic = false, 
     const dx = stop.lane.x - P.x, dy = stop.lane.y - P.y;
     if (Math.abs(dy) < LANE_W && Math.abs(dx) < 40 && dx * Math.cos(b.angle) >= -1)
       target = Math.min(target, Math.sqrt(4 * Math.max(0, Math.abs(dx) - 0.6)));
+  }
+  // A route can double back after a dodge. A straight segment beyond the
+  // junction isn't permission to accelerate through a tight recovery turn.
+  // Braking shrinks the projected circle. Keep the limit through the turn
+  // instead of accelerating again as soon as the obstacle falls outside it.
+  if (d.wideTurn) {
+    if (Math.abs(angleDiff(b.angle, Math.atan2(ty - P.y, tx - P.x))) < 0.5) d.wideTurn = false;
+    else target = Math.min(target, 4);
+  }
+  if (!panic && pt.axis && !held && vf > 6 && target > 4 &&
+      (tx - P.x) * Math.cos(b.angle) + (ty - P.y) * Math.sin(b.angle) < 0) {
+    // The lane preview cuts across the inside of a reversal. Check the
+    // outside arc for stopped cars before committing at cruising speed.
+    const radius = Math.min(15, vf / rollingYawRate(v.spec, vf));
+    const side = Math.sign(angleDiff(b.angle, Math.atan2(ty - P.y, tx - P.x)));
+    const cx = b.x - side * radius * Math.sin(b.angle), cy = b.y + side * radius * Math.cos(b.angle);
+    if (radius > LANE_W) w.vehiclesNear(cx, cy, radius + 10, other => {
+      if (other === v || !occupiesRoad(other) || Math.hypot(other.body.vx, other.body.vy) > 0.5) return;
+      const ahead = (other.body.x - b.x) * Math.cos(b.angle) + (other.body.y - b.y) * Math.sin(b.angle);
+      if (ahead < -(v.spec.length + other.spec.length) / 2) return;
+      const distance = Math.hypot(other.body.x - cx, other.body.y - cy);
+      if (Math.abs(distance - radius) < (v.spec.width + Math.hypot(other.spec.width, other.spec.length)) / 2) {
+        d.wideTurn = true;
+        target = 4;
+      }
+    });
+  }
+  if (panic && target > 4) {
+    const dx = tx - P.x, dy = ty - P.y;
+    const error = Math.abs(angleDiff(b.angle, Math.atan2(dy, dx)));
+    if (error >= Math.PI / 2) target = 4;
+    else if (error > 0.15) {
+      const radius = Math.hypot(dx, dy) / (2 * Math.sin(Math.min(error, Math.PI / 2)));
+      target = Math.min(target, Math.sqrt((v.spec.maxLateral ?? 4) * Math.max(4, radius)));
+    }
   }
   const cruiseLane = pt.stop !== undefined && Math.hypot(pt.x - P.x, pt.y - P.y) > look &&
     !panic && !pulling && !v.parkingTarget && !d.curbBlocker && d.bypassT <= 0 && !creeping;

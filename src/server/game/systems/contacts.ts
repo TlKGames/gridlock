@@ -412,6 +412,7 @@ function vehicleHit(w: World, a: Vehicle, b: Vehicle, h: Hit): void {
   // its car to the rig: that end doesn't give way, the other vehicle takes it all. Each at its tuned
   // weight (armor's heavy: shared/sim/tuning.ts).
   const sa = tunedSpec(a.spec, a.mods), sb = tunedSpec(b.spec, b.mods);
+  w.traceContact?.(a, b);
   const impact = bump(a.body, sa, b.body, sb, h, afloat(a), !!(a.liftedEnd || a.wheelLoad), !!(b.liftedEnd || b.wheelLoad));
   if (impact <= 0) return;
   if (rollingContact(sa, sb) && rollingCrashRepeat(a, b, w.time)) return;
