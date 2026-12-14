@@ -730,6 +730,29 @@ function advanceLane(w: World, v: Vehicle, p: Ped, d: DriveState, P: ReturnType<
   return { vf, atSign, junctionPass, red, yielding, target };
 }
 
+// Avoidance can carry a driver through a turn while route tracking is paused.
+// Resume on the planned exit only once the whole car is beyond the junction.
+// Keep the next stop, destination and service route, and run normal clearance below.
+function resumeAfterPass(v: Vehicle, d: DriveState): void {
+  const entry = d.pts[0];
+  if (entry?.stop === undefined || !entry.axis || v.spec.trailer || v.wheelLoad) return;
+  const i = d.pts.findIndex((pt, k) => k > 0 && pt.stop !== undefined);
+  if (i < 2) return;
+  const start = d.pts[i - 1], end = d.pts[i];
+  if (!end.axis || end.axis === entry.axis) return;
+  const horizontal = end.axis === 'h';
+  const length = horizontal ? end.x - start.x : end.y - start.y;
+  const dir = Math.sign(length);
+  const b = v.body, p = groundOf(b.x, b.y);
+  const along = dir * (horizontal ? p.x - start.x : p.y - start.y);
+  const across = horizontal ? p.y - start.y : p.x - start.x;
+  const heading = dir * (horizontal ? Math.cos(b.angle) : Math.sin(b.angle));
+  const radius = Math.hypot(v.spec.length, v.spec.width) / 2;
+  if (heading < 0.5 || Math.abs(across) > LANE_W / 2 || along <= radius || along >= Math.abs(length) - radius) return;
+  d.pts.splice(0, i);
+  d.junctionWait = 0;
+}
+
 /** Ordinary traffic: follow lanes, obey lights, keep distance. */
 export function cruise(w: World, v: Vehicle, p: Ped, dt: number, panic = false, goal?: Destination): void {
   const ai = p.ai!;
@@ -769,6 +792,7 @@ export function cruise(w: World, v: Vehicle, p: Ped, dt: number, panic = false, 
     d.why = 'yielding to detour'; return;
   }
   if (resolveStandoff(w,v,dt)) { d.why = 'head-on standoff'; return; }
+  if (d.why === 'head-on standoff') resumeAfterPass(v, d);
   const turn = d.pts[0] && !d.pts[0].axis ? d : undefined;
   w.traceStep?.(p.id, 'Check oncoming traffic');
   const avoiding = avoidHeadOn(w, v, dt, turn);
