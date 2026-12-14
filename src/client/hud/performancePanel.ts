@@ -33,12 +33,20 @@ export class PerformancePanel {
   private recent: { at: number; frame: number; gc: number; gap: number; queue: number; room?: RoomPerformance }[] = [];
   private worstRoom?: RoomPerformance;
 
+  private reserve: ResizeObserver;
+
   constructor(parent: HTMLElement) {
     this.panel.className = 'performance-panel';
     this.panel.setAttribute('aria-label', 'Game performance');
     this.panel.hidden = true;
     try { this.panel.hidden = localStorage.getItem(KEY) !== 'on'; } catch { /* storage unavailable */ }
     parent.append(this.panel);
+    // Room and network details can add rows while the readout is open.
+    this.reserve = new ResizeObserver(() => {
+      const bottom = this.panel.offsetTop + this.panel.offsetHeight;
+      parent.style.setProperty('--perf-bottom', (bottom + 4) + 'px');
+    });
+    this.reserve.observe(this.panel);
     this.reset();
     document.addEventListener('visibilitychange', this.reset);
   }
@@ -141,6 +149,8 @@ export class PerformancePanel {
 
   remove(): void {
     document.removeEventListener('visibilitychange', this.reset);
+    this.reserve.disconnect();
+    this.panel.parentElement?.style.removeProperty('--perf-bottom');
     this.panel.remove();
   }
 }

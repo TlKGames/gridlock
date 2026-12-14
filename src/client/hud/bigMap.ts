@@ -208,7 +208,7 @@ export class BigMap {
     if (this.padMode) crosshair(ctx, w / 2, h / 2);
     // A pad's crosshair names what it's on (a player: that A makes the waypoint follow them).
     const at = this.padMode ? { x: w / 2, y: h / 2 } : this.mouse;
-    if (at && !this.drag?.moved) tooltip(ctx, this.pins, at);
+    if (at && !this.drag?.moved) tooltip(ctx, this.pins, at, w, h, this.legend.box);
   }
 
   private blips(ctx: CanvasRenderingContext2D, blips: Blip[]): void {

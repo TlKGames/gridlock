@@ -112,12 +112,23 @@ export class RoadSnowMap {
   constructor(private map: CityMap) {
     const city = this.city = map.city;
     const segs = city.segs, rows = Math.max(1, Math.ceil(segs.length / COLS));
-    // The streets: (x0, y0, ux, uy), (half width, driving half width, length, 0), two texels each.
+    // The streets: (x0, y0, ux, uy), (half width, driving half width, length, straight joins), two texels each.
     const geo = new Float32Array(COLS * 2 * rows * 4);
     for (const s of segs) {
       const ux = s.ux ?? (s.axis === 'h' ? 1 : 0), uy = s.uy ?? (s.axis === 'v' ? 1 : 0);
       const o = ((Math.floor(s.id / COLS) * COLS * 2) + (s.id % COLS) * 2) * 4;
-      geo.set([s.x0, s.y0, ux, uy, s.width / 2, Math.min(s.width / 2, s.lanes * LANE_W), Math.hypot(s.x1 - s.x0, s.y1 - s.y0), 0], o);
+      // A rail corridor can split a straight street without adding a crossing.
+      // A lookup cell straddling that join must keep the curb on both sides.
+      const straight = (node: number) => {
+        const ids = city.nodes[node].segs;
+        if (ids.length !== 2) return false;
+        const other = segs[ids[0] === s.id ? ids[1] : ids[0]];
+        const vx = other.ux ?? (other.axis === 'h' ? 1 : 0);
+        const vy = other.uy ?? (other.axis === 'v' ? 1 : 0);
+        return Math.abs(ux * vy - uy * vx) < 0.0001;
+      };
+      const joins = (straight(s.a) ? 1 : 0) + (straight(s.b) ? 2 : 0);
+      geo.set([s.x0, s.y0, ux, uy, s.width / 2, Math.min(s.width / 2, s.lanes * LANE_W), Math.hypot(s.x1 - s.x0, s.y1 - s.y0), joins], o);
     }
     roadSnow.uRsSegs.value = dataTex(geo, COLS * 2, rows);
     this.state = new Uint8Array(COLS * rows * 4);

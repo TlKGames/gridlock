@@ -21,6 +21,7 @@ export class MapLegend {
   private buttons = new Map<string, HTMLButtonElement>();
   private counts = new Map<string, HTMLElement>();
   private groups: Group[] = [];
+  readonly box = document.createElement('div');
   private search: HTMLInputElement;
   private empty: HTMLElement;
 
@@ -29,7 +30,7 @@ export class MapLegend {
     this.hidden = load(STORE); this.folded = load(FOLD_STORE);
     const { rows, count } = legendRows(map, places, cards);
 
-    const box = document.createElement('div');
+    const box = this.box;
     box.className = 'map-legend';
     box.addEventListener('mousedown', (e) => e.stopPropagation());
     box.addEventListener('wheel', (e) => e.stopPropagation());

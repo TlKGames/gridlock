@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 633, date: '2026-12-14', title: 'Clearer desktop HUD and winter streets', items: [
+    'Incoming messages keep your chat draft intact. Mission details, inspections, music, quick slots and the compass give each other more room.',
+    'Map labels stay on screen, chat clears the filters and the driving HUD stays out of the margins.',
+    'Snow and tire tracks continue along straight streets beneath the elevated railway.',
+  ] },
   { id: 632, date: '2026-12-14', title: 'Snowy bridges and small-screen fixes', items: [
     'Snow and tire tracks continue across Bayhaven’s river bridges.',
     'The phone and scoreboard fit smaller windows. Radio labels, mission alerts, radar and join notices leave more room for nearby controls.',

@@ -38,19 +38,24 @@ export function crosshair(ctx: CanvasRenderingContext2D, x: number, y: number): 
 
 /** The hover label of the pin nearest the mouse: one line, or several (a saloon: its name, then the
  *  games it deals, one to a line). */
-export function tooltip(ctx: CanvasRenderingContext2D, pins: Pin[], m: { x: number; y: number }): void {
+export function tooltip(ctx: CanvasRenderingContext2D, pins: Pin[], m: { x: number; y: number }, w: number, h: number, legend: HTMLElement): void {
   let best: Pin | null = null, bd = 12;
   for (const p of pins) { const d = Math.hypot(p.x - m.x, p.y - m.y); if (d < bd) { bd = d; best = p; } }
   if (!best) return;
   const lines = best.label.split('\n');
   ctx.font = `600 13px ${FONT}`;
   const tw = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 16, th = 8 + lines.length * 17;
+  // Pins use CSS pixels even on a high-DPI canvas. Prefer flipping over covering the pin.
+  const y = Math.max(0, Math.min(h - th, best.y >= th + 10 ? best.y - 10 - th : best.y + 10));
+  const edge = y < legend.offsetTop + legend.offsetHeight ? legend.offsetLeft + legend.offsetWidth + 6 : 0;
+  const left = edge + tw <= w ? edge : 0;
+  const x = Math.max(left, Math.min(w - tw, best.x + 12 + tw <= w ? best.x + 12 : best.x - tw - 12));
   ctx.fillStyle = 'rgba(11,13,16,0.92)';
-  ctx.beginPath(); ctx.roundRect(best.x + 12, best.y - 10 - th, tw, th, 4); ctx.fill();
+  ctx.beginPath(); ctx.roundRect(x, y, tw, th, 4); ctx.fill();
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   lines.forEach((l, i) => {
     ctx.fillStyle = i ? '#d9c79a' : '#fff';
     ctx.font = `${i ? 500 : 600} 13px ${FONT}`;
-    ctx.fillText(l, best!.x + 20, best!.y - 10 - th + 12.5 + i * 17);
+    ctx.fillText(l, x + 8, y + 12.5 + i * 17, Math.max(1, w - x - 16));
   });
 }

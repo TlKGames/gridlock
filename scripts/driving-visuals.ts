@@ -81,6 +81,14 @@ assert.ok(joins > 0, 'fixture includes straight painted joins');
 
 // The raised bridge deck must sample its own street's plow cuts and snow depth.
 new RoadSnowMap(map);
+// Under the L, two street segments meet mid-cell. Neither end facing the
+// rail corridor is a junction, but the intersections on either side are.
+const geo = roadSnow.uRsSegs.value!.image as { data: Float32Array };
+const railJoin = map.city.nodes.find(n => Math.hypot(n.x - 638.861, n.y - 784.233) < 0.01);
+assert.ok(railJoin && railJoin.segs.length === 2, 'Bayhaven rail corridor join');
+for (const id of railJoin.segs) {
+  assert.equal(geo.data[id * 8 + 7], map.city.segs[id].a === railJoin.id ? 1 : 2, 'straight snow join only at the rail corridor');
+}
 const index = roadSnow.uRsIndex.value!.image as { data: Uint8Array; width: number };
 const cell = roadSnow.uRsInfo.value.x;
 const crossings = map.city.segs.filter(s => s.bridge);

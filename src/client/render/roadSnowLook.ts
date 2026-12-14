@@ -42,10 +42,12 @@ export const ROAD_SNOW_GLSL = /* glsl */ `
     vec4 s = texelFetch(uRsState, st, 0);
     vec2 d = p - g0.xy, side = vec2(g0.w, -g0.z);
     float along = dot(d, g0.zw), sd = dot(d, side), across = abs(sd);
-    // Past its ends: the junction, all street, no curb.
-    float past = max(max(-along, along - g1.z), 0.0);
-    float junction = step(0.01, past);
-    r.along = along; r.across = across; r.packed = s.g;
+    // Extend through straight joins only. Keep plow distances local, but
+    // anchor track and berm noise in world space across segment boundaries.
+    int joins = int(g1.w);
+    float junction = ((along < -0.01 && (joins & 1) == 0) ||
+                      (along > g1.z + 0.01 && (joins & 2) == 0)) ? 1.0 : 0.0;
+    r.along = dot(p, g0.zw); r.across = across; r.packed = s.g;
     r.on = max(junction, 1.0 - smoothstep(g1.x - 0.05, g1.x + 0.05, across));
     r.lane = max(junction, 1.0 - smoothstep(g1.y - 0.5, g1.y + 0.3, across));
     float inches = s.r * 6.0;
@@ -70,7 +72,7 @@ export const ROAD_SNOW_GLSL = /* glsl */ `
     float h = min(0.9, s.r * 0.15 * (1.0 - s.g) * 0.8 + uRsInfo.z * 0.91 * 0.45 + s.b * 1.2);
     float w = 0.45 + h * 1.5;
     float x = (across - (g1.x - 0.15)) / w;
-    float lump = (1.0 - junction) * h * (0.75 + 0.5 * snNoise(vec2(along * 0.45, across * 0.6)));
+    float lump = (1.0 - junction) * h * (0.75 + 0.5 * snNoise(vec2(r.along * 0.45, across * 0.6)));
     r.berm = lump * max(0.0, 1.0 - x * x);
     // Its slope across the street, lit by the sun (or shaded) like a heap, not the flat ground.
     vec2 grad = (abs(x) < 1.0 ? -2.0 * x / w * lump : 0.0) * sign(sd) * side;

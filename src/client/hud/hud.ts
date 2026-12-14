@@ -189,7 +189,7 @@ export class Hud {
   chatLine(text: string): void {
     const d = el('div', 'line', this.chat);
     d.textContent = text;
-    if (this.chatInput) this.chat.appendChild(this.chatInput);
+    if (this.chatInput) this.chat.insertBefore(d, this.chatInput); // Moving the focused input would fire blur.
     setTimeout(() => d.remove(), 12000);
     while (this.chat.querySelectorAll('.line').length > 8) this.chat.querySelector('.line')?.remove();
   }
@@ -205,9 +205,9 @@ export class Hud {
     this.chatInput = input;
     if (now) input.focus(); else setTimeout(() => input.focus(), 0);
     const close = (send: boolean) => {
-      if (send && input.value.trim()) this.onChat(input.value.trim());
+      this.chatInput = null; // Removing a focused input can synchronously fire blur.
       input.remove();
-      this.chatInput = null;
+      if (send && input.value.trim()) this.onChat(input.value.trim());
       onDone();
     };
     input.addEventListener('keydown', (e) => {

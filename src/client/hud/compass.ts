@@ -80,7 +80,7 @@ export class Compass {
     const r = card && !card.hidden ? card.getBoundingClientRect() : null;
     const beside = r && r.width ? vw - 2 * (r.right + GAP) : Infinity;
     s.width = `${Math.round(beside >= MIN_W ? Math.min(most, beside) : most)}px`;
-    s.top = beside >= MIN_W ? '' : `${Math.round(r!.bottom + GAP)}px`;
+    s.top = beside >= MIN_W ? '' : `max(var(--perf-bottom, 4px), ${Math.round(r!.bottom + GAP)}px)`;
     this.drawnDeg = undefined; // layout/resize: redraw even if the heading has not moved
   }
 

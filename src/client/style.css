@@ -213,7 +213,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 /* Off-screen players (hud/offscreenPlayers.ts): name and arrow pinned to the edge on their side. */
 .offscreen-players { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 /* The compass bar (hud/compass.ts): centered along the top in first and third person. */
-.compass-bar { position: absolute; top: 4px; left: 50%; transform: translateX(-50%); pointer-events: none; max-width: 92vw; }
+.compass-bar { position: absolute; top: var(--perf-bottom, 4px); left: 50%; transform: translateX(-50%); pointer-events: none; max-width: 92vw; }
 /* Phone conversations (hud/talk.ts): comic speech bubbles beside your character, whose head is at
    the root's origin. The caller's bubble sits up and to the right with a lightning tail (a voice
    down a phone line); yours up and to the left with a plain tail. Lettered in bold capitals. */
@@ -470,6 +470,28 @@ button.danger { background: #8a2420; border-color: #8a2420; }
 .hud-note .warn { color: var(--warn); }
 
 .hud-chat { position: absolute; left: 22px; bottom: 290px; width: 380px; display: flex; flex-direction: column; gap: 3px; }
+/* Keep the newest lines and the editor above the radar. Leave space for a
+   scrollable selection card between a mission and incoming messages. */
+body:not(.touch) #hud {
+  --details-top: max(1rem, var(--mission-bottom, 0px));
+  --chat-space: calc(100dvh - var(--details-top) - 290px);
+}
+body:not(.touch) .hud-chat {
+  --chat-limit: var(--chat-space);
+  max-height: max(40px, var(--chat-limit));
+  /* Clip history at whole text rows, including while editing. */
+  max-height: max(40px, round(down, var(--chat-limit), 20px));
+  gap: 0; overflow: clip; justify-content: flex-end;
+}
+body:not(.touch) .hud-chat > * { flex: none; overflow-wrap: anywhere; line-height: 20px; }
+body:not(.touch) .hud-chat input { height: 40px; }
+body:not(.touch) .inspection-panel {
+  top: var(--details-top); max-height: min(62vh, max(80px, var(--chat-space)));
+}
+body:not(.touch) #hud:has(> .hud-chat:not(:empty)) .inspection-panel {
+  max-height: min(62vh, max(80px, var(--chat-space) - 96px));
+}
+body:not(.touch) #hud:has(> .inspection-panel:not([hidden])) .hud-chat { --chat-limit: 88px; }
 .hud-chat .line { font-size: 14px; text-shadow: 0 1px 2px #000; animation: fadeout 12s forwards; }
 .hud-chat input { pointer-events: auto; background: var(--panel); border: 1px solid var(--line); color: var(--ink); padding: 7px 9px; font-size: 14px; border-radius: 3px; outline: none; }
 
@@ -508,11 +530,16 @@ button.danger { background: #8a2420; border-color: #8a2420; }
 
 /* Keep map controls above world markers, with chat, scores and touch close still usable. */
 #hud:has(> .hud-bigmap:not([hidden])) :is(.hud-chat, .hud-score, .touch-pause) { z-index: 4; }
-#hud:has(> .hud-bigmap:not([hidden])) .hud-mission,
+body:not(.touch) #hud:has(> .hud-bigmap:not([hidden])) > .hud-chat {
+  left: calc(3vw + var(--legend-width) + 26px); bottom: calc(3vh + 14px);
+  width: min(380px, 94vw - var(--legend-width) - 40px); --chat-limit: 45vh;
+}
+#hud:has(> .hud-bigmap:not([hidden])) > :is(.hud-bl, .hud-right, .hud-hotbar, .hud-note, .hud-prompt, .inspection-panel, .compass-bar, .performance-panel, .hud-mission),
 #hud:has(> .hud-bigmap:not([hidden]), > .phone.open, > .hud-score:not([hidden])) ~ .radio-line { visibility: hidden; }
 .hud-bigmap { z-index: 3; position: absolute; inset: 3vh 3vw; background: #0b0d10; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; pointer-events: auto; box-shadow: 0 10px 40px rgba(0,0,0,0.6); }
 .hud-bigmap > canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
-.map-legend { position: absolute; top: 12px; left: 12px; width: 236px; max-height: calc(100% - 24px); overflow-y: auto; background: rgba(11, 13, 16, 0.9); border: 1px solid var(--line); border-radius: 6px; padding: 8px; display: flex; flex-direction: column; gap: 2px; }
+#hud { --legend-width: 236px; }
+.map-legend { position: absolute; top: 12px; left: 12px; width: var(--legend-width); max-height: calc(100% - 24px); overflow-y: auto; background: rgba(11, 13, 16, 0.9); border: 1px solid var(--line); border-radius: 6px; padding: 8px; display: flex; flex-direction: column; gap: 2px; }
 .map-legend button { font: inherit; color: var(--ink); background: none; border: 0; cursor: pointer; }
 .map-legend .ml-head { display: flex; align-items: center; gap: 6px; padding: 2px 4px 8px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
 .map-legend .ml-head span { flex: 1; font-size: 12px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.1em; }
@@ -599,6 +626,12 @@ button.danger { background: #8a2420; border-color: #8a2420; }
 .inspection-panel dt { color: #b7c1cb; }
 .inspection-panel dd { margin: 0; }
 
+/* Between the mission (22 + 420px) and the right-hand status column. */
+@media (min-width: 1100px) {
+  #hud:has(> .hud-mission:not([hidden])) .performance-panel {
+    left: calc(50% + 100px); max-width: calc(100vw - 700px); overflow-wrap: anywhere;
+  }
+}
 .performance-panel {
   position: absolute; top: .75rem; left: 50%; transform: translateX(-50%);
   max-width: 95vw; box-sizing: border-box; white-space: pre-wrap; margin: 0;
@@ -649,6 +682,7 @@ body:not(.touch) .hud-map {
 }
 body:not(.touch) .hud-map canvas { display: block; width: 100%; height: 100%; }
 
+body:not(.touch) #hud:has(> .hud-hotbar:not([hidden])) ~ .radio-line { bottom: 94px; }
 /* Keep the station between the two corners, or give it a separate row. */
 body:not(.touch) .radio-line { max-width: min(720px, 56vw, 100vw - 500px); }
 @media (max-width: 660px) {
