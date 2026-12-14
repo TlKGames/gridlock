@@ -325,3 +325,63 @@ body.fr-title .fr-label small { font-size: clamp(13px, calc(var(--slot) * 0.26),
   letter-spacing: normal;
   text-transform: none;
 }
+
+/* When the middle gap cannot hold a legible record, dock it below the help panel. */
+@media (min-width: 761px) and (max-width: calc(940px + 62vh)) {
+  body.fr-title .fr-who {
+    top: auto; left: auto; bottom: 24px; right: 32px; width: min(356px, 40vw);
+    padding: 14px 18px; background: rgba(9,12,16,.88); transform: none;
+  }
+  body.fr-title .fr-who:hover { transform: none; background: var(--panel); }
+  body.fr-title .fr-detail { bottom: calc(var(--credit-h, 230px) + 68px); }
+  body.fr-title .fr-credit { --name-limit: 80px; }
+}
+.fr-credit-row .fr-credit-stats em { font-size: max(11px, calc(var(--sw, 360px) * .038)); letter-spacing: .08em; }
+@container (max-width: 560px) {
+  .fr-credit-row .fr-credit-stats em { font-size: max(11px, 3cqw); }
+}
+@media (max-height: 540px) {
+  .fr-top { top: 12px; left: 24px; }
+  .fr-brand { font-size: 32px; }
+  .fr-brand small { margin-top: 5px; }
+  body:not(.fr-title) .fr-who, .fr-news { display: none; }
+  body:not(.fr-title) .fr-col, body.fr-title .fr-col { top: 76px; bottom: 12px; }
+  body:not(.fr-title) .fr-detail { top: 16px; bottom: 16px; }
+  .fr-head { margin-bottom: 8px; }
+  .fr-col.sub .fr-row { padding-block: 5px; }
+  body.fr-title .fr-col { top: 68px; bottom: 8px; }
+  body.fr-title .fr-label span { font-size: 16px; line-height: 1; }
+  body.fr-title .fr-label small { font-size: 12px; line-height: 1.1; margin-top: 1px; }
+  .fr-col { scrollbar-width: thin; }
+  .fr-col::-webkit-scrollbar { display: block; width: 5px; }
+  body.fr-title .fr-detail { display: none; }
+  body.fr-title .fr-who { max-height: calc(100vh - 40px); overflow-y: auto; }
+  body.fr-title .fr-credit { --name-limit: 54px; }
+}
+@media (max-width: 760px) {
+  body.fr-title .fr-credit { background: rgba(9,12,16,.75); }
+}
+@media (max-width: 760px) and (max-height: 540px) {
+  body.fr-title .fr-col { right: 48vw; }
+  body.fr-title .fr-who { width: min(280px, 44vw); }
+}
+/* Match the dedicated preview rectangle in builder/stage.ts. */
+@media (max-width: 1100px) {
+  body.fr-building .fr-detail { top: calc(57vh + 16px); right: 12px; width: 38vw; bottom: 12px; }
+  body.fr-building .fr-choices { max-height: none; }
+  .fr-brand { font-size: min(5.8vw, 52px); }
+  body.fr-building .fr-col { bottom: 16px; }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  body.fr-building .fr-col { top: calc(88px + 34vh); }
+  body.fr-building .fr-brand { font-size: 32px; }
+}
+@media (max-width: 760px) and (orientation: landscape) {
+  body.fr-building .fr-col { right: 42vw; }
+}
+@media (max-width: 760px) {
+  .fr-brand { font-size: min(8.5vw, 38px); }
+}
+@media (max-height: 540px) {
+  .fr-brand { font-size: min(7vw, 32px); }
+}

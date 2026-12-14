@@ -2,8 +2,9 @@
    or who's beside you. One cell is --cell wide. */
 .inv { position: fixed; inset: 0; z-index: 12; display: flex; align-items: center; justify-content: center; background: rgba(6, 8, 10, 0.72); pointer-events: auto; user-select: none; --cell: 46px; }
 .inv[hidden] { display: none; }
-.inv-box { display: flex; gap: 0; max-width: calc(100vw - 24px); max-height: calc(100vh - 24px); background: rgba(12, 14, 18, 0.96); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
-.inv-col { padding: 16px 18px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.inv-box { display: flex; gap: 0; max-width: calc(100vw - 24px); max-height: calc(100vh - 24px); background: rgba(12, 14, 18, 0.96); border: 1px solid var(--line); border-radius: 6px; overflow: auto; flex-wrap: wrap; }
+.inv-col { flex: none; max-width: 100%; padding: 16px 18px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.inv-col > * { flex-shrink: 0; }
 .inv-col + .inv-col { border-left: 1px solid var(--line); }
 .inv-col h3 { margin: 6px 0 2px; font-size: 12px; font-weight: 600; color: var(--dim); text-transform: uppercase; letter-spacing: 0.12em; display: flex; justify-content: space-between; gap: 12px; }
 .inv-col h3:first-child { margin-top: 0; }
@@ -11,7 +12,7 @@
 .inv-title { font-size: 22px; letter-spacing: 0.04em; margin: 0 0 4px; }
 .inv-sub { color: var(--dim); font-size: 13px; margin: 0 0 8px; }
 .inv-equip { width: calc(var(--cell) * 6 + 40px); }
-.inv-carry { min-width: calc(var(--cell) * 6 + 40px); }
+.inv-carry { width: calc(var(--cell) * 6 + 40px); }
 .inv-side { width: calc(var(--cell) * 10 + 40px); }
 .inv-side:empty { display: none; }
 .inv-stashes { width: 100%; padding: 8px; font: inherit; color: var(--ink); background: #20262e; border: 1px solid var(--line); border-radius: 4px; }

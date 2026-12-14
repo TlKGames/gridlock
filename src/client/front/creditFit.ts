@@ -54,9 +54,10 @@ export function fitCredit(credit: HTMLElement, first: HTMLElement, last: HTMLEle
     const open = credit.clientWidth, H = innerHeight;
     if (!open) return; // not on screen (another screen's up): fitted when it shows
     const W = Math.round(open * SPAN);
+    const limit = parseFloat(getComputedStyle(credit).getPropertyValue('--name-limit')) || Infinity;
     credit.style.setProperty('--fw', `${W}px`);
-    fitTo(first, W, Math.min(FIRST_MAX * W, FIRST_TALL * H));
-    if (last) fitTo(last, W / 2, Math.min(LAST_MAX * W, LAST_TALL * H));
+    fitTo(first, W, Math.min(FIRST_MAX * W, FIRST_TALL * H, limit));
+    if (last) fitTo(last, W / 2, Math.min(LAST_MAX * W, LAST_TALL * H, limit / 2));
     measure();
   };
   refit = fit;

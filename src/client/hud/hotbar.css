@@ -19,4 +19,15 @@
 .hb-name { margin-bottom: 3px; }
 .hb-slot.empty .hb-name { margin-bottom: 22px; }
 body.touch .hud-hotbar { display: none; }
-@media (max-width: 760px) { .hb-slot { width: 64px; height: 52px; } .hb-name { display: none; } }
+/* Two 250px corner reservations and four 6px gaps. */
+@media (max-width: 1044px) {
+  .hb-slot { width: clamp(46px, calc((100vw - 524px) / 5), 104px); }
+}
+@media (max-width: 900px) {
+  .hb-slot { height: 52px; }
+  .hb-name { display: none; }
+}
+@media (max-width: 759px) {
+  body:not(.touch) #hud:has(.hud-hotbar:not([hidden])) :is(.hud-bl, .hud-right) { bottom: 80px; }
+  .hb-slot { width: min(64px, 17vw); }
+}

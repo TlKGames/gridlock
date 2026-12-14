@@ -59,6 +59,7 @@ export class Hud {
     this.level = new LevelBadge(tr);
     this.stars = el('div', 'hud-stars', tr);
     for (let i = 0; i < 5; i++) el('i', '', this.stars).textContent = '★';
+    this.feed = el('div', 'hud-feed', right);
     const br = el('div', 'hud-br', right);
     this.weapon = el('div', 'hud-weapon', br);
     this.ammo = el('div', 'hud-ammo', br);
@@ -72,7 +73,6 @@ export class Hud {
     const bars = el('div', 'bars', bl);
     const hpBar = el('div', 'bar hp', bars); this.hp = el('div', '', hpBar);
     const arBar = el('div', 'bar ar', bars); this.ar = el('div', '', arBar);
-    this.feed = el('div', 'hud-feed', this.root);
     this.note = el('div', 'hud-note', this.root);
     this.chat = el('div', 'hud-chat', this.root);
     this.prompt = el('div', 'hud-prompt', this.root);

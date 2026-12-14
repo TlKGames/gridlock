@@ -194,6 +194,25 @@ export class Stage {
   private layout(k: number): void {
     const w = window.innerWidth, h = window.innerHeight;
     const c = this.r.domElement;
+    // Reserve a separate pane whenever the figure would sit under the controls.
+    // Match the compact credit and builder breakpoints in front.css.
+    if (!this.idler && w <= 1100) {
+      const stacked = w <= 760 && w <= h;
+      const width = stacked ? w : Math.floor(w * 0.4);
+      const height = stacked ? h * 0.34 : Math.min(w > 760 ? h * 0.57 : h - 24, width * 1.35);
+      return this.pane(w - width, stacked ? 80 : w > 760 ? 8 : (h - height) / 2, width, height);
+    }
+    if (this.view === 'bust' && w <= 940 + 0.62 * h) {
+      const gap = w - 32 - Math.min(356, w * 0.4) - 64 - Math.min(470, w * 0.42);
+      if (w <= 760 || gap < 160) {
+        // A miniature beside the wordmark leaves the navigation and record clear.
+        const size = h <= 540 ? 60 : w <= 760 ? 88 : 116;
+        return this.pane(w <= 760 ? w - size - 8 : w * 0.60 - size, 8, size, size);
+      }
+      const height = Math.min(h * 0.78, gap * 1.5);
+      return this.pane(w - 32 - Math.min(356, w * 0.4) - gap, h - height, gap, height);
+    }
+    c.style.top = '';
     this.cam.aspect = w / h;
     // Centered between the menu column and the panel on the right (front.css sizes both).
     const colRight = 84 + Math.min(470, 0.42 * w), panelLeft = w - 56 - Math.min(320, 0.24 * w);
@@ -207,6 +226,17 @@ export class Stage {
     if (c.width !== Math.floor(width * ratio) || c.height !== Math.floor(h * ratio)) this.r.setSize(width, h);
     c.style.left = `${this.idler ? left : 0}px`;
     this.cam.setViewOffset(w, h, (this.idler ? left : 0) - shift, 0, width, h);
+  }
+
+  private pane(x: number, y: number, w: number, h: number): void {
+    const c = this.canvas, ratio = this.r.getPixelRatio();
+    w = Math.round(w);
+    h = Math.round(h);
+    if (c.width !== Math.floor(w * ratio) || c.height !== Math.floor(h * ratio)) this.r.setSize(w, h);
+    c.style.left = `${Math.round(x)}px`;
+    c.style.top = `${Math.round(y)}px`;
+    this.cam.setViewOffset(w, h, 0, 0, w, h);
+    this.shift = null;
   }
 
   private onDown = (e: PointerEvent) => { if (e.button === 0) { this.drag = e.clientX; this.canvas.classList.add('turning'); } };

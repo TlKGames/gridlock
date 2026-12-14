@@ -18,6 +18,7 @@ const SIZES = [
   { name: 'wide laptop', width: 1366, height: 768, mobile: false },
   { name: 'laptop', width: 1024, height: 700, mobile: false },
   { name: 'small', width: 800, height: 600, mobile: false },
+  { name: 'landscape', width: 844, height: 390, mobile: true },
   { name: 'phone', width: 390, height: 844, mobile: true },
 ];
 const BROWSERS = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
@@ -108,8 +109,17 @@ const WALK = `(async () => {
   const meets = (a, b) => a && b && a.width && b.width && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
   const overlaps = () => {
     const col = box(document.querySelector('#front .fr-col'));
-    return [['the news card', '#front .fr-news'], ['the character', '#front .fr-who']]
-      .filter(([, q]) => meets(col, box(document.querySelector(q)))).map(([what]) => 'the menu runs into ' + what);
+    const credit = document.querySelector('#front .fr-credit');
+    const issues = [];
+    if (col && col.height < 100) issues.push('less than one menu row and heading visible');
+    if (box(credit)) {
+      const first = credit.querySelector('.first'), label = credit.querySelector('em');
+      if (!credit.clientWidth || parseFloat(getComputedStyle(first).fontSize) < 16 ||
+          parseFloat(getComputedStyle(label).fontSize) < 11) issues.push('title credit is too small');
+      if (meets(col, box(first))) issues.push('the name covers the menu');
+    }
+    return issues.concat([['the news card', '#front .fr-news'], ['the character', '#front .fr-who']]
+      .filter(([, q]) => meets(col, box(document.querySelector(q)))).map(([what]) => 'the menu runs into ' + what));
   };
   // The title screen's menu needing a scroll to reach its last rows (it shows no hint that it does).
   const scrolls = () => {

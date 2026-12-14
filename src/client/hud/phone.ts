@@ -418,7 +418,7 @@ export class Phone {
       } else this.sel = gridStep(this.sel, c, end, 2);
       this.draw();
     }
-    else if (n && this.screen === 'home') { this.sel = gridStep(this.sel, c, n, this.landscape ? COLS_WIDE : COLS); this.draw(); }
+    else if (n && this.screen === 'home') { this.sel = gridStep(this.sel, c, n, this.landscape && innerWidth >= 484 ? COLS_WIDE : COLS); this.draw(); }
     else if (n && (c === 'down' || c === 'right')) { this.sel = (this.sel + 1) % n; this.draw(); }
     else if (n && (c === 'up' || c === 'left')) { this.sel = (this.sel - 1 + n) % n; this.draw(); }
   }

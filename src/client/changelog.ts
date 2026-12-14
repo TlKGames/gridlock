@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 631, date: '2026-12-14', title: 'Clearer menus and driving HUD', items: [
+    'The city map keeps its filters visible during missions. Join notices, quick slots and touch controls stay clear of the status bars.',
+    'Smaller windows have more room for character previews, names, settings, inventory and the dashboard phone.',
+  ] },
   { id: 630, date: '2026-12-14', title: 'Driving performance checks', items: [
     'The camera benchmark checks which graphics adapter is active and separates first drives from repeat trips for each quality setting.',
   ] },

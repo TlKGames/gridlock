@@ -72,6 +72,11 @@ body.touch .hud-bl .bar { height: 4px; }
 /* Right: one stack. The clock is small, the cash carries the weight, the weapon is a pill you tap. */
 body.touch .hud-right { right: var(--t-edge-r); top: var(--t-top); bottom: auto; gap: 3px; }
 body.touch .hud-tr { display: contents; }
+/* Leave the full row of radar buttons clear on portrait phones. */
+@media (max-width: 480px) {
+  body.touch .hud-right { top: calc(var(--t-top) + var(--t-btn) + 6px); }
+  body.touch .hud-br { max-width: 44vw; }
+}
 body.touch .hud-clock { order: 1; font-size: 11px; letter-spacing: 0.06em; color: var(--dim); text-shadow: var(--t-shadow); }
 body.touch .hud-cash { order: 2; font-size: 21px; line-height: 1; font-weight: 800; text-shadow: var(--t-shadow); font-variant-numeric: tabular-nums; }
 body.touch .hud-bank { order: 3; font-size: 11px; margin: 0; }
@@ -101,7 +106,7 @@ body.touch .hud-mission .hm-meta { font-size: 12px; margin-top: 1px; }
 body.touch .hud-note { top: 22%; max-width: 52vw; text-align: center; }
 body.touch .hud-note div { font-size: 14px; }
 body.touch .hud-note .money { font-size: 18px; }
-body.touch .hud-feed { right: var(--t-edge-r); top: calc(var(--t-top) + 150px); max-width: 50vw; gap: 3px; }
+body.touch .hud-feed { order: 8; margin-top: 4px; max-width: 50vw; gap: 3px; }
 body.touch .hud-feed div { font-size: 11px; padding: 3px 7px; }
 body.touch .hud-chat { left: var(--t-edge); bottom: auto; top: calc(var(--t-top) + var(--t-radar) + 96px); width: min(300px, 50vw); }
 body.touch .hud-chat .line { font-size: 12px; }
