@@ -5,7 +5,7 @@ import { followTowPass, towPass } from './towPass';
 import { playerBlocksLane } from './roadObstruction';
 import { planJunctionPass } from './junctionPass';
 import { feederRoute } from '../../../shared/world/busRoute';
-import { turnToPickup, straightenFlatbed, clearTowRoad, resetTowRecovery, clearFlatbedSide, reserveTowCorner, yieldToFlatbed, parkingGoal, enterLot, leaveParking, recovering, yieldToTurn, resolveStandoff, yieldingForDetour, startDetour } from './manoeuvres';
+import { interruptLotArrival, bypassClear, turnToPickup, straightenFlatbed, clearTowRoad, resetTowRecovery, clearFlatbedSide, reserveTowCorner, yieldToFlatbed, parkingGoal, enterLot, leaveParking, recovering, yieldToTurn, resolveStandoff, yieldingForDetour, startDetour } from './manoeuvres';
 import { cruisingCurb, CURB_APPROACH_RADIUS } from './parking';
 import type { Destination } from './commute';
 import { angleDiff, clamp } from '../../../shared/math';
@@ -768,6 +768,7 @@ function resumeAfterPass(v: Vehicle, d: DriveState): void {
 /** Ordinary traffic: follow lanes, obey lights, keep distance. */
 export function cruise(w: World, v: Vehicle, p: Ped, dt: number, panic = false, goal?: Destination): void {
   const ai = p.ai!;
+  if (v.parkingTarget && v.parkingTarget.lot !== goal?.lot) interruptLotArrival(w, v);
   if (v.departureBay !== undefined) {
     if (leaveParking(w, v, dt)) return;
     ai.drive = null;
@@ -934,7 +935,7 @@ export function cruise(w: World, v: Vehicle, p: Ped, dt: number, panic = false, 
   } else d.honkT = Math.min(0, d.honkT + dt);
   const first = d.pts[0];
   // Pass only on a straight with a marked same-direction lane to our left.
-  const canPass = first.stop !== undefined && (first.axis === 'h'
+  const canPass = (d.retryBypassAt ?? 0) <= w.time && first.stop !== undefined && (first.axis === 'h'
     ? Math.abs(P.y - w.city.nodes[first.stop].y)
     : Math.abs(P.x - w.city.nodes[first.stop].x)) > LANE_W
     && Math.hypot(first.x - P.x, first.y - P.y) > 22;
@@ -1076,6 +1077,16 @@ export function cruise(w: World, v: Vehicle, p: Ped, dt: number, panic = false, 
   const turnDt = tracking && (!pt.axis || followBend) ? dt : undefined;
   steerTo(v, tx, ty, Math.min(target,towCap), cruiseLane, turnDt, followBend);
   if (creeping && !d.curbBlocker && !v.parkingTarget) v.ctl.steer = 0;
+  if (d.bypassT > 0 && !d.curbBlocker && !bypassClear(w, v, Math.min(target, towCap))) {
+    // Give the ordinary four-second detour search time to run before retrying.
+    d.retryBypassAt = w.time + 5;
+    d.bypassT = 0;
+    d.why = 'car';
+    d.blocker = d.passing;
+    d.passing = 0;
+    v.ctl.throttle = v.ctl.steer = 0;
+    v.ctl.handbrake = true;
+  }
 }
 
 // Check the truck's immediate turning path for crossing and oncoming traffic.

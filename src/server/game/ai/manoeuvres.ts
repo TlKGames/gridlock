@@ -614,6 +614,25 @@ function yieldAtEntrance(w: World, v: Vehicle, goal: Destination, id: number, lo
   return false;
 }
 
+// A schedule change can arrive halfway through a bay turn. Leave via the
+// original aisle before asking street navigation for the new route.
+export function interruptLotArrival(w: World, v: Vehicle) {
+  const index = v.parkingTarget?.index;
+  const lot = arrivals.get(v)?.goal.publicLot;
+  if (index === undefined || !lot || w.city.parking[index]?.lot !== lot.bays[0]?.spot.lot) return;
+  arrivals.delete(v);
+  docking.delete(v);
+  v.parkingTarget = undefined;
+  if ((v.body.x - lot.x) * lot.fx + (v.body.y - lot.y) * lot.fy < 0) v.departureBay = index;
+}
+
+// The side lane can be empty even when the front corner will sweep into
+// the obstruction. Use the same short physics preview as parking maneuvers.
+export function bypassClear(w: World, v: Vehicle, speed: number) {
+  const move = { speed, steer: v.ctl.steer };
+  return !!rollout(w, v, v.body, move, 8, waypoint(v.body.x, v.body.y, 0, 0), surroundings(w, v));
+}
+
 export function parkingGoal(w: World, v: Vehicle, goal?: Destination) {
   const failed = failures.get(v);
   return failed && failed.goal === goal && failed.until > w.time ? failed.curb : goal;

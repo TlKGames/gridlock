@@ -38,6 +38,7 @@ export interface DriveState {
   honkT: number;
   blockT: number;           // time spent blocked by something ahead
   passing: number;          // id of the stationary obstacle being passed
+  retryBypassAt?: number;  // earliest retry after an unsafe steering arc
   bypassT: number;          // > 0 while steering around a blockage
   yieldT: number;           // > 0 while pulled over for a siren (counts down once it's gone)
   pullT: number;            // how long we've been pulling over (ease to the curb, then stop)
