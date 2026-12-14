@@ -21,7 +21,7 @@ export interface GearView {
   kg: number;
   /** The grid beside yours: the open trunk of the parked car you're at the back of (server
    *  items/trunks.ts), else the stash at the property of yours you're at. */
-  stash: { name: string; grid: GearGrid } | null;
+  stash: { id?: string; name: string; grid: GearGrid; choices?: { id: string; name: string }[] } | null;
   /** A parked car whose shut trunk you're standing at and could get open (picks or a crowbar). */
   trunk: { vid: number; name: string } | null;
   /** Players close enough to hand things to: [player id, name]. */
@@ -40,4 +40,4 @@ export type GearDest = { slot: EquipSlot } | { box: BoxKind; g: number; x: numbe
 /** `move`: to `to` (a GearDest). `equip`: into its slot (swapping out what's there). `quick`: across
  *  to the stash you're at, or back. `split`: `n` off a stack, to the first free space. At a workbench:
  *  `fit` part `u` to gun `to`; `unfit` the part in slot `n` (a PART_SLOTS index) off gun `u`. */
-export type ItemOp = 'use' | 'drop' | 'give' | 'offer' | 'accept' | 'decline' | 'trunk' | 'move' | 'equip' | 'quick' | 'split' | 'fit' | 'unfit';
+export type ItemOp = 'selectStash' | 'use' | 'drop' | 'give' | 'offer' | 'accept' | 'decline' | 'trunk' | 'move' | 'equip' | 'quick' | 'split' | 'fit' | 'unfit';

@@ -14,6 +14,7 @@
 .inv-carry { min-width: calc(var(--cell) * 6 + 40px); }
 .inv-side { width: calc(var(--cell) * 10 + 40px); }
 .inv-side:empty { display: none; }
+.inv-stashes { width: 100%; padding: 8px; font: inherit; color: var(--ink); background: #20262e; border: 1px solid var(--line); border-radius: 4px; }
 .inv-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; }
 .inv-pair { display: flex; gap: 8px; }
 .inv-pair > div { display: flex; flex-direction: column; gap: 2px; }

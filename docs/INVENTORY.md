@@ -23,7 +23,7 @@ Decided with the user (2026-12-02):
   death or a bust: the player owns it (the user's rule).
 - The character's gear is saved in the browser with the rest of its progress (lobby/characterStore.ts
   saveProgress), so a rejoin or a server restart brings it all back.
-- Stashes are grids (RULES.stashGrid) at the properties you own.
+- Each owned property or home you live in has a separate stash (RULES.stashGrid). At a shared entrance, choose the apartment above the inventory grid or cycle with LB or L1. Only the selected grid is shown.
 
 ## Screen
 

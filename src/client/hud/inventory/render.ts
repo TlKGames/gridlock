@@ -75,12 +75,27 @@ export function drawCarry(col: HTMLElement, v: GearView, icon: Icon): void {
 const empty = (text: string) => { const p = document.createElement('div'); p.className = 'inv-empty'; p.textContent = text; return p; };
 
 /** What the side buttons do. */
-export interface SideActs { accept: (yes: boolean) => void; trunk: (vid: number) => void }
+export interface SideActs { selectStash: (id: string) => void; accept: (yes: boolean) => void; trunk: (vid: number) => void }
 
 /** The side: the stash you're at; else an offer to you, a trunk, who's beside you (or nothing). */
 export function drawSide(col: HTMLElement, v: GearView, icon: Icon, acts: SideActs): void {
   col.replaceChildren();
-  if (v.stash) { col.append(head(esc(v.stash.name)), gridEl(v.stash.grid, 'stash', 0, icon)); }
+  if (v.stash) {
+    const { id, name, choices, grid } = v.stash;
+    if (choices) {
+      const select = document.createElement('select');
+      select.className = 'inv-stashes';
+      select.setAttribute('aria-label', 'Choose stash');
+      for (const spot of choices) select.add(new Option(spot.name, spot.id, false, spot.id === id));
+      select.onchange = () => {
+        const next = select.value;
+        select.value = id!; // Keep the label aligned with the grid until the server replies.
+        acts.selectStash(next);
+      };
+      col.append(head('Stash', 'LB / L1 to cycle'), select);
+    } else col.append(head(esc(name)));
+    col.append(gridEl(grid, 'stash', 0, icon));
+  }
   if (v.offer) {
     const o = v.offer, s = specOf(o.item);
     const card = document.createElement('div');

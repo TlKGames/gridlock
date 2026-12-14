@@ -69,6 +69,12 @@ export class InventoryScreen {
 
   /** The server's latest view (it may arrive any time, open or not). */
   set(v: GearView): void {
+    if (this.view?.stash?.id !== v.stash?.id) {
+      this.drag.cancel();
+      this.pad.hide();
+      this.menu.close();
+      this.tip.hidden = true;
+    }
     this.view = v;
     if (this.isOpen && !this.drag.active) this.render();
   }
@@ -100,23 +106,28 @@ export class InventoryScreen {
     drawEquip(this.equip, v, this.icon);
     drawCarry(this.carry, v, this.icon);
     drawSide(this.side, v, this.icon, {
+      selectStash: (id) => this.selectStash(id),
       accept: (yes) => this.host.send({ t: 'item', op: yes ? 'accept' : 'decline' }),
       trunk: (vid) => this.host.send({ t: 'item', op: 'trunk', vid }),
     });
     if (this.padUsed) this.pad.draw();
   }
 
+  private selectStash(stashId: string): void {
+    this.host.send({ t: 'item', op: 'selectStash', stashId });
+  }
+
   private act: ItemAct = (op, u, extra = {}) => {
     // Place: the screen shuts and build mode takes it from there (game/build.ts).
     if (op === 'place') { const t = this.view && gearItems(this.view).find((g) => g.u === u); this.close(); if (t) this.host.place?.(itemIndex(t.id)); return; }
     if (op === 'modify') { this.close(); this.host.modify?.(u); return; }
-    this.host.send({ t: 'item', op, u, ...extra });
+    this.host.send({ t: 'item', op, u, stashId: this.view?.stash?.id, ...extra });
   };
 
   /** Puts down what was held where the spot says (at once on screen too). */
   private place(h: Held, spot: Spot): void {
     if (!spot.dest || !this.view) return;
-    this.host.send({ t: 'item', op: 'move', u: h.u, dest: spot.dest as GearDest });
+    this.host.send({ t: 'item', op: 'move', stashId: this.view.stash?.id, u: h.u, dest: spot.dest as GearDest });
     applyMove(this.view, h.u, spot.dest);
     this.render();
   }
@@ -182,6 +193,12 @@ export class InventoryScreen {
     if (!this.isOpen) return;
     this.padUsed = true;
     if (this.menu.isOpen) { this.menu.nav(c); return; }
+    const stash = this.view?.stash;
+    if (c === 'zoomOut' && stash?.choices && !this.pad.held) {
+      const i = stash.choices.findIndex(s => s.id === stash.id);
+      this.selectStash(stash.choices[(i + 1) % stash.choices.length].id);
+      return;
+    }
     this.pad.nav(c);
   }
 }

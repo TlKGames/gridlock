@@ -4,6 +4,7 @@
 import { RULES, SERVICES, type SavedPlaced } from '../../../shared/packs';
 import { roomAt } from '../ai/doors';
 import type { Ped, Player } from '../entities';
+import { flatPlace } from '../flats';
 import type { HousingMarket } from '../housing';
 import { homeDoor, homeInterior } from '../housing';
 import type { World } from '../world';
@@ -14,7 +15,7 @@ import { trunkVin } from './trunks';
 /** How close (m) to a property's door counts as being at it. */
 const AT_DOOR = 6;
 
-export interface StashSpot { key: string; name: string }
+export interface StashSpot { id: string; key: string; name: string }
 
 /** A safe deposit box (what a reset held for someone: server/reset.ts), opened at any bank:
  *  `<owner key>|deposit|<w>x<h>`. */
@@ -41,30 +42,39 @@ export class Stashes {
     for (const key of [...this.store.keys()]) if (!keep(key)) this.store.delete(key);
   }
 
-  /** The stash of yours you're at (owned property or bought home), if any. */
   at(pl: Player, p: Ped): StashSpot | null {
-    if (p.vehicle || p.dead) return null;
+    return this.spotsAt(pl, p)[0] ?? null;
+  }
+
+  /** Only expose short local IDs to the client. The save keys stay server-side. */
+  spotsAt(pl: Player, p: Ped): StashSpot[] {
+    const spots: StashSpot[] = [];
+    if (p.vehicle || p.dead) return spots;
     const w = this.w, { x, y } = p.body;
     const room = roomAt(w, x, y), inside = room?.place.lot;
     for (const id of pl.owned) {
       const pr = w.city.properties[id];
       const door = pr.counter ?? pr;
       if (inside === pr.lot || Math.hypot(pr.x - x, pr.y - y) < AT_DOOR || Math.hypot(door.x - x, door.y - y) < AT_DOOR) {
-        return { key: `${pl.ownerKey}|p${id}`, name: pr.name };
+        spots.push({ id: `p${id}`, key: `${pl.ownerKey}|p${id}`, name: pr.name });
       }
     }
     for (const h of this.housing?.homesOf(pl.ownerKey) ?? []) {
       const door = homeDoor(w, h);
       const home = homeInterior(w.city, h.lot);
       if (room && home && room !== home) continue;
-      if (inside === h.lot || Math.hypot(door.x - x, door.y - y) < AT_DOOR) return { key: `${pl.ownerKey}|h${h.id}`, name: `Home, unit ${h.unit}` };
+      if (inside === h.lot || Math.hypot(door.x - x, door.y - y) < AT_DOOR) {
+        const flat = flatPlace(w.city, h.lot, h.unit);
+        spots.push({ id: `h${h.id}`, key: `${pl.ownerKey}|h${h.id}`,
+          name: flat ? `${flat.building} · Apt ${flat.apt}` : `Home, unit ${h.unit}` });
+      }
     }
     // What a reset held for them (server/reset.ts): their safe deposit box, in any bank.
     if (room && !room.property && SERVICES[room.place.spec]?.verb === 'bank') {
       const box = [...this.store.keys()].find((k) => isDepositOf(k, pl.ownerKey));
-      if (box) return { key: box, name: 'Safe deposit box' };
+      if (box) spots.push({ id: 'deposit', key: box, name: 'Safe deposit box' });
     }
-    return null;
+    return spots;
   }
 
   /** Empties a stash: what was in it. */

@@ -34,6 +34,7 @@ export class Inventory {
   onChange: (pl: Player) => void = () => {};
   /** The last view each player was sent (JSON), so it's resent only when it changes. */
   private sent = new Map<number, string>();
+  private selected = new WeakMap<Player, string>();
   private nextLook = 0;
   private nextStreet = 0;
   /** Each player's pickups underfoot they've been told there's no room for (told once while they
@@ -65,16 +66,34 @@ export class Inventory {
    *  at, if any. */
   private stashAt(pl: Player, p: Ped) {
     const t = this.trunks.at(pl, p);
-    if (t?.open) return { name: `${t.v.spec.name} trunk`, grid: this.trunks.grid(t.v) };
-    const spot = this.stashes.at(pl, p);
-    return spot ? { name: spot.name, grid: this.stashes.get(spot.key) } : null;
+    if (t?.open) return { id: `t${t.v.id}`, name: `${t.v.spec.name} trunk`, grid: this.trunks.grid(t.v) };
+    const spots = this.stashes.spotsAt(pl, p);
+    const selected = this.selected.get(pl);
+    const spot = spots.find(s => s.id === selected) ?? spots[0];
+    if (!spot) { this.selected.delete(pl); return null; }
+    this.selected.set(pl, spot.id);
+    const choices = spots.length > 1 ? spots.map(({ id, name }) => ({ id, name })) : undefined;
+    return { id: spot.id, name: spot.name, grid: this.stashes.get(spot.key), choices };
   }
 
   handle(pl: Player, m: ItemMsg): void {
     const w = this.w, p = this.ped(pl);
     if (!p) return;
     const u = Math.floor(Number(m.u)), n = Math.max(1, Math.floor(Number(m.n) || 1));
-    const stash = this.stashAt(pl, p)?.grid ?? null;
+    const current = this.stashAt(pl, p);
+    if (m.op === 'selectStash') {
+      if (current?.choices?.some(s => s.id === m.stashId)) this.selected.set(pl, m.stashId!);
+      this.send(pl, true);
+      return;
+    }
+    // A delayed drop must never land in a different unit, even after a move-out.
+    // Older clients may omit the ID only at unambiguous destinations.
+    if ((m.stashId !== undefined && m.stashId !== current?.id) ||
+        (current?.choices && m.stashId === undefined && (m.op === 'quick' || m.op === 'move'))) {
+      this.send(pl, true);
+      return;
+    }
+    const stash = current?.grid ?? null;
     let said: string | null = null;
     switch (m.op) {
       case 'use': said = useItem(w, pl, p, u); break;
@@ -127,7 +146,7 @@ export class Inventory {
     return {
       slots: viewSlots(g, carOf), pockets: g.pockets.map((x) => viewGrid(x, carOf)), rig: worn('rig'), backpack: worn('backpack'),
       kg: Math.round(gearWeight(g) * 10) / 10,
-      stash: stash ? { name: stash.name, grid: viewGrid(stash.grid, carOf) } : null,
+      stash: stash ? { id: stash.id, choices: stash.choices, name: stash.name, grid: viewGrid(stash.grid, carOf) } : null,
       trunk: trunk ? { vid: trunk.id, name: trunk.spec.name } : null,
       near: nearPlayers(w, pl).map((o) => [o.id, o.name]),
       offer: this.trades.offerTo(pl),
@@ -151,7 +170,7 @@ export class Inventory {
     pl.sendRaw(json);
   }
 
-  forget(pl: Player): void { this.sent.delete(pl.id); this.toldFull.delete(pl.id); }
+  forget(pl: Player): void { this.selected.delete(pl); this.sent.delete(pl.id); this.toldFull.delete(pl.id); }
 
   update(): void {
     const w = this.w;
