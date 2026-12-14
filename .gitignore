@@ -24,3 +24,6 @@ __pycache__/
 
 # This checkout's database URL (npm run db writes it; .env.example shows it). Never committed.
 .env
+
+# Local driving benchmark recordings and device reports.
+/camera-audit-*.json

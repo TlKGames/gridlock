@@ -3,6 +3,9 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 630, date: '2026-12-14', title: 'Driving performance checks', items: [
+    'The camera benchmark checks which graphics adapter is active and separates first drives from repeat trips for each quality setting.',
+  ] },
   { id: 629, date: '2026-12-14', title: 'Less work syncing nearby traffic', items: [
     'The server reuses unchanged seating and visibility data when sending multiplayer updates. Seat changes and vehicles coming back into view still get fresh updates.',
   ] },

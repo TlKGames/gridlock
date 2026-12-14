@@ -16,11 +16,15 @@ function distribution(values: number[]) {
 
 function timing(frames: CameraFrame[]) {
   return { submissionMs: distribution(frames.map(f => f.ms)), intervalMs: distribution(frames.map(f => f.interval)),
-    gpuMs: distribution(frames.flatMap(f => f.gpu === null ? [] : [f.gpu])) };
+    gpuMs: distribution(frames.flatMap(f => f.gpu === null || !Number.isFinite(f.gpu) || f.gpu <= 0 ? [] : [f.gpu])) };
 }
 
 export function summarizeCamera({ switched, frames }: CameraPass) {
-  return { switched, moving: timing(frames),
+  return { switched, ...summarizeMotion(frames) };
+}
+
+export function summarizeMotion(frames: CameraFrame[]) {
+  return { moving: timing(frames),
     steady: timing(frames.filter(f => !f.streaming && !f.shaders)),
     streaming: timing(frames.filter(f => f.streaming)), shader: timing(frames.filter(f => f.shaders)),
     both: frames.filter(f => f.streaming && f.shaders).length,

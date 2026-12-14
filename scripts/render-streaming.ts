@@ -1,5 +1,6 @@
 // Exercise the production far-terrain cache and mirror scheduler with the browser boundaries stubbed.
 import { leaf } from '../src/client/render/doorStyle';
+import { presets, cameraReport, adapterProblem, type CameraSession } from './camera-report';
 import { summarizeCamera } from './camera-metrics';
 import { DrivingFrames } from '../src/client/hud/drivingFrames';
 import assert from 'node:assert/strict';
@@ -690,4 +691,51 @@ for (const [look, pieces, draws] of [
   for (const m of meshes) assert.equal(m.castShadow, !m.material.transparent);
   const bounds = new THREE.Box3().setFromObject(door);
   assert.ok(Math.abs(bounds.min.x) < 1e-6 && Math.abs(bounds.max.x - 0.988) < 1e-6, look);
+}
+
+{
+  // Synthetic timings verify reporting only. No renderer is required.
+  const frame = { ms: 3, interval: 12, gpu: 6, streaming: false, shaders: 0, groundMs: 1, shaderMs: 0, calls: 12, tris: 60 };
+  const sessions: CameraSession[] = presets.map(quality => {
+    const passes: CameraSession['passes'] = {};
+    for (const hour of [12,22]) for (const view of ['top','chase','first']) for (const run of [1,2,3]) {
+      const frames = Array.from({ length: 120 }, (_, i) => ({ ...frame, streaming: i < 5, shaders: i === 4 ? 1 : 0,
+        interval: i === 0 && run === 1 ? 120 : 12 }));
+      passes[[quality,run,hour,view].join('-')] = { switched: { ...frame, interval: 400 }, frames };
+    }
+    return { renderer: 'ANGLE (NVIDIA GeForce)', software: false, timer: true, unmasked: true, width: 1024, height: 768,
+      browser: 'fixture', passes };
+  });
+  const report = cameraReport(sessions, 120);
+  assert.deepEqual(report.issues, []);
+  assert.equal(report.switches, 54);
+  assert.equal(report.timedSwitches, 54);
+  assert.equal(report.moving, 6480);
+  assert.equal(report.timed, 6480);
+  assert.equal(report.pooled.length, 18);
+  const row = report.pooled[0];
+  assert.equal(row.first.intervalMs!.slowest1Mean, 66);
+  assert.equal(row.repeats.moving.intervalMs!.n, 240);
+  assert.equal(row.repeats.moving.intervalMs!.max, 12);
+  assert.equal(row.repeats.steady.intervalMs!.n, 230);
+  assert.equal(row.repeats.both, 2);
+  assert.equal(row.repeats.shader.intervalMs!.slowest1Mean, null);
+  const pass = sessions[0].passes['low-1-12-top'];
+  pass.switched.gpu = null;
+  for (const [i, value] of [NaN, -1, 0, null].entries()) pass.frames[i].gpu = value;
+  const partial = cameraReport(sessions, 120);
+  assert.equal(partial.timed, 6476);
+  assert.equal(partial.timedSwitches, 53);
+  assert.equal(partial.groups['low-1-12-top'].moving.gpuMs!.n, 116);
+  assert(partial.issues.length);
+  assert(adapterProblem('ANGLE (SwiftShader Device)', true, true));
+  assert(adapterProblem('WebKit WebGL', true, true));
+  assert(adapterProblem('NVIDIA GeForce', false, true));
+  assert(adapterProblem('NVIDIA GeForce', true, false));
+  sessions[2].renderer = 'Intel UHD Graphics';
+  assert(cameraReport(sessions, 120).issues.includes('Adapter changed between presets'));
+  sessions[0].passes['unexpected'] = pass;
+  delete sessions[0].passes['low-1-12-top'];
+  assert.throws(() => cameraReport(sessions, 120), /Invalid pass/);
+  console.log('Camera matrix validates complete passes, repeat tails, adapters and GPU query coverage.');
 }

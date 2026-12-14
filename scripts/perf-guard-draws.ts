@@ -8,7 +8,8 @@
 // --vendor-fallback performs the same trace with worker creation blocked.
 // --route replays a compact westbound from Crown Center to Market Street in
 // all three views at noon and 22:00. Diagnostic only. GUARD_FRAMES per pass.
-// --camera-audit repeats the route three times at each preset (120+ moving frames per view).
+// --camera-audit requires hardware WebGL and a timer for every sample.
+// Three repeats per preset in fresh profiles. Use --route for software diagnostics.
 // GUARD_REPORT saves the raw route and summary. GUARD_QUALITY selects a preset for --route.
 // --snapshot takes 40 post-teleport snapshots from the disposable server and
 // holds that scene across all views. This isolates drawing from live network updates.
@@ -23,7 +24,9 @@
 // GUARD_HOUR=22 checks a different hour (0–23, diagnostic only outside noon).
 // GUARD_FRAMES=120 times more frames (default 10).
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
-import { summarizeCamera, type CameraPass } from './camera-metrics';
+import { auditRecording } from './camera-audit';
+import { adapterProblem, type CameraSession } from './camera-report';
+import { summarizeCamera } from './camera-metrics';
 import { writeFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -52,9 +55,10 @@ if (!Number.isInteger(hour) || hour < 0 || hour > 23) throw Error('Invalid GUARD
 const timeout = Number(process.env.GUARD_TIMEOUT_MS ?? 600_000);
 if (!Number.isFinite(timeout) || timeout < 1000) throw Error('Invalid GUARD_TIMEOUT_MS');
 const given = args.find((a) => a.startsWith('http'));
-const audit = args.includes('--camera-audit');
+const session = args.includes('--camera-session');
+const audit = session || args.includes('--camera-audit');
 const route = audit || args.includes('--route');
-const qualities = audit ? ['low','medium','high'] : [process.env.GUARD_QUALITY ?? 'high'];
+const qualities = [process.env.GUARD_QUALITY ?? 'high'];
 const runs = audit ? 3 : 1;
 if (route && !qualities.every(q => ['low','medium','high'].includes(q))) throw Error('Invalid GUARD_QUALITY');
 if (audit && (quick || args.includes('--sync-warmup'))) throw Error('Use --route for abbreviated diagnostics');
@@ -86,18 +90,24 @@ process.once('unhandledRejection', (e) => { console.log(e); void exit(1); });
 if (!given && !audio) {
   if (!args.includes('--no-build')) {
     const b = spawnSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--logLevel', 'error'], { stdio: 'inherit' });
-    if (b.status) await exit(1);
+    if (b.status !== 0) await exit(1);
   }
   // Never drive someone else's server.
   if (await fetch(`${base}/api/health`).then(() => true, () => false)) { console.log(`FAIL port ${PORT} is in use (GUARD_PORT=another)`); await exit(1); }
   const data = mkdtempSync(join(tmpdir(), 'gridlock-guard-draws-'));
   dirs.push(data);
-  if (route) {
+  if (session) {
+    recording = JSON.stringify(JSON.parse(readFileSync(process.env.GUARD_RECORDING!, 'utf8')));
+  } else if (route) {
     if (FRAMES < 2) throw Error('A route requires two or more frames');
     const path = join(data, 'drive.json');
     const recorded = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/camera-route.ts', String(FRAMES), path],
       { env: { ...process.env, GRIDLOCK_DATA: data, GRIDLOCK_STORE: 'memory' }, stdio: 'inherit' });
     if (recorded.status !== 0) await exit(1);
+    if (audit) {
+      try { await exit(auditRecording(data, path, FRAMES)); }
+      catch (error) { console.error(error); await exit(1); }
+    }
     recording = readFileSync(path, 'utf8');
   }
   const server = spawn(process.execPath, ['--import', 'tsx', 'src/server/main.ts'], {
@@ -109,13 +119,15 @@ if (!given && !audio) {
 }
 
 const BROWSERS = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-  '/usr/bin/google-chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'];
+  'C:/Program Files/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+  join(process.env.LOCALAPPDATA ?? '', 'Google/Chrome/Application/chrome.exe'),
+  '/usr/bin/google-chrome', '/usr/bin/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'];
 const exe = process.env.CHROME ?? BROWSERS.find((b) => existsSync(b));
 if (!exe) { console.log('no Chrome or Edge found (set CHROME=path)'); await exit(1); }
 const profile = mkdtempSync(join(tmpdir(), 'gridlock-guard-chrome-'));
 // Port 0: Chrome picks a free port and writes it to DevToolsActivePort in its profile, so this never
 // attaches to another tool's browser.
-const chrome = spawn(exe!, ['--remote-debugging-port=0', `--user-data-dir=${profile}`, '--headless=new', '--window-size=1024,768',
+const chrome = spawn(exe!, ['--remote-debugging-port=0', `--user-data-dir=${profile}`, ...(session && args.includes('--headed') ? [] : ['--headless=new']), '--window-size=1024,768',
   '--no-first-run', '--no-default-browser-check', '--mute-audio', ...(audio ? ['--autoplay-policy=no-user-gesture-required'] : []), 'about:blank'], { stdio: 'ignore' });
 children.push(chrome);
 dirs.push(profile);
@@ -171,6 +183,43 @@ if (audio) {
   const { vendorTrace } = await import('./vendor-trace');
   await vendorTrace(ws, send, evaluate, fallback);
   await exit(0);
+}
+// Reject unusable hardware runs before loading a city. Check the actual
+// game context again below because Chrome can change adapters on startup.
+if (session) {
+  const probe = await evaluate(`(async () => {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    if (!gl) return { error: 'WebGL 2 unavailable' };
+    const debug = gl.getExtension('WEBGL_debug_renderer_info');
+    const renderer = gl.getParameter(debug ? debug.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
+    const ext = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+    const probe = { renderer, unmasked: !!debug, timer: !!ext };
+    if (!ext) return probe;
+    const query = gl.createQuery();
+    if (!query) return { ...probe, timer: false };
+    gl.getParameter(ext.GPU_DISJOINT_EXT);
+    gl.beginQuery(ext.TIME_ELAPSED_EXT, query);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.endQuery(ext.TIME_ELAPSED_EXT);
+    gl.flush();
+    for (let i = 0; i < 120; i++) {
+      await new Promise(resolve => setTimeout(resolve, 16));
+      if (gl.getParameter(ext.GPU_DISJOINT_EXT)) break;
+      if (!gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)) continue;
+      const ns = gl.getQueryParameter(query, gl.QUERY_RESULT);
+      gl.deleteQuery(query);
+      return { ...probe, timer: Number.isFinite(ns) && ns > 0 };
+    }
+    gl.deleteQuery(query);
+    return { ...probe, timer: false };
+  })()`);
+  const error = probe.error || adapterProblem(probe.renderer, probe.unmasked, probe.timer);
+  console.log('WebGL check', probe);
+  if (error) {
+    console.error(error, '— physical GPU audit incomplete.');
+    writeFileSync(process.env.GUARD_REPORT!, JSON.stringify({ ...probe, error }), { flag: 'wx' });
+    await exit(2);
+  }
 }
 await send('Emulation.setDeviceMetricsOverride', { width: 1024, height: 768, deviceScaleFactor: 1, mobile: false });
 // A software renderer may still be building the city when a live server
@@ -266,6 +315,7 @@ const MEASURE = `(async () => {
   if (route) {
     const renderer = gl.getParameter(debug ? debug.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
     const software = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(renderer);
+    if (${session} && (software || !debug || !tq)) return { error: 'Game adapter or timer unavailable', renderer };
     let streaming = false, groundMs = 0, shaders = 0, shaderMs = 0;
     // Observe actual ground jobs (including those completed within one update)
     // and WebGL compile/link requests. Drivers may defer compilation.
@@ -291,13 +341,19 @@ const MEASURE = `(async () => {
       };
     }
     const pending = [];
+    const queries = { disjoint: 0, overdue: 0, skipped: 0, invalid: 0 };
     const poll = () => {
       if (!pending.length) return;
       const invalid = gl.getParameter(tq.GPU_DISJOINT_EXT);
       for (let i = pending.length - 1; i >= 0; i--) {
         const { query, frame } = pending[i];
         if (!invalid && !gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)) continue;
-        if (!invalid) frame.gpu = gl.getQueryParameter(query, gl.QUERY_RESULT) / 1e6;
+        if (invalid) queries.disjoint++;
+        else {
+          const ms = gl.getQueryParameter(query, gl.QUERY_RESULT) / 1e6;
+          if (Number.isFinite(ms) && ms > 0) frame.gpu = ms;
+          else queries.invalid++;
+        }
         gl.deleteQuery(query);
         pending.splice(i, 1);
       }
@@ -314,8 +370,10 @@ const MEASURE = `(async () => {
       g.predict.active = false;
       g.predict.reconcile(m.you, Number.MAX_SAFE_INTEGER);
       g.input.fpYaw = Math.PI; g.input.fpPitch = 0;
-      shaders = shaderMs = 0;
+      streaming = false;
+      groundMs = shaders = shaderMs = 0;
       const query = measure && tq && !software && pending.length < 64 ? gl.createQuery() : null;
+      if (measure && !query) queries.skipped++;
       if (query) gl.beginQuery(tq.TIME_ELAPSED_EXT, query);
       const t = performance.now();
       g.frame(t);
@@ -348,6 +406,8 @@ const MEASURE = `(async () => {
           for (const m of route.slice(1)) frames.push(await sample(m));
           if (g.viewMode !== v || g.stage.quality !== quality) throw Error('Replay settings changed');
           for (let k = 0; k < 40 && pending.length; k++) { poll(); if (pending.length) await wait(16); }
+          poll();
+          queries.overdue += pending.length;
           for (const { query } of pending) gl.deleteQuery(query);
           pending.length = 0;
           const key = [quality, run, hour, v].join('-');
@@ -356,7 +416,8 @@ const MEASURE = `(async () => {
         }
       }
     }
-    return { renderer, software, timer: !!tq, passes: out };
+    return { renderer, software, timer: !!tq, unmasked: !!debug, queries, browser: navigator.userAgent,
+      width: innerWidth, height: innerHeight, passes: out };
   }
   for (const v of ['top', 'chase', 'first']) {
     console.log('draw-guard', v);
@@ -433,10 +494,14 @@ const res = measured as Record<string, View> | { error: string };
 if ('error' in res) { console.log(`FAIL ${res.error}`); await exit(1); }
 
 if (route) {
-  const result = measured as { renderer: string; software: boolean; timer: boolean; passes: Record<string, CameraPass> };
+  const result = measured as CameraSession;
   const entries = Object.entries(result.passes);
   if (entries.length !== 6 * qualities.length * runs || entries.some(([,p]) => p.frames.length !== FRAMES))
     throw Error('Incomplete route');
+  if (session) {
+    writeFileSync(process.env.GUARD_REPORT!, JSON.stringify(result), { flag: 'wx' });
+    await exit(0);
+  }
   const summary = Object.fromEntries(entries.map(([key, pass]) => [key, summarizeCamera(pass)]));
   console.table(Object.entries(summary).map(([pass, s]) => ({
     pass, switchMs: s.switched.ms, movingMs: s.moving.submissionMs!.median, gpuMs: s.moving.gpuMs?.median ?? null,
@@ -446,7 +511,7 @@ if (route) {
   })));
   if (result.software) console.log('Software renderer. Hardware performance remains unverified.');
   if (!result.timer || entries.some(([,p]) => p.frames.some(f => f.gpu === null))) console.log('Missing GPU samples are reported as null.');
-  const path = process.env.GUARD_REPORT ?? (audit ? 'camera-audit-' + Date.now() + '.json' : undefined);
+  const path = process.env.GUARD_REPORT;
   if (path) {
     writeFileSync(path, JSON.stringify({ ...result, summary, frames: FRAMES, runs, qualities, quick }, null, 2), { flag: 'wx' });
     console.log('Saved', path);
