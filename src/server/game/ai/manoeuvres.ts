@@ -8,7 +8,7 @@ import { lotLayout, DRIVE_WIDTH, BAY_DEPTH, BAY_WIDTH } from '../../../shared/wo
 // Find short forward/reverse maneuvers into the adjacent travel lane using the
 // same steering and acceleration as the live car. Departures and blocked-road recovery share this search.
 import { angleDiff, clamp, type Rect } from '../../../shared/math';
-import { emptyControls, forwardSpeed, rollingYawRate, stepVehicle, type Body } from '../../../shared/sim/physics';
+import { emptyControls, forwardSpeed, rollingYawRate, stepVehicle, trailerCentre, type Body } from '../../../shared/sim/physics';
 import { obbVsObb, type Obb } from '../../../shared/sim/dynamic';
 import { DIR_VEC, LANE_W } from '../../../shared/world/cityTypes';
 import type { DriveState, Vehicle } from '../entities';
@@ -1952,6 +1952,67 @@ function makeRoom(w: World, v: Vehicle, request: RearYield): boolean {
   if (pair.backing && backed < 3.6 && rollout(w, v, b, reverseMove, 5, path, surroundings(w, v))) {
     v.ctl.throttle = throttle(b, -2); v.ctl.steer = 0; v.ctl.handbrake = false;
   } else waitForPass(v);
+  return true;
+}
+
+// A turning driver has already committed, but its exit crosses the nose of
+// the car waiting at the opposite line. Only the driver at the line backs up.
+const turnHolds = new WeakMap<DriveState, number>();
+const turnGaps = new WeakMap<DriveState, { peer: Vehicle; driver: number; path: Maneuver; until: number }>();
+function turnRetreatClear(w: World, v: Vehicle, path: Maneuver): boolean {
+  const nearby = surroundings(w, v), b = v.body;
+  // Rollout checks the tractor. Also reserve a meter of reverse travel
+  // against the trailer, whose center may be well away from its tractor.
+  for (const car of nearby.cars) {
+    const trailer = car.spec.trailer;
+    if (!trailer) continue;
+    const at = trailerCentre(car.body, car.spec, car.trailer);
+    if (obbVsObb({ x: b.x - 0.5 * path.hx, y: b.y - 0.5 * path.hy, angle: b.angle,
+      hl: v.spec.length / 2 + 0.65, hw: v.spec.width / 2 + 0.1 },
+      { ...at, angle: car.trailer, hl: trailer.length / 2, hw: trailer.width / 2 })) return false;
+  }
+  return !!rollout(w, v, b, reverseMove, 5, path, nearby);
+}
+
+export function yieldToTurn(w: World, v: Vehicle, d: DriveState): boolean {
+  if ((turnHolds.get(d) ?? 0) > w.time) {
+    waitForPass(v);
+    d.why = 'waiting for turn space';
+    return true;
+  }
+  const b = v.body, stop = d.pts[0];
+  let gap = turnGaps.get(d);
+  if (!gap) {
+    if (d.why !== 'junction' || !d.blocker || stop?.stop === undefined || w.city.nodes[stop.stop].lights ||
+        !v.ctl.handbrake || v.spec.trailer || v.recoveryDriver || v.wheelLoad ||
+        Math.hypot(stop.x - b.x, stop.y - b.y) > v.spec.length / 2 + 1.5) return false;
+    const peer = w.vehicles.get(d.blocker), driver = peer && w.peds.get(peer.seats[0]), other = driver?.ai?.drive;
+    if (!peer || !driver || driver.player || peer.recoveryDriver || peer.spec.trailer || other?.why !== 'car' || other.blocker !== v.id || other.pts[0]?.axis ||
+        !peer.ctl.handbrake || w.time - (other.stoppedSince ?? w.time) < 1 ||
+        Math.abs(Math.cos(b.angle - peer.body.angle)) > 0.65) return false;
+    const path = waypoint(b.x, b.y, Math.cos(b.angle), Math.sin(b.angle));
+    path.onStreet = true;
+    path.x = b.x; path.y = b.y;
+    gap = { peer, driver: driver.id, path, until: w.time + 7 };
+    turnGaps.set(d, gap);
+  }
+  const { peer, path, driver } = gap;
+  const other = w.peds.get(driver)?.ai?.drive;
+  if (w.time > gap.until || !other || peer.seats[0] !== driver || !w.vehicles.has(peer.id) ||
+      Math.hypot(b.x - peer.body.x, b.y - peer.body.y) > 9) {
+    turnGaps.delete(d);
+    return false;
+  }
+  // Keep the turning car still until there's room. Its usual clearance and
+  // steering checks resume automatically, even if our driver leaves the car.
+  const backed = (path.x - b.x) * path.hx + (path.y - b.y) * path.hy;
+  if (backed < 2.4) turnHolds.set(other, w.time + 0.15);
+  if (backed < 2.5 && turnRetreatClear(w, v, path)) {
+    v.ctl.throttle = throttle(b, -1.5);
+    v.ctl.steer = 0;
+    v.ctl.handbrake = false;
+  } else waitForPass(v);
+  d.why = 'making room for turn';
   return true;
 }
 

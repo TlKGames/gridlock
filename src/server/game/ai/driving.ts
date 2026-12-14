@@ -5,7 +5,7 @@ import { followTowPass, towPass } from './towPass';
 import { playerBlocksLane } from './roadObstruction';
 import { planJunctionPass } from './junctionPass';
 import { feederRoute } from '../../../shared/world/busRoute';
-import { turnToPickup, straightenFlatbed, clearTowRoad, resetTowRecovery, clearFlatbedSide, reserveTowCorner, yieldToFlatbed, parkingGoal, enterLot, leaveParking, recovering, resolveStandoff, yieldingForDetour, startDetour } from './manoeuvres';
+import { turnToPickup, straightenFlatbed, clearTowRoad, resetTowRecovery, clearFlatbedSide, reserveTowCorner, yieldToFlatbed, parkingGoal, enterLot, leaveParking, recovering, yieldToTurn, resolveStandoff, yieldingForDetour, startDetour } from './manoeuvres';
 import { cruisingCurb, CURB_APPROACH_RADIUS } from './parking';
 import type { Destination } from './commute';
 import { angleDiff, clamp } from '../../../shared/math';
@@ -219,9 +219,9 @@ function lanePreview(v: Vehicle, points: readonly { x: number; y: number }[], lo
 
 /** Follow the upcoming bend when looking for traffic. Projecting a straight line
  * from the hood mid-turn can mistake a parked car on the far curb for a line of traffic. */
-function laneGap(v: Vehicle, o: Vehicle, preview: ReturnType<typeof lanePreview>): number {
+function laneGap(v: Vehicle, o: Vehicle, preview: ReturnType<typeof lanePreview>, nose = 0): number {
   let c = 0, s = 0;
-  const hl = o.spec.length / 2 + 0.12, hw = o.spec.width / 2 + (v.spec.width / 2 + 0.12);
+  const hl = o.spec.length / 2 + 0.12 + nose, hw = o.spec.width / 2 + (v.spec.width / 2 + 0.12);
   let box: Parameters<typeof rayAabb>[4] | undefined;
   const obstacle = groundOf(o.body.x, o.body.y);
   for (let i = 0; i < preview.count; i++) {
@@ -262,7 +262,12 @@ function clearance(w: World, v: Vehicle, aggressive: boolean, keepGap = false, p
     let gap: number;
     if (points) {
       preview ??= lanePreview(v, points, look, lead);
-      gap = laneGap(v, o, preview);
+      // A turn can clip the nose at the opposing line before the center path
+      // intersects it. Reserve the stopping margin along the waiting car too.
+      const waiting = o.ctl.handbrake && o.seats[0] && Math.abs(Math.cos(heading)) < 0.7
+        ? w.peds.get(o.seats[0])?.ai?.drive : undefined;
+      const crossing = waiting?.why === 'junction' && waiting.blocker === v.id;
+      gap = laneGap(v, o, preview, crossing ? 0.45 : 0);
     } else {
       const rx = o.body.x - b.x, ry = o.body.y - b.y;
       const f = rx*c + ry*s, l = -rx*s + ry*c;
@@ -274,10 +279,13 @@ function clearance(w: World, v: Vehicle, aggressive: boolean, keepGap = false, p
     }
     if (gap > look) return;
     const parallel = Math.cos(heading) > 0.7;
+    const waiting = parallel && o.seats[0] ? w.peds.get(o.seats[0])?.ai?.drive : undefined;
     const recoveringLeader = parallel && !v.recoveryDriver && !!o.seats[0] &&
-      (Math.abs(Math.sin(heading)) > 0.18 || w.peds.get(o.seats[0])?.ai?.drive?.why === 'detour') &&
+      (Math.abs(Math.sin(heading)) > 0.18 || waiting?.why === 'detour') &&
       Math.hypot(o.body.vx, o.body.vy) < 0.6;
-    const standstillGap = recoveringLeader ? 4.5 : parallel && (!aggressive || keepGap) ? 2 : 0.45;
+    // Followers leave the reversing driver an extra three meters of room.
+    const standstillGap = waiting?.why === 'making room for turn' ? 5 :
+      recoveringLeader ? 4.5 : parallel && (!aggressive || keepGap) ? 2 : 0.45;
     const leadSpeed = Math.max(0, o.body.vx * c + o.body.vy * s);
     // Follow the leader at a time gap and brake early when closing on a line of traffic.
     const space = Math.max(0, gap - standstillGap);
@@ -911,6 +919,7 @@ export function cruise(w: World, v: Vehicle, p: Ped, dt: number, panic = false, 
   d.why = pulling ? 'siren' : d.reverseT > 0 ? 'reverse' : d.bypassT > 0 ? 'bypass' : red ? 'light' : yielding ? 'junction' : clear.ped && clear.cap < 2 ? 'ped' : clear.cap < 2 ? 'car' : 'free';
   if (!yielding) d.blocker = clear.cap < 2 ? clear.blocker || undefined : undefined;
   if (red && atSign && !pulling) d.why = 'stop sign';
+  if (!panic && !red && !pulling && yieldToTurn(w, v, d)) return;
   if (unstick(w, v, d, target, dt)) return;
   // Apply the passing or pull-over offset to the lane target.
 

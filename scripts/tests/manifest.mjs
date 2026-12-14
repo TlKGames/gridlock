@@ -187,6 +187,7 @@ export const CHECKS = [
   { script: 'ped-crossings', covers: ['src/server/game/ai/{pedCrossings,crossings,footNavigation}.ts'] },
   { script: 'npc-interactions', covers: ['src/server/game/ai/{reactions,junctionPass}.ts', 'src/server/game/feelings.ts'] },
   { script: 'npc-driving', serial: true, weight: 4, covers: [...PARKING, 'src/server/game/ai/{junctionPass,crossings}.ts', 'src/server/game/systems/{ways,breakables}.ts', 'src/shared/world/{ways,wayTypes,breakables,curbFurniture}.ts'] },
+  { script: 'junction-queue', weight: 10, covers: [...PARKING, 'src/server/game/ai/{driving,junctions,junctionPass,manoeuvres}.ts'] },
   { script: 'head-on-queue', covers: [...PARKING, 'src/server/game/ai/driving.ts'] },
   { script: 'delivery-siren', covers: ['src/server/game/ai/{brain,driving}.ts', 'src/server/game/systems/{stationFleet,deliveryRounds}.ts'] },
   { script: 'semi', covers: ['src/shared/sim/{physics,trailer}.ts', 'src/server/game/systems/trailers.ts'] },
