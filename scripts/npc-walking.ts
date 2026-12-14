@@ -71,6 +71,17 @@ assert(Math.hypot(second.body.x - dest.x, second.body.y - y) < 0.3, 'remaining w
 
 const road = w.city.segs.find(s => s.axis === 'h' && s.x1 - s.x0 > 80)!;
 const x = (road.x0 + road.x1) / 2;
+// A previously clear stretch must immediately see a newly placed obstacle,
+// including one at the far end across a 32 m occupancy word boundary.
+const seam = Math.ceil((road.x0 + 8) / 32) * 32;
+const empty = () => w.statics.vacant(seam - 1.5, road.y0 - 0.4, seam + 1.5, road.y0 + 0.4);
+assert(empty());
+w.statics.placed.set([{ x0: seam + 1, x1: seam + 2, y0: road.y0 - 1, y1: road.y0 + 1, h: 2 }], 'walking-test');
+assert(!empty());
+assert(w.statics.resolveCircle({ x: seam + 0.9, y: road.y0 }, PED_RADIUS));
+w.statics.placed.set([], 'walking-test');
+assert(empty());
+
 const sidewalkY = road.y0 + road.width / 2 + 1.5;
 assert(w.map.blockAt(x, sidewalkY));
 w.peds.clear();

@@ -23,7 +23,7 @@ import { carried, stowItem } from '../items/gear';
 import { textTo } from '../missions/cell';
 import type { World } from '../world';
 import { roverSays } from './roverTalk';
-import { doors, endErrand, launchErrand, outsideRoverArea, roverCargo, roverOpen, roverOpenedBy, stepOf } from './rovers';
+import { nearbyDoors, endErrand, launchErrand, outsideRoverArea, roverCargo, roverOpen, roverOpenedBy } from './rovers';
 
 /** How near it hands over (m); how far you move before it's set a new course for you (m), and how
  *  often at most it does (s); how far off it looks for a door to head for first (m). */
@@ -130,9 +130,9 @@ export function orderRover(w: World, pl: Player, id: string): string | null {
 /** Sets it off toward `to`: by the street to the door nearest you, then over to where you stand. */
 function steer(w: World, robot: Ped, to: { x: number; y: number }): void {
   let best: { id: number; d: number } | undefined;
-  for (const l of doors(w.city)) {
-    const s = stepOf(l), d = dist(s.x, s.y, to.x, to.y);
-    if (d < NEAR_DOOR && (!best || d < best.d)) best = { id: l.id, d };
+  for (const { lot, x, y } of nearbyDoors(w.city, to.x, to.y)) {
+    const d = dist(x, y, to.x, to.y);
+    if (d < NEAR_DOOR && (!best || d < best.d)) best = { id: lot.id, d };
   }
   interruptCommute(robot);
   delete robot.commute;

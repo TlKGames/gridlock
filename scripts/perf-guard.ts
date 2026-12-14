@@ -1,12 +1,14 @@
 // Server performance guard (docs/PERF-BASELINE.md "Budgets"): one room with six players spread
 // over the map, checked against the budgets in under a minute, to run before a merge. Exit code 1
 // if a check is over its limit.
-// `node --expose-gc --import tsx scripts/perf-guard.ts [days=2] [--hosted] [--trace-slow] [--task-totals] [--deterministic]` (about 50 s)
+// `node --expose-gc --import tsx scripts/perf-guard.ts [days=2] [--hosted] [--trace-slow] [--task-totals] [--deterministic] [--host-probe]` (about 50 s)
 // Each check has a limit and a target:
 //   - limit: today's number plus a margin. Over it, the change made things worse, so it fails.
 //   - target: the budget. Over it, the check only says so.
 // When a fix lands, lower its limit in the same change. Thread CPU is the gate for the steady tick;
 // wall time moves with the machine's load.
+import { once } from 'node:events';
+import { Worker } from 'node:worker_threads';
 import { PerformanceObserver } from 'node:perf_hooks';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -149,6 +151,12 @@ try {
   // Between ticks the event loop runs, as on the server: an async save write lands (without it the
   // saver stays busy and no save after the first one happens).
   const yieldLoop = () => new Promise((r) => setImmediate(r));
+  // Optional only. The independent worker adds load and never changes a limit
+  // or discounts a tick. Worker threads share the process performance time origin.
+  const reference = process.argv.includes('--host-probe')
+    ? new Worker(new URL('./perf-host.mjs', import.meta.url), { execArgv: [] }) : undefined;
+  reference?.unref(); // A failing run must be able to exit before collecting samples.
+  const misses: { tick: number; start: number; end: number }[] = [];
   let late = 0, measured = 0;
   const run = async (ticks: number) => {
     const wall: number[] = [];
@@ -172,6 +180,7 @@ try {
       if (k >= WARM_S * TICK_HZ) measured++;
       if (elapsed > 33 && k >= WARM_S * TICK_HZ) {
         late++;
+        if (reference) misses.push({ tick: k, start: s, end: s + elapsed });
         const used = before && process.threadCpuUsage(before);
         if (totals) {
           const top = [...costs].filter(([, c]) => c.tick === k)
@@ -224,6 +233,28 @@ try {
     if (d === 0) after1 = records();
   }
   gc.disconnect();
+  if (reference) {
+    reference.ref();
+    const reply = once(reference, 'message');
+    reference.postMessage('finish');
+    const [samples] = await reply as [number[]];
+    const durations: number[] = [];
+    for (let i = 0; i < samples.length; i += 2) durations.push(samples[i + 1] - samples[i]);
+    if (!durations.length) throw Error('No host samples');
+    durations.sort((a, b) => a - b);
+    const pct = (p: number) => durations[Math.ceil(p * durations.length) - 1].toFixed(3);
+    console.log('Host probe batches', durations.length, 'median ms', pct(.5), 'p99 ms', pct(.99));
+    let cursor = 0;
+    for (const miss of misses) {
+      while (cursor < samples.length && samples[cursor + 1] <= miss.start) cursor += 2;
+      let longest = 0;
+      for (let i = cursor; i < samples.length && samples[i] < miss.end; i += 2) {
+        longest = Math.max(longest, samples[i + 1] - samples[i]);
+      }
+      console.log('Late tick', miss.tick, 'ms', (miss.end - miss.start).toFixed(2),
+        'longest overlapping reference batch ms', longest ? longest.toFixed(3) : 'none');
+    }
+  }
   console.log('Phase times after warm-up including hourly windows (ms)');
   for (const [name, samples] of phases) {
     if (!samples.length) continue;
@@ -257,8 +288,10 @@ try {
   // The aged room's save: the worst tick any save took above, and the file (written now, at once,
   // as a closing room does, so it's this room's latest).
   record('save capture tick', worstSave);
-  (room as unknown as { persist(): void }).persist();
-  record('save size KiB', Buffer.byteLength(slotText('GARD', 'current') ?? '') / 1024);
+  await room.persist();
+  const saved = slotText('GARD', 'current');
+  if (!saved) throw Error('No save produced by the performance run');
+  record('save size KiB', Buffer.byteLength(saved) / 1024);
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }

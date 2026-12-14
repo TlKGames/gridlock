@@ -97,13 +97,17 @@ function clear(w: World, a: Point, b: Point, sidewalk: boolean, rooms: Rooms, li
   const { cars, point } = probe;
   while (cars.length) cars.pop();
   w.vehiclesNear(cx, cy, length / 2 + 12, probe.collect);
+  // The static occupancy grid includes placed furniture. Prove the whole
+  // short segment empty once, otherwise keep the exact per-sample checks.
+  const rx = probe.halfX + PED_RADIUS + 1e-7, ry = probe.halfY + PED_RADIUS + 1e-7;
+  const vacant = w.statics.vacant(cx - rx, cy - ry, cx + rx, cy + ry);
   const count = Math.ceil(length / PED_RADIUS);
   for (let i = 1; i <= count; i++) {
     const t = length / distance * i / count;
     point.x = a.x + dx * t; point.y = a.y + dy * t;
     for (let j = 0; j < cars.length; j++) if (touchesCar(point, cars[j])) return false;
     if (w.map.isWater(point.x, point.y) || (sidewalk && !w.map.blockAt(point.x, point.y)) ||
-        w.statics.resolveCircle(point, PED_RADIUS)) return false;
+        (!vacant && w.statics.resolveCircle(point, PED_RADIUS))) return false;
     if (hedges && w.statics.hedges.densityAt(point.x, point.y, PED_RADIUS) > HEDGE_THICK) return false;
     const room = roomAt(w, point.x, point.y);
     if (room && !rooms.includes(room)) return false;

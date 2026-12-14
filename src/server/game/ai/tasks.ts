@@ -49,7 +49,7 @@ export function moveToward(w: World, p: Ped, tx: number, ty: number, speed: numb
 
 const ringCorner = (r: { x0: number; y0: number; x1: number; y1: number }, c: number): [number, number] => {
   const i = 1.5;
-  return [[r.x0 + i, r.y0 + i], [r.x1 - i, r.y0 + i], [r.x1 - i, r.y1 - i], [r.x0 + i, r.y1 - i]][c] as [number, number];
+  return [c === 1 || c === 2 ? r.x1 - i : r.x0 + i, c >= 2 ? r.y1 - i : r.y0 + i];
 };
 
 function snapToBlock(w: World, p: Ped): boolean {

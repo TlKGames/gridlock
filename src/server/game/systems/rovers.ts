@@ -80,6 +80,33 @@ export function stepOf(lot: Lot): { x: number; y: number } {
   return { x: lot.door.x + dx * 0.9, y: lot.door.y + dy * 0.9 };
 }
 
+// A robot can reach at most one cell away. Expand each door into those
+// cells once in lot order so seeded choices and nearest-door ties stay stable.
+type DoorStep = { lot: Lot; x: number; y: number };
+const doorCells = new WeakMap<City, Map<string, DoorStep[]>>();
+const noDoors: readonly DoorStep[] = [];
+function indexDoors(city: City) {
+  const size = TRIP[1], cells = new Map<string, DoorStep[]>();
+  for (const lot of doors(city)) {
+    const step = { lot, ...stepOf(lot) };
+    const cx = Math.floor(step.x / size), cy = Math.floor(step.y / size);
+    for (let j = cy - 1; j <= cy + 1; j++) for (let i = cx - 1; i <= cx + 1; i++) {
+      const key = i + ',' + j;
+      const list = cells.get(key);
+      if (list) list.push(step);
+      else cells.set(key, [step]);
+    }
+  }
+  doorCells.set(city, cells);
+  return cells;
+}
+
+/** Candidates within one cell of the caller. Apply the exact delivery radius afterwards. */
+export function nearbyDoors(city: City, x: number, y: number): readonly DoorStep[] {
+  const cells = doorCells.get(city) ?? indexDoors(city);
+  return cells.get(Math.floor(x / TRIP[1]) + ',' + Math.floor(y / TRIP[1])) ?? noDoors;
+}
+
 const firmTags = new WeakMap<City, Map<number, string[]>>();
 /** The census's firms (a restaurant, a print shop), by lot, so a fleet can collect from one. */
 export function noteFirms(city: City, firms: { lot: number; spec: string }[]): void {
@@ -87,6 +114,9 @@ export function noteFirms(city: City, firms: { lot: number; spec: string }[]): v
   for (const f of firms) byLot.set(f.lot, [...(byLot.get(f.lot) ?? []), 'firm:' + f.spec]);
   firmTags.set(city, byLot);
   pickups.delete(city);
+  // Prepare both indexes with the census, before the first live delivery.
+  if (fleets().length && !doorCells.has(city)) indexDoors(city);
+  for (const fleet of fleets()) pickupsOf(city, fleet);
 }
 
 const pickups = new WeakMap<City, Map<Fleet, Map<number, string>>>();
@@ -113,11 +143,12 @@ const cargoAt = (city: City, f: Fleet, lot: Lot): string | undefined => pickupsO
 /** A door in reach of it, for this leg: somewhere it collects from, or a door with no trade. */
 function doorFor(w: World, p: Ped, r: Round): Lot | undefined {
   const from = pickupsOf(w.city, r.fleet);
-  const near = doors(w.city).filter((l) => {
-    if (r.leg === 'pickup' ? !from.has(l.id) : l.service !== undefined || from.has(l.id)) return false;
-    const at = stepOf(l), d = dist(at.x, at.y, p.body.x, p.body.y);
-    return d >= TRIP[0] && d <= TRIP[1];
-  });
+  const near: Lot[] = [];
+  for (const { lot, x, y } of nearbyDoors(w.city, p.body.x, p.body.y)) {
+    if (r.leg === 'pickup' ? !from.has(lot.id) : lot.service !== undefined || from.has(lot.id)) continue;
+    const d = dist(x, y, p.body.x, p.body.y);
+    if (d >= TRIP[0] && d <= TRIP[1]) near.push(lot);
+  }
   return near.length ? w.rng.pick(near) : undefined;
 }
 

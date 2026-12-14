@@ -6,7 +6,7 @@ import { RULES, SERVICES, ZONES } from '../src/shared/packs';
 import { removePed, removeVehicle } from '../src/server/game/factory';
 import { deterministic } from '../src/server/game/determinism';
 import { Dispatch } from '../src/server/game/systems/dispatch';
-import { keepRovers, outsideRoverArea } from '../src/server/game/systems/rovers';
+import { doors, keepRovers, nearbyDoors, outsideRoverArea, stepOf } from '../src/server/game/systems/rovers';
 import { orderRover, runOrders } from '../src/server/game/systems/roverOrders';
 
 const dir = mkdtempSync(join(tmpdir(), 'gridlock-east-'));
@@ -19,6 +19,15 @@ const pl = room.join('Driver', { send() {}, close() {} });
 room.stop();
 if (typeof pl === 'string') throw new Error(pl);
 const w = room.world, me = w.peds.get(pl.pid)!, c = w.city;
+// Compare both delivery radii with a full scan, including cell edges.
+const allDoors = doors(c).map(lot => ({ lot, ...stepOf(lot) }));
+for (let x = 0; x <= 2560; x += 160) for (let y = 0; y <= 2080; y += 160) {
+  for (const radius of [80, 160]) {
+    const inRange = (d: typeof allDoors[number]) => Math.hypot(d.x - x, d.y - y) <= radius;
+    assert.deepEqual(nearbyDoors(c, x, y).filter(inRange).map(d => d.lot.id),
+      allDoors.filter(inRange).map(d => d.lot.id), 'same doors in seeded choice order');
+  }
+}
 const office = c.services.find(p => SERVICES[p.spec].ruralPatrol)!;
 assert(office.name.includes('Clover Bend'));
 const village = c.lots.filter(l => l.name?.includes('Clover Bend'));

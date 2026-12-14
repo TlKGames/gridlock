@@ -322,9 +322,11 @@ export class Population {
     if (dt * this.ambientQueue.length >= 0.5 || (!split && this.ambientQueue.length === 1)) {
       while (this.ambientQueue.length) this.fillNext();
     }
-    this.w.traceStep?.('population', 'Rovers on their rounds');
+    this.w.traceStep?.('population', 'Salvage crew');
     keepSalvage(this.w);
+    this.w.traceStep?.('population', 'Rovers on their rounds');
     runRovers(this.w);
+    this.w.traceStep?.('population', 'Player delivery orders');
     runOrders(this.w);
   }
 

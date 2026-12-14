@@ -261,7 +261,7 @@ export class StaticWorld {
 
   // Only reject a whole pose before its first contact. Corrections can push it into
   // other shapes, so subsequent contacts still use the original order and bounds.
-  private vacant(x0: number, y0: number, x1: number, y1: number): boolean {
+  vacant(x0: number, y0: number, x1: number, y1: number): boolean {
     if (x0 < 0 || y0 < 0 || x1 >= MAP_W || y1 >= MAP_H) return false;
     const word = x0 >>> 5;
     // A car straddling a 32 m word boundary can still be in empty space.

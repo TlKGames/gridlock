@@ -69,23 +69,27 @@ export class SpatialHash<T extends { id: number }> {
     const j0 = Math.floor((y - r) / CELL), j1 = Math.floor((y + r) / CELL);
     const first = Math.floor(i0 / STRIP), last = Math.floor(i1 / STRIP);
     const left = -1 << (i0 & (STRIP - 1)), right = (2 << (i1 & (STRIP - 1))) - 1;
-    // Most local steering and contact probes stay in one 256 m strip.
-    // Combine the two edge masks once and walk the direct table by row.
-    if (first === last && first >= 0 && first < COLUMNS && j0 >= 0 && j1 < ROWS) {
-      const mask = left & right, end = j1 * COLUMNS + first;
+    if (first >= 0 && last < COLUMNS && j0 >= 0 && j1 < ROWS && last - first <= 1) {
+      // The 108 m oncoming check often straddles two strips. Join the
+      // occupied bits for each row, still visiting the left strip first.
+      const split = last !== first, mask = split ? left : left & right;
+      const end = j1 * COLUMNS + first;
       for (let slot = j0 * COLUMNS + first; slot <= end; slot += COLUMNS) {
-        const strip = this.grid[slot];
-        if (!strip) continue;
-        for (let bits = strip.mask & mask; bits; bits &= bits - 1) {
-          const cell = strip.cells[31 - Math.clz32(bits & -bits)];
-          for (let i = 0; i < cell.length; i++) {
-            const e = cell[i];
-            if (position) {
-              const b = position(e);
-              if (!((b.x - x) ** 2 + (b.y - y) ** 2 <= radius2)) continue;
+        const a = this.grid[slot], b = split ? this.grid[slot + 1] : undefined;
+        let bits = a ? a.mask & mask : 0;
+        if (b) bits |= (b.mask & right) << STRIP;
+        while (bits) {
+          const column = 31 - Math.clz32(bits & -bits);
+          const cell = column < STRIP ? a!.cells[column] : b!.cells[column - STRIP];
+          if (!position) {
+            for (let i = 0; i < cell.length; i++) fn(cell[i]);
+          } else {
+            for (let i = 0; i < cell.length; i++) {
+              const e = cell[i], pos = position(e);
+              if ((pos.x - x) ** 2 + (pos.y - y) ** 2 <= radius2) fn(e);
             }
-            fn(e);
           }
+          bits &= bits - 1;
         }
       }
       return;

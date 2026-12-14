@@ -781,7 +781,7 @@ console.log('Vehicle collisions: first-hit velocity follows a multi-tick crash p
   type Point = { id: number; x: number; y: number };
   const hash = new SpatialHash<Point>();
   const cell = (n: number) => Math.floor(n / 16);
-  const points = [-257, -16, -0.1, 0, 15.9, 16, 255.9, 256, 4095.9, 4096, 9000];
+  const points = [-257, -16, -0.1, 0, 15.9, 16, 255.9, 256, 375, 400, 496, 511.9, 512, 4095.9, 4096, 9000];
   for (let round = 0; round < 4; round++) {
     hash.clear();
     const rows: Point[] = [];
@@ -793,7 +793,7 @@ console.log('Vehicle collisions: first-hit velocity follows a multi-tick crash p
         hash.insert(p, x, y);
       }
     }
-    for (const x of points) for (const y of points) for (const r of [0, 12, 108, 257]) {
+    for (const x of points) for (const y of points) for (const r of [0, 12, 108, 125, 257]) {
       const expected = rows.filter(p => cell(p.x) >= cell(x-r) && cell(p.x) <= cell(x+r) &&
         cell(p.y) >= cell(y-r) && cell(p.y) <= cell(y+r))
         .sort((a,b) => cell(a.y)-cell(b.y) || cell(a.x)-cell(b.x));
