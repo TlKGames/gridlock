@@ -75,7 +75,13 @@ export class SellowApp {
 
   /** A list from the server; `open`, a listing you've just bought: its page, on "Take me there". */
   setList(list: SellowListing[], trends: number[][], open?: string): void {
+    const previous = this.current();
     this.all = list;
+    // A refresh must not swap an offer for a rent button under the player's cursor.
+    if (previous?.terms && this.current()?.terms !== previous.terms) {
+      this.viewing = null;
+      this.sel = this.from;
+    }
     this.trends = trends;
     if (open && list.some((l) => l.key === open)) {
       if (this.viewing === null) this.from = this.sel;
@@ -177,6 +183,7 @@ export class SellowApp {
   /** A listing in the list: name, then whose / what / where, and its price. */
   private line(l: SellowListing): string {
     const tag = l.renting ? 'You rent it' : l.mine ? (l.ask !== undefined ? `Yours, listed · ${l.offers?.length ?? 0} offer${l.offers?.length === 1 ? '' : 's'}` : l.tenant ? `Yours, rented to ${l.tenant}` : 'Yours')
+      : l.terms ? (l.tenantRent !== undefined ? `Occupied · ${$(l.tenantRent)}/day` : 'Vacant')
       : l.close === 'offer' ? `${l.owner ?? ''}'s` : l.close ? '' : l.rent !== undefined ? 'For rent' : 'Not for sale';
     // An apartment says where in its building: "Apt 3A · 3rd floor · The Marlowe".
     const sub = (l.apt ? [tag, `Apt ${l.apt}`, floorName(l.floor ?? 1), l.building, l.district] : [tag, RULES.listings.kinds[l.kind], l.district])
@@ -212,6 +219,9 @@ export class SellowApp {
       (l.renting ? fact('Your rent', `${$(l.tenantRent ?? 0)} a day`) + (l.owed ? fact('Rent owed', $(l.owed)) : '')
         : l.tenant ? fact('Rented to',`${l.tenant} · ${$(l.tenantRent ?? 0)} a day`)
         : l.rent !== undefined ? fact(l.mine ? 'Up for rent' : 'Rent', `${$(l.rent)} a day`) : '') +
+      (l.terms ? l.renting ? fact('At sale', 'Your lease ends · Stay here')
+        : l.tenantRent !== undefined ? fact('Occupied', `${$(l.tenantRent)} a day`) + fact('At sale', 'No move-in · Lease stays')
+        : fact('Vacant', l.rent !== undefined ? 'Ad ends · Move in' : 'Move in at sale') : '') +
       (l.canPlace === undefined ? '' : fact('Equipment', l.canPlace ? 'Can place gear' : 'No walk-in room')) +
       this.history(l) +
       (l.apt ? fact('Apartment', `${l.apt} · ${floorName(l.floor ?? 1)}`) + fact('Building', l.building ?? '') : '') +

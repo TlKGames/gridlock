@@ -97,8 +97,9 @@ export function sellowList(w: World, m: Market, pl: Player): SellowListing[] {
       price: h.price, area: h.area, rooms: roomsIn(h.area), ...owner(h.key), close: !h.key && h.forSale ? 'app' : '',
       ...(mine ? { sell: Math.round(h.price * RULES.homeSellBack) } : {}),
       ...(h.rent !== undefined ? { rent: h.rent } : {}),
-      ...(t && mine ? { tenant: m.ownerName(t.key), tenantRent: t.rent } : {}),
-      ...(renting ? { renting: true, tenantRent: t.rent, ...(t.owed > 0 ? { owed: t.owed } : {}) } : {}) });
+      ...(t && mine ? { tenant: m.ownerName(t.key) } : {}),
+      ...(t && (mine || renting || m.deals?.askOf('home:' + h.id)) ? { tenantRent: t.rent } : {}),
+      ...(renting ? { renting: true, ...(t.owed > 0 ? { owed: t.owed } : {}) } : {}) });
   }
   // Firms: yours (what selling pays), then the nearest for sale. Their price counts their staff and takings.
   const listedFirms = m.deals?.listed('firm:') ?? [];
@@ -140,6 +141,7 @@ export function sellowList(w: World, m: Market, pl: Player): SellowListing[] {
     if (l.mine) l.offers = offers.map((o) => ({ id: o.id, from: m.ownerName(o.from), amount: o.amount }));
     else {
       l.close = 'offer';
+      if (l.key.startsWith('home:')) l.terms = m.housing?.offerTerms(Number(l.key.slice(5)), pl.ownerKey);
       const mineOffer = offers.find((o) => o.from === pl.ownerKey);
       if (mineOffer) l.myOffer = mineOffer.amount;
     }

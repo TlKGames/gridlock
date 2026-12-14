@@ -46,7 +46,7 @@ check(bought === null && !!home, `Ann buys a home${bought ? `: ${bought}` : ''}`
 const listing = `home:${home.id}`;
 check(room.deals.act(ann, 'ask', listing, 900_000) === null, 'and lists it');
 const bobBefore = bob.bank + bob.cash;
-check(room.deals.act(bob, 'offer', listing, 300_000) === null && bob.bank + bob.cash === bobBefore - 300_000, 'Bob offers $300,000 on it (held from his money)');
+check(room.deals.act(bob, 'offer', listing, 300_000, undefined, room.housing!.offerTerms(home.id, bob.ownerKey)) === null && bob.bank + bob.cash === bobBefore - 300_000, 'Bob offers $300,000 on it (held from his money)');
 room.leave(ann);
 room.persist();
 

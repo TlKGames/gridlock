@@ -160,7 +160,8 @@ try {
   putAway(me, id); putDown(me, lotOf(id));
   say(a2, { op: 'ask', key: home.key, amount: 1000 });
   back2.pl.bank = 5000;
-  say(back2, { op: 'offer', key: home.key, amount: 1000 });
+  say(back2, { op: 'list' });
+  say(back2, { op: 'offer', key: home.key, terms: back2.app().find(l => l.key === home.key)!.terms, amount: 1000 });
   say(a2, { op: 'accept', key: home.key, id: room.deals.offersOn(home.key)[0].id });
   assert.equal(housing.ownerOf(id), back2.pl.ownerKey, 'sold');
   assert.ok(!stashes.has(`${me}|h${id}`) && room.placements.countOn(lotOf(id)) === 0, 'nothing of the seller\'s left there');
@@ -172,7 +173,8 @@ try {
   const row = room.census.households[id - 1];
   const sellTo = (seller: typeof a, bidder: typeof a) => {
     say(seller, { op: 'ask', key, amount: 10000 });
-    say(bidder, { op: 'offer', key, amount: 10000 });
+    say(bidder, { op: 'list' });
+    say(bidder, { op: 'offer', key, terms: bidder.app().find(l => l.key === key)!.terms, amount: 10000 });
     say(seller, { op: 'accept', key, id: room.deals.offersOn(key)[0].id });
     assert.equal(row.owner, bidder.pl.ownerKey);
   };

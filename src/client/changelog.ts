@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 614, date: '2026-12-13', title: 'Know who can move in', items: [
+    'SellOw now shows whether a home has a tenant, the daily rent and whether you can move in. If rental terms change, you get your offer money back.',
+    'Existing tenants keep their lease when the landlord changes. Rental ads for empty homes end when the sale closes.',
+  ] },
   { id: 613, date: '2026-12-13', title: 'Busy streets in Bayhaven', items: [
     'The server does less work to find nearby traffic, check clear walking paths and choose delivery stops. The city keeps the same population limits.',
   ] },

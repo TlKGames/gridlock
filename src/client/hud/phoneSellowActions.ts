@@ -76,7 +76,8 @@ export function sendAct(send: SellowSend, act: Act, l: SellowListing, amount: nu
   const key = l.key;
   switch (act.a) {
     case 'deal': send({ t: 'sellow', op: l.mine ? 'sell' : 'buy', key }); break;
-    case 'ask': case 'offer': case 'letout': send({ t: 'sellow', op: act.a, key, amount }); break;
+    case 'offer': send({ t: 'sellow', op: 'offer', key, amount, terms: l.terms }); break;
+    case 'ask': case 'letout': send({ t: 'sellow', op: act.a, key, amount }); break;
     case 'withdraw': case 'unoffer': case 'rent': case 'unlet': case 'leave': send({ t: 'sellow', op: act.a, key }); break;
     case 'accept': case 'decline': send({ t: 'sellow', op: act.a, key, id: act.id }); break;
   }

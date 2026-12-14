@@ -49,14 +49,14 @@ try {
   say(b, { op: 'list' });
   const seen = b.app().find(l => l.key === home.key)!;
   assert.equal(seen.close, 'offer', 'others make offers');
-  say(b, { op: 'offer', key: home.key, amount: 200000 });
+  say(b, { op: 'offer', key: home.key, terms: seen.terms, amount: 200000 });
   assert.equal(b.pl.bank, 100000, 'offer money held');
   assert.ok(a.sent.some(m => m.t === 'text' && /offers \$200,000/.test(m.body ?? '')), 'the owner gets a text');
   const first = a.app().find(l => l.key === home.key)!.offers![0];
   say(a, { op: 'decline', id: first.id });
   assert.equal(b.pl.bank, 300000, 'turned down: money back');
   // A better offer, accepted: the home's the buyer's, the money the seller's.
-  say(b, { op: 'offer', key: home.key, amount: 240000 });
+  say(b, { op: 'offer', key: home.key, terms: seen.terms, amount: 240000 });
   const second = a.app().find(l => l.key === home.key)!.offers![0];
   say(a, { op: 'accept', id: second.id });
   assert.equal(room.housing!.ownerOf(Number(home.key.slice(5))), b.pl.ownerKey, 'the buyer owns it');

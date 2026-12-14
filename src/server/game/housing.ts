@@ -402,6 +402,14 @@ export class HousingMarket {
   /** A home's player owner (their profile key), if it's a player's. */
   ownerOf(id: number): string | undefined { const h = this.census.households[id - 1]; return h && !h.gone ? h.owner : undefined; }
 
+  /** Public terms of possession, independent of private identity, arrears and billing dates. */
+  offerTerms(id: number, buyer: string): string | undefined {
+    const h = this.census.households[id - 1];
+    if (!h?.owner || h.gone) return undefined;
+    if (h.tenant) return (h.tenant.key === buyer ? 'self:' : 'occupied:') + h.tenant.rent;
+    return h.let ? 'listed:' + h.let.rent : 'vacant';
+  }
+
   /** The homes a player lives in: their own (not let out to someone), and the one they rent. */
   homesOf(key: string): Household[] {
     return playerHomes(this.census).filter(h => !h.gone && ((h.owner === key && !h.tenant) || h.tenant?.key === key));
@@ -421,6 +429,7 @@ export class HousingMarket {
     if (!h || h.gone) return;
     const from = h.owner;
     h.owner = to; h.paid = paid;
+    delete h.let; // The seller's rental ad ends at closing. A third-party lease continues.
     this.clearOwnerLease(h);
     if (from && from !== to) this.onVacate(from, h);
     this.onChange(true);

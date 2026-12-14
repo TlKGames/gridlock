@@ -310,7 +310,7 @@ export class Room {
       this.housing.onChange = ownership => ownership ? this.checkpoint() : this.saveSoon();
       this.rentals = new Rentals(w, this.census, this.housing, (key, amount) => this.deals.credit(key, amount),
         (key, body) => this.movingOut.text(key, RULES.listings.name, body));
-      this.rentals.onChange = (keys) => this.deals.onChange(keys);
+      this.rentals.onChange = (keys) => this.deals.rentalChange(keys);
       this.life = new LifeEvents(w, this.census, this.pop.residents);
       if (this.pop.camps) this.homelessness = new Homelessness(w, this.census, this.housing, this.pop.camps);
     }
@@ -966,7 +966,7 @@ export class Room {
         // Between players (game/sellowDeals.ts): listing yours, offers. Renting homes (game/rentals.ts).
         const market = this.market, key = String(msg.key ?? '');
         const err = msg.op === 'buy' || msg.op === 'sell' ? sellowAct(market, pl, msg.op, key)
-          : DEAL_OPS.includes(msg.op) ? this.deals.act(pl, msg.op as DealOp, key, msg.amount, msg.id)
+          : DEAL_OPS.includes(msg.op) ? this.deals.act(pl, msg.op as DealOp, key, msg.amount, msg.id, msg.terms)
           : RENT_OPS.includes(msg.op) ? (key.startsWith('home:') && this.rentals ? this.rentals.act(pl, msg.op as RentOp, Number(key.slice(5)), msg.amount) : 'Only homes are rented.') : null;
         // Failed, the list is fresh again (someone may have bought it first); bought, it opens on yours.
         if (err) { pl.send({ t: 'msg', kind: 'warn', text: err } satisfies S2C); this.sendSellow(pl); break; }

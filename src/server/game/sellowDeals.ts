@@ -14,7 +14,7 @@ import type { World } from './world';
 /** An owner's price on a listing of theirs. */
 export interface Ask { key: string; owner: string; price: number }
 /** A player's offer on one: held money, until when (absolute game minute). */
-export interface Offer { id: number; key: string; from: string; amount: number; until: number }
+export interface Offer { id: number; key: string; from: string; amount: number; until: number; terms?: string }
 export interface SavedDeals { asks: Ask[]; offers: Offer[]; due: [string, number][]; next: number }
 
 export type DealOp = 'ask' | 'withdraw' | 'offer' | 'unoffer' | 'accept' | 'decline';
@@ -59,6 +59,28 @@ export class SellowDeals {
     this.text(o.from, `Your offer of ${$(o.amount)} ${why}. The money's back in your bank.`);
   }
 
+  // Only a home bid requires terms. Older saves have no proof of consent.
+  private stale(o: Offer, m: Market): boolean {
+    return o.key.startsWith('home:') && (!o.terms || o.terms !== m.housing?.offerTerms(Number(o.key.slice(5)), o.from));
+  }
+
+  private refundChanged(m: Market, touched: Set<string>): void {
+    for (const o of this.offers) {
+      if (!this.stale(o, m)) continue;
+      this.refund(o, 'was cancelled because the rental terms changed');
+      touched.add(o.from);
+      const ask = this.asks.get(o.key);
+      if (ask) touched.add(ask.owner);
+    }
+  }
+
+  /** Cancel immediately, even if the seller then restores the old price. */
+  rentalChange(keys: string[]): void {
+    const touched = new Set(keys);
+    this.refundChanged(this.market(), touched);
+    this.onChange([...touched]);
+  }
+
   /** A character started over (server/startOver.ts): their listings come down (offers on them go
    *  back to who made them), their own offers and what they're owed are gone. */
   release(key: string): void {
@@ -79,7 +101,7 @@ export class SellowDeals {
   offersOn(key: string): Offer[] { return this.offers.filter((o) => o.key === key); }
 
   /** A player lists, withdraws, offers, takes back an offer, accepts or turns one down. Error or null. */
-  act(pl: Player, op: DealOp, key: string, amount?: number, id?: number): string | null {
+  act(pl: Player, op: DealOp, key: string, amount?: number, id?: number, terms?: string): string | null {
     const me = pl.ownerKey, m = this.market(), mine = ownerOf(m, key) === me, ask = this.asks.get(key);
     const money = Math.round(Number(amount));
     switch (op) {
@@ -101,12 +123,14 @@ export class SellowDeals {
       case 'offer': {
         if (!ask || mine) return 'It isn\'t listed for sale.';
         if (!(money > 0)) return 'Name an amount.';
+        const current = key.startsWith('home:') ? m.housing?.offerTerms(Number(key.slice(5)), me) : undefined;
+        if (key.startsWith('home:') && (!current || current !== terms)) return 'Review the current rental terms before offering.';
         const old = this.offers.find((o) => o.key === key && o.from === me), back = old?.amount ?? 0;
         if (pl.bank + pl.cash + back < money) return `You need ${$(money)} to hand.`;
         if (old) { this.offers = this.offers.filter((o) => o !== old); pl.bank += back; }
         const fromBank = Math.min(pl.bank, money);
         pl.bank -= fromBank; pl.cash -= money - fromBank;
-        this.offers.push({ id: this.next++, key, from: me, amount: money, until: this.now() + RULES.listings.offerHours * 60 });
+        this.offers.push({ id: this.next++, key, from: me, amount: money, terms: current, until: this.now() + RULES.listings.offerHours * 60 });
         this.text(ask.owner, `${pl.name} offers ${$(money)} for your listing (asking ${$(ask.price)}). Accept or decline it in ${RULES.listings.name}.`);
         this.onChange([me, ask.owner]);
         return null;
@@ -124,6 +148,11 @@ export class SellowDeals {
         const o = this.offers.find((x) => x.id === Number(id));
         if (!o || ownerOf(m, o.key) !== me) return 'No such offer.';
         if (op === 'decline') { this.refund(o, 'was turned down'); this.onChange([me, o.from]); return null; }
+        if (this.stale(o, m)) {
+          this.refund(o, 'was cancelled because the rental terms changed');
+          this.onChange([me, o.from]);
+          return 'Rental terms changed. The offer was refunded.';
+        }
         this.offers = this.offers.filter((x) => x !== o);
         this.asks.delete(o.key);
         transfer(m, o.key, o.from, o.amount);
@@ -142,7 +171,8 @@ export class SellowDeals {
    *  down, and money owed to players back in town is paid. */
   update(): void {
     const now = this.now(), m = this.market(), touched = new Set<string>();
-    for (const o of [...this.offers]) if (now >= o.until) { this.refund(o, 'ran out'); touched.add(o.from); }
+    this.refundChanged(m, touched);
+    for (const o of this.offers) if (now >= o.until) { this.refund(o, 'ran out'); touched.add(o.from); }
     for (const a of [...this.asks.values()]) {
       if (ownerOf(m, a.key) === a.owner) continue;
       this.asks.delete(a.key);
