@@ -103,7 +103,7 @@ body.touch .hud-mission { left: var(--t-edge); top: calc(var(--t-top) + var(--t-
 body.touch .hud-mission .hm-title { font-size: 10px; }
 body.touch .hud-mission .hm-obj { font-size: 13px; margin-top: 1px; }
 body.touch .hud-mission .hm-meta { font-size: 12px; margin-top: 1px; }
-body.touch .hud-note { top: 22%; max-width: 52vw; text-align: center; }
+body.touch .hud-note { top: max(22%, var(--mission-bottom, 0px)); max-width: 52vw; text-align: center; }
 body.touch .hud-note div { font-size: 14px; }
 body.touch .hud-note .money { font-size: 18px; }
 body.touch .hud-feed { order: 8; margin-top: 4px; max-width: 50vw; gap: 3px; }
@@ -186,5 +186,13 @@ body.touch .map-legend .ml-row { font-size: 14px; padding: 7px 6px; }
 
 /* Narrow (portrait): the notice drops below the corner stacks. */
 @media (max-aspect-ratio: 1/1) {
-  body.touch .hud-note { top: 30%; max-width: 80vw; }
+  body.touch .hud-note { top: max(30%, var(--mission-bottom, 0px)); max-width: 80vw; }
+}
+
+/* On short screens, leave the action button column free even with several joins. */
+@media (max-height: 480px) {
+  body.touch .hud-feed { position: fixed; right: calc(var(--t-edge-r) + 110px); bottom: 78px; max-width: 40vw; }
+}
+@media (max-height: 340px) {
+  body.touch .touch-fire { bottom: 70px; }
 }

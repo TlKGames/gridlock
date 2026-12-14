@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { coastalWater } from '../src/client/render/coastalWater';
 import { PANE, tintPanes } from '../src/client/render/glassTint';
 import type { Shore } from '../src/shared/world/beaches';
+import { RoadSnowMap, roadSnow } from '../src/client/render/roadSnowMap';
 import { buildRoadMarkings } from '../src/client/render/roadMarkings';
 import { CityMap, generateCity } from '../src/shared/world/city';
 import { hasStopSign } from '../src/shared/world/traffic';
@@ -77,6 +78,18 @@ for (const node of map.city.nodes) {
   }
 }
 assert.ok(joins > 0, 'fixture includes straight painted joins');
+
+// The raised bridge deck must sample its own street's plow cuts and snow depth.
+new RoadSnowMap(map);
+const index = roadSnow.uRsIndex.value!.image as { data: Uint8Array; width: number };
+const cell = roadSnow.uRsInfo.value.x;
+const crossings = map.city.segs.filter(s => s.bridge);
+assert.ok(crossings.length > 0);
+for (const s of crossings) {
+  const x = Math.floor((s.x0 + s.x1) / (2 * cell)), y = Math.floor((s.y0 + s.y1) / (2 * cell));
+  const offset = (y * index.width + x) * 2;
+  assert.equal(index.data[offset] + 256 * index.data[offset + 1], s.id + 1, 'bridge snow index');
+}
 
 // Check the actual exported asset as well as the renderer’s instance/LOD tests.
 const park = readFileSync(new URL('../src/client/models/park.glb', import.meta.url));

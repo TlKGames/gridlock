@@ -40,6 +40,14 @@ export class MissionHud {
     this.needFill = el('i', '', el('b', '', this.need));
     this.need.hidden = true;
     this.panel.hidden = true;
+    // Objective text wraps as the mission or viewport changes. Reserve its actual
+    // bottom edge without polling layout in the frame loop.
+    const reserve = new ResizeObserver(() => {
+      const bottom = this.panel.offsetTop + this.panel.offsetHeight;
+      root.style.setProperty('--mission-bottom', bottom ? (bottom + 8) + 'px' : '0px');
+    });
+    reserve.observe(this.panel);
+    reserve.observe(root);
     this.banner = el('div', 'hud-banner', root);
     this.banner.hidden = true;
     const tr = root.querySelector('.hud-tr') as HTMLElement;

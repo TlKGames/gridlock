@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 632, date: '2026-12-14', title: 'Snowy bridges and small-screen fixes', items: [
+    'Snow and tire tracks continue across Bayhaven’s river bridges.',
+    'The phone and scoreboard fit smaller windows. Radio labels, mission alerts, radar and join notices leave more room for nearby controls.',
+  ] },
   { id: 631, date: '2026-12-14', title: 'Clearer menus and driving HUD', items: [
     'The city map keeps its filters visible during missions. Join notices, quick slots and touch controls stay clear of the status bars.',
     'Smaller windows have more room for character previews, names, settings, inventory and the dashboard phone.',

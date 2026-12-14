@@ -235,9 +235,15 @@ export class Hud {
   showScore(on: boolean, players: PlayerInfo[], code: string): void {
     this.score.hidden = !on;
     if (!on) return;
-    const rows = [...players].sort((a, b) => b.cash - a.cash).map((p) =>
-      `<tr><td><span class="sw" style="background:${p.color}"></span>${esc(p.name)}</td><td>${p.lv ?? 1}</td><td>$${p.cash.toLocaleString('en-US')}</td><td>${p.frags}</td><td>$${p.earned.toLocaleString('en-US')}</td><td>${p.felonies}</td><td>${p.deaths}</td><td>${'★'.repeat(p.wl)}</td><td>${p.ping}ms</td></tr>`).join('');
-    this.score.innerHTML = `<table><tr><th>Player</th><th>Level</th><th>Cash</th><th>Frags</th><th>Earned</th><th>Felonies</th><th>Deaths</th><th>Wanted</th><th>Ping</th></tr>${rows}</table><div class="code">Room code <b>${code}</b> · Esc for invite links</div>`;
+    const labels = ['Player', 'Level', 'Cash', 'Frags', 'Earned', 'Felonies', 'Deaths', 'Wanted', 'Ping'];
+    const rows = [...players].sort((a, b) => b.cash - a.cash).map((p) => {
+      const cells = [`<span class="sw" style="background:${p.color}"></span>${esc(p.name)}`, p.lv ?? 1,
+        '$' + p.cash.toLocaleString('en-US'), p.frags, '$' + p.earned.toLocaleString('en-US'),
+        p.felonies, p.deaths, '★'.repeat(p.wl) || '–', p.ping + 'ms'];
+      return '<tr>' + cells.map((value, i) => `<td data-stat="${labels[i]}">${value}</td>`).join('') + '</tr>';
+    }).join('');
+    const headers = labels.map(label => `<th>${label}</th>`).join('');
+    this.score.innerHTML = `<table><thead><tr>${headers}</tr></thead><tbody>${rows}</tbody></table><div class="code">Room code <b>${esc(code)}</b> · Esc for invite links</div>`;
   }
 }
 

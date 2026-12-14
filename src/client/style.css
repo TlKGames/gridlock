@@ -110,6 +110,9 @@ button:disabled { opacity: 0.4; cursor: default; }
   background: linear-gradient(160deg, #23272e, #0d0f12 60%); border: 2px solid #3a404a; border-radius: 30px; padding: 12px 11px 14px;
   box-shadow: 0 18px 50px rgba(0,0,0,0.65), inset 0 0 0 4px #15181c; display: flex; flex-direction: column;
   transform: translateY(calc(100% + 120px)) rotate(4deg); transition: transform 0.28s cubic-bezier(.2,.9,.3,1.1); }
+@media (max-height: 537px) {
+  body:not(.touch) .phone:not(.landscape) { bottom: 12px; height: min(430px, 100dvh - 24px); }
+}
 .phone.open { transform: none; }
 /* In a vehicle (phone.ts landscape): on its side, sat on the dash at the bottom middle (above the
    radio line); it turns as you get in and out. Its screens keep their portrait layout, only wider: the apps six across. */
@@ -461,7 +464,7 @@ button.danger { background: #8a2420; border-color: #8a2420; }
 .hud-feed .kill { border-left: 3px solid var(--warn); }
 @keyframes fadeout { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
 
-.hud-note { position: absolute; top: 18%; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.hud-note { position: absolute; top: max(18%, var(--mission-bottom, 0px)); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .hud-note div { font-size: 20px; text-shadow: 0 2px 3px #000; animation: fadeout 3.5s forwards; }
 .hud-note .money { color: var(--cash); font-weight: 700; font-size: 26px; }
 .hud-note .warn { color: var(--warn); }
@@ -486,17 +489,27 @@ button.danger { background: #8a2420; border-color: #8a2420; }
 .hud-hold .fill { stroke: #fff; }
 .hud-big-line kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border: 1px solid var(--dim); border-radius: 3px; font-family: inherit; text-align: center; }
 
-.hud-score { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 14px 18px; min-width: 420px; }
+.hud-score { position: absolute; z-index: 4; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(12, 16, 22, 0.97); border: 1px solid var(--line); border-radius: 4px; padding: 14px 18px; width: max-content;
+  max-width: 94vw; max-height: 90dvh; overflow: auto; pointer-events: auto; overscroll-behavior: contain; }
 .hud-score table { width: 100%; border-collapse: collapse; font-size: 16px; }
 .hud-score th { text-align: left; color: var(--dim); font-weight: 400; font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; padding-bottom: 6px; }
-.hud-score td { padding: 4px 0; }
+.hud-score :is(th, td) { padding: 4px 6px; white-space: nowrap; }
+@media (max-width: 900px) {
+  .hud-score { width: min(92vw, 460px); padding: 10px; }
+  .hud-score thead { display: none; }
+  .hud-score :is(table, tbody) { display: block; }
+  .hud-score tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .hud-score td { padding: 0; white-space: normal; overflow-wrap: anywhere; font-size: 13px; }
+  .hud-score td:first-child { grid-column: 1 / -1; font-weight: bold; }
+  .hud-score td:not(:first-child)::before { content: attr(data-stat); display: block; color: var(--dim); font-size: 11px; }
+}
 .hud-score .sw { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; }
 .hud-score .code { margin-top: 10px; color: var(--dim); font-size: 13px; }
 
 /* Keep map controls above world markers, with chat, scores and touch close still usable. */
 #hud:has(> .hud-bigmap:not([hidden])) :is(.hud-chat, .hud-score, .touch-pause) { z-index: 4; }
 #hud:has(> .hud-bigmap:not([hidden])) .hud-mission,
-#hud:has(> .hud-bigmap:not([hidden]), > .phone.open) ~ .radio-line { visibility: hidden; }
+#hud:has(> .hud-bigmap:not([hidden]), > .phone.open, > .hud-score:not([hidden])) ~ .radio-line { visibility: hidden; }
 .hud-bigmap { z-index: 3; position: absolute; inset: 3vh 3vw; background: #0b0d10; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; pointer-events: auto; box-shadow: 0 10px 40px rgba(0,0,0,0.6); }
 .hud-bigmap > canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
 .map-legend { position: absolute; top: 12px; left: 12px; width: 236px; max-height: calc(100% - 24px); overflow-y: auto; background: rgba(11, 13, 16, 0.9); border: 1px solid var(--line); border-radius: 6px; padding: 8px; display: flex; flex-direction: column; gap: 2px; }
@@ -617,12 +630,46 @@ button.danger { background: #8a2420; border-color: #8a2420; }
   body:not(.touch) .hud-clock { font-size: 12px; }
   body:not(.touch) .hud-cash { font-size: 23px; }
   body:not(.touch) .hud-stars { font-size: 18px; }
-  body:not(.touch) .hud-note { top: 30%; width: 92vw; text-align: center; }
+  body:not(.touch) .hud-note { top: max(30%, var(--mission-bottom, 0px)); width: 92vw; text-align: center; }
   body:not(.touch) .hud-note div { font-size: 14px; }
   body:not(.touch) .hud-feed { max-width: 44vw; }
   body:not(.touch) .hud-bl { left: 12px; }
-  body:not(.touch) :is(.hud-map, .bars) { width: min(220px, 42vw); }
-  body:not(.touch) .hud-map { height: min(220px, 42vw); }
-  body:not(.touch) .hud-map canvas { width: 100%; height: 100%; }
+  body:not(.touch) .bars { width: min(220px, 42vw); }
   body:not(.touch) .hud-veh .bar { width: min(160px, 42vw); }
+}
+
+/* Allow for the health bars (24px with gap) and the raised quick slots. */
+body:not(.touch) .hud-bl { --radar-foot: 20px; }
+@media (max-width: 759px) {
+  body:not(.touch) #hud:has(.hud-hotbar:not([hidden])) .hud-bl { --radar-foot: 80px; }
+}
+body:not(.touch) .hud-map {
+  width: min(220px, 42vw, max(64px, 100dvh - var(--mission-bottom, 0px) - var(--radar-foot) - 24px));
+  height: auto; aspect-ratio: 1;
+}
+body:not(.touch) .hud-map canvas { display: block; width: 100%; height: 100%; }
+
+/* Keep the station between the two corners, or give it a separate row. */
+body:not(.touch) .radio-line { max-width: min(720px, 56vw, 100vw - 500px); }
+@media (max-width: 660px) {
+  body:not(.touch) .radio-line { max-width: 92vw; bottom: 8px; }
+  body:not(.touch) .rl-wave { height: 18px; }
+  body:not(.touch) .rl-station { font-size: 20px; }
+  body:not(.touch) .rl-track { font-size: 14px; }
+  body:not(.touch):has(.radio-line.on) #hud .hud-bl { --radar-foot: 84px; bottom: 84px; }
+  body:not(.touch):has(.radio-line.on) #hud .hud-right { bottom: 84px; }
+}
+
+@media (max-height: 480px) {
+  body:not(.touch) .hud-feed { position: fixed; bottom: 33%; right: max(190px, 26vw); max-width: 36vw; }
+  body:not(.touch) .hud-feed div { font-size: 11px; padding: 2px 6px; }
+  body:not(.touch) .hud-tr { gap: 2px; }
+  body:not(.touch) .hud-clock { font-size: 12px; }
+  body:not(.touch) .hud-cash { font-size: 22px; }
+  body:not(.touch) .hud-stars { font-size: 16px; }
+  body:not(.touch) .hud-weapon { font-size: 15px; }
+  body:not(.touch) .hud-ammo { font-size: 21px; }
+}
+@media (max-width: 480px) {
+  body:not(.touch) .hud-note { left: 12px; width: 46vw; transform: none; }
 }

@@ -139,7 +139,6 @@ export class RoadSnowMap {
     const cols = Math.ceil((w + 40) / CELL), rows = Math.ceil((h + 40) / CELL);
     const data = new Uint8Array(cols * rows * 2), best = new Float32Array(cols * rows).fill(Infinity);
     for (const s of this.city.segs) {
-      if (s.bridge) continue; // decks are drawn on their own (render/water.ts)
       const ux = s.ux ?? (s.axis === 'h' ? 1 : 0), uy = s.uy ?? (s.axis === 'v' ? 1 : 0);
       const len = Math.hypot(s.x1 - s.x0, s.y1 - s.y0), out = s.width / 2 + REACH;
       const i0 = Math.max(0, Math.floor((Math.min(s.x0, s.x1) - out) / CELL)), i1 = Math.min(cols - 1, Math.ceil((Math.max(s.x0, s.x1) + out) / CELL));

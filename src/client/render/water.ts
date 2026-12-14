@@ -1,5 +1,7 @@
 // Sea and river surfaces with a scrolling procedural normal map, plus bridge decks over the river.
 import * as THREE from 'three';
+import { SEASON_GLSL, seasonUniforms } from './seasonLook';
+import { trackUniforms } from './snowTrackLook';
 import { OverheadFade } from './overheadFade';
 import type { Rect } from '../../shared/math';
 import { Rng } from '../../shared/rng';
@@ -59,6 +61,30 @@ export class BridgeFade extends OverheadFade {
     }
     this.focus.value.set(x, -4, y, strength);
   }
+}
+
+// Reuse the cutaway's world position so the deck samples the same street and tire
+// textures as its approaches. Limit the effect to the pavement and raised paint.
+function bridgeMaterial(fade: BridgeFade): THREE.Material {
+  const mat = fade.material(lambert());
+  if (!WORLD.modern) return mat;
+  const compile = mat.onBeforeCompile.bind(mat);
+  const key = mat.customProgramCacheKey();
+  mat.onBeforeCompile = (sh, renderer) => {
+    compile(sh, renderer);
+    seasonUniforms(sh);
+    trackUniforms(sh);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+        #define SNOW_TRACKS
+        ${SEASON_GLSL}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        if (uSnowCover > 0.0 && vCutawayPosition.y >= 0.099 && vCutawayPosition.y <= 0.111) {
+          diffuseColor.rgb = snowGround(diffuseColor.rgb, vCutawayPosition.xz, 0.0);
+        }`);
+  };
+  mat.customProgramCacheKey = () => key + '|bridge-snow';
+  return mat;
 }
 
 export class Water {
@@ -157,7 +183,7 @@ export class Water {
   }
 
   private bridges(scene: THREE.Scene, map: CityMap, r: { y0: number; y1: number }): void {
-    const deck = new Batch(UNIT.box(), this.fade.material(lambert()));
+    const deck = new Batch(UNIT.box(), bridgeMaterial(this.fade));
     // Roads and water are practically level in the simulation. Keep the water and boats'
     // color, then restore water-surface depth under each deck before drawing road traffic.
     const channel = new Batch(UNIT.box(), new THREE.MeshBasicMaterial({
