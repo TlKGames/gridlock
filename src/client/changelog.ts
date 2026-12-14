@@ -3,6 +3,9 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 619, date: '2026-12-13', title: 'Smoother ice cream van music loading', items: [
+    'When your browser can’t load music in the background, the game prepares each tune in smaller batches to reduce stutters as a van approaches.',
+  ] },
   { id: 618, date: '2026-12-13', title: 'Safer evasive driving', items: [
     'Drivers finish passing a stopped oncoming car before steering back. Frightened drivers slow for tight turns and pedestrians, and drivers check for cars in the path of a U-turn.',
   ] },

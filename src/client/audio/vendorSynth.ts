@@ -23,7 +23,7 @@ export function parseNotes(s: string): [number, number][] {
 
 /** The sample rate songs are made at (a music box needs no more; the browser resamples). */
 export const SONG_RATE = 22050;
-const BLOCK = 8192;
+const BLOCK = 2048;
 
 function wobble(wob: Float32Array, rate: number, start: number): void {
   const end = Math.min(start + BLOCK, wob.length);
@@ -101,11 +101,12 @@ function* pluck(out: Float32Array, wob: Float32Array, rate: number, at: number, 
 function mix(out: Float32Array, wob: Float32Array, at: number, start: number, end: number,
   len: number, attack: number, fade: number, fall: number, step: number, state: { phase: number; env: number }): void {
   let { phase, env } = state;
+  let j = (at + start) % out.length;
   for (let i = start; i < end; i++) {
-    const j = (at + i) % out.length;
     phase += step * wob[j];
     out[j] += (i < attack ? i / attack : 1) * Math.min(1, (len - i) / fade) * env * Math.sin(phase);
     env *= fall;
+    if (++j === out.length) j = 0;
   }
   state.phase = phase;
   state.env = env;

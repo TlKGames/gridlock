@@ -49,27 +49,66 @@ export async function vendorTrace(ws: WebSocket, send: (method: string, params?:
       const music = new VendorMusic(sound), rows = [];
       const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
       const songs = VEHICLES[vt].songs;
+      const requestIdle = window.requestIdleCallback?.bind(window);
       for (let id = 0; id < songs.length; id++) {
         const store = { all: new Map([[id, { id, kind: 1, x: 0, y: 0, data: [0,0,vt,0,0,0,0,VF.tune] }]]) };
-        const times = [];
+        const times = [], phases = { synth: [], idle: [], copy: [], worker: [], schedule: [] };
+        if (requestIdle) window.requestIdleCallback = callback => requestIdle(deadline => {
+          performance.mark('van-start');
+          const t = performance.now();
+          callback(deadline);
+          phases.idle.push(performance.now() - t);
+          performance.mark('van-end');
+        });
         await frame();
         const start = performance.now();
         do {
           if (times.length) await frame();
+          // Each update runs at most one of these stages. Include worker setup
+          // failures in synthesis if the first block runs in the same frame.
+          const cached = music.buffers.has(songs[id]), copying = !!music.ready;
           performance.mark('van-start');
           const t = performance.now();
           nearestVendor(store, { x: 3, y: 0 }, music);
           times.push(performance.now() - t);
           performance.mark('van-end');
+          phases[cached ? 'schedule' : copying ? 'copy' : music.blocked ? 'synth' : 'worker'].push(times.at(-1));
           if (performance.now() - start > 30000) throw Error('Playback timeout ' + [id, times.length, music.song?.name, music.pending?.name]);
         } while (music.song !== songs[id]);
         if (!!music.blocked !== ${fallback}) throw Error('Unexpected worker availability');
         if (!music.src.loop || !music.src.buffer.length) throw Error('Invalid loop');
-        rows.push({ song: songs[id].name, updates: times.length, firstPlayMs: Math.round(performance.now() - start),
-          startMs: +times[0].toFixed(2), finishMs: +times.at(-1).toFixed(2), totalMs: +times.reduce((a,b) => a+b,0).toFixed(2), worstMs: +Math.max(...times).toFixed(2),
-          over3: times.filter(t => t > 3).length, over12: times.filter(t => t > 12).length });
+        const work = times.concat(phases.idle);
+        rows.push({ idleSlices: phases.idle.length, song: songs[id].name, updates: times.length, firstPlayMs: Math.round(performance.now() - start),
+          ...Object.fromEntries(Object.entries(phases).map(([key, values]) => [key + 'MaxMs', +Math.max(0, ...values).toFixed(2)])),
+          totalMs: +work.reduce((a,b) => a+b,0).toFixed(2), worstMs: +Math.max(...work).toFixed(2),
+          over3: work.filter(t => t > 3).length, over12: work.filter(t => t > 12).length });
       }
-      if (music.dispose) music.dispose(); else music.stop();
+      window.requestIdleCallback = requestIdle;
+      // Switch during a fresh load, with an intervening frame outside earshot.
+      const swap = new VendorMusic(sound), van = song => ({ song, x: 0, y: 0 });
+      const start = performance.now();
+      swap.update(van(songs[0]));
+      if (!swap.pending) throw Error('Expected pending load');
+      await frame();
+      swap.update(null);
+      do {
+        await frame();
+        swap.update(van(songs[1]));
+        if (swap.song && swap.song !== songs[1]) throw Error('Stale tune started');
+        if (performance.now() - start > 30000) throw Error('Switch timed out');
+      } while (!swap.src);
+      if (!swap.src.loop || swap.src.buffer !== swap.buffers.get(songs[1]) || !!swap.blocked !== ${fallback})
+        throw Error('Wrong source after switch');
+      swap.dispose();
+      // Compare the actual Web Audio buffers outside the timed encounters.
+      const { renderSong, SONG_RATE } = await import('/audio/vendorSynth.ts');
+      for (const song of songs) {
+        const buffer = music.buffers.get(song), expected = renderSong(song);
+        const actual = buffer.getChannelData(0);
+        if (buffer.sampleRate !== SONG_RATE || actual.length !== expected.length ||
+            actual.some((sample, i) => sample !== expected[i])) throw Error('Loop mismatch ' + song.name);
+      }
+      music.dispose();
       await ctx.close();
       return rows;
     })()`);

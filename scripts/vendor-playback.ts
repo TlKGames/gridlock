@@ -74,7 +74,44 @@ try {
   jobs[3].onmessage({ data: samples });
   assert(jobs.every(j => j.terminated));
   assert.equal(starts.length, 3);
-  console.log('Passed van change, cached loop, worker failure, fallback and disposal');
+  // With a frozen timer the deadline alone would render the entire tune
+  // in the first update, copy on the second and play on the third.
+  const coarse = new VendorMusic({ out: { ctx, master: {} }, falloff: () => 1 } as unknown as Sound);
+  const clock = performance.now;
+  globalThis.Worker = class { constructor() { throw Error('blocked'); } } as unknown as typeof Worker;
+  try {
+    performance.now = () => 0;
+    for (let i = 0; i < 3; i++) coarse.update(a);
+    assert.equal(starts.length, 3, 'fallback must yield even when the clock stalls');
+    for (let i = 0; i < 100 && starts.length === 3; i++) coarse.update(a);
+    assert.deepEqual(starts[3], samples, 'bounded fallback completes with the same samples');
+  } finally {
+    performance.now = clock;
+    coarse.dispose();
+  }
+  const request = globalThis.requestIdleCallback, cancel = globalThis.cancelIdleCallback;
+  const idle = new VendorMusic({ out: { ctx, master: {} }, falloff: () => 1 } as unknown as Sound);
+  const pending = new Map<number, IdleRequestCallback>();
+  let requests = 0;
+  try {
+    globalThis.requestIdleCallback = callback => { pending.set(++requests, callback); return requests; };
+    globalThis.cancelIdleCallback = id => { pending.delete(id); };
+    idle.update(a);
+    idle.update(b);
+    assert.equal(requests, 1, 'changing vans cannot build an idle backlog');
+    const callback = pending.get(1)!;
+    pending.delete(1);
+    callback({ didTimeout: false, timeRemaining: () => 0 });
+    idle.update(b);
+    assert.equal(requests, 2, 'a busy frame can retry later');
+    idle.dispose();
+    assert.equal(pending.size, 0, 'disposal cancels pending synthesis');
+    assert.equal(starts.length, 4);
+  } finally {
+    globalThis.requestIdleCallback = request;
+    globalThis.cancelIdleCallback = cancel;
+  }
+  console.log('Passed van change, cached loop, worker failure, bounded fallback and disposal');
 } finally {
   globalThis.Worker = original;
 }

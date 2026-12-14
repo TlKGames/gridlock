@@ -9,8 +9,10 @@ import type { Sound } from './sound';
 
 /** How loud the music is beside the van (before the game volume). */
 const GAIN = 0.32;
-// Leave headroom under the 3 ms frame target for the final block.
-const COPY_MS = 1, FALLBACK_MS = 2.5;
+// Only half the 3 ms synthesis budget runs on the frame's critical path.
+const COPY_MS = 1, FALLBACK_MS = 1.5;
+// Coarse clocks can report the same timestamp for an entire frame.
+const MAX_STEPS = 64;
 
 /** Plays the music of the nearest van with its music on, following it. */
 export class VendorMusic {
@@ -23,6 +25,7 @@ export class VendorMusic {
   private copy: { buffer: AudioBuffer; offset: number } | null = null;
   private pending: VendorSong | null = null;
   private ready: Float32Array<ArrayBuffer> | null = null;
+  private idle: number | null = null;
   private making: ReturnType<typeof songSteps> | null = null;
 
   constructor(private sound: Sound) {}
@@ -76,15 +79,20 @@ export class VendorMusic {
       }
     }
     if (this.worker) return;
-    const until = performance.now() + (this.ready ? COPY_MS : FALLBACK_MS);
     if (!this.ready) {
-      const steps = this.making ??= songSteps(song);
-      do {
-        const r = steps.next();
-        if (r.done) { this.ready = r.value; break; }
-      } while (performance.now() < until);
-      return; // Copy on a fresh frame, after the last synthesis block.
+      this.making ??= songSteps(song);
+      this.synthesize();
+      // Make progress even on busy frames. Use spare time for at most one
+      // additional slice, without queuing a backlog or starting playback.
+      if (!this.ready && this.idle === null && typeof requestIdleCallback === 'function') {
+        this.idle = requestIdleCallback(deadline => {
+          this.idle = null;
+          if (deadline.timeRemaining() >= FALLBACK_MS + 0.5) this.synthesize();
+        });
+      }
+      return;
     }
+    const until = performance.now() + COPY_MS;
     // The longest loops span several megabytes. Bound the main-thread
     // handoff as well as synthesis and leave source startup to the next frame.
     const copy = this.copy ??= { buffer: ctx.createBuffer(1, this.ready.length, SONG_RATE), offset: 0 };
@@ -98,6 +106,16 @@ export class VendorMusic {
     this.cancel();
   }
 
+  private synthesize(): void {
+    if (!this.making || this.ready) return;
+    const until = performance.now() + FALLBACK_MS;
+    for (let i = 0; i < MAX_STEPS; i++) {
+      const r = this.making.next();
+      if (r.done) { this.ready = r.value; break; }
+      if (performance.now() >= until) break;
+    }
+  }
+
   private fallback(): void {
     this.worker?.terminate();
     this.worker = null;
@@ -105,6 +123,8 @@ export class VendorMusic {
   }
 
   private cancel(): void {
+    if (this.idle !== null) cancelIdleCallback(this.idle);
+    this.idle = null;
     this.worker?.terminate();
     this.worker = null;
     this.pending = null;
