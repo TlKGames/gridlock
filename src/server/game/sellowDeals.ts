@@ -52,6 +52,17 @@ export class SellowDeals {
     else this.due.set(key, (this.due.get(key) ?? 0) + amount);
   }
 
+  /** Claim only settled credits, before the returning player's first save and rent check.
+   *  Still-held bids stay in escrow until the normal offer checks release them. */
+  claimDue(pl: Player): boolean {
+    const amount = this.due.get(pl.ownerKey);
+    if (amount === undefined) return false;
+    this.due.delete(pl.ownerKey);
+    pl.bank += amount;
+    this.w.notify('money', `+${$(amount)} from ${RULES.listings.name} while you were away`, pl);
+    return true;
+  }
+
   /** An offer's money goes back to who made it, and it's gone. */
   private refund(o: Offer, why: string): void {
     this.offers = this.offers.filter((x) => x !== o);
@@ -168,7 +179,7 @@ export class SellowDeals {
   }
 
   /** Every so often: offers out of date go back, listings whose owner sold up some other way come
-   *  down, and money owed to players back in town is paid. */
+   *  down. */
   update(): void {
     const now = this.now(), m = this.market(), touched = new Set<string>();
     this.refundChanged(m, touched);
@@ -178,14 +189,6 @@ export class SellowDeals {
       this.asks.delete(a.key);
       touched.add(a.owner);
       for (const o of this.offersOn(a.key)) { this.refund(o, 'fell through: it\'s no longer for sale'); touched.add(o.from); }
-    }
-    for (const [key, amount] of this.due) {
-      const pl = this.online(key);
-      if (!pl) continue;
-      this.due.delete(key);
-      pl.bank += amount;
-      this.w.notify('money', `+${$(amount)} from ${RULES.listings.name} while you were away`, pl);
-      touched.add(key);
     }
     if (touched.size) this.onChange([...touched]);
   }

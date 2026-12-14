@@ -99,9 +99,10 @@ try {
   say(b, { op: 'list' });
   say(b, { op: 'decline', id: b.app().find(l => l.key === 'prop:' + prop.id)!.offers![0].id });
   assert.deepEqual(room.deals.save().due, [[a.pl.ownerKey, 50000]], 'owed while they\'re away');
-  const back = join('Seller'), before = back.pl.bank;
+  const back = join('Seller');
+  assert.equal(room.deals.save().due.length, 0, 'paid on rejoin');
+  assert.equal(back.pl.bank, 50000);
   room.deals.update();
-  assert.equal(room.deals.save().due.length, 0, 'paid when they\'re back');
-  assert.equal(back.pl.bank, before + 50000);
+  assert.equal(back.pl.bank, 50000, 'the next update does not repeat the refund');
   console.log('Listed, offered, declined, accepted (a home and a property), expired, and paid back after being away.');
 } finally { rmSync(dir, { recursive: true, force: true }); }

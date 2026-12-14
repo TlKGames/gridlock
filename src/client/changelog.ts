@@ -3,6 +3,9 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 623, date: '2026-12-13', title: 'Refunds arrive before rent is due', items: [
+    'When you return to town, pending Sellow refunds, sale proceeds and rent payments reach your bank before the game collects rent or checks for eviction.',
+  ] },
   { id: 622, date: '2026-12-13', title: 'Check the rent before signing', items: [
     'If a home’s rent changes or the landlord relists it, Sellow asks you to review the listing again. You only pay the daily rate you confirmed.',
   ] },

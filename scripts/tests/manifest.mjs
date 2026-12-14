@@ -266,6 +266,7 @@ export const CHECKS = [
   { script: 'sellow-occupancy', weight: 3, covers: ['src/server/room.ts', 'src/server/game/{housing,rentals,sellow,sellowDeals}.ts',
     'src/client/hud/{phoneSellow,phoneSellowActions}.ts', 'src/shared/protocol.ts'] },
   { script: 'apartment-stashes', covers: ['src/server/game/items/{stashes,inventory}.ts', 'src/server/game/{housing,rentals,movingOut}.ts', 'src/client/hud/inventory/**', 'src/shared/gearView.ts'] },
+  { script: 'sellow-credits', weight: 4, covers: ['src/server/room.ts', 'src/server/game/{housing,rentals,sellow,sellowDeals}.ts'] },
   { script: 'sellow-rent', weight: 3, covers: ['src/server/game/{housing,sellow,movingOut}.ts'] },
   { script: 'placing', weight: 2, covers: ['src/shared/placing.ts', 'src/server/game/items/placements.ts'] },
   { script: 'front-budget', serial: true, covers: ['src/client/**', 'src/universes/**', 'vite.config.ts'] },

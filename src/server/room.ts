@@ -602,6 +602,7 @@ export class Room {
       delete roomProf.refund; delete roomProf.notes;
     }
     for (const note of transferNotes) w.notify('money', note, pl);
+    if (this.deals.claimDue(pl)) this.checkpoint();
     this.sendSave(pl);
     // Their rules as the server keeps them (the browser's copy may have lost them), and a served
     // sentence off their card.
