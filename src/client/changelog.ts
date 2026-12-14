@@ -3,6 +3,9 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 625, date: '2026-12-13', title: 'Keep the street clear for sweepers', items: [
+    'Drivers who dodge oncoming traffic through an intersection now continue toward the next stop instead of turning back into traffic and blocking the street sweeper.',
+  ] },
   { id: 624, date: '2026-12-13', title: 'Keep moving after a tight turn', items: [
     'Drivers who finish a turn while avoiding oncoming traffic now continue down their planned lane instead of doubling back and blocking the intersection.',
   ] },

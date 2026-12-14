@@ -730,16 +730,21 @@ function advanceLane(w: World, v: Vehicle, p: Ped, d: DriveState, P: ReturnType<
   return { vf, atSign, junctionPass, red, yielding, target };
 }
 
-// Avoidance can carry a driver through a turn while route tracking is paused.
+// Avoidance can carry a driver through a junction while route tracking is paused.
 // Resume on the planned exit only once the whole car is beyond the junction.
 // Keep the next stop, destination and service route, and run normal clearance below.
 function resumeAfterPass(v: Vehicle, d: DriveState): void {
   const entry = d.pts[0];
-  if (entry?.stop === undefined || !entry.axis || v.spec.trailer || v.wheelLoad) return;
+  if (!entry?.axis || v.spec.trailer || v.wheelLoad) return;
   const i = d.pts.findIndex((pt, k) => k > 0 && pt.stop !== undefined);
-  if (i < 2) return;
+  if (i < 1) return;
   const start = d.pts[i - 1], end = d.pts[i];
-  if (!end.axis || end.axis === entry.axis) return;
+  if (!end.axis) return;
+  // A straight crossing can leave either the old stop or just the last
+  // interpolation point behind us. Don't skip a bend or a U-turn.
+  if (d.why === 'head-on avoidance') {
+    if (start.axis !== end.axis || entry.axis !== end.axis) return;
+  } else if (entry.stop === undefined || i < 2 || end.axis === entry.axis) return;
   const horizontal = end.axis === 'h';
   const length = horizontal ? end.x - start.x : end.y - start.y;
   const dir = Math.sign(length);
@@ -749,6 +754,13 @@ function resumeAfterPass(v: Vehicle, d: DriveState): void {
   const heading = dir * (horizontal ? Math.cos(b.angle) : Math.sin(b.angle));
   const radius = Math.hypot(v.spec.length, v.spec.width) / 2;
   if (heading < 0.5 || Math.abs(across) > LANE_W / 2 || along <= radius || along >= Math.abs(length) - radius) return;
+  if (d.why === 'head-on avoidance') {
+    // Leave nearby points to advanceLane. A driver straddling lanes may
+    // still be passing, so require the entire footprint in the planned lane.
+    if (Math.hypot(p.x - entry.x, p.y - entry.y) < 10) return;
+    const lateral = Math.abs(horizontal ? Math.sin(b.angle) : Math.cos(b.angle));
+    if (2 * Math.abs(across) + heading * v.spec.width + lateral * v.spec.length > LANE_W) return;
+  }
   d.pts.splice(0, i);
   d.junctionWait = 0;
 }
@@ -802,6 +814,7 @@ export function cruise(w: World, v: Vehicle, p: Ped, dt: number, panic = false, 
     d.why = 'head-on avoidance';
     return;
   }
+  if (d.why === 'head-on avoidance') resumeAfterPass(v, d);
   if (recovering(w, v, d, dt)) { d.why = 'detour'; return; }
   const b = v.body;
   // The lane points are ground coordinates.

@@ -28,6 +28,9 @@ function replay() {
   observers(room);
   const n = w.city.nodes[252], waiting = new Map<number, number>();
   const passed = new Set<number>();
+  // Earlier events elsewhere in the city can change the next spawn ID.
+  // Require the actual follower to join the queue before the hatchback clears.
+  let follower: number | undefined;
   let backed = 0, checks = 0;
   w.traceStep = (subject, phase) => {
     if (subject !== 'room' || phase !== 'Entity collisions' || w.time < 16) return;
@@ -39,6 +42,7 @@ function replay() {
         Math.sin(b.angle) < -0.9 && w.peds.get(v.seats[0])?.ai?.drive?.pts[0]?.stop === n.id;
       if (!waiting.has(v.id) && (v.id === 732 || approach && w.time < 150)) waiting.set(v.id, w.time);
       if (!waiting.has(v.id)) continue;
+      if (approach && v.id !== 738 && waiting.has(738) && b.y > w.vehicles.get(738)!.body.y) follower ??= v.id;
       if (v.id === 738) backed = Math.max(backed, b.y - 877.58);
       checkSpace(w, v);
       if (v.id === 732 ? b.y > n.y + 18 && b.x < n.x : b.y < n.y - 12 || Math.abs(b.x - n.x) > 12) {
@@ -52,7 +56,8 @@ function replay() {
   w.traceStep = undefined;
   assert(checks > 4800);
   assert(backed > 2 && backed < 3);
-  for (const id of [732, 738, 781]) assert(passed.has(id), 'missing crossing ' + id);
+  assert(follower !== undefined, 'missing queued follower');
+  for (const id of [732, 738, follower]) assert(passed.has(id), 'missing crossing ' + id);
   assert.deepEqual([...waiting.keys()], []);
   console.log('Junction 252', checks, 'checks, retreat', backed.toFixed(2), 'm');
 }
