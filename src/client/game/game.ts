@@ -1324,7 +1324,8 @@ export class Game {
     this.compass.update(facing, disp ?? { x: 0, y: 0 }, this.compassMarks);
     this.objectiveBadge.update(this.stage.camera, dt, this.you, this.jobs.objectiveAt(this.you), this.heading.job, up?.f ?? 0);
     this.updateHud(own, disp, formatHudDateTime(this.gameMinutes, this.calendarDay), sat?.angle);
-    this.performancePanel.frame(now, this.stage.renderer.info, this.conn.rtt, this.you?.mode === Mode.Driver ? this.viewMode : undefined);
+    this.performancePanel.frame(now, this.stage.renderer.info, this.conn.rtt, this.stage.quality,
+      !!own && own.vx * own.vx + own.vy * own.vy >= 1, this.you?.mode === Mode.Driver ? this.viewMode : undefined);
   }
 
   /** Money coming in shows its amount over you (hud/cashPop.ts). */

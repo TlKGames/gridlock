@@ -1,4 +1,5 @@
 import { DrivingFrames } from './drivingFrames';
+import type { Quality } from '../render/scene';
 import type { ViewMode } from '../game/viewMode';
 import { lengthText } from '../game/units';
 import type { WebGLInfo } from 'three';
@@ -52,6 +53,7 @@ export class PerformancePanel {
   }
 
   private driving?: DrivingFrames;
+  private preset?: Quality;
   private gc = 0;
   private gap = 0;
   private queue = 0;
@@ -82,9 +84,13 @@ export class PerformancePanel {
     this.roomAt = performance.now();
   }
 
-  frame(now: number, info: WebGLInfo, ping: number, drivingView?: ViewMode): void {
+  frame(now: number, info: WebGLInfo, ping: number, preset: Quality, moving: boolean, drivingView?: ViewMode): void {
     if (!this.enabled || document.hidden) return;
-    this.driving?.frame(now, drivingView);
+    if (this.preset !== preset) {
+      this.preset = preset;
+      this.driving = new DrivingFrames();
+    }
+    this.driving?.frame(now, drivingView, moving);
     if (!this.start) { this.start = this.lastFrame = now; return; }
     this.frames++;
     this.worst = Math.max(this.worst, now - this.lastFrame);

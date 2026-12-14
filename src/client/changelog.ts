@@ -3,6 +3,9 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 620, date: '2026-12-13', title: 'Compare camera performance while driving', items: [
+    'The performance monitor shows the average time of your slowest 1% of moving frames after 100 samples per view. Stops and camera switches stay out of the driving numbers. Changing graphics quality resets the comparison.',
+  ] },
   { id: 619, date: '2026-12-13', title: 'Smoother ice cream van music loading', items: [
     'When your browser can’t load music in the background, the game prepares each tune in smaller batches to reduce stutters as a van approaches.',
   ] },

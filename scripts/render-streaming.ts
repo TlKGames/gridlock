@@ -1,5 +1,6 @@
 // Exercise the production far-terrain cache and mirror scheduler with the browser boundaries stubbed.
 import { leaf } from '../src/client/render/doorStyle';
+import { summarizeCamera } from './camera-metrics';
 import { DrivingFrames } from '../src/client/hud/drivingFrames';
 import assert from 'node:assert/strict';
 import './actor-visibility';
@@ -638,6 +639,20 @@ console.log('Distant pedestrians preserve articulated poses, held props and deta
 await import('./sellow-photo-lots');
 
 {
+  const sample = { ms: 5, interval: 10, gpu: null, streaming: false, shaders: 0, groundMs: 1, shaderMs: 0, calls: 1, tris: 3 };
+  const frames = [...Array.from({ length: 118 }, () => sample), { ...sample, interval: 40, streaming: true },
+    { ...sample, interval: 80, streaming: true, shaders: 1, gpu: 30 }];
+  const report = summarizeCamera({ switched: { ...sample, interval: 500 }, frames });
+  assert.equal(report.moving.intervalMs?.slowest1Mean, 60);
+  assert.equal(report.steady.intervalMs?.n, 118);
+  assert.equal(report.streaming.intervalMs?.n, 2);
+  assert.equal(report.shader.gpuMs?.n, 1);
+  assert.equal(report.both, 1);
+  assert.equal(report.steady.gpuMs, null);
+  assert.equal(report.streaming.intervalMs?.slowest1Mean, null);
+}
+
+{
   const drive = new DrivingFrames();
   drive.frame(0, 'top');
   drive.frame(16, 'first');
@@ -649,8 +664,18 @@ await import('./sellow-photo-lots');
   for (let i = 1; i <= 260; i++) drive.frame(5000 + i * 10, 'first');
   assert.deepEqual(drive.lines(), [
     'Driving p95  top 16.0 ms (1) · first 10.0 ms (256) · chase 20.0 ms (1)',
+    'Slowest 1% mean  first 10.0 ms',
     'Last switch  first → chase 40.0 ms · worst 64.0 ms in 2',
   ]);
+}
+
+{
+  const drive = new DrivingFrames();
+  drive.frame(0, 'top', false);
+  drive.frame(500, 'top');
+  for (let i = 1; i <= 100; i++) drive.frame(500 + i * 10, 'top');
+  drive.frame(1580, 'top');
+  assert.deepEqual(drive.lines(), ['Driving p95  top 10.0 ms (101)', 'Slowest 1% mean  top 45.0 ms']);
 }
 
 // Repeated parts of a swinging door share a draw, without losing faces or casting glass shadows.

@@ -8,6 +8,8 @@
 // --vendor-fallback performs the same trace with worker creation blocked.
 // --route replays a compact westbound from Crown Center to Market Street in
 // all three views at noon and 22:00. Diagnostic only. GUARD_FRAMES per pass.
+// --camera-audit repeats the route three times at each preset (120+ moving frames per view).
+// GUARD_REPORT saves the raw route and summary. GUARD_QUALITY selects a preset for --route.
 // --snapshot takes 40 post-teleport snapshots from the disposable server and
 // holds that scene across all views. This isolates drawing from live network updates.
 // --profile reports the largest draw groups during the last warm-up frame.
@@ -21,7 +23,8 @@
 // GUARD_HOUR=22 checks a different hour (0–23, diagnostic only outside noon).
 // GUARD_FRAMES=120 times more frames (default 10).
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { summarizeCamera, type CameraPass } from './camera-metrics';
+import { writeFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -49,14 +52,20 @@ if (!Number.isInteger(hour) || hour < 0 || hour > 23) throw Error('Invalid GUARD
 const timeout = Number(process.env.GUARD_TIMEOUT_MS ?? 600_000);
 if (!Number.isFinite(timeout) || timeout < 1000) throw Error('Invalid GUARD_TIMEOUT_MS');
 const given = args.find((a) => a.startsWith('http'));
-const route = args.includes('--route');
+const audit = args.includes('--camera-audit');
+const route = audit || args.includes('--route');
+const qualities = audit ? ['low','medium','high'] : [process.env.GUARD_QUALITY ?? 'high'];
+const runs = audit ? 3 : 1;
+if (route && !qualities.every(q => ['low','medium','high'].includes(q))) throw Error('Invalid GUARD_QUALITY');
+if (audit && (quick || args.includes('--sync-warmup'))) throw Error('Use --route for abbreviated diagnostics');
 if (audio && (route || given || args.includes('--snapshot'))) throw Error('Run --vendor-audio separately');
 const snapshot = route || args.includes('--snapshot');
 let recording = 'null';
 if (snapshot && given) throw Error('--snapshot requires the disposable local server');
 const PORT = Number(process.env.GUARD_PORT ?? 5254);
-const SPOT = process.env.GUARD_SPOT ?? 'Crown Center', FRAMES = Number(process.env.GUARD_FRAMES ?? 10);
+const SPOT = process.env.GUARD_SPOT ?? 'Crown Center', FRAMES = Number(process.env.GUARD_FRAMES ?? (audit ? 120 : 10));
 if (!Number.isSafeInteger(FRAMES) || FRAMES < 1) throw Error('Invalid GUARD_FRAMES');
+if (audit && FRAMES < 120) throw Error('Camera audit requires 120+ frames');
 const base = given ?? `http://localhost:${PORT}`;
 const started = performance.now();
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -82,6 +91,7 @@ if (!given && !audio) {
   // Never drive someone else's server.
   if (await fetch(`${base}/api/health`).then(() => true, () => false)) { console.log(`FAIL port ${PORT} is in use (GUARD_PORT=another)`); await exit(1); }
   const data = mkdtempSync(join(tmpdir(), 'gridlock-guard-draws-'));
+  dirs.push(data);
   if (route) {
     if (FRAMES < 2) throw Error('A route requires two or more frames');
     const path = join(data, 'drive.json');
@@ -93,7 +103,6 @@ if (!given && !audio) {
   const server = spawn(process.execPath, ['--import', 'tsx', 'src/server/main.ts'], {
     env: { ...process.env, GRIDLOCK_PORT: String(PORT), GRIDLOCK_DEV: '1', GRIDLOCK_DATA: data, GRIDLOCK_STORE: 'memory' }, stdio: ['ignore','ignore','inherit'] });
   children.push(server);
-  dirs.push(data);
   let up = false;
   for (let i = 0; i < 100 && !up; i++) { await sleep(200); try { up = (await fetch(`${base}/api/health`)).ok; } catch { /* starting */ } }
   if (!up) { console.log(`FAIL the server did not start on ${PORT}`); await exit(1); }
@@ -185,7 +194,8 @@ if (snapshot) await send('Page.addScriptToEvaluateOnNewDocument', { source: `
           for (const line of ['cheat god', ${JSON.stringify('cheat tp ' + SPOT)}])
             this.send(JSON.stringify({ t: 'console', line }));
         }
-        if (arrived && msg.t === 's' && ++count === 40) {
+        // The scripted route supplies its own complete keyframe and traffic.
+        if (arrived && msg.t === 's' && ++count === ${route ? 1 : 40}) {
           window.__drawSnapshot = true;
           console.log('draw-guard', 'captured ' + count + ' snapshots');
           this.close();
@@ -201,7 +211,7 @@ console.log('draw-guard loading city');
 await new Promise<void>((r) => { loaded = r; void send('Page.navigate', { url: `${base}/?mute&play=Guard` }); });
 
 // In the page: wait for the game and its first snapshot, take frames into our own hands (rAF
-// stubbed, quality pinned high, noon by default), go to Crown Center, let the city stream in, then count one
+// stubbed, High and noon by default), go to Crown Center, let the city stream in, then count one
 // view at a time.
 const MEASURE = `(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -212,7 +222,7 @@ const MEASURE = `(async () => {
   const raf = window.requestAnimationFrame.bind(window);
   const nextFrame = () => new Promise(resolve => raf(resolve));
   window.requestAnimationFrame = () => 0;
-  g.stage.setQuality('high');
+  g.stage.setQuality('${route ? qualities[0] : 'high'}');
   window.__forceTime = ${hour * 60};
   const r = g.stage.renderer, info = r.info;
   info.autoReset = false;
@@ -254,48 +264,99 @@ const MEASURE = `(async () => {
   if (gl.isContextLost()) return { error: 'WebGL context lost at startup' };
   const route = ${recording};
   if (route) {
-    const med = a => [...a].sort((a,b) => a-b)[a.length >> 1];
-    await nextFrame();
-    const sample = async m => {
-      // Each sample is a recorded driver pose, independent of local input.
+    const renderer = gl.getParameter(debug ? debug.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
+    const software = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(renderer);
+    let streaming = false, groundMs = 0, shaders = 0, shaderMs = 0;
+    // Observe actual ground jobs (including those completed within one update)
+    // and WebGL compile/link requests. Drivers may defer compilation.
+    const ground = g.ground, update = ground.update;
+    ground.update = function (...args) {
+      const t = performance.now();
+      streaming = !!this.job;
+      update.apply(this, args);
+      streaming ||= !!this.job;
+      groundMs = performance.now() - t;
+    };
+    for (const method of ['build', 'refine']) {
+      const original = ground[method];
+      ground[method] = function (...args) { streaming = true; return original.apply(this, args); };
+    }
+    for (const method of ['compileShader','linkProgram']) {
+      const original = gl[method].bind(gl);
+      gl[method] = (...args) => {
+        const t = performance.now();
+        original(...args);
+        shaders++;
+        shaderMs += performance.now() - t;
+      };
+    }
+    const pending = [];
+    const poll = () => {
+      if (!pending.length) return;
+      const invalid = gl.getParameter(tq.GPU_DISJOINT_EXT);
+      for (let i = pending.length - 1; i >= 0; i--) {
+        const { query, frame } = pending[i];
+        if (!invalid && !gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)) continue;
+        if (!invalid) frame.gpu = gl.getQueryParameter(query, gl.QUERY_RESULT) / 1e6;
+        gl.deleteQuery(query);
+        pending.splice(i, 1);
+      }
+    };
+    const sample = async (m, measure = true) => {
+      poll();
+      // Keep unchanged rows for delta decoding but never blend traffic with
+      // the previous camera pass or a different machine's wall-clock history.
+      if (m === route[0]) g.store.all.clear();
+      for (const e of g.store.all.values()) { e.samples.length = 0; e.raw = undefined; }
       g.store.ingest(g.store.serverNow(), m.e, m.k, m.names, m.oc);
+      if (g.store.all.size !== m.e.length + m.k.length) throw Error('Missing replay traffic');
       g.you = m.you;
       g.predict.active = false;
       g.predict.reconcile(m.you, Number.MAX_SAFE_INTEGER);
       g.input.fpYaw = Math.PI; g.input.fpPitch = 0;
+      shaders = shaderMs = 0;
+      const query = measure && tq && !software && pending.length < 64 ? gl.createQuery() : null;
+      if (query) gl.beginQuery(tq.TIME_ELAPSED_EXT, query);
       const t = performance.now();
       g.frame(t);
       const ms = performance.now() - t;
+      if (query) gl.endQuery(tq.TIME_ELAPSED_EXT);
       if (gl.isContextLost() || !info.render.calls || !g.ownState(1)?.driving ||
           Math.abs(g.ownState(1).x - m.you.body[0]) > 4) throw Error('Invalid driver frame at ' + m.you.body[0]);
-      const calls = info.render.calls, tris = info.render.triangles;
-      if (syncWarmup) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      const frame = { ms, calls: info.render.calls, tris: info.render.triangles,
+        gpu: null, streaming, groundMs, shaders, shaderMs, interval: 0 };
+      if (query) pending.push({ query, frame });
       await nextFrame();
-      return { ms, calls, tris, interval: performance.now() - t };
+      frame.interval = performance.now() - t;
+      return frame;
     };
-    for (const hour of [12, 22]) {
-      window.__forceTime = hour * 60;
-      g.viewMode = 'first'; g.input.setFirstPerson(true);
-      await sample(route[0]);
-      for (const v of ['top','chase','first']) {
-        // Reset the position before changing views. Exclude both reset and
-        // switch from the following moving-frame distribution.
-        await sample(route[0]);
-        g.viewMode = v; g.input.setFirstPerson(v !== 'top');
-        const switched = await sample(route[0]);
-        const frames = [];
-        for (const m of route.slice(1)) frames.push(await sample(m));
-        if (g.viewMode !== v) throw Error('View changed during replay');
-        const ms = frames.map(f => f.ms).sort((a,b) => a-b);
-        const intervals = frames.map(f => f.interval).sort((a,b) => a-b);
-        const p95 = a => a[Math.ceil(a.length * .95) - 1];
-        out[hour + '-' + v] = { switchMs: switched.ms, medianMs: med(ms), p95Ms: p95(ms),
-          switchInterval: switched.interval, medianInterval: med(intervals), p95Interval: p95(intervals),
-          n: frames.length, calls: med(frames.map(f => f.calls)), trisK: Math.round(med(frames.map(f => f.tris))/1000) };
-        console.log('draw-guard', hour + ' ' + v + ' ' + JSON.stringify(out[hour + '-' + v]));
+    for (const quality of ${JSON.stringify(qualities)}) {
+      if (g.stage.quality !== quality) {
+        g.stage.setQuality(quality);
+        await step(90);
+      }
+      for (let run = 1; run <= ${runs}; run++) for (const hour of [12, 22]) {
+        window.__forceTime = hour * 60;
+        g.viewMode = 'first'; g.input.setFirstPerson(true);
+        await sample(route[0], false);
+        for (const v of ['top','chase','first']) {
+          // Exclude the return to Crown Center from the switch timing.
+          await sample(route[0], false);
+          g.viewMode = v; g.input.setFirstPerson(v !== 'top');
+          const switched = await sample(route[0]);
+          const frames = [];
+          for (const m of route.slice(1)) frames.push(await sample(m));
+          if (g.viewMode !== v || g.stage.quality !== quality) throw Error('Replay settings changed');
+          for (let k = 0; k < 40 && pending.length; k++) { poll(); if (pending.length) await wait(16); }
+          for (const { query } of pending) gl.deleteQuery(query);
+          pending.length = 0;
+          const key = [quality, run, hour, v].join('-');
+          out[key] = { switched, frames };
+          console.log('draw-guard', key + ' ' + frames.length + ' moving frames');
+        }
       }
     }
-    return out;
+    return { renderer, software, timer: !!tq, passes: out };
   }
   for (const v of ['top', 'chase', 'first']) {
     console.log('draw-guard', v);
@@ -367,12 +428,30 @@ const MEASURE = `(async () => {
   return out;
 })()`;
 interface View { p95: number; pacedFps: number; switchMs: number; calls: number; trisK: number; objectsK: number; ms: number; meanMs: number; gpuMs: number | null; at: number[] }
-const res = await evaluate(MEASURE) as Record<string, View> | { error: string };
+const measured = await evaluate(MEASURE);
+const res = measured as Record<string, View> | { error: string };
 if ('error' in res) { console.log(`FAIL ${res.error}`); await exit(1); }
 
 if (route) {
-  if (Object.keys(res).length !== 6) throw Error('Incomplete route');
-  console.log('Route diagnostic complete. Frame submissions and next-frame intervals. No draw budgets checked.');
+  const result = measured as { renderer: string; software: boolean; timer: boolean; passes: Record<string, CameraPass> };
+  const entries = Object.entries(result.passes);
+  if (entries.length !== 6 * qualities.length * runs || entries.some(([,p]) => p.frames.length !== FRAMES))
+    throw Error('Incomplete route');
+  const summary = Object.fromEntries(entries.map(([key, pass]) => [key, summarizeCamera(pass)]));
+  console.table(Object.entries(summary).map(([pass, s]) => ({
+    pass, switchMs: s.switched.ms, movingMs: s.moving.submissionMs!.median, gpuMs: s.moving.gpuMs?.median ?? null,
+    slowest1Ms: s.moving.intervalMs!.slowest1Mean, steady: s.steady.intervalMs?.n ?? 0,
+    streaming: s.streaming.intervalMs?.n ?? 0, shader: s.shader.intervalMs?.n ?? 0,
+    calls: s.medianCalls, triangles: s.medianTriangles,
+  })));
+  if (result.software) console.log('Software renderer. Hardware performance remains unverified.');
+  if (!result.timer || entries.some(([,p]) => p.frames.some(f => f.gpu === null))) console.log('Missing GPU samples are reported as null.');
+  const path = process.env.GUARD_REPORT ?? (audit ? 'camera-audit-' + Date.now() + '.json' : undefined);
+  if (path) {
+    writeFileSync(path, JSON.stringify({ ...result, summary, frames: FRAMES, runs, qualities, quick }, null, 2), { flag: 'wx' });
+    console.log('Saved', path);
+  }
+  console.log('Route diagnostic complete. No draw budgets checked.');
   await exit(0);
 }
 let failed = 0;
