@@ -104,7 +104,7 @@ export class Inventory {
       }
       case 'give': said = this.trades.give(pl, u, n, Number(m.to)); break;
       case 'offer': said = this.trades.offer(pl, u, n, Number(m.to), Math.floor(Number(m.price))); break;
-      case 'accept': case 'decline': said = this.trades.answer(pl, m.op === 'accept'); break;
+      case 'accept': case 'decline': said = this.trades.answer(pl, m.offerId, m.op === 'accept'); break;
       case 'move': if (m.dest && typeof m.dest === 'object') said = moveThing(pl.gear, stash, u, m.dest); break;
       case 'equip': said = equip(pl.gear, stash, u); break;
       case 'quick': said = stash ? quick(pl.gear, stash, u) : 'Not at a place of yours.'; break;

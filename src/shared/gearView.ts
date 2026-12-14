@@ -11,7 +11,7 @@ export type GearPlaced = [number, number, 0 | 1, GearItem];
 export interface GearGrid { w: number; h: number; at: GearPlaced[] }
 
 /** What a player near you is offering you, and for how much. */
-export interface ItemOffer { from: number; name: string; item: { id: string; n: number; gun?: true }; price: number }
+export interface ItemOffer { id: string; from: number; name: string; item: { id: string; n: number; gun?: true }; price: number }
 
 /** Your inventory as the server keeps it, with what's around you to use it on. */
 export interface GearView {

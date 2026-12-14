@@ -75,7 +75,7 @@ export function drawCarry(col: HTMLElement, v: GearView, icon: Icon): void {
 const empty = (text: string) => { const p = document.createElement('div'); p.className = 'inv-empty'; p.textContent = text; return p; };
 
 /** What the side buttons do. */
-export interface SideActs { selectStash: (id: string) => void; accept: (yes: boolean) => void; trunk: (vid: number) => void }
+export interface SideActs { selectStash: (id: string) => void; answer: (offerId: string, yes: boolean) => void; trunk: (vid: number) => void }
 
 /** The side: the stash you're at; else an offer to you, a trunk, who's beside you (or nothing). */
 export function drawSide(col: HTMLElement, v: GearView, icon: Icon, acts: SideActs): void {
@@ -102,8 +102,8 @@ export function drawSide(col: HTMLElement, v: GearView, icon: Icon, acts: SideAc
     card.className = 'inv-card';
     card.innerHTML = `<div><b>${esc(o.name)}</b> offers you ${esc(s.name)}${o.item.n > 1 ? ' ×' + o.item.n : ''} for <b>$${o.price.toLocaleString('en-US')}</b></div><div class="btns"><button type="button" class="primary">Accept</button><button type="button">Decline</button></div>`;
     const [yes, no] = card.querySelectorAll('button');
-    yes.onclick = () => acts.accept(true);
-    no.onclick = () => acts.accept(false);
+    yes.onclick = () => acts.answer(o.id, true);
+    no.onclick = () => acts.answer(o.id, false);
     col.append(head('Offer'), card);
   }
   if (v.trunk) {

@@ -75,7 +75,7 @@ export interface OwnedView {
   place: number; owner: string | null; staff: number; on: number; mine?: boolean; till?: number }
 
 /** The bag (server game/items): `slot` is a row of your bag (or of the stash, for `unstash`), `n`
- *  how many. `give` / `offer` hand it to player `to` (offer: for `price`, which they `accept` or
+ *  how many. `give` / `offer` hand it to player `to` (offer: for `price`, which they answer by `offerId` with `accept` or
  *  `decline`); `stash` / `unstash` at a property of yours; `trunk` opens parked car `vid`'s trunk. */
 // The inventory's view and moves (docs/INVENTORY.md).
 import type { GearDest, GearView, ItemOp } from './gearView';
@@ -153,7 +153,7 @@ export type C2S =
    *  'pool', 'shelter', 'glass'); take on (`n` 1) or let go (-1) one of job `s`; put stand `s` up in
    *  slot `p` (`s` '': pull it down). */
   | { t: 'zoo'; op: 'buy' | 'ticket' | 'collect' | 'animal' | 'habitat' | 'staff' | 'stand'; g: number; n?: number; p?: number; s?: string }
-  | { t: 'item'; op: ItemOp; stashId?: string; u?: number; n?: number; to?: number; price?: number; vid?: number; dest?: GearDest }
+  | { t: 'item'; op: ItemOp; offerId?: string; stashId?: string; u?: number; n?: number; to?: number; price?: number; vid?: number; dest?: GearDest }
   /** Your crew (server systems/crews.ts): ask another player (`id`) to join it, say yes or no to
    *  the player who asked you, or leave it. */
   | { t: 'crew'; op: 'invite' | 'accept' | 'decline' | 'leave'; id?: number }

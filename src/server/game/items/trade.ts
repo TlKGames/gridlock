@@ -1,6 +1,7 @@
 // Handing things between players standing together: given outright, or offered for a price the
 // other accepts (or not) within OFFER_SECONDS. Items and guns alike; nothing changes hands unless
 // both are still there and the taker has room.
+import { randomUUID } from 'node:crypto';
 import { ITEMS, WEAPONS } from '../../../shared/packs';
 import { type ItemOffer, Mode } from '../../../shared/protocol';
 import type { Ped, Player } from '../entities';
@@ -24,7 +25,7 @@ function wouldTake(gear: Gear, t: Thing, n: number, bought: boolean): boolean {
 const REACH = 4;
 const OFFER_SECONDS = 30;
 
-interface Offer { from: number; u: number; n: number; price: number; until: number; what: ItemOffer['item'] }
+interface Offer { id: string; from: number; u: number; n: number; price: number; until: number; what: ItemOffer['item'] }
 
 const standing = (w: World, pl: Player | undefined): Ped | undefined => {
   const p = pl && w.peds.get(pl.pid);
@@ -53,7 +54,7 @@ export class Trades {
   offerTo(pl: Player): ItemOffer | null {
     const o = this.offers.get(pl.id), from = o && this.w.players.get(o.from);
     if (!o || !from) return null;
-    return { from: from.id, name: from.name, item: o.what, price: o.price };
+    return { id: o.id, from: from.id, name: from.name, item: o.what, price: o.price };
   }
 
   private partner(pl: Player, to: number): Player | string {
@@ -107,18 +108,22 @@ export class Trades {
     if (!f || !Number.isInteger(price) || price < 0 || price > 10_000_000) return 'Nothing there.';
     const t = f.t, k = isGun(t) ? 1 : Math.min(n, t.n);
     const what = isGun(t) ? { id: WEAPONS[t.h.w].id, n: 1, gun: true as const } : { id: ITEMS[t.i].id, n: k };
-    this.offers.set(o.id, { from: pl.id, u, n: k, price, until: this.w.time + OFFER_SECONDS, what });
+    this.offers.set(o.id, { id: randomUUID(), from: pl.id, u, n: k, price, until: this.w.time + OFFER_SECONDS, what });
     this.w.notify('info', `${pl.name} offers you ${label(t, k)} for $${price.toLocaleString('en-US')}: press I`, o);
     this.changed(o);
     return null;
   }
 
-  answer(pl: Player, accept: boolean): string | null {
+  answer(pl: Player, offerId: string | undefined, accept: boolean): string | null {
     const o = this.offers.get(pl.id);
+    // A delayed click must never consume a replacement, even with identical terms.
+    if (o && o.id !== offerId) return offerId === undefined
+      ? 'Refresh the game to answer trade offers.'
+      : 'The offer changed. Check the current offer in your inventory.';
     this.offers.delete(pl.id);
     this.changed(pl);
     const seller = o && this.w.players.get(o.from);
-    if (!o || !seller) return accept ? 'The offer\'s gone.' : null;
+    if (!o || !seller || this.w.time >= o.until) return accept ? 'The offer\'s gone.' : null;
     if (!accept) { this.w.notify('info', `${pl.name} turned it down.`, seller); return null; }
     if (typeof this.partner(pl, seller.id) === 'string') return 'They need to be right here.';
     const f = find(seller.gear, o.u);

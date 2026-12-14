@@ -3,6 +3,9 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 621, date: '2026-12-13', title: 'Confirm the trade you saw', items: [
+    'Accept and Decline now apply only to the offer shown in your inventory. If someone replaces it before your reply arrives, you can review the new offer before deciding.',
+  ] },
   { id: 620, date: '2026-12-13', title: 'Compare camera performance while driving', items: [
     'The performance monitor shows the average time of your slowest 1% of moving frames after 100 samples per view. Stops and camera switches stay out of the driving numbers. Changing graphics quality resets the comparison.',
   ] },

@@ -108,15 +108,61 @@ import type { Player } from '../src/server/game/entities';
   items.handle(a, { t: 'item', op: 'give', u: u(a, 'candy'), n: 1, to: b.id });
   assert.equal(count(b, 'candy'), 1);
   stow(a, 'phone');
-  const [ca, cb] = [a.cash, b.cash];
-  items.handle(a, { t: 'item', op: 'offer', u: u(a, 'phone'), to: b.id, price: 50 });
-  assert.equal(items.view(b).offer?.price, 50);
-  items.handle(b, { t: 'item', op: 'accept' });
+  // A click can arrive after another price or seller has replaced the displayed card.
+  const [ca, cb, originalBank] = [a.cash, b.cash, b.bank];
+  const other = room.join('Pat', conn('other')) as Player;
+  room.stop();
+  at(other, chop.x + 2, chop.y);
+  stow(other, 'phone');
+  b.cash = 100; b.bank = 10_000;
+  const assets = () => [a, b, other].map(({ gear, cash, bank }) => ({ gear, cash, bank }));
+  const beforeTrade = structuredClone(assets());
+  const quote = (seller: Player, price: number) => {
+    room.onMessage(seller, { t: 'item', op: 'offer', u: u(seller, 'phone'), to: b.id, price });
+    const offer = items.view(b).offer!;
+    assert.ok(offer.id);
+    assert.equal(offer.from, seller.id);
+    assert.equal(offer.price, price);
+    return offer;
+  };
+  const reply = (offerId?: string, op: 'accept' | 'decline' = 'accept') =>
+    room.onMessage(b, { t: 'item', op, offerId });
+  const shown = quote(a, 50);
+  const replacement = quote(a, 5000);
+  assert.notEqual(replacement.id, shown.id);
+  for (const id of [shown.id, undefined, '']) {
+    reply(id);
+    reply(id, 'decline');
+    assert.deepEqual(assets(), beforeTrade);
+    assert.deepEqual(items.view(b).offer, replacement);
+  }
+  const second = quote(other, 5000);
+  reply(replacement.id);
+  reply(replacement.id, 'decline');
+  assert.deepEqual(items.view(b).offer, second);
+  const repeated = quote(other, 5000);
+  reply(second.id);
+  assert.deepEqual(items.view(b).offer, repeated);
+  reply(repeated.id, 'decline');
+  assert.equal(items.view(b).offer, null);
+  const expired = quote(a, 50);
+  const start = w.time;
+  w.time += 30; // Before the periodic sweep runs.
+  reply(expired.id);
+  assert.equal(items.view(b).offer, null);
+  assert.deepEqual(assets(), beforeTrade);
+  w.time = start;
+  room.leave(other);
+  b.cash = cb; b.bank = originalBank;
+  const sale = quote(a, 50);
+  reply(sale.id);
+  reply(sale.id);
+  assert.equal(items.view(b).offer, null);
   assert.equal(count(b, 'phone'), 1); assert.equal(a.cash, ca + 50); assert.equal(b.cash, cb - 50);
   assert(things(b, 'phone')[0]?.bought && !things(b, 'candy')[0]?.bought, 'paid for from a player: bought; a found thing given: still found');
   items.handle(a, { t: 'item', op: 'offer', u: u(a, 'camera'), to: b.id, price: 0 });
   stow(b, 'tape', 2); stow(b, 'soda', 1);
-  items.handle(b, { t: 'item', op: 'accept' });
+  reply(items.view(b).offer!.id);
   assert.equal(count(b, 'camera'), 0, 'no room in their pockets: the sale doesn\'t go through');
   assert.equal(count(a, 'camera'), 1);
 

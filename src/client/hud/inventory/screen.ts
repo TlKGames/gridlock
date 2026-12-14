@@ -107,7 +107,7 @@ export class InventoryScreen {
     drawCarry(this.carry, v, this.icon);
     drawSide(this.side, v, this.icon, {
       selectStash: (id) => this.selectStash(id),
-      accept: (yes) => this.host.send({ t: 'item', op: yes ? 'accept' : 'decline' }),
+      answer: (offerId, yes) => this.host.send({ t: 'item', op: yes ? 'accept' : 'decline', offerId }),
       trunk: (vid) => this.host.send({ t: 'item', op: 'trunk', vid }),
     });
     if (this.padUsed) this.pad.draw();

@@ -38,8 +38,9 @@ try {
   };
   const accept = (g: GunThing, price = 100) => {
     room.onMessage(seller, { t: 'item', op: 'offer', u: g.u, n: 1, to: buyer.id, price });
-    assert.ok(room.items.trades.offerTo(buyer));
-    room.onMessage(buyer, { t: 'item', op: 'accept' });
+    const offer = room.items.trades.offerTo(buyer);
+    assert.ok(offer);
+    room.onMessage(buyer, { t: 'item', op: 'accept', offerId: offer.id });
   };
   let offered = prepare(true); full(buyer.gear);
   const before = structuredClone({ seller: seller.gear, buyer: buyer.gear });
