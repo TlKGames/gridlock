@@ -211,27 +211,33 @@ export function buildSnapshot(w: World, pl: Player, shared?: SnapshotRows): S2C 
   if (below.f > 0) w.pedHash.query(below.x, below.y, streetReach, addPed);
   if (open) for (const way of w.city.ways) if (way.strip !== below.f) w.pedHash.query(below.x + way.strip * LEVEL_BAND, below.y, R, addPed);
   w.traceStep?.(pl.pid, 'Collect vehicles and riders');
+  w.traceWork?.('vehicle-rows');
   // Traffic down a long street is kept while you can see it
   // (systems/population.ts, sightLines.ts), and sent that far too.
   const occ: number[][] = [];
   for (const v of w.vehicles.values()) {
-    const air = flies(v.spec) && v.body.alt > 3;
+    const body = v.body;
+    // Ground traffic never needs the aircraft movement lookup.
     // An airliner's seen from as far as anything's drawn (it comes and goes past that, over the
     // map's edge: systems/airliners.ts), so it never pops in.
-    if (isJet(v.spec) ? (v.body.x - center.x) ** 2 + (v.body.y - center.y) ** 2 > JET_SIGHT * JET_SIGHT
-      : !near(v.body.x, v.body.y, air ? R2 * 1.7 : SIGHT * SIGHT)) continue;
-    const driver = w.peds.get(v.seats[0]);
+    if (isJet(v.spec)) {
+      if ((body.x - center.x) ** 2 + (body.y - center.y) ** 2 > JET_SIGHT * JET_SIGHT) continue;
+    } else {
+      const radius2 = body.alt > 3 && flies(v.spec) ? R2 * 1.7 : SIGHT * SIGHT;
+      if (!near(body.x, body.y, radius2)) continue;
+    }
+    const driver = v.seats[0] ? w.peds.get(v.seats[0]) : undefined;
     const driverId = driver && !driver.player && driver.npcName ? driver.id : 0;
     // Driver id and its look (shared/garage.ts lookCode: finish, decals...) precede the optional
     // wheel-lift fields in the vehicle row.
-    if (full || pl.sent.get(v.id)?.[12] !== driverId) names.push([v.id, driverId ? shownName(driver!.npcName!, driver!.resident) : '']);
+    const old = pl.sent.get(v.id);
+    if (full || old?.[12] !== driverId) names.push([v.id, driverId ? shownName(driver!.npcName!, driver!.resident) : '']);
     const known = shared?.cars.get(v.id);
     if (known) e.push(known);
     else {
       const x = r2(v.body.x), y = r2(v.body.y), angle = a2(v.body.angle);
       const flags = vehFlags(w, v), alt = a2(v.body.alt), turret = a2(v.turret);
       const dmg = packedDamage(v), trailer = v.spec.trailer ? a2(v.trailer) : 0, look = lookCode(v.spec, v.mods);
-      const old = pl.sent.get(v.id);
       const tack = v.tack && TACK.length && v.spec.comesWhenCalled;
       // Reuse immutable, unchanged wire rows (mostly parked vehicles).
       // Compare every field. Optional tails always take the full path.
@@ -258,20 +264,22 @@ export function buildSnapshot(w: World, pl: Player, shared?: SnapshotRows): S2C 
     occ.push(seats);
     if (seats.length === 1 && !v.spec.saddles?.length) continue;
     const saddles = v.spec.saddles;
-    v.seats.forEach((pid, seat) => {
+    for (let seat = 0; seat < v.seats.length; seat++) {
+      const pid = v.seats[seat];
       const p = pid ? w.peds.get(pid) : undefined;
-      if (!p) return;
+      if (!p) continue;
       // A passenger leans out while aiming or firing; the driver's arm is out only from a shot till a
       // moment after the last (combat/fire.ts armUntil), the aim flag saying it's out.
       const arm = armsOut(v.spec, seat), armOut = arm && w.time < (p.armUntil ?? -1);
       if (leansOut(v.spec, seat) && (p.trigger || p.aimHeld)) p.leanUntil = w.time + LEAN_SENT;
       const leaning = arm ? w.time < (p.armUntil ?? -1) + ARM_IN : p.leanUntil !== undefined && w.time < p.leanUntil;
-      if (!leaning && !(saddles && seat < saddles.length)) return;
+      if (!leaning && !(saddles && seat < saddles.length)) continue;
       if (p.npcName && !p.player && (full || !pl.sent.has(p.id))) names.push([p.id, shownName(p.npcName, p.resident)]);
       const f = arm ? (armOut ? pedFlags(p) | PF.aim : pedFlags(p) & ~PF.aim) : pedFlags(p);
       e.push(pedRow([p.id, EK.Ped, p.arch, r2(v.body.x), r2(v.body.y), a2(leaning ? p.aim : v.body.angle), f, heldWeapon(p), v.id, seat, p.resident?.id ?? 0, healthPct(p), packPose(poseOf(p)), a2(v.body.alt)], p, 0));
-    });
+    }
   }
+  w.traceWork?.('vehicle-rows', occ.length);
   w.traceStep?.(pl.pid, 'Collect other entities and effects');
   for (const pr of w.projectiles.values()) {
     if (near(pr.x, pr.y)) e.push([pr.id, EK.Proj, pr.weapon, r2(pr.x), r2(pr.y), a2(pr.angle), a2(pr.z)]);
@@ -295,16 +303,25 @@ export function buildSnapshot(w: World, pl: Player, shared?: SnapshotRows): S2C 
 /** Splits entities into changed (sent in full) and unchanged (sent as ids only). */
 function delta(pl: Player, all: number[][]): { changed: number[][]; kept: number[] } {
   const full = pl.snapCount++ % FULL_SNAP_EVERY === 0;
-  const next = new Map<number, number[]>();
+  // A stable view needs no new hash table. Check every key before
+  // updating any rows, including equal-size swaps at the edge of sight.
+  const next = sameIds(pl.sent, all) ? pl.sent : new Map<number, number[]>();
   const changed: number[][] = [], kept: number[] = [];
   for (const d of all) {
     const previous = pl.sent.get(d[0]);
-    next.set(d[0], d);
+    if (next !== pl.sent || previous !== d) next.set(d[0], d);
     if (!full && previous && (previous === d || sameRow(previous, d))) kept.push(d[0]);
     else changed.push(d);
   }
   pl.sent = next;
   return { changed, kept };
+}
+
+function sameIds(before: Map<number, number[]>, rows: number[][]): boolean {
+  if (before.size !== rows.length) return false;
+  let i = 0;
+  for (const id of before.keys()) if (id !== rows[i++][0]) return false;
+  return true;
 }
 
 /** What a player wears that shows (ped rows' last field, sent only when there's something): the

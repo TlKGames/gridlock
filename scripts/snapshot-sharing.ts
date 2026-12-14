@@ -6,7 +6,7 @@ import { PF } from '../src/shared/protocol';
 import assert from 'node:assert/strict';
 import { Room } from '../src/server/room';
 import { buildSnapshot, SnapshotRows } from '../src/server/game/systems/snapshot';
-import { occupantDelta } from '../src/server/game/systems/occupants';
+import { occupantDelta, occupantRow } from '../src/server/game/systems/occupants';
 import { spawnVehicle, spawnPed, seatPed } from '../src/server/game/factory';
 import { vehicleIndex, pedIndex } from '../src/shared/packs';
 import { damageLevels, packedDamage } from '../src/server/game/combat/damage';
@@ -54,6 +54,46 @@ assert.deepEqual(occupantDelta(a, [seated], false), [seated]);
 assert.deepEqual(occupantDelta(a, [seated.slice()], false), []);
 assert.deepEqual(occupantDelta(a, [seated], true), [seated]);
 assert.deepEqual(occupantDelta(a, [empty], false), [empty]);
+// A same-size change to one seat must not modify a baseline shared
+// by another player. Reuse resumes once the new passenger stays put.
+const passenger = spawnPed(w, pedIndex('civilian'), center.x, center.y);
+const original = car.seats.slice();
+car.seats[0] = walker.id;
+car.seats[1] = passenger.id;
+const occupied = occupantRow(w, car);
+const copy = occupied.slice();
+assert.equal(occupantRow(w, car, occupied), occupied);
+car.seats[1] = b.pid;
+const swapped = occupantRow(w, car, occupied);
+assert.deepEqual(occupied, copy);
+assert.deepEqual(swapped, occupantRow(w, car));
+assert.notEqual(swapped, occupied);
+assert.equal(occupantRow(w, car, swapped), swapped);
+car.seats[0] = 0;
+assert.deepEqual(occupantRow(w, car, swapped), occupantRow(w, car));
+car.seats.splice(0, car.seats.length, ...original);
+w.peds.delete(passenger.id);
+const first = occupantDelta(a, [occupied], false);
+assert.deepEqual(first, [occupied]);
+const priorSeats = a.sentOcc;
+assert.deepEqual(occupantDelta(a, [occupied], false), []);
+assert.equal(a.sentOcc, priorSeats);
+assert.deepEqual(occupantDelta(a, [occupied], true), [occupied]);
+assert.deepEqual(occupantDelta(a, [], false), []);
+assert.deepEqual(occupantDelta(a, [occupied], false), [occupied]);
+
+// An equal-size swap at the edge of interest must expire the old ID.
+const distant = spawnVehicle(w, vehicleIndex('sedan'), center.x + 1000, center.y, 0);
+buildSnapshot(w, a, new SnapshotRows());
+const baseline = a.sent;
+buildSnapshot(w, a, new SnapshotRows());
+assert.equal(a.sent, baseline);
+[car.body.x, distant.body.x] = [distant.body.x, car.body.x];
+buildSnapshot(w, a, new SnapshotRows());
+assert.equal(a.sent.size, baseline.size);
+assert(!a.sent.has(car.id) && a.sent.has(distant.id));
+assert(b.sent.has(car.id) && !b.sent.has(distant.id));
+[car.body.x, distant.body.x] = [distant.body.x, car.body.x];
 console.log('Shared visible rows, independent deltas, seat changes and vehicle damage passed.');
 
 // Drive a real player through the outer edge of the bumper. The final overlap

@@ -138,8 +138,11 @@ try {
   };
   // Keep the same room markers and thresholds when comparing two builds.
   const phases = new Map(['NPC AI', 'Movement and transit', 'Collisions', 'Snapshots', 'Economy and housing'].map(name => [name, [] as number[]]));
+  const detailRows: string[] = [];
+  const breakdown = new Map<string, number>();
   const mark = (phase: string) => {
     const now = performance.now(), elapsed = now - last;
+    if (traceSlow) breakdown.set(phase, (breakdown.get(phase) ?? 0) + elapsed);
     if (k >= WARM_S * TICK_HZ) phases.get(phase)?.push(elapsed);
     if (traceSlow) observe('', '');
     if (phase === 'Emergencies' && !w.traceStep) {
@@ -173,7 +176,7 @@ try {
     let c = 0, peak = 0, peakStart = 0, detail = '';
     for (let n = 0; n < ticks; n++, k++) {
       for (const [i, pl] of players.entries()) pl.queue.push(input(i));
-      if (traceSlow) { w.traceStep = observe; steps = []; }
+      if (traceSlow) { w.traceStep = observe; steps = []; breakdown.clear(); }
       const before = process.threadCpuUsage?.();
       const s = performance.now(), cs = cpu();
       last = s; saving = largest = 0; label = '';
@@ -201,6 +204,10 @@ try {
           phase: `${label} ${largest.toFixed(1)} ms`, steps });
         slow.sort((a, b) => b.ms - a.ms);
         if (slow.length > 10) slow.pop();
+      }
+      if (traceSlow && elapsed > 33) {
+        const spans = [...breakdown].filter(([, ms]) => ms >= 1).map(([name, ms]) => name + '=' + ms.toFixed(2));
+        detailRows.push(['Phases', k, elapsed.toFixed(2), ...spans].join(' '));
       }
       samples?.push(k, w.peds.size + w.vehicles.size, elapsed);
       work?.finish(k, elapsed, w.peds.size + w.vehicles.size);
@@ -261,15 +268,21 @@ try {
     let cursor = 0;
     for (const miss of misses) {
       while (cursor < samples.length && samples[cursor + 1] <= miss.start) cursor += 2;
-      let longest = 0;
+      // The worker sleeps between batches. A stalled worker may never run
+      // a slow batch, so also report gaps in coverage overlapping this tick.
+      let longest = 0, uncovered = 0, coveredUntil = miss.start;
       for (let i = cursor; i < samples.length && samples[i] < miss.end; i += 2) {
+        uncovered = Math.max(uncovered, samples[i] - coveredUntil);
+        coveredUntil = samples[i + 1];
         longest = Math.max(longest, samples[i + 1] - samples[i]);
       }
       console.log('Late tick', miss.tick, 'ms', (miss.end - miss.start).toFixed(2),
-        'longest overlapping reference batch ms', longest ? longest.toFixed(3) : 'none');
+        'longest overlapping reference batch ms', longest ? longest.toFixed(3) : 'none',
+        'longest unsampled gap ms', Math.max(uncovered, miss.end - coveredUntil).toFixed(3));
     }
   }
   if (samples) console.log('Tick samples (tick,entities,ms)', JSON.stringify(samples));
+  for (const row of detailRows) console.log(row);
   work?.print();
   for (const [name, times] of [['Warm-up', warm.wall], ['First minute', warm.wall.concat(wall)], ['Aged', aged]] as const) {
     if (!times.length) continue;
