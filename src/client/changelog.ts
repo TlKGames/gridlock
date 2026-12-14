@@ -3,6 +3,9 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 616, date: '2026-12-13', title: 'Heavy towing around stalled cars', items: [
+    'A heavy wrecker can finish planning a pass when a car gets stuck leaving the curb. It waits for oncoming traffic and checks that the whole load can get through.',
+  ] },
   { id: 615, date: '2026-12-13', title: 'Room to finish a turn', items: [
     'When two drivers block each other at a junction, the one at the stop line can back up a little if the road behind is clear. Drivers following leave space.',
   ] },

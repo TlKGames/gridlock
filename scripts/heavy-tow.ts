@@ -286,7 +286,7 @@ for (const [model, queue] of [['bus'], ['limo'], ['boxtruck'], ['boxtruck', 'hol
 
 // Both vehicles have stopped while a wagon is pulling out of a Bayhaven curb space.
 // The whole box truck must clear the wagon before the rig returns to road steering.
-{
+function stalledDeparture(step: number, interrupt = false) {
   const w = new World(1337), yard = heavyImpound(w.city)!;
   const north = -Math.PI/2;
   // One curb space farther from the corner than recorded: this layout's spaces sit a little nearer
@@ -316,32 +316,77 @@ for (const [model, queue] of [['bus'], ['limo'], ['boxtruck'], ['boxtruck', 'hol
   const job: HeavyRecovery = { phase: 'haul', elapsed: 0 };
   const approaching = spawn('sedan', 1043.17, 860, -north);
   const drop = yard.longBays[0].pose;
-  let passed = false, testedOncoming = false, passing = false;
-  let last = { ...truck.body }, lastMove = 0;
-  for (let i = 0; i < 60/dt && !passed; i++) {
-    w.time += dt;
-    w.rebuildHashes();
-    if (Math.hypot(last.x-truck.body.x, last.y-truck.body.y) >= 1) { last = { ...truck.body }; lastMove = w.time; }
-    const drive = driver.ai!.drive;
-    if (!testedOncoming && drive?.why === 'tow recovery waiting for space' && drive.blocker === wagon.id) {
-      approaching.body.vy = 10;
-      job.nextExitCheck = undefined;
-      heavyRecovery(w, yard, truck, load, driver, job, dt, w.time-lastMove, drop);
-      assert(!job.exit?.curb, 'yield while oncoming traffic needs the passing space');
-      w.vehicles.delete(approaching.id);
-      testedOncoming = true;
-      w.rebuildHashes();
+  let passed = false, testedOncoming = false, selected = 0, moving = 0;
+  let last = { ...truck.body }, lastMove = 0, slices = 0, rejected = 0, invalidated = 0;
+  let elapsed = 0, attempts = 0, sliceStart = 0;
+  const halfY = (v: Vehicle) => (Math.abs(Math.sin(v.body.angle))*v.spec.length + Math.abs(Math.cos(v.body.angle))*v.spec.width)/2;
+  w.traceStep = (_, event) => {
+    if (event === 'Curb pass eligible') { attempts++; selected ||= w.time; }
+    if (event === 'Curb pass unavailable') rejected++;
+    if (event === 'Local maneuver search' && job.exit?.curb) { slices++; sliceStart = elapsed; }
+    if (event === 'Follow local maneuver' && job.exit?.curb && step) {
+      // One initial clock read and at most one read past the two-ms deadline.
+      assert(elapsed - sliceStart <= 2 + 2 * step + 1e-6, 'preserve the local planning slice');
     }
-    heavyRecovery(w, yard, truck, load, driver, job, dt, w.time-lastMove, drop);
-    passing ||= !!job.exit?.curb;
-    updateVehicles(w, dt);
-    w.rebuildHashes();
-    for (const v of parked) assert(!obbVsObb(box(truck), box(v)) && !obbVsObb(box(load), box(v)));
-    resolveContacts(w);
-    passed = !job.exit && load.body.y + load.spec.length/2 < wagon.body.y-wagon.spec.length/2;
-  }
-  assert(testedOncoming && passing && passed, `clear the stalled curb departure with the load attached (oncoming ${testedOncoming}, passing ${passing}, passed ${passed}; ${driver.ai!.drive?.why}, truck ${truck.body.x.toFixed(1)},${truck.body.y.toFixed(1)})`);
+    if (event === 'Curb search invalidated') invalidated++;
+    if (event === 'Curb path ready') moving = w.time;
+    assert(event !== 'Curb search expired' && event !== 'Loaded exit stalled', event);
+  };
+  // Limit work by charging the AI clock per read, without changing simulation dt.
+  const clock = step ? mock.method(performance, 'now', () => elapsed += step) : undefined;
+  try {
+    for (let i = 0; i < 60/dt && !passed; i++) {
+      w.time += dt;
+      w.rebuildHashes();
+      if (Math.hypot(last.x-truck.body.x, last.y-truck.body.y) >= 1) { last = { ...truck.body }; lastMove = w.time; }
+      const drive = driver.ai!.drive;
+      // Also exercise a controller which never reports the recovery-specific reason.
+      if (interrupt && drive?.blocker === wagon.id) drive.why = 'waiting for traffic';
+      if (!testedOncoming && drive?.blocker === wagon.id &&
+          (drive.why === 'tow recovery waiting for space' || w.time - lastMove > 12)) {
+        approaching.body.vy = 10;
+        heavyRecovery(w, yard, truck, load, driver, job, dt, w.time-lastMove, drop);
+        assert(!job.exit?.curb && rejected > 0, 'yield during a real eligibility check');
+        w.vehicles.delete(approaching.id);
+        testedOncoming = true;
+        w.rebuildHashes();
+      }
+      const change = interrupt && job.exit && (slices === 30 || slices === 60);
+      if (change) {
+        if (slices === 30) w.vehicles.set(approaching.id, approaching);
+        else wagon.body.x += 0.25;
+        w.rebuildHashes();
+      }
+      heavyRecovery(w, yard, truck, load, driver, job, dt, w.time-lastMove, drop);
+      if (change) {
+        assert(!job.exit && truck.ctl.handbrake, 'discard the old search before any movement');
+        if (slices === 30) w.vehicles.delete(approaching.id);
+        else wagon.body.x -= 0.25;
+      }
+      updateVehicles(w, dt);
+      w.rebuildHashes();
+      assert.equal(truck.wheelLoad, load.id);
+      assert.equal(load.towedBy, truck.id);
+      assert(!obbVsObb(box(truck), box(load)));
+      for (const v of parked) assert(!obbVsObb(box(truck), box(v)) && !obbVsObb(box(load), box(v)));
+      resolveContacts(w);
+      if (moving && !job.exit) {
+        const gap = wagon.body.y - halfY(wagon) - load.body.y - halfY(load);
+        assert(gap > 0, 'both angled corners must clear before road steering resumes');
+        passed = true;
+      }
+    }
+  } finally { clock?.mock.restore(); }
+  console.log('Curb pass', step || 'real', 'selected', selected.toFixed(2), 'slices', slices, 'invalidated', invalidated,
+    'moving', moving.toFixed(2), 'clear', w.time.toFixed(2));
+  assert(testedOncoming && selected && moving && passed, 'clear the stalled curb departure with the load attached');
+  assert.equal(invalidated, interrupt ? 2 : 0);
+  assert.equal(attempts, invalidated + 1, 'one search per stable traffic configuration');
+  if (step >= 1) assert(moving - selected > 5, 'preserve work past the old movement timeout');
 }
+
+for (const step of [0, 0.01, 0.1, 1, 2, 5]) stalledDeparture(step);
+stalledDeparture(1, true);
 
 // Southbound bus tow at a four-way stop. The cab from the east has edged past
 // its stop line and holds the crossing, with occupied cars lined up on both arms.

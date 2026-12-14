@@ -8,19 +8,25 @@ import { findRoute, laneOf } from '../ai/route';
 import { driveTo, opposingLaneClear } from '../ai/driving';
 import { resetTowRecovery } from '../ai/manoeuvres';
 import { clearBody, forkDistance, offset, type Pose } from '../ai/wheelLift';
-import { holdWrecker, manoeuvre } from '../ai/wreckerManoeuvre';
+import { cancelManoeuvre, holdWrecker, manoeuvre, planningManoeuvre } from '../ai/wreckerManoeuvre';
 import type { Ped, Vehicle } from '../entities';
 import type { World } from '../world';
+
+// Even at one collision sample per tick a viable articulated pass can
+// require over 1,000 ticks. Bound that one search separately from driving.
+const CURB_SEARCH_SECONDS = 40;
+interface Departure { id: number; pose: Pose; load: Pose }
 
 export interface HeavyRecovery {
   phase: 'depart' | 'approach' | 'stage' | 'hook' | 'lift' | 'leaveLot' | 'haul' | 'deliver' | 'lower';
   attempt?: number; goal?: Pose; hook?: Pose; end?: 1 | -1; lot?: number; elapsed: number; triedAt?: number;
   from?: Pose; entry?: Pose; atGate?: boolean; atPickupGate?: boolean;
-  exit?: { curb?: boolean; goals: Pose[]; tried: number; lastMove: Pose; movedAt: number };
+  exit?: { departure?: Departure; curb?: boolean; goals: Pose[]; tried: number; lastMove: Pose; movedAt: number };
   yardApproach?: ReturnType<typeof loadedYardApproach>;
   tightCurb?: boolean;
   nextHookCheck?: number;
   nextExitCheck?: number;
+  nextCurbCheck?: number;
   nextYieldCheck?: number;
   junctionYield?: { goals: Pose[]; index: number; started: number; cleared?: number; waiting: Vehicle };
 }
@@ -97,6 +103,8 @@ function departureLane(w: World, gate: Apron, yard: Yard, clearance: number) {
   return choices.sort((a,b) => Number(b.fits)-Number(a.fits) || a.cost-b.cost)[0].goal;
 }
 
+const poseChanged = (p: Pose, q: Pose) => dist(p, q) > 0.1 || Math.abs(angleDiff(p.angle, q.angle)) > 0.03;
+
 // After an angled curb pickup, straighten the rolling load past its neighbors
 // before handing steering back to the road controller. Stay upstream of the stop line.
 function loadedCurbExit(w: World, truck: Vehicle, car: Vehicle, blocker?: Vehicle) {
@@ -112,7 +120,12 @@ function loadedCurbExit(w: World, truck: Vehicle, car: Vehicle, blocker?: Vehicl
     if (!spot || spot.lot !== undefined || !blocker.seats[0] || Math.hypot(blocker.body.vx, blocker.body.vy) > 0.5 ||
         Math.abs(Math.sin(blocker.body.angle-spot.angle)) < 0.15 || Math.cos(spot.angle-start.angle) < 0.8) return;
     const ahead = (blocker.body.x-truck.body.x)*lane.hx + (blocker.body.y-truck.body.y)*lane.hy;
-    const reach = (blocker.spec.length + truck.spec.length)/2 + car.spec.length + 1;
+    // The departing wagon sits diagonally and the rolling load may still be
+    // angled at handoff. Reserve both corners along the direction of travel.
+    const yaw = blocker.body.angle - start.angle;
+    const front = (Math.abs(Math.cos(yaw)) * blocker.spec.length + Math.abs(Math.sin(yaw)) * blocker.spec.width) / 2;
+    const rear = Math.hypot(car.spec.length, car.spec.width) / 2;
+    const reach = Math.max(front, blocker.spec.length / 2) + truck.spec.length / 2 + car.spec.length / 2 + rear + 1;
     if (ahead <= 0 || ahead > 15 || !opposingLaneClear(w, truck, blocker, lane.hx, lane.hy, start, ahead, reach)) return;
     finish = (blocker.body.x-lane.sx)*lane.hx + (blocker.body.y-lane.sy)*lane.hy + reach;
   }
@@ -344,26 +357,55 @@ export function heavyRecovery(w: World, yard: Yard, truck: Vehicle, car: Vehicle
     }
     case 'haul': {
       w.traceStep?.(truck.spec.id, 'Check loaded junction exits');
-      if (!job.exit && (job.nextExitCheck === undefined || (stationaryFor > 4 && w.time >= job.nextExitCheck))) {
-        job.nextExitCheck = w.time + 5;
+      if (!job.exit) {
+        // A stalled curb departure can alternate between queue and recovery
+        // steering. Check the actual obstruction separately from the junction timer.
         const drive = driver.ai?.drive;
-        const blocker = stationaryFor > 4 && drive?.blocker && drive.why === 'tow recovery waiting for space'
-          ? w.vehicles.get(drive.blocker) : undefined;
-        const curb = job.tightCurb || blocker ? loadedCurbExit(w, truck, car, blocker) : undefined;
-        delete job.tightCurb;
-        let goals: Pose[] = [];
-        if (curb) goals.push(curb);
-        else if (stationaryFor > 4 || !clearBody(w, car, car.body, truck)) goals = junctionExits(w, truck, car, yard);
-        if (goals.length) {
-          resetTowRecovery(truck);
-          job.exit = { curb: !!curb, goals, tried: 0, lastMove: { ...b }, movedAt: w.time };
+        const other = stationaryFor > 4 && drive?.blocker ? w.vehicles.get(drive.blocker) : undefined;
+        const stalled = drive?.why === 'tow recovery waiting for space' ||
+          (drive?.why === 'waiting for traffic' && stationaryFor > 12 && other && other.idleT > 8);
+        const blocker = stalled && other?.departureBay !== undefined && w.time >= (job.nextCurbCheck ?? 0) ? other : undefined;
+        const checkJunction = job.nextExitCheck === undefined || (stationaryFor > 4 && w.time >= job.nextExitCheck);
+        if (blocker || job.tightCurb || checkJunction) {
+          if (blocker) job.nextCurbCheck = w.time + 0.25;
+          const curb = job.tightCurb || blocker ? loadedCurbExit(w, truck, car, blocker) : undefined;
+          if (blocker) w.traceStep?.(truck.spec.id, curb ? 'Curb pass eligible' : 'Curb pass unavailable');
+          delete job.tightCurb;
+          if (checkJunction) job.nextExitCheck = w.time + 5;
+          let goals: Pose[] = [];
+          if (curb) goals = [curb];
+          else if (checkJunction && (stationaryFor > 4 || !clearBody(w, car, car.body, truck))) {
+            goals = junctionExits(w, truck, car, yard);
+          }
+          if (goals.length) {
+            resetTowRecovery(truck);
+            const departure = curb && blocker ? { id: blocker.id, pose: { ...blocker.body }, load: { ...car.body } } : undefined;
+            job.exit = { curb: !!curb, departure, goals, tried: 0, lastMove: { ...b }, movedAt: w.time };
+          }
         }
       }
       if (job.exit) {
-        const exit = job.exit;
+        const exit = job.exit, departure = exit.departure;
+        const goal = exit.goals[exit.tried];
+        const searchingCurb = !!departure && planningManoeuvre(truck, goal);
+        if (searchingCurb) {
+          // The search assumes a fixed rig and departure pose. Recheck the
+          // passing lane up to and including the tick that starts the move.
+          const blocker = w.vehicles.get(departure.id);
+          if (!blocker || poseChanged(blocker.body, departure.pose) || poseChanged(b, exit.lastMove) ||
+              poseChanged(car.body, departure.load) || !loadedCurbExit(w, truck, car, blocker)) {
+            w.traceStep?.(truck.spec.id, 'Curb search invalidated');
+            cancelManoeuvre(truck, goal);
+            delete job.exit;
+            holdWrecker(truck);
+            return false;
+          }
+        }
         if (dist(b, exit.lastMove) > 0.5) {
           exit.lastMove = { ...b }; exit.movedAt = w.time;
-        } else if (w.time - exit.movedAt > 5) {
+        } else if (w.time - exit.movedAt > (searchingCurb ? CURB_SEARCH_SECONDS : 5)) {
+          w.traceStep?.(truck.spec.id, searchingCurb ? 'Curb search expired' : 'Loaded exit stalled');
+          cancelManoeuvre(truck, goal);
           exit.tried++;
           exit.movedAt = w.time;
           if (exit.tried >= exit.goals.length) {
@@ -376,6 +418,10 @@ export function heavyRecovery(w: World, yard: Yard, truck: Vehicle, car: Vehicle
         }
         if (manoeuvre(w, truck, exit.goals[exit.tried], dt, { car })) {
           delete job.exit; driver.ai!.drive = null;
+        } else if (departure && !truck.ctl.handbrake) {
+          w.traceStep?.(truck.spec.id, 'Curb path ready');
+          delete exit.departure;
+          exit.movedAt = w.time;
         }
         return false;
       }

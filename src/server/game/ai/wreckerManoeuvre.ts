@@ -178,6 +178,17 @@ function search(w: World, s: Search, truck: Vehicle, car?: Vehicle): void {
   } while (nodes < 48 && aiNow() < until);
 }
 
+// Only a live generator for this exact goal counts as planning. An exhausted
+// search, retry delay or blocked path must still trip the movement watchdog.
+export function planningManoeuvre(truck: Vehicle, goal: Pose): boolean {
+  const s = searches.get(truck);
+  return s?.goal === goal && !!s.work;
+}
+
+export function cancelManoeuvre(truck: Vehicle, goal: Pose): void {
+  if (searches.get(truck)?.goal === goal) searches.delete(truck);
+}
+
 export function holdWrecker(v: Vehicle) {
   v.ctl.handbrake = true;
   v.ctl.throttle = v.ctl.steer = 0;
