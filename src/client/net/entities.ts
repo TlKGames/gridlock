@@ -103,7 +103,11 @@ export class EntityStore {
   /** `now`: the frame's time (requestAnimationFrame's, on the display's beat). */
   update(now = performance.now(), focus?: { x: number; y: number; vid: number; leadMs: number }): void {
     const elapsed = Math.max(0, now - this.lastUpdate);
-    const dt = this.lastUpdate ? Math.min(0.1, elapsed / 1000) : 0;
+    const dt = this.lastUpdate ? Math.min(EASE_MS, elapsed) / 1000 : 0;
+    // Suppress lead changes for the first long frame only. A device running
+    // consistently below 10 fps must still acquire and release nearby traffic.
+    const resumed = elapsed > EASE_MS && !this.longFrame;
+    this.longFrame = elapsed > EASE_MS;
     this.lastUpdate = now;
     // The delay eases toward its target a few percent of real time at most, so the world's
     // clock never visibly speeds up or slows down.
@@ -129,7 +133,9 @@ export class EntityStore {
       rt = this.renderTime + Math.min(headroom, elapsed * Math.min(rate, headroom / 270));
     }
     this.playing = this.offsetInit;
-    const advance = Math.max(0, Math.min(0.1, (rt - this.renderTime) / 1000));
+    // Preserve the actual sample interval separately from the capped easing step.
+    const previous = this.renderTime;
+    const advance = Math.max(0, (rt - previous) / 1000);
     this.renderTime = rt;
     for (const e of this.all.values()) {
       if (e.kind !== EK.Veh || (!focus && !e.leadMs)) {
@@ -152,21 +158,31 @@ export class EntityStore {
       // A nearby car can already be ahead of the interpolation buffer.
       // Pace it against its own remaining history when updates stall. Adding
       // the full lead after pacing the room clock would exhaust the glide.
-      const prior = rt - advance * 1000 + (e.leadMs ?? 0);
+      const prior = previous + (e.leadMs ?? 0);
       let at = rt + want;
       if (e.raw && elapsed < 1000) {
-        const room = Math.max(0, this.newest + GLIDE_MS - prior);
-        const rate = Math.max(0.65, Math.min(1.35, 1 + (at - prior - elapsed) / 300));
-        const next = prior + Math.min(room, elapsed * Math.min(rate, room / 270));
-        at = Math.max(rt, next);
+        // After a long frame the room already accounted for the gap. Carry
+        // the existing lead through it, then resume blending on normal frames.
+        if (resumed) {
+          // When packets also stopped, let the lead shrink with the available
+          // glide instead of spending the last bit before ordinary traffic.
+          const lead = e.leadMs ?? 0;
+          const remaining = Math.max(0, this.newest + GLIDE_MS - rt);
+          at = Math.max(prior, rt + lead * Math.min(1, remaining / GLIDE_MS));
+        } else {
+          const room = Math.max(0, this.newest + GLIDE_MS - prior);
+          const rate = Math.max(0.65, Math.min(1.35, 1 + (at - prior - elapsed) / 300));
+          at = Math.max(rt, prior + Math.min(room, elapsed * Math.min(rate, room / 270)));
+        }
       }
       if (!want && at - rt < 0.5) at = rt;
       e.leadMs = at - rt;
-      place(e, at, Math.max(0, Math.min(0.1, (at - prior) / 1000)));
+      place(e, at, Math.max(0, (at - prior) / 1000));
     }
   }
   private playing = false;
   private lastUpdate = 0;
+  private longFrame = false;
 }
 
 /** A snapshot every this many ms (protocol SNAP_EVERY ticks). */
@@ -180,7 +196,7 @@ const CLOCK_JUMP_MS = 400;
 const GLIDE_MS = 320;
 /** A jump in where a thing's drawn (a late snapshot landing off the glide's line) is taken up over
  *  a few frames (1/s), unless it's this far (m): a teleport, or a strip change, shows at once. */
-const SETTLE_RATE = 12, SETTLE_MAX = 8;
+const SETTLE_RATE = 12, SETTLE_MAX = 8, EASE_MS = 100;
 /** Keep enough history for the delay plus a burst of queued updates. */
 const SAMPLES = 40;
 
@@ -195,11 +211,18 @@ const LAYOUT: Record<number, { x: number; y: number; a: number; alt?: number; tu
 
 /** Where `e` is drawn at render time `rt`: interpolated, then any sudden jump eased in. A ped or car
  *  you ride in is followed by the camera, so a jump there moves the whole screen. */
-function place(e: ViewEntity, rt: number, dt: number): void {
+function place(e: ViewEntity, rt: number, advance: number): void {
   const had = e.raw;
   interpolate(e, rt);
   if (!had) { e.raw = { x: e.x, y: e.y, ex: 0, ey: 0 }; return; }
-  // Where it'd be on from last frame at the speed it had: anything off that line is a jump.
+  // After a missed stretch of vehicle motion, trust the sampled pose.
+  // Projecting the old velocity across a turn or stop would invent travel,
+  // while projecting only the easing interval would cancel real travel.
+  if (e.kind === EK.Veh && advance > EASE_MS / 1000) {
+    e.raw = { x: e.x, y: e.y, vx: e.vx, vy: e.vy, ex: 0, ey: 0 };
+    return;
+  }
+  const dt = Math.min(EASE_MS / 1000, advance);
   const ox = e.x - (had.x + (had.vx ?? 0) * dt), oy = e.y - (had.y + (had.vy ?? 0) * dt);
   const k = Math.exp(-dt * SETTLE_RATE);
   let ex = had.ex * k, ey = had.ey * k;
