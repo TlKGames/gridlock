@@ -36,7 +36,7 @@ for (const spec of VEHICLES) {
       const reach = -cam.position.x;
       assert.ok(reach > rear && reach > previous, spec.id + ' entry or zoom');
       previous = reach;
-      assert.ok(Math.abs(reach - spot.back! * Math.cos(0.24)) < 1e-6, spec.id + ' inherited reach');
+      assert.ok(Math.abs(reach - spot.back! * Math.cos(spec.movement === 'rail' ? 0.62 : 0.24)) < 1e-6, spec.id + ' inherited reach');
       if (spec.id === 'compact') {
         assert.equal(spot.back, 7 * zoom);
         assert.equal(spot.eye, 1.6);

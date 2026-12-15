@@ -19,6 +19,23 @@ export class ChaseOrbit {
   private last = 0;
   private on = false;
 
+  private railCar = 0;
+  private railTurn = 0;
+
+  /** Cars don't rotate at the terminal. Keep the last direction through a
+   * stop and ignore small interpolation errors until movement resumes. */
+  railHeading(car: number, angle: number, vx: number, vy: number): number {
+    if (car !== this.railCar) {
+      this.railCar = car;
+      this.railTurn = 0;
+    }
+    if (car) {
+      const along = vx * Math.cos(angle) + vy * Math.sin(angle);
+      if (Math.abs(along) > 0.25) this.railTurn = along < 0 ? Math.PI : 0;
+    }
+    return angle + this.railTurn;
+  }
+
   /** Each frame in the vehicle chase view; `speed` the vehicle's (m/s). `maxPitch`: the most it
    *  may tip down from rest here (a ceiling over you), or Infinity. */
   step(input: { fpYaw: number; fpPitch: number }, speed: number, maxPitch = Infinity): { yaw: number; pitch: number } {
@@ -44,7 +61,7 @@ export class ChaseOrbit {
   }
 
   /** Swung round from behind while chasing a vehicle, else null. */
-  get looking(): number | null { return this.on ? this.yaw : null; }
+  get looking(): number | null { return this.on ? this.yaw + this.railTurn : null; }
 
   /** Out of the vehicle chase view: next time, it starts behind. */
   off(): void { this.on = false; }

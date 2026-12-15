@@ -1,4 +1,5 @@
 import type { VehicleSpec } from '../../shared/packs';
+import { onRails } from '../../shared/sim/kinds';
 import { hitchOffset } from '../../shared/sim/trailer';
 import { afloat } from '../render/boats';
 import type { SeatSpot } from '../render/seatView';
@@ -19,6 +20,13 @@ export function vehicleChase(x: number, y: number, floor: number, angle: number,
   const roof = Math.max(cab, trailer?.height ?? 0);
   const extra = Math.max(0, rear - 2) * 1.3 + Math.max(0, roof - 1.8);
   const back = 7 * zoom + extra;
+  if (spec && onRails(spec)) {
+    // Sight along the roofs even at the closest zoom. A low bumper orbit
+    // would put the next carriage between the camera and the rider.
+    const o = orbit.step(input, speed, 0.65);
+    return { x, y, floor, angle, eye: roof, back, turn: o.yaw, pitch: Math.max(0.32, 0.62 + o.pitch),
+      smooth: true, vehicle: vid, body: spec.id, rail: true };
+  }
   // At normal zoom the ray to the lane 30 m beyond the nose should clear
   // the cab. Lift only as needed, so the rear stays in frame below the road.
   const normal = 7 + extra;
