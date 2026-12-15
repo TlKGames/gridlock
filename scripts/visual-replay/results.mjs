@@ -43,13 +43,17 @@ function stats(frames) {
     ...(frames.every(f => Number.isFinite(f.tris)) ? { meanTriangles: mean('tris') } : {}),
     ...(frames.every(f => typeof f.fencePending === 'boolean') ?
       { fencedFrames: frames.filter(f => f.fencePending).length } : {}),
+    ...(frames.every(f => Number.isFinite(f.queueMs) && f.queueMs >= 0) ?
+      { queueMs: frames.reduce((sum, f) => sum + f.queueMs, 0) } : {}),
     deferred: frames.reduce((sum, f) => sum + (f.deferred ?? 0), 0),
     shaderFrames: frames.filter(f => f.shaders > 0).length,
     shaderStalls: frames.filter(f => f.shaders > 0 && f.interval > 100).length,
     median: times[Math.ceil(times.length / 2) - 1],
     p95: times[Math.ceil(0.95 * times.length) - 1],
+    p99: times[Math.ceil(0.99 * times.length) - 1],
     max,
     peakSample: frames.findIndex((f) => f.interval === max) + 1,
+    over25: times.filter((n) => n > 25).length,
     over33: times.filter((n) => n > 33.3).length,
     over100: times.filter((n) => n > 100).length,
   }
@@ -146,7 +150,7 @@ export function compare(a, b, expected) {
     const diff = (u, v) =>
       Object.fromEntries(
         ['fps', 'meanCalls', 'meanTriangles', 'medianSubmissionMs', 'medianGpuMs', 'fencedFrames',
-          'deferred', 'shaderFrames', 'shaderStalls', 'median', 'p95', 'max', 'over33', 'over100', 'switchMs']
+          'deferred', 'queueMs', 'shaderFrames', 'shaderStalls', 'median', 'p95', 'p99', 'max', 'over25', 'over33', 'over100', 'switchMs']
           .filter((k) => k in u && k in v)
           .map((k) => [k, v[k] - u[k]]),
       )

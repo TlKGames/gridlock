@@ -62,21 +62,25 @@ export class SkyDome {
           float h = max(d.y, 0.0);
           float t = pow(h, 0.55);
           vec3 c = mix(uHorizon, uZenith, t);
-          // Toward the sun (1) or away from it (-1), around the horizon.
-          float ca = dot(d.xz / max(length(d.xz), 1e-4), uSun);
-          // The glow toward the sun: wide and low, gold right where it sets, orange to the sides and
-          // rosier up its top edge; nothing a quarter of the way around.
-          float toward = max(ca, 0.0), core = pow(toward, 10.0);
-          vec3 warm = mix(mix(uOrange, uRose, smoothstep(0.06, 0.35, h)), uGold, core * exp(-h * 6.0));
-          c = mix(c, warm, clamp(uTwi * pow(toward, uSpread) * exp(-h * uLow) * (0.7 + 0.5 * core), 0.0, 0.92));
-          // Opposite it: Earth's shadow low down, the pink belt above it.
-          float away = sqrt(max(-ca, 0.0)) * uAnti;
-          float shadow = 1.0 - smoothstep(uShadowTop * 0.5, uShadowTop, h);
-          float belt = smoothstep(uShadowTop, uShadowTop + 0.05, h) * (1.0 - smoothstep(uShadowTop + 0.07, uShadowTop + 0.24, h));
-          c = mix(c, uShade, away * shadow * 0.75);
-          c = mix(c, uBelt, away * belt * 0.5);
+          // Uniform branches keep one prewarmed program. Skip the azimuth,
+          // powers and exponentials outside the short twilight window.
+          if (uTwi > 0.0 || uAnti > 0.0) {
+            // Toward the sun (1) or away from it (-1), around the horizon.
+            float ca = dot(d.xz / max(length(d.xz), 1e-4), uSun);
+            // The glow toward the sun: wide and low, gold right where it sets, orange to the sides and
+            // rosier up its top edge; nothing a quarter of the way around.
+            float toward = max(ca, 0.0), core = pow(toward, 10.0);
+            vec3 warm = mix(mix(uOrange, uRose, smoothstep(0.06, 0.35, h)), uGold, core * exp(-h * 6.0));
+            c = mix(c, warm, clamp(uTwi * pow(toward, uSpread) * exp(-h * uLow) * (0.7 + 0.5 * core), 0.0, 0.92));
+            // Opposite it: Earth's shadow low down, the pink belt above it.
+            float away = sqrt(max(-ca, 0.0)) * uAnti;
+            float shadow = 1.0 - smoothstep(uShadowTop * 0.5, uShadowTop, h);
+            float belt = smoothstep(uShadowTop, uShadowTop + 0.05, h) * (1.0 - smoothstep(uShadowTop + 0.07, uShadowTop + 0.24, h));
+            c = mix(c, uShade, away * shadow * 0.75);
+            c = mix(c, uBelt, away * belt * 0.5);
+          }
           // The city's own light on the haze at night: sodium orange low down, fading up the sky.
-          c += vec3(0.08, 0.044, 0.019) * uGlow * (exp(-h * 11.0) * 0.9 + exp(-h * 4.0) * 0.08);
+          if (uGlow > 0.0) c += vec3(0.08, 0.044, 0.019) * uGlow * (exp(-h * 11.0) * 0.9 + exp(-h * 4.0) * 0.08);
           gl_FragColor = vec4(c, 1.0);
           #include <tonemapping_fragment>
           // Scene fog is applied after tone mapping. Match its displayed color at the horizon,

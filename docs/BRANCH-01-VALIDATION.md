@@ -121,3 +121,38 @@ With actual rasterization enabled, fresh Chromium SwiftShader starts at 720p bot
 Production build, typecheck, audit suite, rendering and streaming checks, rejoin and last-world checks, and both replay test configurations passed. The revised analyzer also accepted the prior paired hardware ZIP.
 
 Keep Branch 01 open. Run `scripts\visual-replay\Join.cmd` on the RTX 3080 to compare this build with pinned main. Check first-person and chase repeat FPS, 95th percentile intervals, frames over 100 ms, GPU timing and fence counts. A live join is a separate check because recorded traffic cannot establish connection continuity.
+
+## First-person GPU pass
+
+### Hardware baseline before these changes
+
+The December 15 paired RTX 3080 capture compared pinned main `5ca8a39` with `ca764f4`. Both builds passed the adapter, traffic, population, bundle and interruption checks. Each recorded 12,960 moving frames. Main had 21 intervals over 100 ms and a 663 ms maximum. Branch 01 had none and peaked at 43.4 ms.
+
+| Repeat drives (8,640 frames each) | Main | ca764f4 |
+|---|---:|---:|
+| Combined FPS | 66.13 | 68.06 |
+| First-person FPS | 59.76 | 59.17 |
+| Median first-person GPU time | 14.03 ms | 14.89 ms |
+| 95th percentile interval, all views | 20.1 ms | 20.9 ms |
+| Intervals above 25 ms | 14 | 114 |
+| Intervals above 33 ms | 2 | 0 |
+
+All 268.6 ms of explicit queue waiting in the repeat drives occurred in first person. Of that, 257.1 ms occurred on 1080p Low. Only 7 of the 114 intervals above 25 ms were on that preset. First-person GPU time also rose on samples without pending fences. Queue checks alone cannot account for the timing changes.
+
+### Changes and local verification
+
+The driver or passenger's opaque cabin and body now write depth before the sky and streets, so the GPU can reject covered fragments. This uses existing draws. Leaving the seat view restores normal order. Transparent glass and dedicated vessel ordering remain separate. The sky shader skips twilight and night calculations when their weights are zero, using the same program across time changes.
+
+After eight fast frames (25 ms or less) and at least eight polls with GPU progress, the queue can retire its probes early. Slower or untimed runs keep the 32-progress fallback. A full queue resets both counters and a 50 ms frame reactivates protection. A steady one-frame backlog issued 9 fences in 160 simulated submissions, down from 33. The tests also exercise full queues, recovery, a mid-streak slowdown and cleanup.
+
+An offline model replayed the four 1080p Low first-person repeat passes with one frame in flight, a probe on each switch and the recorded deferred samples marked blocked. Including switches, the old policy issued 484 fences and encountered 59 blocked samples. The revised policy issued 91 and encountered 12. The model holds past timing fixed and cannot predict actual queue depth, latency or FPS after changing synchronization.
+
+Production game bundle SHA-256 `52ccb68487fdf581ee9a890344edf968cd2b7dddd6d686777c56607d40369730`. An instrumented Chromium SwiftShader run drew the recorded vehicle from its seat at 640 × 360 at route positions 0, 61 and 120 (noon, 10 PM and 6 PM respectively). Each comparison rendered the same scene state twice. Low toggled the early cabin order. Medium compared both the old order and original sky shader against both changes together. All six RGB comparisons matched exactly. Opaque cabin parts covered 91,392 of 230,400 pixels (39.7%) in each view. This measures potential depth rejection, not a percentage GPU saving. The Medium run confirmed the normal order returned on switching to chase. The samples exercised daylight and night glow. The twilight weight was zero at these times.
+
+Production build, typecheck, audit suite, rendering, rejoin, last-world and both replay tests passed. The new analyzer accepted the paired hardware capture and now reports total queue wait, 99th percentile intervals and counts above 25 ms per pass.
+
+### Live checks and remaining validation
+
+One fresh 720p SwiftShader session per preset reached movement. Low passed all three five-second windows (779 snapshots since welcome) but the first movement packet took 6.53 s after keydown. Medium reached movement at 45.53 s and missed a live window. Startup update gaps reached 6.65 s on Low and 7.17 s on Medium. The live join issue remains open.
+
+Run `scripts\visual-replay\Join.cmd` on the same RTX 3080 for a paired hardware check. Compare first-person GPU timing, 1080p Low queue waits, counts above 25 ms, and the worst moving frames against the baseline above. Check live startup separately. No new hardware FPS measurement is available for this revision.

@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import type { VehicleSpec } from '../../shared/packs';
 import type { VehicleView } from './vehicleMesh';
 import { VF } from '../../shared/protocol';
+import { cabinDepth } from './cabinDepth';
 import { DashFace } from './dashFace';
 import { mirrors, type MirrorKind } from './mirrorView';
 import { makeWindscreen, stepWindscreen, windscreenParts, type Windscreen } from './windscreen';
@@ -110,7 +111,11 @@ export function showCabin(v: VehicleView, spec: VehicleSpec, inside: boolean, ne
     c.screen = v.cab.glass ? makeWindscreen(v.root, v.cab.glass.geometry, eyePoint(spec).x) : null;
     if (c.screen) for (const p of windscreenParts(c.screen)) { p.visible = c.shown; c.parts.push(p); }
   }
-  if (c.shown !== inside) { c.shown = inside; for (const m of c.parts) m.visible = inside; }
+  if (c.shown !== inside) {
+    c.shown = inside;
+    for (const m of c.parts) m.visible = inside;
+    if (spec.movement !== 'boat') cabinDepth(v.root, inside);
+  }
   if (!inside || !live) {
     c.heading = undefined; c.signal = 0;
     if (c.wheel && c.steer) { c.wheel = 0; c.steer.quaternion.identity(); }

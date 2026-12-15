@@ -10,6 +10,7 @@ import { CityMap, generateCity } from '../src/shared/world/city';
 import { GroundAtlas } from '../src/client/render/groundAtlas';
 import { TitleOpening } from '../src/client/front/titleOpening';
 import { menuFrameDue } from '../src/client/render/menuFrames';
+import { cabinDepth } from '../src/client/render/cabinDepth';
 import { FrameQueue } from '../src/client/render/frameQueue';
 import { Stage } from '../src/client/render/scene';
 import { warmShaders } from '../src/client/render/shaderWarm';
@@ -799,7 +800,7 @@ for (const [look, pieces, draws] of [
     assert.ok(queue.available(0.016));
     queue.submitted();
   }
-  assert.equal(count, 32);
+  assert.equal(count, 8);
   assert.equal(freed, count);
   delayed = true;
   assert.ok(queue.available(0.06));
@@ -811,7 +812,7 @@ for (const [look, pieces, draws] of [
   Object.assign(queue, { blockedSince: performance.now() - 5100 });
   assert.ok(queue.available(0.016));
   queue.submitted();
-  assert.equal(count, 35);
+  assert.equal(count, 11);
   assert.equal(queue.available(0.016), false);
   delayed = false;
   assert.ok(queue.available(0.016));
@@ -962,7 +963,7 @@ for (const [look, pieces, draws] of [
     queue.submitted();
     assert.ok(live.size <= 2);
   }
-  assert.equal(count, 33);
+  assert.equal(count, 9);
   assert.equal(live.size, 0);
   assert.ok(queue.available(0.055));
   queue.submitted();
@@ -970,4 +971,46 @@ for (const [look, pieces, draws] of [
   queue.dispose();
   assert.equal(live.size, 0);
   console.log('PASS steady one-frame GPU backlog retires fences and long frames resume them');
+}
+
+// A fast spell ends on a long interval or a full queue. Untimed preflight
+// polls cannot shorten the observation window on slower machines.
+for (const seconds of [0, 0.033]) {
+  let issued = 0, deleted = 0;
+  const queue = new FrameQueue({
+    TIMEOUT_EXPIRED: 1, WAIT_FAILED: 2, isContextLost: () => false,
+    fenceSync: () => ++issued, clientWaitSync: () => 3, deleteSync: () => deleted++,
+  } as unknown as WebGL2RenderingContext);
+  for (let i = 0; i < 45; i++) {
+    assert.ok(queue.available());
+    assert.ok(queue.available(seconds));
+    queue.submitted();
+  }
+  assert.equal(issued, 32);
+  assert.equal(deleted, issued);
+  assert.ok(queue.available(0.05));
+  queue.submitted();
+  for (let i = 0; i < 12; i++) {
+    assert.ok(queue.available());
+    assert.ok(queue.available(i === 5 ? 0.03 : 0.016));
+    queue.submitted();
+  }
+  assert.equal(issued, 45);
+  queue.dispose();
+  assert.equal(deleted, issued);
+}
+{
+  const root = new THREE.Group();
+  const body = new THREE.Mesh(box, new THREE.MeshStandardMaterial());
+  const glass = new THREE.Mesh(box, new THREE.MeshStandardMaterial({ transparent: true }));
+  const decal = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ polygonOffset: true }));
+  const special = new THREE.Mesh(box, new THREE.MeshBasicMaterial());
+  special.renderOrder = -2;
+  const overlay = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ depthWrite: false }));
+  root.add(body, glass, decal, special, overlay);
+  cabinDepth(root, true);
+  assert.deepEqual(root.children.map(p => p.renderOrder), [-11, 0, 0, -2, 0]);
+  cabinDepth(root, false);
+  assert.deepEqual(root.children.map(p => p.renderOrder), [0, 0, 0, -2, 0]);
+  console.log('PASS early opaque cabin depth preserves glass, decals and special passes and resets on exit');
 }

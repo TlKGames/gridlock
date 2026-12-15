@@ -63,6 +63,10 @@ The index reports the number of one-second buckets with at least two visible mov
 
 Match the last .partial checkpoint to the session .log, .ndjson trace and index step. Check free system memory, runner RSS, page heap metrics, context loss, page crashes, socket codes and browser/server exits. A snapshot close after capture is intentional. A browser exit during cleanup is expected. A simultaneous failure alone does not establish a renderer defect. Reproduce separately before changing the game.
 
+## Frame consistency
+
+Compare the 95th and 99th percentile intervals and counts above 25 ms alongside average FPS. Each pass reports total queue wait in milliseconds when captured. This time already contributes to frame intervals. A pending fence alone does not mean a frame was deferred. Compare the same view, quality and resolution between runs.
+
 ## Interrupted sessions
 
 Check comparable before interpreting deltas. A complete capture can include a suspended tab. A hidden page during a sample or an interval at least 1,000 ms beyond the larger of submission and GPU time flags the pair for review. This threshold is a diagnostic heuristic. It cannot identify the cause. Each interruption records the session, pass and step (0 means camera switch). All samples remain in raw results and summaries. Look for visibility, focus and lifecycle events in the trace. Repeat with the browser in front before using flagged runs for performance claims.
