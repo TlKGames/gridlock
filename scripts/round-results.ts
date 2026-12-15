@@ -76,11 +76,14 @@ const streams = [await play('tag'), await play('frags'), await play('money')];
 class Box {
   children: Box[] = [];
   style = {};
+  classList = { toggle() {} };
   hidden = false;
   textContent = '';
   className = '';
   appendChild(child: Box) { this.children.push(child); }
-  querySelector() { return new Box(); }
+  querySelector(selector: string) {
+    return this.children.find(c => '.' + c.className === selector) ?? null;
+  }
   set innerHTML(_value: string) { this.children = []; }
 }
 Object.assign(globalThis, {
@@ -90,8 +93,12 @@ Object.assign(globalThis, {
 });
 for (const stream of streams) {
   const root = new Box();
+  const status = new Box(), outcomes = new Box();
+  status.className = 'hud-tr';
+  outcomes.className = 'hud-outcomes';
+  root.children.push(status, outcomes);
   const hud = new MissionHud(root as unknown as HTMLElement);
-  const panel = root.children.find(c => c.className === 'hud-results')!;
+  const panel = outcomes.children.find(c => c.className === 'hud-results')!;
   for (const m of stream) {
     if (m.t === 'mode') hud.setMode(m.mode, m.round, m.ends, m.it);
     else {
@@ -114,5 +121,22 @@ for (const stream of streams) {
   }
   hud.setMode('free', 1);
   assert.equal(panel.hidden, true);
+
+  const mission = { title: 'Four Minutes', who: 'Swifty', giver: '', brief: '', objective: 'Eastfield', ends: 0 };
+  const banner = outcomes.querySelector('.hud-banner')!;
+  hud.setMission(mission);
+  hud.setMission(null, 'failed');
+  assert.equal(banner.textContent, 'MISSION FAILED');
+  hud.setMission({ ...mission, guide: 'hold' });
+  assert.equal(banner.hidden, false, 'pinning the checkpoint does not restart the job');
+  hud.setMission({ ...mission, title: 'Another job' });
+  assert.equal(banner.hidden, false);
+  hud.setMission({ ...mission, objective: '' });
+  assert.equal(banner.hidden, true, 'server acknowledged a restart before the next objective');
+  hud.setMission(mission);
+  hud.setMission(null, 'passed');
+  hud.setMission({ ...mission, guide: 'free' });
+  assert.equal(banner.hidden, false);
+  assert.equal(banner.textContent, 'MISSION PASSED');
 }
 console.log('PASS six-player results, close Tag times, ties, race qualifiers, late joins and next-round footers');
