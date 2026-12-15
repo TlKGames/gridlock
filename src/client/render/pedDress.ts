@@ -111,6 +111,37 @@ export function box(p: Piece, s: number, color: string): THREE.BufferGeometry {
   return g;
 }
 
+// Write each slot directly into its final buffers, in the same face order as box().
+const cube = new THREE.BoxGeometry().toNonIndexed().attributes;
+export function dressGeometry(parts: [Piece, string][], scale: number): THREE.BufferGeometry {
+  const size = cube.position.count, count = size * parts.length;
+  const position = new Float32Array(count * 3), normal = new Float32Array(count * 3);
+  const uv = new Float32Array(count * 2), color = new Float32Array(count * 3);
+  const unit = cube.position.array, tint = new THREE.Color();
+  let offset = 0;
+  for (const [[, d, h, w, x, y, z], shade] of parts) {
+    normal.set(cube.normal.array, offset * 3);
+    uv.set(cube.uv.array, offset * 2);
+    tint.set(shade);
+    for (let i = 0, j = offset * 3; i < unit.length; i += 3, j += 3) {
+      // BoxGeometry stores the scaled vertex as float32 before translating it.
+      position[j] = Math.fround(unit[i] * d * scale) + x * scale;
+      position[j + 1] = Math.fround(unit[i + 1] * h * scale) + y * scale;
+      position[j + 2] = Math.fround(unit[i + 2] * w * scale) + z * scale;
+      color[j] = tint.r;
+      color[j + 1] = tint.g;
+      color[j + 2] = tint.b;
+    }
+    offset += size;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(position, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.BufferAttribute(color, 3));
+  return g;
+}
+
 /** A body piece reshaped to the body type: deeper and wider at the chest, waist or hips. */
 function shaped(p: Piece, b: BodyType): Piece {
   if (p[0] !== 'body') return p;

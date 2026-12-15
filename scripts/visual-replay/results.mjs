@@ -5,8 +5,8 @@ import { createHash } from 'node:crypto'
 export const joinParent = '5ca8a396a1509c2ab4cdbb7184b857082eb53b1d'
 export const firstDrive = process.env.GRIDLOCK_FIRST_DRIVE === '1'
 export const control = firstDrive ? {
-  sha: '7fac6a2e5001bc83c7f595ee7429f81a64bc717d',
-  bundle: '3774fa047249907779fe8bdc54ff29d7c325516b36358383be891436c42ec56e',
+  sha: 'd9dc684b302a61de9876e1a305fbe874547b254a',
+  bundle: '7f6c4ebc0596f4cb9efe30209f2158a857b561b5d7375f988f0a43bc92374d55',
   traffic: 'd6982796e16d1b5ebe6f10f616e6c33f5e1df08f6d51f72d49d7a36ecfd54419',
 } : {
   sha: process.env.GRIDLOCK_JOIN_REPLAY === '1' ? joinParent : 'f927592ae5ee9cbbdc2aae797d17e0a16383252c',

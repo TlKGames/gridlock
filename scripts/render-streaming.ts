@@ -501,9 +501,23 @@ for (const [distance, level] of [[0, 0], [130, 1], [170, 2], [145, 2], [125, 1],
 }
 console.log('Park bench levels retain the seat transform, shadow flags, distant silhouettes and missing-model fallback.');
 
-const { trafficBodies, showTrafficWheels } = await import('../src/client/render/trafficWheels');
+const { trafficBodies, trafficViews, showTrafficWheels } = await import('../src/client/render/trafficWheels');
 const { hubbed } = await import('../src/client/render/wheelSpin');
 const { mergeGeometries } = await import('three/examples/jsm/utils/BufferGeometryUtils.js');
+const { box: dressBox, dressGeometry, dressOf, piecesOf } = await import('../src/client/render/pedDress');
+const { PEDS } = await import('../src/shared/packs');
+const { repaint } = await import('../src/client/render/vehiclePaint');
+for (let arch = 0; arch < PEDS.length; arch++) {
+  const parts = piecesOf(dressOf(100 + arch, arch, null));
+  for (const slot of [...Object.values(parts), parts.body.concat(parts.head)]) {
+    if (!slot.length) continue;
+    const reference = mergeGeometries(slot.map(([piece, shade]) => dressBox(piece, 1.55, shade)))!;
+    const direct = dressGeometry(slot, 1.55);
+    assert.equal(direct.index, null);
+    for (const name of Object.keys(reference.attributes))
+      assert.deepEqual(direct.attributes[name].array, reference.attributes[name].array, PEDS[arch].id + ' ' + name);
+  }
+}
 const wheelParts = [-0.75, 0.75].map(z => new THREE.CylinderGeometry(0.4, 0.4, 0.2, 32)
   .rotateX(Math.PI / 2).translate(1, 0.4, z));
 const axle = hubbed(mergeGeometries(wheelParts)!, [1, 0.4, 0]);
@@ -511,6 +525,21 @@ const shell = new THREE.BoxGeometry(3, 1, 1.5);
 shell.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(shell.attributes.position.count * 3).fill(1), 3));
 for (const original of [shell, shell.toNonIndexed()]) {
   const bodies = trafficBodies(original, axle);
+  const ranges = [{ start: 1, count: 3 }, { start: 8, count: 2 }];
+  const shade = new THREE.Color('#2468ac');
+  const colored = repaint(original, ranges, shade);
+  const views = trafficViews(colored, repaint(bodies.far, ranges, shade));
+  const rebuilt = trafficBodies(colored, axle);
+  for (const key of ['near', 'far'] as const) {
+    assert.equal(views[key].attributes.position, bodies[key].attributes.position);
+    assert.equal(views[key].index, bodies[key].index);
+    assert.deepEqual(views[key].drawRange, rebuilt[key].drawRange);
+    assert.deepEqual(views[key].attributes.color.array, rebuilt[key].attributes.color.array);
+  }
+  assert.equal(views.near.attributes.color, views.far.attributes.color);
+  assert.equal(colored.attributes.color.getX(8), Math.fround(shade.r));
+  assert.equal(colored.attributes.color.getX(4), 1);
+  assert.equal(original.attributes.color.getX(8), 1);
   const detailedCount = original.index?.count ?? original.attributes.position.count;
   assert.equal(bodies.near.drawRange.count, detailedCount);
   assert.equal(bodies.near.attributes.position, bodies.far.attributes.position);

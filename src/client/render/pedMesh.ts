@@ -3,7 +3,6 @@
 // are merged vertex-colored meshes.
 import * as THREE from 'three';
 import { ActorRoot } from './actorRoot';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { hash32 } from '../../shared/math';
 import { grownProgress, type SwingTimes } from '../../shared/meleeSwing';
 import { type CharLook, type VehicleSpec, PEDS, WEAPONS } from '../../shared/packs';
@@ -12,7 +11,7 @@ import { WORLD } from '../../shared/world/worldSpec';
 import { handOf, POLE_L, POLE_R, reach, relax, SHOULDER_L, SHOULDER_R, UPPER } from './armIk';
 import { gunWithParts } from './gunBuild';
 import { weaponGlb } from './models';
-import { box, dressOf, KNEE, piecesOf } from './pedDress';
+import { dressGeometry, dressOf, KNEE, piecesOf } from './pedDress';
 import { carrying, dancing, holdBox, lapDancing, lying, peeing, poleDancing, sitting } from './pedPoses';
 import { holdCandle, holdingCandle } from './candles';
 import { reviving, RISE_S, rising } from './revivePose';
@@ -169,18 +168,19 @@ const NECK_Y = 1.6;
 export function makePed(id: number, arch: number, playerColor: string | null, chosen?: CharLook, opts: { head?: boolean } = {}): PedView {
   const h = hash32(id);
   const dress = dressOf(id, arch, playerColor, chosen);
-  let pieces: ReturnType<typeof piecesOf> | null = null;
-  // Each slot's boxes merged once per dress (and shared by everyone dressed the same).
-  const part = (slot: Slot | 'head', extra?: Slot | 'head') => cached(`${slot}${extra ?? ''}:${dress.key}`, () => {
-    pieces ??= piecesOf(dress);
-    return mergeGeometries([...pieces[slot], ...(extra ? pieces[extra] : [])]
-      .map(([p, colour]) => box(p, S, colour)))!;
-  });
+  const pieces = piecesOf(dress);
+  // People in different outfits often share the exact same limbs. Key those by the
+  // finished pieces (including fit and colors), keeping full outfits for heads and shadows.
+  const part = (slot: Slot | 'head', extra?: Slot | 'head') => {
+    const list = extra ? pieces[slot].concat(pieces[extra]) : pieces[slot];
+    const key = slot === 'body' || slot === 'head' ? `${slot}${extra ?? ''}:${dress.key}` : JSON.stringify(list);
+    return cached(key, () => dressGeometry(list, S));
+  };
   const bodyGeo = part('body', opts.head ? undefined : 'head');
   // Each leg a thigh, and the shin and foot hung from its knee (KNEE down).
   const legGeo = part('thigh'), shinGeo = part('shin'), armGeo = part('upper');
   // The left forearm carries a watch, when there's one.
-  const foreGeo = part('fore'), foreLGeo = dress.watch.length ? part('fore', 'foreL') : part('fore');
+  const foreGeo = part('fore'), foreLGeo = dress.watch.length ? part('fore', 'foreL') : foreGeo;
   const root = new ActorRoot();
   const body = new THREE.Group();
   root.add(body);
@@ -223,12 +223,13 @@ export function makePed(id: number, arch: number, playerColor: string | null, ch
   const look = PEDS[arch].look, size = look.size ?? 1;
   const build = (look.build ?? 1) * dress.body.build * size;
   body.scale.set(build, dress.height * size, build);
-  const parts = [bodyGeo, legGeo, shinGeo, armGeo, foreGeo, foreLGeo];
+  const parts = [bodyGeo, legGeo, shinGeo, armGeo, foreGeo];
+  if (dress.watch.length) parts.push(foreLGeo);
   // The far shadow: every part merged where it hangs standing (shared by everyone dressed the same).
   let shadow: PedView['shadow'];
   if (!opts.head) {
     const joints = [torso, legL, legR, shinL, shinR, armL, armR, foreL, foreR];
-    const geo = cached(`shadow:${foreLGeo.key}`, () => standingBody(body, joints));
+    const geo = cached(`shadow:${dress.key}`, () => standingBody(body, joints));
     parts.push(geo);
     // Seen only by the sun's shadow camera: never drawn itself.
     const proxy = new THREE.Mesh(geo.geometry, mat);
