@@ -28,6 +28,8 @@ export class MissionHud {
   private needName: HTMLElement;
   private needFill: HTMLElement;
   private banner: HTMLElement;
+  private failed: MissionInfo | null = null;
+  private bannerTimer?: number;
   private respect: HTMLElement;
   private bars: HTMLElement[] = [];
   private modeLine: HTMLElement;
@@ -56,7 +58,8 @@ export class MissionHud {
     });
     reserve.observe(this.panel);
     reserve.observe(root);
-    this.banner = el('div', 'hud-banner', root);
+    const outcomes = root.querySelector<HTMLElement>('.hud-outcomes') ?? root;
+    this.banner = el('div', 'hud-banner', outcomes);
     this.banner.hidden = true;
     const tr = root.querySelector('.hud-tr') as HTMLElement;
     this.respect = el('div', 'hud-respect', tr);
@@ -69,13 +72,18 @@ export class MissionHud {
       row.title = gang(g)?.name ?? g;
     }
     this.modeLine = el('div', 'hud-mode', tr);
-    this.results = el('div', 'hud-results', root);
+    this.results = el('div', 'hud-results', outcomes);
     this.results.hidden = true;
     this.nextRound = el('div', 'hres-next', this.results);
   }
 
   setMission(m: MissionInfo | null, result?: 'passed' | 'failed'): void {
-    const started = m && !this.mission;
+    // Retry pins a marker. Wait for the server to start the failed mission again.
+    if (m && !m.guide && this.failed && m.title === this.failed.title && m.who === this.failed.who && m.giver === this.failed.giver) {
+      this.clearBanner();
+    }
+    const previous = this.mission;
+    const started = m && !previous;
     // A story mission (server game/story) names who it's for; a pass or fail of one says "mission".
     const story = !!(m ?? this.mission)?.who;
     this.mission = m;
@@ -96,15 +104,24 @@ export class MissionHud {
       // one to say it, so its brief shows here.
       if (started && !g && m.brief) this.flash(m.brief, 'brief', 6000);
     }
-    if (result) this.flash(story ? (result === 'passed' ? 'MISSION PASSED' : 'MISSION FAILED') : result === 'passed' ? 'JOB DONE!' : 'JOB FAILED', result, 3000);
+    if (result) {
+      this.flash(story ? (result === 'passed' ? 'MISSION PASSED' : 'MISSION FAILED') : result === 'passed' ? 'JOB DONE!' : 'JOB FAILED', result, 3000);
+      if (result === 'failed') this.failed = previous;
+    }
+  }
+
+  private clearBanner(): void {
+    window.clearTimeout(this.bannerTimer);
+    this.banner.hidden = true;
+    this.failed = null;
   }
 
   private flash(text: string, kind: string, ms: number): void {
+    this.clearBanner();
     this.banner.hidden = false;
     this.banner.className = `hud-banner ${kind}`;
     this.banner.textContent = text;
-    window.clearTimeout(Number(this.banner.dataset.t));
-    this.banner.dataset.t = String(window.setTimeout(() => { this.banner.hidden = true; }, ms));
+    this.bannerTimer = window.setTimeout(() => this.clearBanner(), ms);
   }
 
   /** Per-frame: timer, progress, respect, mode score. */

@@ -539,6 +539,7 @@ body:not(.touch) #hud:has(> .hud-bigmap:not([hidden])) > .hud-chat {
   width: min(380px, 94vw - var(--legend-width) - 40px); --chat-limit: 45vh;
 }
 #hud:has(> .hud-bigmap:not([hidden])) > :is(.hud-bl, .hud-right, .hud-hotbar, .hud-note, .hud-prompt, .inspection-panel, .compass-bar, .performance-panel, .hud-mission),
+body:has(> .inv:not([hidden])) > .radio-line,
 #hud:has(> .hud-bigmap:not([hidden]), > .phone.open, > .hud-score:not([hidden])) ~ .radio-line { visibility: hidden; }
 .hud-bigmap { z-index: 3; position: absolute; inset: 3vh 3vw; background: #0b0d10; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; pointer-events: auto; box-shadow: 0 10px 40px rgba(0,0,0,0.6); }
 .hud-bigmap > canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
@@ -609,8 +610,32 @@ body:not(.touch) #hud:has(> .hud-bigmap:not([hidden])) > .hud-chat {
 .hud-mode { margin-top: 6px; font-size: 16px; font-weight: 700; color: var(--accent); text-shadow: 0 2px 2px #000; }
 .hud-results { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 18px 24px; min-width: 360px; }
 .hud-results .hres-title { font-size: 28px; font-weight: 700; color: var(--accent); margin-bottom: 10px; }
-.hud-results .hres-row { display: flex; justify-content: space-between; font-size: 18px; padding: 3px 0; }
+.hud-results .hres-row { display: flex; justify-content: space-between; gap: 18px; font-size: 18px; padding: 3px 0; }
+.hud-results .hres-row b { white-space: nowrap; }
 .hud-results .hres-next { margin-top: 10px; color: var(--dim); font-size: 14px; }
+
+/* Standalone notices keep their usual positions. When results arrive, put
+   the local outcome above the scores. Each can then expire independently. */
+.hud-outcomes { display: contents; }
+.hud-outcomes:has(> .hud-results:not([hidden])) {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  width: max-content; max-width: 94vw; max-height: 96dvh; z-index: 3;
+}
+.hud-outcomes:has(> .hud-results:not([hidden])) > :is(.hud-big, .hud-banner, .hud-results) {
+  position: static; transform: none; min-width: 0; max-width: 100%; overflow-wrap: anywhere;
+}
+.hud-outcomes:has(> .hud-results:not([hidden])) > .hud-big {
+  font-size: clamp(28px, 6vh, 56px); background: none; line-height: 1.1;
+}
+.hud-outcomes:has(> .hud-results:not([hidden])) > .hud-banner { font-size: clamp(18px, 3vh, 30px); }
+.hud-outcomes .hud-results { width: min(92vw, 400px); }
+@media (max-height: 600px) {
+  .hud-outcomes .hud-results { padding: 10px 16px; }
+  .hud-outcomes .hres-title { font-size: 21px; margin-bottom: 5px; }
+  .hud-outcomes .hres-row { font-size: 16px; padding: 1px 0; }
+  .hud-outcomes .hud-big-stack { gap: 4px; }
+}
 .lobby-card select { background: #14171c; border: 1px solid var(--line); color: var(--ink); padding: 10px 12px; font-size: 16px; border-radius: 4px; font-family: inherit; }
 .lobby-card .mode-blurb { margin: -6px 0 0; color: var(--dim); font-size: 13px; }
 

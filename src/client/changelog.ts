@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 648, date: '2026-12-15', title: 'Clearer mission and round updates', items: [
+    'Opening your inventory hides the station and song title while the music keeps playing.',
+    'The failure notice clears as soon as your mission restarts at a checkpoint.',
+    'Death, arrest and downed notices now appear above the round standings so you can read every score.',
+  ] },
   { id: 647, date: '2026-12-15', title: 'Clearer round results', items: [
     'Tag, Frag race and Money race now show the correct upcoming round number and list the winner first.',
     'Tag ranks players by their exact time spent as “it.” Results show tenths of a second, or hundredths for especially close finishes.',

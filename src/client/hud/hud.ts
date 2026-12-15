@@ -77,7 +77,8 @@ export class Hud {
     this.chat = el('div', 'hud-chat', this.root);
     this.prompt = el('div', 'hud-prompt', this.root);
     this.prompt.hidden = true;
-    this.big = el('div', 'hud-big', this.root);
+    const outcomes = el('div', 'hud-outcomes', this.root);
+    this.big = el('div', 'hud-big', outcomes);
     this.big.hidden = true;
     this.score = el('div', 'hud-score', this.root);
     this.score.hidden = true;
