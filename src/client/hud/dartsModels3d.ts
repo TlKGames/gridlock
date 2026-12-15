@@ -12,7 +12,7 @@ const mm = (v: number) => v / 1000;
 function faceTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = c.height = 1024;
-  const g = c.getContext('2d')!;
+  const g = c.getContext('2d', { willReadFrequently: true })!;
   g.setTransform(512 / BOARD, 0, 0, 512 / BOARD, 512, 512);
   drawFace(g);
   g.setTransform(1, 0, 0, 1, 0, 0);
@@ -60,7 +60,7 @@ export function buildBoard(): THREE.Group {
 function flightTexture(colour: string): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = c.height = 64;
-  const g = c.getContext('2d')!;
+  const g = c.getContext('2d', { willReadFrequently: true })!;
   g.fillStyle = colour; g.fillRect(0, 0, 64, 64);
   g.fillStyle = 'rgba(255,255,255,0.85)'; g.fillRect(0, 24, 64, 7);
   g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(0, 31, 64, 3);

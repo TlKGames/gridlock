@@ -6,7 +6,7 @@ import * as THREE from 'three';
 export function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, repeat: [number, number]): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
-  draw(c.getContext('2d')!);
+  draw(c.getContext('2d', { willReadFrequently: true })!);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;

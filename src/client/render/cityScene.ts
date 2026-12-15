@@ -2,7 +2,7 @@
 // water, the railway, shopfronts, interiors). Built once: the front end's backdrop (front/backdrop.ts)
 // shows it behind the menus, and the game takes it over when you join (game/game.ts), so going in
 // doesn't build the city a second time. The backdrop builds it a piece at a time (cityBuild) so the
-// menus stay live while it does; the game, with nothing to show yet, builds it in one go.
+// menus stay live. Direct joins use the same slices to keep socket messages flowing.
 import { CityMap, generateCity } from '../../shared/world/city';
 import type { City } from '../../shared/world/cityTypes';
 import { StaticWorld } from '../../shared/world/collision';
@@ -135,13 +135,14 @@ function* sliced(steps: Iterable<unknown>): Generator<null, void, void> {
 }
 
 /** Runs a build (or what's left of one) to the end. */
-export function finishBuild(build: Generator<CityView | null, CityScene, void>): CityScene {
+export async function finishBuild(build: Generator<CityView | null, CityScene, void>): Promise<CityScene> {
   for (;;) {
     const step = build.next();
     if (step.done) return step.value;
+    await new Promise<void>(resolve => setTimeout(resolve, 0));
   }
 }
 
-export function buildCityScene(seed: number, canvas: HTMLCanvasElement): CityScene {
+export function buildCityScene(seed: number, canvas: HTMLCanvasElement): Promise<CityScene> {
   return finishBuild(cityBuild(seed, canvas));
 }

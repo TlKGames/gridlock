@@ -155,7 +155,7 @@ export function wallMaterial(s: Surface): THREE.MeshLambertMaterial {
   if (m) return m;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = PX;
-  const c = canvas.getContext('2d')!;
+  const c = canvas.getContext('2d', { willReadFrequently: true })!;
   c.fillStyle = grey(246);
   c.fillRect(0, 0, PX, PX);
   painters[s](c, new Rng(7919 + s.length * 131 + s.charCodeAt(0)));

@@ -10,6 +10,7 @@ import { CityMap, generateCity } from '../src/shared/world/city';
 import { GroundAtlas } from '../src/client/render/groundAtlas';
 import { TitleOpening } from '../src/client/front/titleOpening';
 import { menuFrameDue } from '../src/client/render/menuFrames';
+import { FrameQueue } from '../src/client/render/frameQueue';
 import { Ground } from '../src/client/render/ground';
 import { streetLift } from '../src/shared/world/pavement';
 import { FarGround } from '../src/client/render/farGround';
@@ -738,4 +739,47 @@ for (const [look, pieces, draws] of [
   delete sessions[0].passes['low-1-12-top'];
   assert.throws(() => cameraReport(sessions, 120), /Invalid pass/);
   console.log('Camera matrix validates complete passes, repeat tails, adapters and GPU query coverage.');
+}
+
+// Never block on the GPU. Leave a second frame in flight, and release all fences on exit.
+{
+  let status = 1, issued = 0, flushes = 0;
+  const deleted: number[] = [];
+  const gl = {
+    TIMEOUT_EXPIRED: 1, WAIT_FAILED: 2, isContextLost: () => false,
+    flush() { flushes++; }, fenceSync: () => ++issued,
+    clientWaitSync(_sync: number, flags: number, timeout: number) {
+      assert.equal(flags, 0);
+      assert.equal(timeout, 0);
+      return status;
+    },
+    deleteSync(sync: number) { deleted.push(sync); },
+  };
+  const queue = new FrameQueue(gl as unknown as WebGL2RenderingContext);
+  queue.submitted();
+  assert.ok(queue.available());
+  queue.submitted();
+  assert.equal(queue.available(), false);
+  assert.equal(queue.available(), false);
+  assert.equal(flushes, 1, 'do not flush on every retry');
+  status = 3;
+  assert.ok(queue.available());
+  assert.deepEqual(deleted, [1, 2]);
+  queue.submitted();
+  queue.submitted();
+  status = gl.WAIT_FAILED;
+  assert.ok(queue.available());
+  queue.submitted();
+  queue.dispose();
+  assert.deepEqual(deleted, [1, 2, 3, 4]);
+  assert.equal(issued, 4, 'stop inserting fences on drivers that cannot poll them');
+  const active = new FrameQueue(gl as unknown as WebGL2RenderingContext);
+  active.submitted();
+  active.dispose();
+  active.dispose();
+  assert.deepEqual(deleted, [1, 2, 3, 4, 5]);
+  const fallback = new FrameQueue({} as WebGLRenderingContext);
+  fallback.submitted();
+  assert.ok(fallback.available());
+  console.log('PASS bounded graphics queue, nonblocking polls and failure cleanup');
 }

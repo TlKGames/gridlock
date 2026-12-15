@@ -22,7 +22,7 @@ function hatch(ctx: CanvasRenderingContext2D, color: string, scale: number): Can
   const c = document.createElement('canvas');
   const n = Math.max(6, Math.round(14 * scale));
   c.width = c.height = n;
-  const g = c.getContext('2d')!;
+  const g = c.getContext('2d', { willReadFrequently: true })!;
   g.strokeStyle = color;
   g.lineWidth = Math.max(1, n * 0.18);
   g.beginPath(); g.moveTo(-1, n + 1); g.lineTo(n + 1, -1); g.stroke();
@@ -35,7 +35,7 @@ export function bakeCityMap(map: CityMap, scale: number): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = Math.round(MAP_W * scale);
   c.height = Math.round(MAP_H * scale);
-  const ctx = c.getContext('2d')!;
+  const ctx = c.getContext('2d', { willReadFrequently: true })!;
   // Past the land: sea, or (a landlocked map) the cliffs, drawn like rock.
   ctx.fillStyle = city.edge === 'sea' ? MAP_COLORS.water : MAP_COLORS.rock;
   ctx.fillRect(0, 0, c.width, c.height);

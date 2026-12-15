@@ -33,7 +33,7 @@ function noisePattern(): PaintCanvas {
   if (noise) return noise;
   noise = paintCanvas();
   noise.width = noise.height = 256;
-  const ctx = noise.getContext('2d')!;
+  const ctx = noise.getContext('2d', { willReadFrequently: true })!;
   const img = ctx.createImageData(256, 256);
   const rng = new Rng(99);
   for (let i = 0; i < img.data.length; i += 4) {
@@ -66,7 +66,7 @@ function* paintArea(map: CityMap, canvas: PaintCanvas, X0: number, Y0: number, w
   const cx = Math.floor(X0 / CHUNK), cy = Math.floor(Y0 / CHUNK);
   canvas.width = Math.max(1, Math.round(w * px));
   canvas.height = Math.max(1, Math.round(h * px));
-  const ctx = canvas.getContext('2d')!;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
   const X1 = X0 + w, Y1 = Y0 + h;
   const sx = canvas.width / w, sy = canvas.height / h;
   ctx.setTransform(sx, 0, 0, sy, -X0 * sx, -Y0 * sy);

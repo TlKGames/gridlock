@@ -52,6 +52,7 @@ import { PaintGarage } from '../hud/paintGarage';
 import { cleanVoice, itemIndex, RADIO, RULES, SERVICES, TABLES, VEHICLES, WEAPONS, ZONES } from '../../shared/packs';
 import { solidBoxes } from '../../shared/placing';
 import { PlacedView } from '../render/placedView';
+import { FrameQueue } from '../render/frameQueue';
 import { warmShaders } from '../render/shaderWarm';
 import { gearItems } from '../hud/inventory/view';
 import { Builder } from './build';
@@ -190,6 +191,8 @@ const OVER_MAP = new Set(['map', 'menu', 'inventory', 'chat', 'lookEnd', 'scoreO
 export class Game {
   private map: CityMap;
   private stage: Stage;
+  private frames: FrameQueue;
+  private deferredTime = 0;
   private store = new EntityStore();
   private cam: ChaseCamera;
   private ground: Ground;
@@ -329,18 +332,23 @@ export class Game {
 
   /** `built`: the city the front end already built behind its menus (render/cityScene.ts), taken
    *  over if it's this game's. */
-  constructor(private conn: Connection, private myId: number, private code: string, seed: number, private onLeave: () => void, built?: CityScene) {
+  static async city(seed: number, built?: CityScene): Promise<CityScene> {
     setAwakened(false);
-    conn.report = () => this.net.report(conn.rtt, this.store.delay);
     const canvas = document.getElementById('view') as HTMLCanvasElement;
-    if (built && built.seed !== seed) { built.ground.far?.stopWorker(); built.stage.renderer.dispose(); built = undefined; }
-    const cs = built ?? buildCityScene(seed, canvas);
-    if (built) cs.stage.resize(); // back to the game's lens
+    if (built && built.seed !== seed) { built.ground.far?.stopWorker(); built.stage.dispose(); built = undefined; }
+    return built ?? buildCityScene(seed, canvas);
+  }
+
+  constructor(private conn: Connection, private myId: number, private code: string, private onLeave: () => void, cs: CityScene) {
+    const canvas = cs.stage.renderer.domElement;
+    conn.report = () => this.net.report(conn.rtt, this.store.delay);
+    cs.stage.resize(); // back to the game's lens
     const city = cs.city;
     this.map = cs.map;
     this.ambience = new Ambience(this.map);
     const statics = this.statics = cs.statics;
     this.stage = cs.stage;
+    this.frames = new FrameQueue(this.stage.renderer.getContext());
     this.stage.renderer.info.autoReset = false; // Count all passes in one gameplay frame.
     this.cam = new ChaseCamera(this.stage.camera);
     this.seatView = new SeatView(this.stage.camera, this.stage.scene);
@@ -563,8 +571,10 @@ export class Game {
     });
     this.view.stairUnder = (x, y) => this.statics.stairs.liftAt(x, y);
     this.quality = new QualityGovernor(this.stage);
-    // The street view's shaders, compiled now rather than in the first move down from the top view.
-    warmShaders(this.stage.renderer, this.stage.scene, this.stage.camera);
+  }
+
+  async start(): Promise<void> {
+    await warmShaders(this.stage.renderer, this.stage.scene, this.stage.camera);
     requestAnimationFrame(() => this.frame());
   }
 
@@ -1014,7 +1024,7 @@ export class Game {
     this.stage.renderer.info.reset();
     requestAnimationFrame((t) => this.frame(t));
     const now = ts;
-    const dt = Math.max(0, Math.min(0.1, (now - this.last) / 1000));
+    let dt = Math.max(0, Math.min(0.1, (now - this.last) / 1000));
     this.last = now;
     // The phone takes the controller's sticks to browse it; by touch it's tapped, so thumbs keep going.
     // At the wheel it takes only the D-pad, A and B, as a ringing call does: the sticks and triggers
@@ -1077,6 +1087,13 @@ export class Game {
     const aboard = this.you?.mode === Mode.Driver || this.you?.mode === Mode.Passenger;
     // In a vehicle with a dash mount (VehicleSpec.dash) the phone sits on it, turned on its side.
     this.phone.landscape = aboard && !this.touch.active && !!VEHICLES[this.you?.vt ?? -1]?.dash;
+    // Keep stepping controls and prediction above, even if both graphics frames are pending.
+    if (!this.frames.available()) {
+      this.deferredTime = Math.min(0.1, this.deferredTime + dt);
+      return;
+    }
+    dt = Math.min(0.1, dt + this.deferredTime);
+    this.deferredTime = 0;
     const own = this.ownState(this.acc / STEP);
     // A jump, climb, vault, slide or drop of yours (game/moves.ts), from your prediction: you're at its
     // height meanwhile (the camera too).
@@ -1298,6 +1315,7 @@ export class Game {
       this.loadingScreen = null;
     }
     this.fpWeapon.draw(this.stage.renderer, this.stage.camera, this.stage);
+    this.frames.submitted();
     // Call bubbles hang beside your head (upstairs: over your building, at your floor's height).
     this.talk.update(this.stage.camera, own && up ? { x: up.x, h: upH + own.alt + 2.9, y: up.y } : null);
     this.meetCard.update(this.stage.camera, own);
@@ -1466,7 +1484,7 @@ export class Game {
       : SERVICES[place.spec].verb === 'mechanic' ? this.openMechanic(place)
       : this.interact.openService(place, () => this.you!, (kind, id, at) => this.conn.send({ t: 'buy', kind, id, place: at }), () => this.bag));
     this.pane.refresh();
-    const ctx = this.hud.radar.getContext('2d')!;
+    const ctx = this.hud.radar.getContext('2d', { willReadFrequently: true })!;
     const range = own.vid ? 260 : 170;
     const hostiles = you.wl > 0 ? lawUnits(this.store) : [];
     const owned = new Set(this.profile.owned);
@@ -1610,6 +1628,7 @@ export class Game {
     this.performancePanel.remove();
     this.ground.far?.stopWorker();
     this.combatDebug.dispose();
+    this.frames.dispose();
     this.view.dispose();
     this.inspect.remove();
     this.running = false;

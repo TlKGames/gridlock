@@ -53,7 +53,7 @@ export class Compass {
     this.canvas.width = W * dpr; this.canvas.height = H * dpr;
     // Height follows the width, so a narrow screen shrinks it without squashing.
     this.canvas.style.height = 'auto';
-    this.ctx = this.canvas.getContext('2d')!;
+    this.ctx = this.canvas.getContext('2d', { willReadFrequently: true })!;
     this.ctx.scale(dpr, dpr);
     // The backing canvas is always 560x72 logical pixels; CSS fit only scales it.
     // Reuse the same gradient stops instead of allocating them every frame.
