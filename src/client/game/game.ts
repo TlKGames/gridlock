@@ -1112,7 +1112,6 @@ export class Game {
     const upH = own ? heightAt(own.x, own.y) : 0;
     const disp = own && up ? { ...own, x: up.x, y: up.y } : null;
     const riding = own?.vid ? VEHICLES[this.you!.vt] : undefined;
-    this.water.fade.follow(up?.x ?? 0, up?.y ?? 0, riding?.movement === 'boat' ? riding.length : 0);
     this.railway.fade?.update(up?.x ?? 0, up?.y ?? 0, upH + (own?.alt ?? 0), up?.f === 0);
     playerFade.update(up?.x ?? 0, up?.y ?? 0, upH + (own?.alt ?? 0), !!own, !!own?.vid, dt);
     const shot = this.story.focus();
@@ -1180,6 +1179,9 @@ export class Game {
     // fight's going (game/combatFeel.ts): the crosshair up whenever a gun's out.
     eyeKick.apply(this.stage.camera, dt, this.seatView.k);
     const eyeLevel = this.seatView.inside && !!eyes;
+    const hull = riding?.movement === 'boat' && !shot && !sat ? riding.length : 0;
+    this.water.fade.follow(up?.x ?? 0, up?.y ?? 0, hull, eyeLevel ? this.stage.camera.position : undefined,
+      hull && eyeLevel && this.viewMode === 'first' ? cameraFacing(this.stage.camera) : undefined);
     this.armed = this.feel.frame(dt, this.you, own, eyeLevel ? cameraFacing(this.stage.camera) : null, own ? Math.hypot(own.vx, own.vy) : 0,
       !own?.vid && this.input.scoped, this.recoil); // aiming tightens it, as the server's BTN.aim does
     this.crosshair.armed = eyeLevel && this.armed.gun;

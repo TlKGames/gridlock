@@ -37,7 +37,7 @@ import { decodeDamage } from './vehicleDamage';
 import { NpcPicker } from './npcPicker';
 import { Skids } from './skids';
 import { SnowTracks } from './snowTracks';
-import type { BridgeFade } from './water';
+import type { BridgeFade } from './bridgeFade';
 import type { RailFade } from './railFade';
 import { LampLight } from './lampLight';
 import { floatBoat } from './boats';
@@ -619,7 +619,8 @@ export class WorldView {
     // matrices at all, as with people (perf review); yours always is.
     const sr = this.seenRect, edge = spec.length;
     const seen = own?.vid === e.id || atEyeLevel() || (x > sr.x0 - edge && x < sr.x1 + edge && y > sr.y0 - edge && y < sr.y1 + edge);
-    v.root.visible = seen && e.id !== this.hiddenVehicle && this.shows(g.f);
+    v.root.visible = seen && e.id !== this.hiddenVehicle && this.shows(g.f) &&
+      !(cutaway && cutaway === this.bridgeFade && this.bridgeFade.hidesTraffic(x, y));
     v.root.matrixWorldAutoUpdate = seen;
     if (mat.dents) showDamage(v, spec, e.id, dents);
     if (v.traffic && v.root.visible) {

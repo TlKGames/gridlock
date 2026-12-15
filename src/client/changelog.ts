@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 644, date: '2026-12-15', title: 'A clear view under bridges', items: [
+    'In chase view, the bridge fades between the camera and your boat as you pass underneath, even when you swing the camera to the side.',
+    'From the helm, you can see the river ahead through the far railing. Drivers on the bridge still see the full road and traffic.',
+  ] },
   { id: 643, date: '2026-12-15', title: 'Inside the L train', items: [
     'Each car now has eight blue window seats, a center aisle, overhead rails and yellow grab poles.',
     'Watch Bayhaven go by through the glass in the side windows, doors and ends of each car.',

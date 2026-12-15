@@ -1,6 +1,6 @@
 // Down in the streets or looking down on them: first person and the chase view put the camera among
 // the buildings (render/seatView.ts), the top-down camera looks straight down. Things built for one
-// view or the other listen here: cutaways shut at eye level, shop signs stand up, the sky shows.
+// view or the other listen here: most cutaways shut at eye level, shop signs stand up, the sky shows.
 import * as THREE from 'three';
 
 type Listener = (eyes: boolean) => void;
