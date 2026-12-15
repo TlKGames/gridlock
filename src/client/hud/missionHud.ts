@@ -12,6 +12,12 @@ const el = (tag: string, cls: string, parent: HTMLElement) => {
 const gang = (id: string) => FACTIONS.find((f) => f.id === id);
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
+// Round the total first so 59.96 seconds carries to 1:00.0.
+function tagTime(seconds: number, digits: number): string {
+  const scale = 10 ** digits, units = Math.round(seconds * scale);
+  return `${clock(units / scale)}.${String(units % scale).padStart(digits, '0')} it`;
+}
+
 export class MissionHud {
   private panel: HTMLElement;
   private title: HTMLElement;
@@ -26,6 +32,8 @@ export class MissionHud {
   private bars: HTMLElement[] = [];
   private modeLine: HTMLElement;
   private results: HTMLElement;
+  private nextRound: HTMLElement;
+  private resultTimer?: number;
   private mission: MissionInfo | null = null;
   mode: GameMode = MODES[0];
   round = 1;
@@ -63,6 +71,7 @@ export class MissionHud {
     this.modeLine = el('div', 'hud-mode', tr);
     this.results = el('div', 'hud-results', root);
     this.results.hidden = true;
+    this.nextRound = el('div', 'hres-next', this.results);
   }
 
   setMission(m: MissionInfo | null, result?: 'passed' | 'failed'): void {
@@ -136,6 +145,12 @@ export class MissionHud {
   private ends = 0;
 
   setMode(id: string, round: number, ends = 0, it = 0, meId = 0): void {
+    // The round result arrives before the new mode state. Only the server
+    // knows which round starts next. Same-round Tag updates also arrive here.
+    if (!this.results.hidden) {
+      if (this.mode.id !== id) this.results.hidden = true;
+      else if (round > this.round) this.nextRound.textContent = `Round ${round} starting…`;
+    }
     this.mode = MODES.find((m) => m.id === id) ?? MODES[0];
     this.round = round;
     this.ends = ends;
@@ -148,12 +163,19 @@ export class MissionHud {
     this.results.hidden = false;
     this.results.innerHTML = '';
     el('div', 'hres-title', this.results).textContent = tag ? `${winner} wins tag! Least time it.` : `${winner} wins the ${this.mode.name.toLowerCase()}!`;
+    // A single tick can separate two players within the same tenth.
+    const close = tag && standings.some(([, score], i) => {
+      const previous = standings[i - 1]?.[1];
+      return i > 0 && previous !== score && Math.round(previous * 10) === Math.round(score * 10);
+    });
     for (const [name, score] of standings) {
       const row = el('div', 'hres-row', this.results);
       el('span', '', row).textContent = name;
-      el('b', '', row).textContent = money ? `$${score.toLocaleString('en-US')}` : tag ? `${clock(score)} it` : String(score);
+      el('b', '', row).textContent = money ? `$${score.toLocaleString('en-US')}` : tag ? tagTime(score, close ? 2 : 1) : String(score);
     }
-    el('div', 'hres-next', this.results).textContent = `Round ${this.round} starting…`;
-    window.setTimeout(() => { this.results.hidden = true; }, 8000);
+    this.nextRound.textContent = 'Next round starting…';
+    this.results.appendChild(this.nextRound);
+    window.clearTimeout(this.resultTimer);
+    this.resultTimer = window.setTimeout(() => { this.results.hidden = true; }, 8000);
   }
 }

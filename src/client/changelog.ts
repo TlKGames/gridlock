@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 647, date: '2026-12-15', title: 'Clearer round results', items: [
+    'Tag, Frag race and Money race now show the correct upcoming round number and list the winner first.',
+    'Tag ranks players by their exact time spent as “it.” Results show tenths of a second, or hundredths for especially close finishes.',
+  ] },
   { id: 646, date: '2026-12-15', title: 'A clearer driving view', items: [
     'Mission markers and distances move around wanted stars and other HUD panels. Race standings leave room for the Tag clock and your role.',
     'The performance monitor shows FPS, ping, server tick time and memory while you play. Open Performance details in the pause menu for the full report.',
