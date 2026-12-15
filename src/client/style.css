@@ -474,9 +474,13 @@ button.danger { background: #8a2420; border-color: #8a2420; }
    scrollable selection card between a mission and incoming messages. */
 body:not(.touch) #hud {
   --details-top: max(1rem, var(--mission-bottom, 0px));
-  --chat-space: calc(100dvh - var(--details-top) - 290px);
+  --radar-foot: 20px;
+  --radar-size: clamp(64px, 100dvh - var(--details-top) - var(--radar-foot) - 174px, min(220px, 42vw));
+  --chat-floor: calc(var(--radar-size) + var(--radar-foot) + 50px);
+  --chat-space: calc(100dvh - var(--details-top) - var(--chat-floor));
 }
 body:not(.touch) .hud-chat {
+  bottom: var(--chat-floor);
   --chat-limit: var(--chat-space);
   max-height: max(40px, var(--chat-limit));
   /* Clip history at whole text rows, including while editing. */
@@ -489,9 +493,9 @@ body:not(.touch) .inspection-panel {
   top: var(--details-top); max-height: min(62vh, max(80px, var(--chat-space)));
 }
 body:not(.touch) #hud:has(> .hud-chat:not(:empty)) .inspection-panel {
-  max-height: min(62vh, max(80px, var(--chat-space) - 96px));
+  max-height: min(62vh, max(64px, var(--chat-space) - 88px));
 }
-body:not(.touch) #hud:has(> .inspection-panel:not([hidden])) .hud-chat { --chat-limit: 88px; }
+body:not(.touch) #hud:has(> .inspection-panel:not([hidden])) .hud-chat { --chat-limit: min(80px, var(--chat-space) - 72px); }
 .hud-chat .line { font-size: 14px; text-shadow: 0 1px 2px #000; animation: fadeout 12s forwards; }
 .hud-chat input { pointer-events: auto; background: var(--panel); border: 1px solid var(--line); color: var(--ink); padding: 7px 9px; font-size: 14px; border-radius: 3px; outline: none; }
 
@@ -516,7 +520,7 @@ body:not(.touch) #hud:has(> .inspection-panel:not([hidden])) .hud-chat { --chat-
 .hud-score table { width: 100%; border-collapse: collapse; font-size: 16px; }
 .hud-score th { text-align: left; color: var(--dim); font-weight: 400; font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; padding-bottom: 6px; }
 .hud-score :is(th, td) { padding: 4px 6px; white-space: nowrap; }
-@media (max-width: 900px) {
+@media (max-width: 1500px) {
   .hud-score { width: min(92vw, 460px); padding: 10px; }
   .hud-score thead { display: none; }
   .hud-score :is(table, tbody) { display: block; }
@@ -626,15 +630,20 @@ body:not(.touch) #hud:has(> .hud-bigmap:not([hidden])) > .hud-chat {
 .inspection-panel dt { color: #b7c1cb; }
 .inspection-panel dd { margin: 0; }
 
-/* Between the mission (22 + 420px) and the right-hand status column. */
-@media (min-width: 1100px) {
-  #hud:has(> .hud-mission:not([hidden])) .performance-panel {
-    left: calc(50% + 100px); max-width: calc(100vw - 700px); overflow-wrap: anywhere;
-  }
+/* Leave a centered strip between the two outer columns, including when
+   mission text and the Tag role wrap. Use the same bounds for the compass. */
+body:not(.touch) #hud {
+  --hud-rail: min(32vw, 420px);
+  --hud-middle: calc(100vw - 2 * var(--hud-rail) - 60px);
 }
+body:not(.touch) #hud :is(.hud-tr, .hud-br, .hud-feed, .hud-mission, .hud-chat, .inspection-panel) {
+  max-width: var(--hud-rail); overflow-wrap: anywhere;
+}
+body:not(.touch) #hud :is(.performance-panel, .compass-bar) { max-width: var(--hud-middle); }
+.performance-details { white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.55 monospace; }
 .performance-panel {
   position: absolute; top: .75rem; left: 50%; transform: translateX(-50%);
-  max-width: 95vw; box-sizing: border-box; white-space: pre-wrap; margin: 0;
+  max-width: 95vw; box-sizing: border-box; white-space: pre-wrap; margin: 0; text-align: center;
   padding: .45rem .7rem; border-radius: .3rem; background: rgba(18, 21, 26, .92);
   color: #eef4f8; font: 12px/1.4 monospace; pointer-events: none;
 }
@@ -672,12 +681,11 @@ body:not(.touch) #hud:has(> .hud-bigmap:not([hidden])) > .hud-chat {
 }
 
 /* Allow for the health bars (24px with gap) and the raised quick slots. */
-body:not(.touch) .hud-bl { --radar-foot: 20px; }
 @media (max-width: 759px) {
-  body:not(.touch) #hud:has(.hud-hotbar:not([hidden])) .hud-bl { --radar-foot: 80px; }
+  body:not(.touch) #hud:has(.hud-hotbar:not([hidden])) { --radar-foot: 80px; }
 }
 body:not(.touch) .hud-map {
-  width: min(220px, 42vw, max(64px, 100dvh - var(--mission-bottom, 0px) - var(--radar-foot) - 24px));
+  width: var(--radar-size);
   height: auto; aspect-ratio: 1;
 }
 body:not(.touch) .hud-map canvas { display: block; width: 100%; height: 100%; }
@@ -690,7 +698,8 @@ body:not(.touch) .radio-line { max-width: min(720px, 56vw, 100vw - 500px); }
   body:not(.touch) .rl-wave { height: 18px; }
   body:not(.touch) .rl-station { font-size: 20px; }
   body:not(.touch) .rl-track { font-size: 14px; }
-  body:not(.touch):has(.radio-line.on) #hud .hud-bl { --radar-foot: 84px; bottom: 84px; }
+  body:not(.touch):has(.radio-line.on) #hud { --radar-foot: 84px; }
+  body:not(.touch):has(.radio-line.on) #hud .hud-bl { bottom: 84px; }
   body:not(.touch):has(.radio-line.on) #hud .hud-right { bottom: 84px; }
 }
 
@@ -706,4 +715,25 @@ body:not(.touch) .radio-line { max-width: min(720px, 56vw, 100vw - 500px); }
 }
 @media (max-width: 480px) {
   body:not(.touch) .hud-note { left: 12px; width: 46vw; transform: none; }
+}
+
+/* Keep the scoreboard scrollable between active panels. */
+body:not(.touch) .hud-score {
+  max-width: var(--hud-middle);
+  --score-top: max(20vh, calc(var(--perf-bottom, 4px) + 80px));
+  --score-foot: 90px;
+  top: var(--score-top);
+  transform: translateX(-50%);
+  max-height: calc(100dvh - var(--score-top) - var(--score-foot));
+}
+@media (max-width: 1100px) {
+  body:not(.touch) .hud-score tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body:not(.touch) .hud-score td:not(:first-child)::before { font-size: 10px; }
+}
+
+body:not(.touch) #hud:has(.race-count:not([hidden])) .hud-score {
+  --score-top: max(41vh, calc(var(--perf-bottom, 4px) + 90px + min(7vw, 100px)));
+}
+@media (max-width: 1150px) {
+  body:not(.touch) #hud:has(.ob[data-side]) .hud-score { --score-foot: 174px; }
 }

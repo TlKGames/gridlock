@@ -125,7 +125,7 @@ export function allSettings(h: SettingsHost = {}): Setting[] {
       get: () => !radarNorthUp(), set: (on) => setRadarNorthUp(!on), reset: () => setRadarNorthUp(false) }),
     toggle('hud', { id: 'compass', label: 'Compass', about: compassRows()[0].about,
       get: () => compassPrefs().on, set: setCompassOn, reset: resetCompass }),
-    toggle('hud', { id: 'performance', label: 'Performance monitor', about: 'Frame rate, memory, network and the game server\'s ticks, in a corner while you play.',
+    toggle('hud', { id: 'performance', label: 'Performance monitor', about: 'Show FPS, ping, server tick time and memory. Open Performance details in the pause menu for the full report.',
       get: perfOn, set: setPerf, reset: () => setPerf(false) }),
 
     select('accessibility', { id: 'shake', label: 'Camera shake', about: 'How much blasts and hits shake the camera.',

@@ -9,6 +9,7 @@ import { MarkKind } from '../../shared/marks';
 import type { YouState } from '../../shared/protocol';
 import { FLOOR_H } from '../../shared/world/levels';
 import { distanceText } from '../game/units';
+import { HudLayout, placeBadge, type Side } from './hudLayout';
 import { MARK_ICON, markColor } from './markIcons';
 
 /** Over the spot on screen (px); fully faded by NEAR m, starting at FADE m. */
@@ -24,12 +25,15 @@ export class ObjectiveBadge {
   private dist: HTMLElement;
   private x = 0;
   private y = 0;
+  private layout?: HudLayout;
+  private side: Side = 'above';
+  private onScreen = false;
   private angle = Math.PI / 2;
   private alpha = 0;
   private key = '';
   private last: { x: number; y: number } | null = null;
 
-  constructor(parent: HTMLElement) {
+  constructor(private parent: HTMLElement) {
     this.el.className = 'ob';
     this.el.innerHTML = '<span class="ob-dir"></span><span class="ob-pin"><svg viewBox="0 0 24 24"><path/></svg></span><span class="ob-dist"></span>';
     this.icon = this.el.querySelector('path')!;
@@ -43,7 +47,16 @@ export class ObjectiveBadge {
    *  `metres`: how far to go (by road where there's a route); `floor`: the one you're on. */
   update(camera: THREE.Camera, dt: number, you: YouState | null, at: { x: number; y: number } | null, metres: number | null, floor: number): void {
     const mt = you?.mt;
-    if (!mt || !at) { this.fadeTo(0, dt); this.last = null; return; }
+    if (!mt || !at) {
+      this.fadeTo(0, dt);
+      if (!this.alpha && this.layout) {
+        this.layout.remove();
+        this.layout = undefined;
+        delete this.el.dataset.side;
+      }
+      this.last = null;
+      return;
+    }
     const kind = (you.mk ?? MarkKind.Go) as MarkKind, tf = mt[2] ?? 0;
     // A new objective (another kind, or somewhere else): its icon, and it pops in.
     const moved = !this.last || Math.hypot(at.x - this.last.x, at.y - this.last.y) > 12;
@@ -61,7 +74,7 @@ export class ObjectiveBadge {
     // In from the edges: clear of the job panel along the top, and of the corners' HUD.
     const inset = Math.max(52, Math.min(w, h) * 0.09), top = Math.max(inset, TOP_CLEAR);
     const onScreen = v.z < 1 && sx > inset && sx < w - inset && sy - LIFT > top && sy < h - inset * 0.5;
-    let tx: number, ty: number, ta: number, side: string;
+    let tx: number, ty: number, ta: number, side: Side;
     if (onScreen) {
       tx = sx; ty = sy - LIFT; ta = Math.PI / 2; side = 'above';
     } else {
@@ -80,12 +93,27 @@ export class ObjectiveBadge {
     // Close by and in view, the ground marking is enough.
     const m = metres ?? 0;
     this.fadeTo(onScreen ? Math.min(1, Math.max(0, (m - NEAR) / (FADE - NEAR))) : 1, dt);
-    this.el.style.transform = `translate(${this.x.toFixed(1)}px, ${this.y.toFixed(1)}px) scale(${onScreen ? 0.9 : 1})`;
-    this.dir.style.transform = `rotate(${this.angle.toFixed(3)}rad)`;
-    this.el.dataset.side = side;
+    this.side = side;
+    this.onScreen = onScreen;
     const up = tf !== floor ? (tf > floor ? 'Upstairs · ' : 'Downstairs · ') : '';
     const text = metres === null ? up.replace(' · ', '') : up + distanceText(m);
     if (this.dist.textContent !== text) this.dist.textContent = text;
+    this.layout ??= new HudLayout(this.parent, this.dist, () => this.place());
+    this.place();
+  }
+
+  remove(): void { this.layout?.remove(); }
+
+  private place(): void {
+    if (!this.layout || !this.alpha) return;
+    const p = placeBadge(this.x, this.y, this.side, this.layout.label, innerWidth, innerHeight, this.layout.blocks, !this.onScreen);
+    this.el.style.visibility = p ? 'visible' : 'hidden';
+    if (!p) return;
+    const displaced = this.onScreen && (p.x !== this.x || p.y !== this.y);
+    const angle = displaced ? Math.atan2(this.y + LIFT - p.y, this.x - p.x) : this.angle;
+    this.el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) scale(${this.onScreen ? 0.9 : 1})`;
+    this.dir.style.transform = `rotate(${angle.toFixed(3)}rad)`;
+    if (this.el.dataset.side !== this.side) this.el.dataset.side = this.side;
   }
 
   private fadeTo(a: number, dt: number): void {

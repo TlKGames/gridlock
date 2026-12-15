@@ -1,15 +1,35 @@
 /* The race panel (hud/raceHud.ts): right side, under the money and wanted stars. */
-.race-hud { position: absolute; top: 170px; right: 22px; width: 250px; background: var(--panel); border-right: 4px solid #e8742a;
+.race-hud { margin-top: 8px; width: min(250px, var(--hud-rail, 46vw)); display: flex;
+  flex-direction: column; min-height: 0; background: var(--panel); border-right: 4px solid #e8742a;
   padding: 9px 14px; border-radius: 3px; font-variant-numeric: tabular-nums; pointer-events: none; }
 .race-hud .rh-head { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--dim); }
 .race-hud .rh-place { font-size: 30px; font-weight: 800; margin-top: 2px; }
 .race-hud .rh-times { font-size: 14px; color: var(--dim); margin-top: 2px; }
-.race-hud .rh-order { list-style: none; margin: 8px 0 0; padding: 0; font-size: 14px; }
-.race-hud .rh-order li { display: flex; gap: 8px; padding: 1px 0; }
+.race-hud .rh-order { list-style: none; margin: 8px 0 0; min-height: 0; overflow: clip;
+  clip-path: inset(0 0 calc(100% - round(down, 100%, 20px)) 0); padding: 0; font-size: 14px; }
+.race-hud .rh-order li { display: flex; gap: 8px; line-height: 18px; padding: 1px 0; }
 .race-hud .rh-order li b { width: 18px; text-align: right; color: var(--dim); }
 .race-hud .rh-order li span { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .race-hud .rh-order li i { font-style: normal; color: var(--dim); }
 .race-hud .rh-order li.me { color: #e8742a; font-weight: 700; }
 /* The countdown on the grid, big in the middle. */
-.race-count { position: absolute; top: 30%; left: 50%; transform: translate(-50%, -50%); font-size: 72px; font-weight: 900;
+.race-count { position: absolute; top: max(30%, calc(var(--perf-bottom, 4px) + 80px + min(3.6vw, 50px))); left: 50%; transform: translate(-50%, -50%); font-size: clamp(28px, 5vw, 72px); white-space: nowrap; font-weight: 900;
   color: #fff; text-shadow: 0 3px 0 rgba(0,0,0,0.6), 0 0 18px rgba(0,0,0,0.5); pointer-events: none; letter-spacing: 0.04em; }
+
+body:not(.touch) .hud-right > :is(.hud-tr, .hud-br) { flex: none; }
+body:not(.touch) .hud-right > .hud-feed { min-height: 0; overflow: clip; }
+body.touch .race-hud { order: 7; }
+body:not(.touch) .race-count { font-size: min(5vw, 72px, var(--hud-middle) / 5.5); }
+@media (max-height: 560px) {
+  body:not(.touch) .race-count { top: max(31%, calc(var(--perf-bottom, 4px) + 80px + min(3vw, 5vh))); font-size: min(4vw, 7vh); }
+  body:not(.touch) .hud-tr { gap: 2px; }
+  body:not(.touch) .hud-clock { font-size: 13px; }
+  body:not(.touch) .hud-cash { font-size: 22px; }
+  body:not(.touch) .hud-stars { font-size: 17px; }
+  body:not(.touch) .hud-mode { font-size: 14px; margin-top: 2px; }
+}
+@media (max-height: 620px), (max-width: 900px) {
+  .race-hud { padding: 5px 8px; }
+  .race-hud .rh-place { font-size: 20px; }
+  .race-hud .rh-times, .race-hud .rh-head { font-size: 12px; }
+}

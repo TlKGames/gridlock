@@ -12,7 +12,7 @@ import { drawGlyph } from './mapGlyphs';
 const W = 560, H = 72;
 /** Degrees either side of the middle the bar shows. */
 const SPAN = 75;
-const PX = W / 2 / SPAN;
+
 /** The strip's band, where the ticks stand up from; the markers' row above it, a distance under one. */
 const BASE = 52, ICON_Y = 10, ICON_R = 7.5, FAR_Y = 23;
 const FONT = 'Bahnschrift, "Segoe UI", sans-serif';
@@ -27,8 +27,11 @@ export class Compass {
   private canvas = document.createElement('canvas');
   private ctx: CanvasRenderingContext2D;
   private shown = false;
-  private band: CanvasGradient;
-  private fade: CanvasGradient;
+  private width = W;
+  private resize?: ResizeObserver;
+  private readonly fitWindow: () => void;
+  private band!: CanvasGradient;
+  private fade!: CanvasGradient;
   private drawnDeg: number | undefined;
   private drawnX = 0;
   private drawnY = 0;
@@ -51,32 +54,58 @@ export class Compass {
     this.canvas.className = 'compass-bar';
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     this.canvas.width = W * dpr; this.canvas.height = H * dpr;
-    // Height follows the width, so a narrow screen shrinks it without squashing.
-    this.canvas.style.height = 'auto';
     this.ctx = this.canvas.getContext('2d', { willReadFrequently: true })!;
     this.ctx.scale(dpr, dpr);
-    // The backing canvas is always 560x72 logical pixels; CSS fit only scales it.
+    this.gradients(W);
+    this.canvas.style.display = 'none';
+    parent.appendChild(this.canvas);
+    // A narrow desktop strip needs fewer degree labels, not smaller type.
+    const card = parent.querySelector<HTMLElement>('.hud-mission');
+    this.fitWindow = () => this.fit(card);
+    this.fitWindow();
+    addEventListener('resize', this.fitWindow);
+    if (card) {
+      this.resize = new ResizeObserver(entries => {
+        for (const { target, contentRect } of entries) {
+          if (target === card) this.fitWindow();
+          else if (contentRect.width && !document.body.classList.contains('touch')) {
+            this.width = Math.round(contentRect.width);
+            this.drawnDeg = undefined;
+          }
+        }
+      });
+      this.resize.observe(card);
+      this.resize.observe(this.canvas);
+    }
+  }
+
+  remove(): void {
+    this.resize?.disconnect();
+    removeEventListener('resize', this.fitWindow);
+  }
+
+  private gradients(width: number): void {
     // Reuse the same gradient stops instead of allocating them every frame.
     this.band = this.ctx.createLinearGradient(0, BASE - 22, 0, BASE + 4);
     this.band.addColorStop(0, 'rgba(0,0,0,0)'); this.band.addColorStop(0.5, 'rgba(0,0,0,0.32)'); this.band.addColorStop(1, 'rgba(0,0,0,0)');
-    this.fade = this.ctx.createLinearGradient(0, 0, W, 0);
+    this.fade = this.ctx.createLinearGradient(0, 0, width, 0);
     this.fade.addColorStop(0, 'rgba(0,0,0,0)'); this.fade.addColorStop(0.16, '#000'); this.fade.addColorStop(0.84, '#000'); this.fade.addColorStop(1, 'rgba(0,0,0,0)');
-    this.canvas.style.display = 'none';
-    parent.appendChild(this.canvas);
-    // Clear of the job card at the top left (hud/missionHud.ts), fitted again whenever the card
-    // shows, hides or changes size, or the window does.
-    const card = parent.querySelector<HTMLElement>('.hud-mission');
-    const fit = () => this.fit(card);
-    fit();
-    addEventListener('resize', fit);
-    if (card) new ResizeObserver(fit).observe(card);
   }
 
-  /** As wide as the window allows (92%, up to W); with the job card up, narrowed to stay as far from
-   *  the right edge as the card's right side is from the left (so still centered), or under the
-   *  card when that leaves too little. */
+  /** On touch screens the compass can sit under the job card. Desktop keeps
+   *  a fixed text height and fits the ticks to the center column. */
   private fit(card: HTMLElement | null): void {
     const vw = innerWidth, s = this.canvas.style, most = Math.min(W, vw * 0.92);
+    // Desktop shares its center column with the compact performance readout.
+    if (card && !document.body.classList.contains('touch')) {
+      s.width = W + 'px';
+      s.height = H + 'px';
+      s.top = '';
+      this.drawnDeg = undefined;
+      return;
+    }
+    this.width = W;
+    s.height = 'auto';
     const r = card && !card.hidden ? card.getBoundingClientRect() : null;
     const beside = r && r.width ? vw - 2 * (r.right + GAP) : Infinity;
     s.width = `${Math.round(beside >= MIN_W ? Math.min(most, beside) : most)}px`;
@@ -100,16 +129,23 @@ export class Compass {
     if (this.drawnDeg === deg && this.drawnUnits === units &&
         (marks.length === 0 || (this.drawnX === me.x && this.drawnY === me.y)) &&
         this.sameMarks(marks)) return;
-    g.clearRect(0, 0, W, H);
+    const width = this.width, px = width / 2 / SPAN;
+    const scale = this.canvas.height / H;
+    if (this.canvas.width !== Math.round(width * scale)) {
+      this.canvas.width = Math.round(width * scale);
+      g.scale(scale, scale);
+      this.gradients(width);
+    }
+    g.clearRect(0, 0, width, H);
     // A soft dark band behind the ticks, so they read over sky and street alike.
-    g.fillStyle = this.band; g.fillRect(0, BASE - 22, W, 26);
+    g.fillStyle = this.band; g.fillRect(0, BASE - 22, width, 26);
     g.lineCap = 'round';
     for (let d = Math.ceil((deg - SPAN) / 5) * 5; d <= deg + SPAN; d += 5) {
-      const x = W / 2 + (d - deg) * PX, n = ((d % 360) + 360) % 360, letter = LETTERS[n];
+      const x = width / 2 + (d - deg) * px, n = ((d % 360) + 360) % 360, letter = LETTERS[n];
       const major = n % 15 === 0;
       line(g, x, BASE, x, BASE - (letter ? 7 : major ? 6 : 3), letter ? 2 : 1.3, '#f2f2ee');
       if (letter) text(g, letter, x, BASE - 15, n === 0 ? 15 : n % 90 === 0 ? 14 : 12, n === 0 ? '#ff5a4a' : '#ffffff');
-      else if (major) text(g, String(n), x, BASE - 14, 9.5, 'rgba(255,255,255,0.78)');
+      else if (major && width >= 320) text(g, String(n), x, BASE - 14, 9.5, 'rgba(255,255,255,0.78)');
     }
     // Markers: places first, so yours and the players draw over them; the nearest the middle on top.
     const placed = marks.map((m) => ({ m, off: wrap(bearing(m.x - me.x, m.y - me.y) - deg), d: Math.hypot(m.x - me.x, m.y - me.y) }))
@@ -117,24 +153,24 @@ export class Compass {
     const ends: typeof placed = [];
     for (const p of placed) {
       if (Math.abs(p.off) > SPAN - 2) { if (p.m.edge) ends.push(p); continue; }
-      icon(g, W / 2 + p.off * PX, ICON_Y, p.m);
+      icon(g, width / 2 + p.off * px, ICON_Y, p.m);
     }
     // The ends fade out (the arrows waiting there are drawn after, at full strength).
     g.save();
     g.globalCompositeOperation = 'destination-in';
-    g.fillStyle = this.fade; g.fillRect(0, 0, W, H);
+    g.fillStyle = this.fade; g.fillRect(0, 0, width, H);
     g.restore();
     for (const [side, list] of [[-1, ends.filter((p) => p.off < 0)], [1, ends.filter((p) => p.off > 0)]] as const) {
-      list.forEach((p, i) => arrow(g, side < 0 ? 12 + i * 4 : W - 12 - i * 4, ICON_Y, side, p.m.color));
+      list.forEach((p, i) => arrow(g, side < 0 ? 12 + i * 4 : width - 12 - i * 4, ICON_Y, side, p.m.color));
     }
     // The center notch and the heading under it.
     g.fillStyle = '#ffffff';
-    g.beginPath(); g.moveTo(W / 2, BASE + 1); g.lineTo(W / 2 - 5, BASE + 7); g.lineTo(W / 2 + 5, BASE + 7); g.closePath(); g.fill();
-    text(g, String(Math.round(deg) % 360).padStart(3, '0'), W / 2, BASE + 15, 11, '#ffffff');
+    g.beginPath(); g.moveTo(width / 2, BASE + 1); g.lineTo(width / 2 - 5, BASE + 7); g.lineTo(width / 2 + 5, BASE + 7); g.closePath(); g.fill();
+    text(g, String(Math.round(deg) % 360).padStart(3, '0'), width / 2, BASE + 15, 11, '#ffffff');
     // The marker nearest the middle says how far (and a player who).
     const mid = placed.filter((p) => Math.abs(p.off) < NEAR_DEG).sort((a, b) => Math.abs(a.off) - Math.abs(b.off))[0];
     if (mid) {
-      const x = W / 2 + mid.off * PX, far = distanceText(mid.m.far ?? mid.d);
+      const x = width / 2 + mid.off * px, far = distanceText(mid.m.far ?? mid.d);
       text(g, mid.m.kind === 'players' && mid.m.label ? `${mid.m.label} · ${far}` : far, x, FAR_Y, 10.5, '#ffffff');
     }
     this.drawnDeg = deg;

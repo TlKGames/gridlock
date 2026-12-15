@@ -33,6 +33,8 @@ export class PerformancePanel {
   private recent: { at: number; frame: number; gc: number; gap: number; queue: number; room?: RoomPerformance }[] = [];
   private worstRoom?: RoomPerformance;
 
+  /** Full sample for the pause menu, including individual connections. */
+  details = '';
   private reserve: ResizeObserver;
 
   constructor(parent: HTMLElement) {
@@ -41,7 +43,7 @@ export class PerformancePanel {
     this.panel.hidden = true;
     try { this.panel.hidden = localStorage.getItem(KEY) !== 'on'; } catch { /* storage unavailable */ }
     parent.append(this.panel);
-    // Room and network details can add rows while the readout is open.
+    // Keep the compass below the readout when it wraps or is toggled.
     this.reserve = new ResizeObserver(() => {
       const bottom = this.panel.offsetTop + this.panel.offsetHeight;
       parent.style.setProperty('--perf-bottom', (bottom + 4) + 'px');
@@ -73,7 +75,7 @@ export class PerformancePanel {
     this.recent.length = 0;
     this.gc = this.gap = this.queue = 0;
     this.worstRoom = undefined;
-    this.panel.textContent = this.enabled ? 'Measuring performance…' : '';
+    this.details = this.panel.textContent = this.enabled ? 'Measuring performance…' : '';
   };
 
   snapshot(): void {
@@ -123,7 +125,11 @@ export class PerformancePanel {
     const age = this.lastSnapshot ? Math.round(Math.max(0, now - this.lastSnapshot)) + ' ms ago' : 'waiting';
     const fps = this.frames * 1000 / elapsed;
     const population = Object.entries(slowest?.budget?.population ?? {}).sort((a, b) => b[1][1] - a[1][1])[0];
-    this.panel.textContent = [
+    const rate = fps.toFixed(fps < 10 ? 1 : 0);
+    const pingMs = ping ? Math.round(ping) + ' ms' : '…';
+    this.panel.textContent = `${rate} FPS · Ping ${pingMs}
+Tick ${room ? room.meanMs.toFixed(1) + ' ms' : '…'} · Heap ${heap === undefined ? '—' : heap + ' MiB'}`;
+    this.details = [
       `${fps.toFixed(fps < 10 ? 1 : 0)} FPS · ${(elapsed / this.frames).toFixed(1)} ms/frame · 1m worst ${Math.round(worstFrame)} ms`,
       ...(this.driving?.lines() ?? []),
       `Browser JS heap  ${heap === undefined ? 'unavailable' : heap + ' MiB · peak ' + this.peakHeap + ' MiB'}`,

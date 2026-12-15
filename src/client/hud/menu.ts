@@ -41,9 +41,9 @@ function characterHtml(d: MenuDeps): string {
     <div class="mm-group">Stats</div>${tallyHtml(d.stats(), 'Nothing yet')}`;
 }
 
-type Page = 'home' | 'character' | 'online' | 'monthLength' | 'settings' | 'markers';
+type Page = 'home' | 'character' | 'online' | 'monthLength' | 'settings' | 'markers' | 'performance';
 /** The home list's rows, in order (where back lands). */
-const HOME: Page[] = ['home', 'home', 'character', 'online', 'settings'];
+const HOME: Page[] = ['home', 'home', 'character', 'online', 'settings', 'performance'];
 
 export function openMenu(d: MenuDeps): void {
   const { menu, input } = d;
@@ -63,12 +63,17 @@ export function openMenu(d: MenuDeps): void {
     { name: 'Character', onClick: () => go('character') },
     { name: 'Online', onClick: () => go('online') },
     { name: 'Settings', onClick: () => go('settings', 1) },
+    ...(d.performance.enabled ? [{ name: 'Performance details', onClick: () => go('performance') }] : []),
     { name: 'Leave game', gap: true, onClick: () => menu.ask('Leave this game?', 'Leave', d.leave, 'Stay') },
   ];
 
   function render(): MenuContent {
     switch (page) {
       case 'home': return { title: 'Menu', closeText: '✕', rows: homeRows() };
+      case 'performance': return {
+        title: 'Performance details', closeText: 'Back', back: () => home('performance'),
+        html: `<pre class="performance-details">${escape(d.performance.details)}</pre>`, rows: [],
+      };
       case 'character': return { title: 'Character', closeText: 'Back', back: () => home('character'), html: characterHtml(d), rows: [] };
       case 'online': return { title: 'Online', closeText: 'Back', back: () => home('online'), rows: online() };
       case 'monthLength': return { title: 'Days per month', closeText: 'Back', back: backToLength, rows: monthLengthRows(d, backToLength) };

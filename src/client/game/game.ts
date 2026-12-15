@@ -1632,6 +1632,8 @@ export class Game {
   private leave(): void {
     this.keyboardMode.dispose();
     this.performancePanel.remove();
+    this.objectiveBadge.remove();
+    this.compass.remove();
     this.ground.far?.stopWorker();
     this.combatDebug.dispose();
     this.frames.dispose();
