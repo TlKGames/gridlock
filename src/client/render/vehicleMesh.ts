@@ -20,6 +20,7 @@ import { lookOf } from '../../shared/garage';
 import { showStance } from './stance';
 import { armorMesh } from './garageLooks';
 import { decalMesh } from './decals';
+import { markLens } from './rearLenses';
 import { tintPanes } from './glassTint';
 import { eyePoint } from '../game/carEye';
 
@@ -195,7 +196,7 @@ function fromModel(m: Model, body: string, wrecked: boolean, retractGear = false
       for (const side of bySide(p.geometry)) animated.push({ tag: 'mirror', geo: side.translate(-0.002, 0, 0), offset: new THREE.Vector3(), glb: true });
     } else if (p.role === 'shiny' && p.material === 'glass' && !wrecked) glass.push(g);
     else if (p.role === 'shiny' && !wrecked) shiny.push(g);
-    else if ((p.role === 'head' || p.role === 'tail') && !wrecked) lights.push(g);
+    else if ((p.role === 'head' || p.role === 'tail') && !wrecked) lights.push(markLens(g, m === vehicleModel('metro') ? 'ends' : p.role));
     else {
       const count = g.attributes.position.count;
       if (p.role === 'paint') ranges?.push({ start: vertices, count });
@@ -327,7 +328,7 @@ function buildParts(spec: VehicleSpec, model: Part[], body: string, wrecked: boo
       const offset = g.boundingBox!.getCenter(new THREE.Vector3());
       if (part.tag === 'rotor' || part.tag === 'tailrotor') g.translate(-offset.x, -offset.y, -offset.z);
       animated.push({ tag: part.tag, geo: g, offset });
-    } else if ((part.tag === 'headlight' || part.tag === 'taillight') && !wrecked) lightParts.push(g);
+    } else if ((part.tag === 'headlight' || part.tag === 'taillight') && !wrecked) lightParts.push(markLens(g, part.tag === 'taillight' ? 'tail' : 'head'));
     else if (part.paint === 'glass' && !wrecked && !axles && spec.seats > 0) panes.push(g);
     else if (SHINY.has(part.paint) && !wrecked) shinyParts.push(g);
     else staticParts.push(g);

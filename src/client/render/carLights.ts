@@ -1,4 +1,4 @@
-// Vehicle lights at night: a beam thrown on the road ahead of each headlamp, the lamps themselves
+// Vehicle lights: a beam thrown on the road ahead of each headlamp, the lamps themselves
 // glowing, red tail lights that flare when braking and white reversing lights. Lamp positions come
 // from the model's headlight / taillight parts, so every vehicle lights up where its lamps are.
 import * as THREE from 'three';
@@ -6,6 +6,7 @@ import { VEHICLES, type Part, type VehicleSpec } from '../../shared/packs';
 import { VF } from '../../shared/protocol';
 import { hitchOffset } from '../../shared/sim/physics';
 import { groundAt } from '../../shared/world/terrain';
+import type { WetStreaks } from './wetStreaks';
 import type { ParticleLayer } from './particles';
 
 /** Beam on the ground: narrow at the lamp, spreading and fading out ahead (u = along, v = across). */
@@ -56,6 +57,13 @@ function lamps(type: number): Lamps {
   return l;
 }
 
+// Some decorative red lenses (for example boat running lights) are not
+// road signals. Use the same pack tags as the effects pass.
+export function hasRearLights(type: number): boolean {
+  const l = lamps(type);
+  return l.tail.length > 0 || l.trailerTail.length > 0;
+}
+
 const BEAM_LEN = 15;
 const BEAM_W = 6.5;
 
@@ -67,18 +75,19 @@ function working(lampList: Lamp[], level: number, left: number, right: number): 
 }
 
 /** Puts this frame's lights for one vehicle. `night` is 0 (day) to 1; `trailer` is the trailer's
- *  heading for rigs; `dents` the dent level of each side (front, rear, left, right). Nothing is
- *  drawn unless the vehicle has its lights on. `alt` is its height in the scene, `above` its height
+ *  heading for rigs; `dents` the dent level of each side (front, rear, left, right). Brake and
+ *  reverse cues work independently of the running lights. `alt` is its height in the scene, `above` its height
  *  over the hillside under it (world/terrain.ts), where the beams fall. */
 export function putCarLights(beams: ParticleLayer, glow: ParticleLayer, spec: VehicleSpec, type: number,
-  x: number, y: number, a: number, alt: number, above: number, trailer: number, flags: number, night: number, dents: number[]): void {
-  if (!(flags & VF.lights) || flags & VF.wreck) return;
+  x: number, y: number, a: number, alt: number, above: number, trailer: number, flags: number, night: number, dents: number[], streaks?: WetStreaks): void {
+  if (flags & VF.wreck || !(flags & (VF.lights | VF.brake | VF.reverse))) return;
+  const lit = !!(flags & VF.lights);
   // Lights come on at dusk, faint against the last of the daylight, full strength once it's dark.
   const k = 0.25 + 0.75 * night;
   const c = Math.cos(a), s = Math.sin(a);
   const l = lamps(type);
   const ground = above < 0.5; // aircraft don't throw beams on the road
-  for (const h of working(l.head, dents[0], dents[2], dents[3])) {
+  if (lit) for (const h of working(l.head, dents[0], dents[2], dents[3])) {
     const lx = x + c * h.x - s * h.y, ly = y + s * h.x + c * h.y;
     glow.put(lx, ly, alt + h.z + 0.05, 1.1, 1, 0, 1, 0.96, 0.85, 0.85 * k);
     if (!ground) continue;
@@ -97,14 +106,25 @@ export function putCarLights(beams: ParticleLayer, glow: ParticleLayer, spec: Ve
     rx = hx - Math.cos(trailer) * (spec.trailer.length / 2); ry = hy - Math.sin(trailer) * (spec.trailer.length / 2);
   }
   const rc = Math.cos(ra), rs = Math.sin(ra);
+  const signal = 0.65 + 0.35 * night;
+  const red = brake ? 0.95 * signal : lit ? 0.45 * k : 0;
+  if (ground && streaks) {
+    if (lit && l.head.length && dents[0] < 3) streaks.front(x, y, a, spec.length, k);
+    if (rear.length) streaks.rear(rx, ry, ra, spec.trailer?.length ?? spec.length, red, reverse ? signal : 0);
+  }
+  let back = Infinity;
   for (const t of rear) {
     const tx = rx + rc * t.x - rs * t.y, ty = ry + rs * t.x + rc * t.y;
-    glow.put(tx, ty, alt + t.z + 0.05, brake ? 1.5 : 0.9, 1, 0, 1, 0.08, 0.04, (brake ? 0.95 : 0.45) * k);
+    if (red) glow.put(tx, ty, alt + t.z + 0.05, brake ? 1.5 : 0.9, 1, 0, 1, 0.08, 0.04, red);
+    if (reverse) glow.put(tx - rc * 0.1, ty - rs * 0.1, alt + t.z, 0.9, 1, 0, 1, 1, 0.95, 0.7 * signal);
+    back = Math.min(back, t.x);
   }
   if (rear.length && ground) {
-    const back = Math.min(...rear.map((t) => t.x)) - 1.6;
-    const px = rx + rc * back, py = ry + rs * back;
-    glow.put(px, py, groundAt(px, py) + 0.07, 3.2, 1.5, ra + Math.PI / 2, 1, 0.1, 0.05, (brake ? 0.4 : 0.14) * k);
-    if (reverse) glow.put(px - rc * 1.2, py - rs * 1.2, groundAt(px, py) + 0.07, 3.6, 1.3, ra + Math.PI / 2, 1, 1, 0.95, 0.3 * k);
+    const px = rx + rc * (back - 1.6), py = ry + rs * (back - 1.6);
+    if (red) glow.put(px, py, groundAt(px, py) + 0.07, 3.2, 1.5, ra + Math.PI / 2, 1, 0.1, 0.05, (brake ? 0.4 : 0.14) * k);
+    if (reverse) {
+      const wx = px - rc * 1.2, wy = py - rs * 1.2;
+      glow.put(wx, wy, groundAt(wx, wy) + 0.07, 3.6, 1.3, ra + Math.PI / 2, 1, 1, 0.95, 0.3 * k);
+    }
   }
 }

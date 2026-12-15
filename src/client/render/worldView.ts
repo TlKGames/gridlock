@@ -17,7 +17,8 @@ import type { EntityStore, ViewEntity } from '../net/entities';
 import { floorOf, groundOf, isWayStrip } from '../../shared/world/levels';
 import { heightAt } from '../../shared/world/ways';
 import { groundAt } from '../../shared/world/terrain';
-import { putCarLights } from './carLights';
+import { rearLenses } from './rearLenses';
+import { hasRearLights, putCarLights } from './carLights';
 import { HeadlightLights } from './headlightLight';
 import { WetStreaks } from './wetStreaks';
 import type { Effects } from './effects';
@@ -679,14 +680,18 @@ export class WorldView {
       this.fx.glow.put(x, y, alt - above + 0.1, 9 + night * 6, 1, 0, col[0], col[1], col[2], 0.18 + night * 0.25);
     }
     const lit = !!(flags & VF.lights) && !wreck;
+    const signal = !wreck && (flags & (VF.brake | VF.reverse)) && hasRearLights(type) ? flags : 0;
     for (const m of v.lamps) {
-      const lamp = lampMaterial(v, m, lit);
+      // On a rig the trailer carries the signals. Cab damage stays on the cab.
+      const cab = m === v.cab.lamps;
+      const disabled = cab && (!!spec.trailer || dents[1] >= 3);
+      const side = cab && dents[1] === 2 ? (dents[2] >= dents[3] ? 1 : -1) : 0;
+      const lamp = rearLenses(lampMaterial(v, m, lit), disabled ? 0 : signal, side);
       m.material = cutaway?.material(lamp) ?? lamp;
     }
-    putCarLights(this.fx.beams, this.fx.glow, spec, type, x, y, a, alt, above, trailerAngle, flags, night, dents);
+    putCarLights(this.fx.beams, this.fx.glow, spec, type, x, y, a, alt, above, trailerAngle, flags, night, dents, this.streaks);
     if (lit && above < 0.5 && dents[0] < 3) {
       this.headlights.offer(x, y, alt, a, spec.length / 2, 0.25 + 0.75 * night);
-      this.streaks.car(x, y, a, spec.length, 0.25 + 0.75 * night, !!(flags & VF.brake));
     }
     // Smoke from under the hood: a badly hurt vehicle, a smashed front end (the engine's there), or
     // an engine overheating (a leaking radiator: VF.steam).
