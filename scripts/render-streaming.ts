@@ -13,6 +13,7 @@ import { menuFrameDue } from '../src/client/render/menuFrames';
 import { cabinDepth } from '../src/client/render/cabinDepth';
 import { FrameQueue } from '../src/client/render/frameQueue';
 import { Stage } from '../src/client/render/scene';
+import { withShrubBlooms, withShrubFoliage } from '../src/client/render/shrubLook';
 import { warmShaders } from '../src/client/render/shaderWarm';
 import { SnowTracks } from '../src/client/render/snowTracks';
 import { Ground } from '../src/client/render/ground';
@@ -819,6 +820,31 @@ for (const [look, pieces, draws] of [
   queue.dispose();
   assert.equal(freed, count);
   console.log('PASS steady frames retire fences and long frames restore backpressure');
+}
+
+// Low chase step 73 used to request separate leaf and blossom programs.
+// A shared program key is only safe when both shader sources match.
+{
+  function sample(material: THREE.Material) {
+    const shader = { ...THREE.ShaderLib.lambert, uniforms: {} } as THREE.WebGLProgramParametersWithUniforms;
+    material.onBeforeCompile(shader, {} as THREE.WebGLRenderer);
+    return { key: material.customProgramCacheKey(), shader };
+  }
+  const lambert = () => new THREE.MeshLambertMaterial();
+  const leaves = sample(withShrubFoliage(lambert(), 'evergreen'));
+  const blooms = sample(withShrubBlooms(lambert(), 'hydrangea'));
+  assert.notEqual(leaves.key, blooms.key);
+  for (const [a, b, flag] of [
+    [leaves, sample(withShrubFoliage(lambert(), 'deciduous')), 'uDeciduous'],
+    [blooms, sample(withShrubBlooms(lambert(), 'azalea')), 'uAzalea'],
+  ] as const) {
+    assert.equal(a.key, b.key);
+    assert.equal(a.shader.vertexShader, b.shader.vertexShader);
+    assert.equal(a.shader.fragmentShader, b.shader.fragmentShader);
+    assert.equal(a.shader.uniforms[flag].value, false);
+    assert.equal(b.shader.uniforms[flag].value, true);
+  }
+  console.log('PASS distinct shrub seasons share identical leaf and bloom program sources');
 }
 
 // Exercise the real preset switch, including offscreen objects and shadow type

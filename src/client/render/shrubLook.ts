@@ -22,9 +22,10 @@ const SHRUB_SEED_VTX = /* glsl */ `
 export function withShrubFoliage<M extends THREE.Material>(mat: M, kind: 'evergreen' | 'deciduous'): M {
   withSnow(mat, 0, 0.42);
   const prev = mat.onBeforeCompile.bind(mat), prevKey = mat.customProgramCacheKey.bind(mat);
-  const isDecid = kind === 'deciduous';
+  // The style stays constant across a batch. Reuse one program for both kinds.
   mat.onBeforeCompile = (sh, renderer) => {
     prev(sh, renderer);
+    sh.uniforms.uDeciduous = { value: kind === 'deciduous' };
     sh.uniforms.uLeafSeason = leafSeason;
     sh.uniforms.uWinterFrost = winterFrost;
     sh.uniforms.uWind = windState;
@@ -51,6 +52,7 @@ export function withShrubFoliage<M extends THREE.Material>(mat: M, kind: 'evergr
       .replace('vSnowW = (modelMatrix * sw).xyz;', 'vSnowW = vRestW;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
+        uniform bool uDeciduous;
         uniform vec4 uLeafSeason;
         uniform float uWinterFrost;
         varying vec2 vShrubSeeds;
@@ -66,19 +68,19 @@ export function withShrubFoliage<M extends THREE.Material>(mat: M, kind: 'evergr
           c *= 0.88 + 0.24 * dapple;
           // Spring bright chartreuse shoots
           c = mix(c, c * vec3(1.12, 1.28, 0.72), uLeafSeason.z * (0.45 + 0.55 * sunTop));
-          ${isDecid ? `
+          if (uDeciduous) {
             // Hydrangea/azalea autumn burgundy-copper bronzing + dormant winter twigs/olive
             float turn = smoothstep(0.12 + s1 * 0.28, 0.72 + s1 * 0.24, uLeafSeason.y);
             vec3 fallCol = s2 < 0.5 ? vec3(0.46, 0.16, 0.08) : vec3(0.54, 0.28, 0.05);
             c = mix(c, fallCol * (0.76 + 0.48 * dapple), turn * 0.68);
             float dorm = (1.0 - uLeafSeason.x) * 0.58;
             c = mix(c, vec3(0.22, 0.19, 0.14) * (0.8 + 0.4 * dapple), dorm);
-          ` : `
+          } else {
             // Boxwood subtle semi-evergreen autumn bronze & deep winter evergreen
             float turn = smoothstep(0.22 + s1 * 0.25, 0.84, uLeafSeason.y);
             c = mix(c, vec3(0.32, 0.27, 0.09) * (0.8 + 0.4 * dapple), turn * 0.32);
             c = mix(c, c * vec3(0.76, 0.80, 0.70), (1.0 - uLeafSeason.x) * 0.30);
-          `}
+          }
           float frost = uWinterFrost * smoothstep(0.25, 0.82, sunTop * 0.7 + dapple * 0.3) * 0.34;
           c = mix(c, vec3(0.76, 0.80, 0.85), frost);
           diffuseColor.rgb = c;
@@ -88,7 +90,7 @@ export function withShrubFoliage<M extends THREE.Material>(mat: M, kind: 'evergr
         outgoingLight += diffuseColor.rgb * vec3(0.10, 0.13, 0.12) * under;
         #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => `${prevKey()}|shrubLeaf-${kind}v1`;
+  mat.customProgramCacheKey = () => `${prevKey()}|shrubLeaf-v2`;
   return mat;
 }
 
@@ -155,14 +157,16 @@ export function withOrnamentalGrass<M extends THREE.Material>(mat: M): M {
 export function withShrubBlooms<M extends THREE.Material>(mat: M, style: 'hydrangea' | 'azalea'): M {
   withSnow(mat, 0.02, 0.42);
   const prev = mat.onBeforeCompile.bind(mat), prevKey = mat.customProgramCacheKey.bind(mat);
-  const isAzalea = style === 'azalea';
+
   mat.onBeforeCompile = (sh, renderer) => {
     prev(sh, renderer);
+    sh.uniforms.uAzalea = { value: style === 'azalea' };
     sh.uniforms.uFlowers = flowerSeason;
     sh.uniforms.uLeafSeason = leafSeason;
     sh.uniforms.uWind = windState;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
+        uniform bool uAzalea;
         uniform vec3 uFlowers;
         uniform vec4 uLeafSeason;
         uniform vec4 uWind;
@@ -182,13 +186,14 @@ export function withShrubBlooms<M extends THREE.Material>(mat: M, style: 'hydran
           vShrubSeeds = vec2(s1, s2);
           vShrubN = normalize(normal);
           float lag = s1 * 0.22;
-          ${isAzalea ? `
+          float show;
+          if (uAzalea) {
             // Azaleas flush early in April-June alongside cherry blossoms & early summer.
-            float show = clamp(smoothstep(0.05, 0.55, uLeafSeason.w) * 1.1 + smoothstep(lag, lag + 0.55, uFlowers.x) * (1.0 - smoothstep(0.25, 0.65, uFlowers.y)), 0.0, 1.0);
-          ` : `
+            show = clamp(smoothstep(0.05, 0.55, uLeafSeason.w) * 1.1 + smoothstep(lag, lag + 0.55, uFlowers.x) * (1.0 - smoothstep(0.25, 0.65, uFlowers.y)), 0.0, 1.0);
+          } else {
             // Coastal hydrangeas peak May-Sep and hold antique heads into Oct.
-            float show = smoothstep(lag, lag + 0.55, uFlowers.x);
-          `}
+            show = smoothstep(lag, lag + 0.55, uFlowers.x);
+          }
           vBloomShow = show;
           // Sink cleanly inside the foliage cushion when out of bloom (zero floating blooms in winter!).
           transformed.y -= 0.42 * (1.0 - show);
@@ -218,6 +223,6 @@ export function withShrubBlooms<M extends THREE.Material>(mat: M, style: 'hydran
           diffuseColor.rgb = c;
         }`);
   };
-  mat.customProgramCacheKey = () => `${prevKey()}|shrubBloom-${style}v1`;
+  mat.customProgramCacheKey = () => `${prevKey()}|shrubBloom-v2`;
   return mat;
 }
