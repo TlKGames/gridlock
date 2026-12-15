@@ -17,7 +17,7 @@ class Socket extends EventEmitter {
     const msg = JSON.parse(data) as Message;
     this.got.push(msg); this.emit('sent', msg); done?.();
   }
-  ping(): void { this.emit('pong'); }
+  ping(data: string): void { this.emit('pong', Buffer.from(data)); }
   close(): void { if (this.readyState === 3) return; this.readyState = 3; this.emit('close'); }
   terminate(): void { this.close(); }
   say(msg: object): void { this.emit('message', Buffer.from(JSON.stringify(msg))); }

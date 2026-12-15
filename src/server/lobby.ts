@@ -135,17 +135,23 @@ export class Lobby {
       seat = null;
       ws.terminate();
     };
-    // A connection that vanished (a VPN switched off, a laptop shut) sends nothing, not even a close:
-    // the browser answers pings by itself, so one that misses a ping is gone.
     const handshake = setTimeout(() => { if (seat === null) ws.terminate(); }, 60_000);
     handshake.unref();
-    let alive = true;
-    ws.on('pong', () => { alive = true; });
+    // A cold renderer can stall the browser's automatic pong. Only a seated player
+    // promising a first-frame signal gets grace. Neither pongs nor traffic renew it.
+    let startup: ReturnType<typeof setTimeout> | undefined;
+    let pending: string | undefined;
+    ws.on('pong', data => {
+      if (pending !== undefined && data.toString() === pending) pending = undefined;
+    });
     const heartbeat = setInterval(() => {
       if (ws.readyState !== ws.OPEN) return;
-      if (!alive) { ws.terminate(); return; }
-      alive = false;
-      try { ws.ping(String(performance.now())); } catch { ws.terminate(); }
+      if (pending !== undefined) {
+        if (!startup) ws.terminate();
+        return;
+      }
+      pending = String(performance.now());
+      try { ws.ping(pending); } catch { ws.terminate(); }
     }, 15_000);
     // A message that isn't an object with a string `t` (`null`, a number) is dropped; one that
     // throws anyway is logged and dropped, and the server and the socket carry on.
@@ -191,6 +197,11 @@ export class Lobby {
           console.error('[lobby] join failed:', err);
           if (!closed) reject(this.store.healthy() ? 'The game could not seat you. Please try joining again.' : SAVING_DOWN);
         }).finally(() => { joining = false; });
+        return;
+      }
+      if (msg.t === 'ready') {
+        clearTimeout(startup);
+        startup = undefined;
         return;
       }
       // The host making the game public or private: the lobby's business, not the room's.
@@ -248,6 +259,10 @@ export class Lobby {
       // (Gone meanwhile: out again, and their next join waits for what they left with.)
       if (closed) { this.out.left(char.id, host.leave(res.seat)); return; }
       seat = res.seat;
+      if (msg.frameReady === true) {
+        startup = setTimeout(() => ws.terminate(), 60_000);
+        startup.unref();
+      }
       member = { name, send };
       joined = code;
       this.games.join(code, member);
@@ -256,6 +271,7 @@ export class Lobby {
     };
     ws.on('close', () => {
       clearTimeout(handshake);
+      clearTimeout(startup);
       clearInterval(heartbeat);
       closed = true;
       const id = charId;

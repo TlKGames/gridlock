@@ -35,7 +35,7 @@ export class Connection {
       document.removeEventListener('visibilitychange', flushPreview);
     });
     this.ws.onopen = () => {
-      this.send({ t: 'hello', v: PROTOCOL_VERSION, universe: UNIVERSE.id, room, create, mode, resume, ...game, key: accountKey(), charId: who.id });
+      this.send({ t: 'hello', frameReady: true, v: PROTOCOL_VERSION, universe: UNIVERSE.id, room, create, mode, resume, ...game, key: accountKey(), charId: who.id });
       this.pingTimer = setInterval(() => this.send({ t: 'ping', ts: performance.now(), net: this.report?.() }), 2000);
       // Play time: every half minute in the game while it's on screen, onto the character.
       if (typeof who !== 'string') {
