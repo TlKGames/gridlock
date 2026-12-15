@@ -35,6 +35,7 @@ import { carComing } from './carDelivery';
 import { orderComing } from './roverOrders';
 import { roverOpen } from './rovers';
 import { isAwake } from './roverMinds';
+import { roomAt } from '../ai/doors';
 import { SIGHT, seenFrom } from './sightLines';
 import { revivable } from './revive';
 import { occupantDelta, occupantRow } from './occupants';
@@ -193,11 +194,14 @@ export function buildSnapshot(w: World, pl: Player, shared?: SnapshotRows): S2C 
   const addPed = (p: Ped) => {
     if (p.vehicle) return;
     if (!near(p.body.x, p.body.y)) {
-      // On an open street the next sidewalk is visible beyond the ordinary snapshot radius.
-      // Send a walker once the path clears, then keep its ID through brief occlusion.
-      if (!open || p.player || p.body.x >= LEVEL_BAND ||
-          !near(p.body.x, p.body.y, SIGHT * SIGHT) ||
-          (!pl.sent.has(p.id) && !seenFrom(w, below, p.body.x, p.body.y))) return;
+      if (!open || p.body.x >= LEVEL_BAND || !near(p.body.x, p.body.y, SIGHT * SIGHT)) return;
+      // NPCs keep their ID through brief occlusion. For a distant player,
+      // recheck this observer's sight line even if the previous row was sent.
+      // The sight grid skips the ends of a ray, so check rooms there too.
+      if (p.player) {
+        if ((below.f === 0 && roomAt(w, below.x, below.y)) || roomAt(w, p.body.x, p.body.y)) return;
+        if (!seenFrom(w, below, p.body.x, p.body.y)) return;
+      } else if (!pl.sent.has(p.id) && !seenFrom(w, below, p.body.x, p.body.y)) return;
     }
     if (p.npcName && !p.player && (full || !pl.sent.has(p.id))) names.push([p.id, shownName(p.npcName, p.resident)]);
     const known = shared?.people.get(p.id);

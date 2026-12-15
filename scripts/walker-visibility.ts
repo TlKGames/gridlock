@@ -45,7 +45,8 @@ function observe(player = driver) {
 assert.ok(seenFrom(w, me.body, walker.body.x, y));
 const first = observe();
 assert.ok(first.has(walker.id) && observe(witness).has(walker.id), 'both players receive the same visible walker');
-for (const ped of [far, upstairs, other, behind]) assert.ok(!first.has(ped.id), 'range, floors, walls and other players retain their boundaries');
+assert.ok(first.has(other.id), 'the visible player shares the walker sight range');
+for (const ped of [far, upstairs, behind]) assert.ok(!first.has(ped.id), 'range, floors and walls retain their boundaries');
 walker.body.x = hidden.x; walker.body.y = hidden.y;
 assert.ok(observe().has(walker.id), 'an occluder does not churn an existing walker');
 walker.body.x = x + SIGHT + 3; walker.body.y = y;
