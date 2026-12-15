@@ -13,6 +13,7 @@ import { menuFrameDue } from '../src/client/render/menuFrames';
 import { cabinDepth } from '../src/client/render/cabinDepth';
 import { FrameQueue } from '../src/client/render/frameQueue';
 import { Stage } from '../src/client/render/scene';
+import { withShrubBlooms, withShrubFoliage } from '../src/client/render/shrubLook';
 import { warmShaders } from '../src/client/render/shaderWarm';
 import { SnowTracks } from '../src/client/render/snowTracks';
 import { Ground } from '../src/client/render/ground';
@@ -500,9 +501,23 @@ for (const [distance, level] of [[0, 0], [130, 1], [170, 2], [145, 2], [125, 1],
 }
 console.log('Park bench levels retain the seat transform, shadow flags, distant silhouettes and missing-model fallback.');
 
-const { trafficBodies, showTrafficWheels } = await import('../src/client/render/trafficWheels');
+const { trafficBodies, trafficViews, showTrafficWheels } = await import('../src/client/render/trafficWheels');
 const { hubbed } = await import('../src/client/render/wheelSpin');
 const { mergeGeometries } = await import('three/examples/jsm/utils/BufferGeometryUtils.js');
+const { box: dressBox, dressGeometry, dressOf, piecesOf } = await import('../src/client/render/pedDress');
+const { PEDS } = await import('../src/shared/packs');
+const { repaint } = await import('../src/client/render/vehiclePaint');
+for (let arch = 0; arch < PEDS.length; arch++) {
+  const parts = piecesOf(dressOf(100 + arch, arch, null));
+  for (const slot of [...Object.values(parts), parts.body.concat(parts.head)]) {
+    if (!slot.length) continue;
+    const reference = mergeGeometries(slot.map(([piece, shade]) => dressBox(piece, 1.55, shade)))!;
+    const direct = dressGeometry(slot, 1.55);
+    assert.equal(direct.index, null);
+    for (const name of Object.keys(reference.attributes))
+      assert.deepEqual(direct.attributes[name].array, reference.attributes[name].array, PEDS[arch].id + ' ' + name);
+  }
+}
 const wheelParts = [-0.75, 0.75].map(z => new THREE.CylinderGeometry(0.4, 0.4, 0.2, 32)
   .rotateX(Math.PI / 2).translate(1, 0.4, z));
 const axle = hubbed(mergeGeometries(wheelParts)!, [1, 0.4, 0]);
@@ -510,6 +525,21 @@ const shell = new THREE.BoxGeometry(3, 1, 1.5);
 shell.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(shell.attributes.position.count * 3).fill(1), 3));
 for (const original of [shell, shell.toNonIndexed()]) {
   const bodies = trafficBodies(original, axle);
+  const ranges = [{ start: 1, count: 3 }, { start: 8, count: 2 }];
+  const shade = new THREE.Color('#2468ac');
+  const colored = repaint(original, ranges, shade);
+  const views = trafficViews(colored, repaint(bodies.far, ranges, shade));
+  const rebuilt = trafficBodies(colored, axle);
+  for (const key of ['near', 'far'] as const) {
+    assert.equal(views[key].attributes.position, bodies[key].attributes.position);
+    assert.equal(views[key].index, bodies[key].index);
+    assert.deepEqual(views[key].drawRange, rebuilt[key].drawRange);
+    assert.deepEqual(views[key].attributes.color.array, rebuilt[key].attributes.color.array);
+  }
+  assert.equal(views.near.attributes.color, views.far.attributes.color);
+  assert.equal(colored.attributes.color.getX(8), Math.fround(shade.r));
+  assert.equal(colored.attributes.color.getX(4), 1);
+  assert.equal(original.attributes.color.getX(8), 1);
   const detailedCount = original.index?.count ?? original.attributes.position.count;
   assert.equal(bodies.near.drawRange.count, detailedCount);
   assert.equal(bodies.near.attributes.position, bodies.far.attributes.position);
@@ -821,6 +851,31 @@ for (const [look, pieces, draws] of [
   console.log('PASS steady frames retire fences and long frames restore backpressure');
 }
 
+// Low chase step 73 used to request separate leaf and blossom programs.
+// A shared program key is only safe when both shader sources match.
+{
+  function sample(material: THREE.Material) {
+    const shader = { ...THREE.ShaderLib.lambert, uniforms: {} } as THREE.WebGLProgramParametersWithUniforms;
+    material.onBeforeCompile(shader, {} as THREE.WebGLRenderer);
+    return { key: material.customProgramCacheKey(), shader };
+  }
+  const lambert = () => new THREE.MeshLambertMaterial();
+  const leaves = sample(withShrubFoliage(lambert(), 'evergreen'));
+  const blooms = sample(withShrubBlooms(lambert(), 'hydrangea'));
+  assert.notEqual(leaves.key, blooms.key);
+  for (const [a, b, flag] of [
+    [leaves, sample(withShrubFoliage(lambert(), 'deciduous')), 'uDeciduous'],
+    [blooms, sample(withShrubBlooms(lambert(), 'azalea')), 'uAzalea'],
+  ] as const) {
+    assert.equal(a.key, b.key);
+    assert.equal(a.shader.vertexShader, b.shader.vertexShader);
+    assert.equal(a.shader.fragmentShader, b.shader.fragmentShader);
+    assert.equal(a.shader.uniforms[flag].value, false);
+    assert.equal(b.shader.uniforms[flag].value, true);
+  }
+  console.log('PASS distinct shrub seasons share identical leaf and bloom program sources');
+}
+
 // Exercise the real preset switch, including offscreen objects and shadow type
 // changes on the return from Medium to High.
 {
@@ -833,12 +888,30 @@ for (const [look, pieces, draws] of [
   city.add(a, b);
   let target: THREE.WebGLRenderTarget | null = null;
   const shared = {}, passes: number[] = [];
+  const programs = new Map([['one', shared]]);
   const renderer = {
     shadowMap: { enabled: true, type: THREE.PCFSoftShadowMap },
     getContext: () => ({ getExtension: () => null }), info: { programs: [] },
     getRenderTarget: () => target, setRenderTarget: (t: THREE.WebGLRenderTarget | null) => { target = t; },
-    properties: { get: () => ({ currentProgram: shared, programs: new Map([['one', shared]]) }) },
-    compile(root: THREE.Object3D) { passes.push(root.children.length); },
+    properties: { get: () => ({ currentProgram: shared, programs }) },
+    compile(root: THREE.Object3D) {
+      passes.push(root.children.length);
+      const meshes = root.children.filter((o): o is THREE.Mesh<THREE.BufferGeometry, THREE.Material> =>
+        o instanceof THREE.Mesh && !Array.isArray(o.material));
+      if (root.children.length === 10) {
+        const wheel = meshes.find(m => m.material.customProgramCacheKey().endsWith('|wheel-turn'));
+        assert(wheel?.material instanceof THREE.MeshDepthMaterial);
+        assert.equal(wheel.material.side, THREE.BackSide);
+        assert(target && !city.fog);
+      }
+      if (!meshes.some(m => m.material.customProgramCacheKey().includes('wheel-spin-overhead-cutaway'))) return;
+      const pane = meshes.find(m => m.material instanceof THREE.MeshStandardMaterial &&
+        m.material.transparent && m.material.side === THREE.DoubleSide);
+      assert.equal(pane?.geometry.attributes.color.itemSize, 4, 'window program must include vertex alpha');
+      assert.equal(meshes.filter(m => m.material.customProgramCacheKey().endsWith('-overhead-cutaway')).length, 4);
+      assert(meshes.some(m => m instanceof THREE.InstancedMesh && m.instanceColor &&
+        m.material.customProgramCacheKey().includes('hedgeSeason')));
+    },
   } as unknown as THREE.WebGLRenderer;
   const stage = Object.assign(Object.create(Stage.prototype), {
     quality: 'high', sun, renderer, scene: city, camera, resize() {},
@@ -848,18 +921,35 @@ for (const [look, pieces, draws] of [
     globalThis.requestAnimationFrame = cb => { cb(0); return 1; };
     stage.preparePreset = await warmShaders(renderer, city, camera, tracks);
   } finally { globalThis.requestAnimationFrame = raf; }
-  assert.deepEqual(passes.splice(0), [2, 2, 2, 3, 9]);
+  assert.deepEqual(passes.splice(0), [2, 2, 2, 3, 10, 9]);
   stage.setQuality('low');
-  assert.deepEqual(passes.splice(0), [1, 2, 2, 3]);
+  assert.deepEqual(passes.splice(0), [12, 2, 3]);
   assert.equal(renderer.shadowMap.enabled, false);
   stage.setQuality('low');
   assert.equal(passes.length, 0);
   stage.setQuality('medium');
   assert.equal(renderer.shadowMap.type, THREE.PCFShadowMap);
-  assert.deepEqual(passes.splice(0), [1, 2, 2, 3, 9]);
+  assert.deepEqual(passes.splice(0), [12, 2, 3, 10]);
   stage.setQuality('high');
   assert.equal(renderer.shadowMap.type, THREE.PCFSoftShadowMap);
   assert.equal(material.version, 3);
+  assert.deepEqual(passes.splice(0), [12, 2, 3, 10]);
+  programs.set('two', {});
+  const tinted = new THREE.InstancedMesh(geo, material, 1);
+  tinted.setColorAt(0, new THREE.Color());
+  city.add(new THREE.InstancedMesh(geo, material, 1), tinted);
+  const alpha = new THREE.BufferGeometry();
+  alpha.setAttribute('color', new THREE.Float32BufferAttribute([1, 1, 1, 1], 4));
+  city.add(new THREE.Mesh(alpha, material));
+  let walks = 0;
+  const traverse = city.traverse.bind(city);
+  city.traverse = visit => { walks++; traverse(visit); };
+  stage.setQuality('low');
+  assert.equal(walks, 1);
+  // One ordinary mesh, both instance layouts, RGBA, two moving and nine driver samples.
+  assert.deepEqual(passes.splice(0), [15, 2, 3]);
+  assert.equal(material.version, 4);
+  assert.equal(tinted.parent, city);
   assert.equal(city.fog, fog);
   assert.equal(target, null);
   assert.equal(a.parent, city);

@@ -12,7 +12,8 @@ import { type Model, type ModelPart, vehicleModel } from './models';
 import { type Dents, makeDents, setDents } from './vehicleDamage';
 import { addCabinPart, bySide, type Cabin, type CabinTag, isCabinTag } from './cabinView';
 import { hubbed, spinMesh, type WheelSpin, wheelSpin } from './wheelSpin';
-import { trafficBodies, type TrafficBodies, type TrafficDetail } from './trafficWheels';
+import { repaint, type PaintRange } from './vehiclePaint';
+import { trafficBodies, trafficViews, type TrafficBodies, type TrafficDetail } from './trafficWheels';
 import { withSnow } from './seasonLook';
 import { addWorkPart, type WorkParts } from './workParts';
 import { lookOf } from '../../shared/garage';
@@ -83,7 +84,7 @@ function wheels(spec: VehicleSpec, axleOverride: number[] | undefined, hubs: num
   const coloured = (g: THREE.BufferGeometry, c: THREE.Color) => {
     const n = g.attributes.position.count;
     const cols = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) cols.set([c.r, c.g, c.b], i * 3);
+    for (let i = 0; i < cols.length; i += 3) c.toArray(cols, i);
     g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
     return g.toNonIndexed();
   };
@@ -118,6 +119,7 @@ interface Built {
   /** The Blender model's wheels, each vertex tagged with its hub (render/wheelSpin.ts). */
   wheels?: THREE.BufferGeometry | null;
   trafficBodies?: TrafficBodies;
+  paintSource?: { original: Built; ranges: PaintRange[]; shade: THREE.Color };
   trailer?: Built;
 }
 const cache = new Map<string, Built>();
@@ -127,10 +129,13 @@ function tinted(p: ModelPart, body: string, wrecked: boolean): THREE.BufferGeome
   const c = wrecked
     ? new THREE.Color(p.role === 'paint' ? '#26221f' : p.material === 'glass' ? '#0c0c0c' : '#1c1b1a')
     : p.role === 'paint' ? new THREE.Color(body) : p.color;
-  const g = p.geometry.clone();
+  // The merge reads these attributes. Only the color and possibly the index change.
+  const g = new THREE.BufferGeometry();
+  for (const [name, attr] of Object.entries(p.geometry.attributes)) g.setAttribute(name, attr);
+  g.setIndex(p.geometry.index);
   const n = g.attributes.position.count;
   const cols = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) cols.set([c.r, c.g, c.b], i * 3);
+  for (let i = 0; i < cols.length; i += 3) c.toArray(cols, i);
   g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
   return g;
 }
@@ -170,7 +175,8 @@ function retractSemiLandingGear(g: THREE.BufferGeometry): THREE.BufferGeometry {
 
 /** A Blender model split into the same draw groups as the box models: body (paint and fixed parts),
  *  shiny (glass, chrome), lamp lenses, and the moving parts (rotors, turret, siren halves). */
-function fromModel(m: Model, body: string, wrecked: boolean, retractGear = false): Built {
+function fromModel(m: Model, body: string, wrecked: boolean, retractGear = false, ranges?: PaintRange[]): Built {
+  let vertices = 0;
   const statics: THREE.BufferGeometry[] = [], shiny: THREE.BufferGeometry[] = [], lights: THREE.BufferGeometry[] = [];
   const glass: THREE.BufferGeometry[] = [], doorGlass: THREE.BufferGeometry[] = [];
   const animated: Built['animated'] = [];
@@ -190,7 +196,12 @@ function fromModel(m: Model, body: string, wrecked: boolean, retractGear = false
     } else if (p.role === 'shiny' && p.material === 'glass' && !wrecked) glass.push(g);
     else if (p.role === 'shiny' && !wrecked) shiny.push(g);
     else if ((p.role === 'head' || p.role === 'tail') && !wrecked) lights.push(g);
-    else statics.push(g);
+    else {
+      const count = g.attributes.position.count;
+      if (p.role === 'paint') ranges?.push({ start: vertices, count });
+      vertices += count;
+      statics.push(g);
+    }
   }
   if (retractGear) {
     // The lower legs are retracted under the trailer deck rather than left
@@ -243,6 +254,34 @@ function fromModel(m: Model, body: string, wrecked: boolean, retractGear = false
   };
 }
 
+// A stock model's fittings, glass, wheels and cabin are identical across its paint options.
+// Keep the template per vehicle type since types sharing an asset can have different glass.
+const templates = new Map<number, { original: Built; ranges: PaintRange[] }>();
+function paintedModel(type: number, model: Model, body: string, wrecked: boolean): Built {
+  if (wrecked || VEHICLES[type].trailer || model.anim.some(a => a.parts.some(p => p.role === 'paint')))
+    return fromModel(model, body, wrecked);
+  const template = templates.get(type);
+  if (!template) {
+    const ranges: PaintRange[] = [];
+    const original = fromModel(model, body, false, false, ranges);
+    templates.set(type, { original, ranges });
+    return original;
+  }
+  const { original, ranges } = template;
+  if (!ranges.length) return original;
+  const shade = new THREE.Color(body);
+  return { ...original, body: repaint(original.body, ranges, shade), trafficBodies: undefined,
+    paintSource: { original, ranges, shade } };
+}
+
+function stockTraffic(b: Built, wheels: THREE.BufferGeometry): TrafficBodies {
+  if (!b.paintSource) return trafficBodies(b.body, wheels);
+  const { original, ranges, shade } = b.paintSource;
+  // The first car may have had a custom garage look and skipped this step.
+  original.trafficBodies ??= trafficBodies(original.body, wheels);
+  return trafficViews(b.body, repaint(original.trafficBodies.far, ranges, shade));
+}
+
 function build(type: number, colorIdx: number, wrecked: boolean): Built {
   const spec = VEHICLES[type];
   const model = vehicleModel(spec.bodyModelId ?? spec.id);
@@ -250,7 +289,7 @@ function build(type: number, colorIdx: number, wrecked: boolean): Built {
   const hit = cache.get(key);
   if (hit) return hit;
   const body = PALETTE[colorIdx] ?? '#888888';
-  const built = model ? fromModel(model, body, wrecked) : buildParts(spec, spec.model, body, wrecked);
+  const built = model ? paintedModel(type, model, body, wrecked) : buildParts(spec, spec.model, body, wrecked);
   const trailerModel = spec.trailer ? vehicleModel(`${spec.id}_trailer`) : undefined;
   // The same detailed GLB is also a freestanding trailer. Hide its lowered
   // landing gear only when it is attached to the semi's fifth wheel.
@@ -467,7 +506,7 @@ export function makeVehicle(type: number, colorIdx: number, wrecked: boolean, lo
   const wheels = addWheels(view, b.wheels, root);
   if (wheels && !look && !wrecked && spec.movement === 'wheels' && spec.shape && !spec.trailer &&
       (spec.roles.includes('traffic') || spec.roles.includes('parked'))) {
-    b.trafficBodies ??= trafficBodies(b.body, wheels.geometry);
+    b.trafficBodies ??= stockTraffic(b, wheels.geometry);
     view.traffic = { bodies: b.trafficBodies, wheels };
     body.geometry = b.trafficBodies.near;
   }

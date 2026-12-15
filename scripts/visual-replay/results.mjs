@@ -3,7 +3,12 @@ import { createHash } from 'node:crypto'
 
 // Branch 01's parent and Update 633 have the same verified game and traffic hashes.
 export const joinParent = '5ca8a396a1509c2ab4cdbb7184b857082eb53b1d'
-export const control = {
+export const firstDrive = process.env.GRIDLOCK_FIRST_DRIVE === '1'
+export const control = firstDrive ? {
+  sha: 'd9dc684b302a61de9876e1a305fbe874547b254a',
+  bundle: '7f6c4ebc0596f4cb9efe30209f2158a857b561b5d7375f988f0a43bc92374d55',
+  traffic: 'd6982796e16d1b5ebe6f10f616e6c33f5e1df08f6d51f72d49d7a36ecfd54419',
+} : {
   sha: process.env.GRIDLOCK_JOIN_REPLAY === '1' ? joinParent : 'f927592ae5ee9cbbdc2aae797d17e0a16383252c',
   bundle: '2f17a7298550bb9679e359bf7ff8e733a43c587b841cb01d6ec608f53f40747c',
   traffic: 'd6982796e16d1b5ebe6f10f616e6c33f5e1df08f6d51f72d49d7a36ecfd54419',
@@ -65,6 +70,7 @@ export function summarize(run, desktop, expected) {
   for (const { width, height, quality, key } of sessions) {
     const d = desktop[key]
     assert(d, 'Missing session ' + key)
+    assert(!d.diagnosticOnly, 'Trace supplied as timing data')
     assert(
       d.width === width &&
         d.height === height &&
@@ -81,6 +87,10 @@ export function summarize(run, desktop, expected) {
       initialQuality: d.initialQuality,
       presetMs: d.presetMs,
       setupMs: d.setupMs,
+      snapshotObservedMs: d.snapshotObservedMs,
+      titleRevealMs: d.titleRevealMs,
+      ...(key === '1920-high' ? { nightChase37: [1, 2, 3].map(round =>
+        d.passes['high-' + round + '-22-chase']?.frames[36]?.interval) } : {}),
       renderer: d.renderer,
       browser: d.browserVersion || d.browser,
       passes: {},
@@ -117,6 +127,7 @@ export function summarize(run, desktop, expected) {
           rows.passes[id] = {
             ...stats(p.frames),
             switchMs: p.switched.interval,
+            ...(p.entry ? { entryMs: p.entry.interval, entryShaderCalls: p.entry.shaders } : {}),
             missingGpu: all.filter((f) => !positive(f.gpu)).length,
           }
           result.passes++
@@ -150,7 +161,7 @@ export function compare(a, b, expected) {
     const diff = (u, v) =>
       Object.fromEntries(
         ['fps', 'meanCalls', 'meanTriangles', 'medianSubmissionMs', 'medianGpuMs', 'fencedFrames',
-          'deferred', 'queueMs', 'shaderFrames', 'shaderStalls', 'median', 'p95', 'p99', 'max', 'over25', 'over33', 'over100', 'switchMs']
+          'deferred', 'queueMs', 'shaderFrames', 'shaderStalls', 'median', 'p95', 'p99', 'max', 'over25', 'over33', 'over100', 'switchMs', 'entryMs', 'entryShaderCalls']
           .filter((k) => k in u && k in v)
           .map((k) => [k, v[k] - u[k]]),
       )

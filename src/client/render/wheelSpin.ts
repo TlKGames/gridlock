@@ -73,7 +73,7 @@ function turnedCopy<M extends THREE.Material>(m: M, roll: { value: number }): M 
 
 /** A mesh of turning wheels: drawn, shadowed and seen through things (render/xray.ts) turned alike.
  *  `userData.turned` gives any pass that draws it with a material of its own a turned copy. */
-export function spinMesh(geo: THREE.BufferGeometry, spin: WheelSpin): THREE.Mesh {
+export function spinMesh(geo: THREE.BufferGeometry, spin: WheelSpin): THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> {
   const m = new THREE.Mesh(geo, spin.material);
   m.customDepthMaterial = spin.depth;
   m.userData.turned = <M extends THREE.Material>(base: M): M => turnedCopy(base.clone() as M, spin.roll);

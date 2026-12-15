@@ -8,7 +8,8 @@ import { overlap } from './overlap.mjs'
 import { longestGap } from './live.mjs'
 import { profileGuard, profileSummary } from './profile.mjs'
 import { transform, liveGuard } from './harness.mjs'
-import { control, compare, digest, identify, sessions, summarize } from './results.mjs'
+import { driveGuard, schedule, entryReport, highWindow } from './first-drive.mjs'
+import { firstDrive, control, compare, digest, identify, sessions, summarize } from './results.mjs'
 
 const [mode, arg, reference, ...extra] = process.argv.slice(2)
 const root = process.cwd(),
@@ -46,10 +47,11 @@ const out = process.env.REPLAY_OUTPUT
   ? resolve(process.env.REPLAY_OUTPUT, mode)
   : resolve('..', (live ? 'Gridlock-live-' : 'visual-' + mode + '-') + Date.now())
 const method = digest(
-  ['harness.mjs', 'overlap.mjs', 'results.mjs', 'run.mjs', 'local-only.cjs', ...(live ? ['live.mjs', 'live-sends.cjs', 'profile.mjs'] : [])]
+  ['first-drive.mjs', 'harness.mjs', 'overlap.mjs', 'results.mjs', 'run.mjs', 'local-only.cjs', 'profile.mjs', ...(live ? ['live.mjs', 'live-sends.cjs'] : [])]
     .map((f) => read(join(import.meta.dirname, f)).replace(/\r\n?/g, '\n'))
     .join('\n'),
 )
+const matrix = firstDrive ? schedule(sessions) : sessions
 const meta = {
   method,
   mode,
@@ -62,7 +64,7 @@ const meta = {
   steps: [],
   seed: live ? undefined : 1337,
   settings: live ? { sessions, windows: 3, windowMs: 5000 } : {
-    sessions,
+    sessions: matrix,
     hours: [12, 22],
     views: ['top', 'chase', 'first'],
     rounds: 3,
@@ -78,6 +80,7 @@ const save = () => {
 function loadBaseline(dir) {
   const a = json(join(dir, 'index.json'))
   assert(a.mode === 'baseline' && a.finished && !a.error, 'Need a completed baseline')
+  assert.deepEqual(a.settings, meta.settings, 'Replay schedule changed')
   assert.equal(a.method, method, 'Replay tooling changed. Record a new baseline.')
   assert.equal(hash(join(dir, 'route.json')), control.traffic)
   const data = Object.fromEntries(sessions.map(({ key }) => [key, json(join(dir, key + '.json'))]))
@@ -229,8 +232,9 @@ async function replay() {
   } else {
     const desktop = {},
       errors = []
-    for (const { key, width, height, quality } of sessions) {
-      fs.writeFileSync(harness, transform(raw, width, height))
+    for (const { key, width, height, quality, hours } of matrix) {
+      const guard = transform(raw, width, height)
+      fs.writeFileSync(harness, firstDrive ? driveGuard(guard, hours) : guard)
       try {
         desktop[key] = await session(key, quality)
       } catch (e) {
@@ -241,6 +245,42 @@ async function replay() {
     assert(!errors.length, errors.join(', '))
     meta.summary = summarize(meta, desktop, target)
     if (candidate) meta.comparison = compare(baseline, meta, target)
+    if (firstDrive) {
+      meta.entry = Object.fromEntries(Object.entries(desktop).map(([key, data]) => [key, entryReport(data)]))
+      console.table(meta.entry)
+      meta.highWindows = { timing: highWindow(desktop['1920-high'], meta.population) }
+      meta.firstDriveStalls = []
+      for (const [key, data] of Object.entries(desktop)) {
+        for (const [pass, row] of Object.entries(data.passes)) {
+          if (pass.split('-')[1] !== '1') continue
+          row.frames.forEach(({interval, shaders}, i) => {
+            if (interval > 100) meta.firstDriveStalls.push({key, pass, step: i + 1, interval, shaders})
+          })
+        }
+      }
+      console.log('First-pass moving intervals over 100 ms:', meta.firstDriveStalls.length)
+      save()
+      // Fresh profiles after timing. Each resolution exercises a different first hour.
+      for (const { key, width, height, quality, hours } of matrix.filter(s => s.quality !== 'high')) {
+        fs.writeFileSync(harness, driveGuard(transform(raw, width, height), hours, true))
+        const trace = await session('trace-' + key, quality)
+        assert(trace.diagnosticOnly && Object.keys(trace.programs).length, 'Missing shader trace')
+      }
+      // Compare with a fresh profile in the original order, then noon first.
+      // Both diagnostics keep all 120 route steps and normal screen settings.
+      for (const hours of [[22, 12], [12, 22]]) {
+        const key = 'high-profile-' + hours[0]
+        const drive = driveGuard(transform(raw, 1920, 1080), hours)
+        fs.writeFileSync(harness, profileGuard(drive, { highDrive: true }))
+        const profile = await session(key, 'high')
+        assert(profile.diagnosticOnly && profile.renderer === desktop['1920-high'].renderer,
+          'Unexpected High diagnostic adapter')
+        meta.highWindows[key] = highWindow(profile, meta.population)
+        save()
+      }
+      console.table(Object.entries(meta.highWindows).flatMap(([source, passes]) =>
+        passes.map(({ round, complete, max, stalls }) => ({source, round, complete, max, stalls}))))
+    }
     const s = meta.summary
     console.log(
       s.passes,

@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 637, date: '2026-12-15', title: 'A smoother first drive in Bayhaven', items: [
+    'The game prepares wheel shadows and seasonal foliage effects ahead of time to reduce stutters when you first start driving.',
+    'Nearby cars and pedestrians now share more of their 3D models, so busy streets load faster while keeping the same crowds, outfits and paint colors.',
+  ] },
   { id: 636, date: '2026-12-15', title: 'More reliable joins and smoother drives', items: [
     'The server gives you more time to connect while Bayhaven loads, so a slow first frame is less likely to disconnect you.',
     'The game prepares more graphics before you start driving and when you change quality settings, reducing pauses on your first trip.',

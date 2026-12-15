@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { transform, liveGuard } from './harness.mjs'
 import { failures, holdGap, longestGap, windows } from './live.mjs'
-import { attachGC, profileGuard, profileSummary } from './profile.mjs'
+import { attachGC, installProbe, profileGuard, profileSummary } from './profile.mjs'
 
 test('only advancing game timestamps after movement count, without sliding late windows', () => {
   assert.deepEqual(windows([[5, 1], [100, 2], [101, 2], [5000, 1], [5100, 3], [10101, 4], [15100, 5]], 100),
@@ -64,4 +64,30 @@ test('profile keeps warmup out of paired counts and fails incomplete or unverifi
   assert.equal(profileSummary({ ...d, software: true }).complete, false)
   passes[0].frames.pop()
   assert.equal(profileSummary(d).complete, false)
+})
+
+test('High diagnostics isolate actor timing and reset buffer counts per frame', () => {
+  const canvas = globalThis.HTMLCanvasElement
+  globalThis.HTMLCanvasElement = class {}
+  try {
+    const gl = { createBuffer() { assert.equal(this, gl); return {} } }
+    const view = { vehicle() { gl.createBuffer() }, ped() {}, sync() { this.vehicle(); this.ped() } }
+    const stage = { renderer: { getContext: () => gl }, render() { gl.createBuffer() } }
+    const probe = installProbe({ stage, view, ground: {} }, true)
+    const frame = { interval: 5, ms: 4 }
+    probe.begin(2)
+    view.sync()
+    stage.render()
+    probe.finish(performance.now(), frame)
+    assert.equal(frame.buffers, 2)
+    assert(frame.vehicleMs >= 0 && frame.pedMs >= 0)
+    gl.createBuffer()
+    probe.begin(2)
+    probe.finish(performance.now(), frame)
+    assert.equal(frame.buffers, 0)
+    assert.equal(frame.vehicleMs + frame.pedMs, 0)
+  } finally {
+    if (canvas === undefined) delete globalThis.HTMLCanvasElement
+    else globalThis.HTMLCanvasElement = canvas
+  }
 })

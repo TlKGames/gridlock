@@ -61,6 +61,10 @@ export function trafficBodies(body: THREE.BufferGeometry, wheels: THREE.BufferGe
   for (const name of ['position', 'normal', 'color']) shell.setAttribute(name, body.getAttribute(name));
   shell.setIndex(body.index);
   const far = mergeGeometries([shell, body.index ? wheelGeo : wheelGeo.toNonIndexed()])!;
+  return trafficViews(body, far);
+}
+
+export function trafficViews(body: THREE.BufferGeometry, far: THREE.BufferGeometry): TrafficBodies {
   const near = new THREE.BufferGeometry();
   for (const [name, attr] of Object.entries(far.attributes)) near.setAttribute(name, attr);
   near.setIndex(far.index);

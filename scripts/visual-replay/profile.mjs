@@ -1,6 +1,6 @@
 // This experiment runs only in the isolated route after the live sessions.
 // The renderer still uploads full-size tiles and the stream budget is unchanged.
-export function installProbe(g) {
+export function installProbe(g, highDrive = false) {
   const clock = performance.mark('gridlock-profile-start').startTime
   const ground = g.ground, renderer = g.stage.renderer
   let row, policy, inTile = false
@@ -15,6 +15,16 @@ export function installProbe(g) {
   timed(g.stage, 'render', 'renderMs')
   timed(g, 'updateHud', 'hudMs')
   timed(g.view, 'sync', 'viewMs')
+  if (highDrive) {
+    timed(g.view, 'vehicle', 'vehicleMs')
+    timed(g.view, 'ped', 'pedMs')
+    const gl = renderer.getContext(), create = gl.createBuffer
+    gl.createBuffer = function () {
+      const buffer = create.call(this)
+      if (row && buffer) row.buffers++
+      return buffer
+    }
+  }
   const texture = ground.texture, init = renderer.initTexture
   ground.texture = function* (...args) {
     const steps = texture.apply(this, args)
@@ -49,6 +59,7 @@ export function installProbe(g) {
     begin(run) {
       policy = ['warmup', 'current', 'default', 'default', 'current'][run - 1]
       row = { policy, tiles: 0, textureMs: 0, uploadMs: 0, renderMs: 0, hudMs: 0, viewMs: 0 }
+      if (highDrive) Object.assign(row, { vehicleMs: 0, pedMs: 0, buffers: 0 })
     },
     finish(t, frame) {
       Object.assign(frame, row, { at: t - clock, afterSubmissionMs: frame.interval - frame.ms })
@@ -70,7 +81,7 @@ export function attachGC(passes, events) {
     else spans.push([lo, hi])
   }
   if (spans.length) for (const pass of Object.values(passes)) {
-    for (const f of [pass.switched, ...pass.frames]) {
+    for (const f of [pass.switched, ...pass.frames, ...(pass.entry ? [pass.entry] : [])]) {
       const end = f.at + f.interval - f.queueMs
       f.gcOverlapMs = spans.reduce((n, [lo, hi]) => n + Math.max(0, Math.min(end, hi) - Math.max(f.at, lo)), 0)
     }
@@ -78,15 +89,18 @@ export function attachGC(passes, events) {
   return { available: spans.length > 0, spans }
 }
 
-export function profileGuard(source) {
+export function profileGuard(source, { highDrive = false } = {}) {
   function change(from, to) {
     if (source.split(from).length !== 2) throw Error('Profile hook changed: ' + from)
     source = source.replace(from, () => to)
   }
-  change('const runs = audit ? 3 : 1;', 'const runs = 5;')
+  if (!highDrive) change('const runs = audit ? 3 : 1;', 'const runs = 5;')
   change('const sample = async (m, measure = true) => {',
-    'const probe = (' + installProbe.toString() + ')(g); let round; const sample = async (m, measure = true) => {')
-  change('window.__forceTime = hour * 60;', 'round = run; window.__forceTime = hour * 60;')
+    'const probe = (' + installProbe.toString() + ')(g, ' + highDrive + '); let round; const sample = async (m, measure = true) => {')
+  if (highDrive) change('    passes: out', '    diagnosticOnly:true, passes: out')
+  // Keep the live tile policy in every High pass. No canvas A/B in this profile.
+  change('window.__forceTime = hour * 60;', highDrive ?
+    'round = 2; window.__forceTime = hour * 60;' : 'round = run; window.__forceTime = hour * 60;')
   change('const t = performance.now();\n      g.frame(t);', 'probe.begin(round); const t = performance.now();\n      g.frame(t);')
   change('frame.interval = performance.now() - t;', 'frame.interval = performance.now() - t; probe.finish(t,frame);')
   change('const measured = await evaluate(MEASURE);', `

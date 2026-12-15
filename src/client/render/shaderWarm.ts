@@ -1,5 +1,8 @@
 // Start compiling programs before driving brings them into view for the first time.
 import * as THREE from 'three';
+import { hedgeMaterial } from './hedgeLook';
+import { OverheadFade } from './overheadFade';
+import { withSnow } from './seasonLook';
 import { xray } from './xray';
 import type { SnowTracks } from './snowTracks';
 import { texturesIn } from './sceneTextures';
@@ -10,11 +13,11 @@ const nextFrame = () => new Promise<void>(resolve => requestAnimationFrame(() =>
 
 /** Start each shader pass separately. Poll completion before asking Three for the
  *  uniform locations that would otherwise stall its first draw. */
-export async function warmShaders(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, tracks: SnowTracks): Promise<() => void> {
+export async function warmShaders(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, tracks: SnowTracks): Promise<(samples: THREE.Group) => void> {
   // Keep the same representative materials for all presets. Creating new ones on
   // each change would keep increasing Three's program reference counts.
-  const wheels = spinMesh(new THREE.BufferGeometry(), wheelSpin());
-  const moving = later(wheels), casters = shadows();
+  const spin = wheelSpin(), wheels = spinMesh(new THREE.BufferGeometry(), spin);
+  const moving = later(wheels), casters = shadows(spin.depth), driver = driverSamples(wheels);
   function prepareTargets(): void {
     const target = new THREE.WebGLRenderTarget(1, 1), was = renderer.getRenderTarget(), fog = scene.fog;
     try {
@@ -31,9 +34,10 @@ export async function warmShaders(renderer: THREE.WebGLRenderer, scene: THREE.Sc
   // A live preset switch changes the program key even for materials outside the
   // current view. Kick off compilation now, without waiting for uniform reads
   // or uploading the city's artwork a second time.
-  function preparePreset(): void {
-    renderer.compile(presetSamples(renderer, scene), camera, scene);
-    renderer.compile(moving, camera, scene);
+  function preparePreset(samples: THREE.Group): void {
+    // Same lighting and output target. Let Three gather the city's lights once.
+    samples.children.push(...moving.children, ...driver.children);
+    renderer.compile(samples, camera, scene);
     xray.prepare(renderer, camera, wheels);
     prepareTargets();
   }
@@ -48,9 +52,14 @@ export async function warmShaders(renderer: THREE.WebGLRenderer, scene: THREE.Sc
 
   const gl = renderer.getContext();
   const parallel = gl.getExtension('KHR_parallel_shader_compile');
+  // Queue the driver-only variants behind startup work. Do not wait for their
+  // uniforms before showing the city. The driver can compile them in parallel
+  // while the original program set settles and the canvas uploads finish.
+  const startup = [...(renderer.info.programs ?? [])];
+  renderer.compile(driver, camera, scene);
   const deadline = performance.now() + 10000;
   let slice = performance.now();
-  for (const program of [...(renderer.info.programs ?? [])]) {
+  for (const program of startup) {
     while (parallel && program.usedTimes > 0 && performance.now() < deadline &&
       !gl.getProgramParameter(program.program, parallel.COMPLETION_STATUS_KHR)) await nextFrame();
     if (gl.isContextLost()) return preparePreset;
@@ -77,24 +86,30 @@ export async function warmShaders(renderer: THREE.WebGLRenderer, scene: THREE.Sc
   return preparePreset;
 }
 
-/** A quality switch changes the shadow flags uniformly. Materials sharing one
- *  known program only need one representative. Keep every ambiguous or new
- *  variant (e.g. a material drawn both instanced and individually). */
-function presetSamples(renderer: THREE.WebGLRenderer, scene: THREE.Scene): THREE.Group {
-  const samples = new THREE.Group(), seen = new Set<object>();
-  scene.traverse(o => {
-    const material = (o as THREE.Mesh).material;
-    if (!material) return;
-    if (!Array.isArray(material)) {
-      const state = renderer.properties.get(material) as { currentProgram?: object; programs?: Map<string, object> };
-      if (state.currentProgram && state.programs?.size === 1) {
-        if (seen.has(state.currentProgram)) return;
-        seen.add(state.currentProgram);
-      }
-    }
-    // Borrow the object without reparenting it or adding its children's lights.
-    samples.children.push(o.children.length ? Object.assign(Object.create(o), { children: [] }) : o);
-  });
+/** First-person entry on the recorded Bayhaven drive. Only shader features
+ *  matter here. No live vehicle, canvas allocation, texture upload or draw.
+ *  Three compiles both faces for transparent double-sided materials. */
+function driverSamples(wheels: ReturnType<typeof spinMesh>): THREE.Group {
+  const samples = new THREE.Group(), geo = wheels.geometry;
+  const fade = new OverheadFade(), map = new THREE.Texture();
+  map.colorSpace = THREE.SRGBColorSpace;
+  const paint = () => new THREE.MeshStandardMaterial({ vertexColors: true });
+  for (const source of [
+    withSnow(paint(), 0.15), paint(), wheels.material, new THREE.MeshLambertMaterial({ vertexColors: true }),
+  ]) samples.add(new THREE.Mesh(geo, fade.material(source)));
+
+  const hedge = new THREE.InstancedMesh(geo, hedgeMaterial(), 1);
+  hedge.setColorAt(0, new THREE.Color());
+  // tintPanes stores opacity in a fourth channel. RGB would warm a different
+  // program on both sides of the window.
+  const tinted = new THREE.BufferGeometry();
+  tinted.setAttribute('color', new THREE.Float32BufferAttribute([1, 1, 1, 1], 4));
+  const pane = { transparent: true, side: THREE.DoubleSide, depthWrite: false } as const;
+  samples.add(hedge,
+    new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map, toneMapped: false })), // instruments
+    new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ transparent: true })), // distant glass
+    new THREE.Mesh(tinted, new THREE.MeshStandardMaterial({ ...pane, vertexColors: true })),
+    new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ ...pane, map }))); // windscreen
   return samples;
 }
 
@@ -109,8 +124,12 @@ function later(wheels: THREE.Mesh): THREE.Scene {
 /** The sun's shadow of anything textured: three's own depth material with the caster's map, turned
  *  to the side the shadow pass draws (front faces cast from their backs, double-sided from both),
  *  for single meshes and instanced ones, tinted or not. */
-function shadows(): THREE.Scene {
+function shadows(wheelDepth: THREE.MeshDepthMaterial): THREE.Scene {
   const s = new THREE.Scene(), geo = new THREE.BufferGeometry(), map = new THREE.Texture();
+  // PCF and PCFSoft both draw the back of each front-facing tire. Match
+  // Three's shadow pass, including the actual wheel-turn vertex transform.
+  wheelDepth.side = THREE.BackSide;
+  s.add(new THREE.Mesh(geo, wheelDepth));
   for (const side of [THREE.FrontSide, THREE.BackSide, THREE.DoubleSide]) {
     const mat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, side });
     const tinted = new THREE.InstancedMesh(geo, mat, 1);
