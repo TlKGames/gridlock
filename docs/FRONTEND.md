@@ -24,7 +24,7 @@ since #474.
 - **The character beside every menu.** The one you play as stands beside the menus
   (front/portrait.ts): on the title screen from mid-stomach up with their name as a credit, on the
   other screens head to toe between the column and the panel (in Characters, whoever has focus).
-  The builder shows its own. On a phone, only the title screen has them.
+  The builder shows its own. On a phone there's no figure: the character rides in a small card.
 - **Every input.** Mouse, keyboard and pad (DualShock) all drive every screen: arrows / D-pad to
   move, Enter / ✕ to choose, Esc / ○ to go back. Every screen past the first ends with a
   **‹ Back** row too. Focus is always visible. No key-hint footers.
@@ -34,6 +34,20 @@ since #474.
 - **Sound.** Recorded UI sounds only (focus tick, select, back, a cash-register for buying
   nothing synthesized), mixed quiet. Sourced through the asset pipeline (ASSETS.md), with sign-off.
 - **No clutter.** No taglines, no tips, no reminder text. Words only where they inform.
+
+## Phones
+
+Their own layout, either way up (front/phone.css; body.fr-phone from front/phone.ts, at the same
+query: up to 760px wide or 540px tall). Rows at least 48px tall (32–38px sideways on the title, so every
+row fits), steppers 44px, safe areas respected.
+- **Upright:** the title menu sits low, in reach of the thumb, the city open above it; the
+  wordmark top left, the character's card top right (thumbnail, name, cash, record).
+- **Sideways:** the title menu fills the left side, centered, every row in view (an invite and
+  Continue too); the wordmark signs the bottom right corner. Only the focused row shows its line.
+- **Past the title:** the wordmark and card step aside; the screen's title is a bar along the top
+  with a back arrow (tapping it goes back). Sideways, the panel on the focused row stands right.
+- No 3D figure on a phone (front/portrait.ts): one WebGL city, not a city and a figure.
+- The character builder keeps its own layout (body.fr-building).
 
 ## Screens
 

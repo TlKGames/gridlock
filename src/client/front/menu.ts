@@ -92,6 +92,8 @@ export class Menu {
   constructor(root: HTMLElement, private detail: HTMLElement) {
     this.col = root;
     this.head = root.appendChild(el('h2', 'fr-head'));
+    // The screen's title is a way back too (on a phone it carries the back arrow: front/phone.css).
+    this.head.addEventListener('click', () => { if (!this.paused) this.back(); });
     this.list = root.appendChild(el('div', 'fr-rows'));
     window.addEventListener('keydown', (e) => this.key(e));
     window.addEventListener('keyup', (e) => { if (e.key === 'Enter' && this.holdBy === 'key') this.letGo(); });

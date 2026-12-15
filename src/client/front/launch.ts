@@ -10,6 +10,7 @@ import type { NewGame } from './context';
 import { gamesOf } from '../lobby/characterStore';
 import { exitHeld } from '../lobby/checkOutExit';
 import { titleWorld } from './lastWorld';
+import { loadStart } from './loadBar';
 
 export interface LaunchDeps {
   backdrop: Backdrop | null;
@@ -30,6 +31,9 @@ let busy = false;
 let gameCode: Promise<typeof import('../game/game')> | null = null;
 /** A fetch that failed is forgotten, so the next one tries again. */
 const loadGame = () => (gameCode ??= import('../game/game').catch((e: unknown) => { gameCode = null; throw e; }));
+
+/** Fetches the game's code while the menus are up, so joining doesn't wait for it (lobby.ts). */
+export function warmGame(): void { loadGame().catch(() => { /* joining tries again */ }); }
 
 /** The page reloaded for a game chunk that wouldn't load: marked in its address (?reloaded=<time>),
  *  so it never reloads for that twice (however long a failure takes, storage blocked or not), and
@@ -72,6 +76,7 @@ export function launch(d: LaunchDeps, who: CharacterSave, trip: Trip): void {
   const menuSeason = titleWorld().season;
   document.documentElement.dataset.splashSeason = g ? seasonOf(g.month ?? realMonth()) : menuSeason;
   show(g ? 'Starting a new room…' : 'Connecting to the room…');
+  const loadAt = loadStart(0.08);
   d.pause(true);
   // A game reopened (Continue, Your games) keeps the name it had, and comes back public unless it
   // was private last time: it's in the character's list.
@@ -119,9 +124,11 @@ export function launch(d: LaunchDeps, who: CharacterSave, trip: Trip): void {
     d.leaving();
     history.replaceState(null, '', `#${m.room}`);
     show(`Loading the city for ${m.room}…`);
+    loadAt(0.35);
     // Let the loading screen paint (and the models arrive) before the game sets up.
     void Promise.all([loadGame(), d.modelsReady()]).then(async ([{ Game }]) => {
       show('Entering the city…');
+      loadAt(0.85);
       await new Promise<void>(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
       history.replaceState(null, '', withMark(false));
       const city = await Game.city(m.seed, await d.backdrop?.handOver());

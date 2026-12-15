@@ -1,0 +1,179 @@
+/* The front end on a phone, either way up (front/phone.ts sets body.fr-phone; docs/FRONTEND.md
+   "Phones"). Built for thumbs: most rows at least 48px tall, the steppers 44px, the first screen's
+   rows in the condensed display face, the city left in view. Upright, the menu sits low in reach of
+   the thumb under the open city; sideways, it runs down the left with the panel on the right. The
+   character rides in a small card top right on the first screen (no 3D figure on a phone,
+   front/portrait.ts); past it, each screen's title is a bar with the way back. The character
+   builder keeps its own layout (body.fr-building, front.css). */
+
+body.fr-phone {
+  --edge-l: max(16px, env(safe-area-inset-left));
+  --edge-r: max(16px, env(safe-area-inset-right));
+  --edge-t: max(12px, env(safe-area-inset-top));
+  --edge-b: max(12px, env(safe-area-inset-bottom));
+}
+
+/* ── The first screen ─────────────────────────────────────────────────────────────────────── */
+
+body.fr-phone .fr-top { top: var(--edge-t); left: var(--edge-l); right: var(--edge-r); }
+body.fr-phone .fr-brand { font-size: 26px; letter-spacing: 0.17em; }
+body.fr-phone .fr-brand small { margin-top: 5px; font-size: 9.5px; letter-spacing: 0.5em; }
+body.fr-phone .fr-news { display: none !important; }
+
+/* The character's card, top right: their thumbnail, name, cash and record. Tapping it opens
+   Characters. */
+body.fr-phone.fr-title .fr-who {
+  top: var(--edge-t); right: var(--edge-r); bottom: auto; left: auto; transform: none;
+  width: auto; max-width: min(56vw, 300px); padding: 7px 14px 7px 10px; gap: 10px; justify-content: flex-start;
+  background: linear-gradient(100deg, rgba(10,12,16,0.86), rgba(10,12,16,0.64)); backdrop-filter: blur(12px) saturate(1.15);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+  box-shadow: inset 2px 0 0 var(--accent), inset 0 1px 0 rgba(255,255,255,0.07);
+  animation: fr-rise 0.45s 0.15s cubic-bezier(0.2,0.8,0.2,1) backwards;
+}
+body.fr-phone.fr-title .fr-who:hover { transform: none; }
+body.fr-phone.fr-title .fr-who .figure { display: block; }
+body.fr-phone.fr-title .fr-who-text { display: flex; }
+body.fr-phone.fr-title .fr-credit { display: none; }
+body.fr-phone .fr-who-text { flex-direction: column; min-width: 0; }
+body.fr-phone .fr-who b { font-size: 15px; letter-spacing: 0.02em; }
+body.fr-phone .fr-who-stats { gap: 10px; margin-top: 3px; padding-top: 0; border: 0; }
+body.fr-phone .fr-who-stats > span { flex-direction: row; gap: 0; font-size: 13px; }
+/* Cash and record only (bank and cars are in Characters). */
+body.fr-phone .fr-who-stats > span:nth-child(2), body.fr-phone .fr-who-stats > span:nth-child(3) { display: none; }
+body.fr-phone .fr-who-stats em { display: none; }
+
+/* The first screen's rows: the condensed display face, a tall tap target each, the one line under
+   it in the plain face. */
+body.fr-phone #front:has(.fr-col:not(.sub)) .fr-col { container-type: normal; scrollbar-width: none; }
+body.fr-phone #front:has(.fr-col:not(.sub)) .fr-row {
+  min-height: 48px; box-sizing: border-box; padding: 5px 14px 5px 16px; gap: 12px;
+}
+body.fr-phone #front:has(.fr-col:not(.sub)) .fr-row.on { padding-left: 22px; }
+body.fr-phone #front:has(.fr-col:not(.sub)) .fr-label span {
+  font: 30px/0.95 'Bebas Neue', var(--font); letter-spacing: 0.045em; color: rgba(240,242,245,0.72);
+}
+body.fr-phone #front:has(.fr-col:not(.sub)) .fr-row.on .fr-label span { color: #fff; }
+body.fr-phone #front:has(.fr-col:not(.sub)) .fr-row.off .fr-label span { color: rgba(236,240,245,0.28); }
+body.fr-phone #front:has(.fr-col:not(.sub)) .fr-label small { margin-top: 1px; font-size: 12.5px; line-height: 1.25; }
+
+/* Upright: the city open above, the menu low where the thumb is, rising from a dark foot. */
+@media (orientation: portrait) {
+  body.fr-phone #front:has(.fr-col:not(.sub)) .fr-shade { background:
+    linear-gradient(0deg, rgba(4,6,9,0.95) 0, rgba(4,6,9,0.86) 42%, rgba(4,6,9,0.35) 64%, transparent 78%),
+    linear-gradient(180deg, rgba(4,6,9,0.7) 0, transparent 16%); }
+  body.fr-phone #front:has(.fr-col:not(.sub)) .fr-col {
+    top: calc(var(--edge-t) + 64px); bottom: 0; left: 0; right: 0; width: auto;
+    display: flex; flex-direction: column; padding: 0 var(--edge-r) calc(var(--edge-b) + 8px) calc(var(--edge-l) - 16px);
+  }
+  /* Rows sit at the foot and scroll if there are more than fit. */
+  body.fr-phone #front:has(.fr-col:not(.sub)) .fr-rows { margin-top: auto; }
+}
+
+/* Sideways the height is short: the menu takes the whole left side, centered in it, every row in
+   view (an invite and Continue too), and the wordmark signs the bottom right corner. */
+@media (orientation: landscape) {
+  body.fr-phone #front:has(.fr-col:not(.sub)) .fr-shade { background:
+    linear-gradient(90deg, rgba(4,6,9,0.92) 0, rgba(4,6,9,0.72) 34%, rgba(4,6,9,0.1) 62%, transparent 74%),
+    linear-gradient(0deg, rgba(4,6,9,0.55) 0, transparent 30%); }
+  body.fr-phone #front:has(.fr-col:not(.sub)) .fr-top { top: auto; left: auto; bottom: var(--edge-b); right: var(--edge-r); }
+  body.fr-phone #front:has(.fr-col:not(.sub)) .fr-brand { font-size: 22px; text-align: right; }
+  body.fr-phone #front:has(.fr-col:not(.sub)) .fr-col {
+    top: var(--edge-t); bottom: var(--edge-b); left: calc(var(--edge-l) - 16px); right: auto; width: min(420px, 46vw);
+    display: flex; flex-direction: column;
+  }
+  body.fr-phone #front:has(.fr-col:not(.sub)) .fr-rows { margin-block: auto; }
+  body.fr-phone #front:has(.fr-col:not(.sub)) .fr-row { min-height: 38px; padding-block: 3px; }
+  body.fr-phone #front:has(.fr-col:not(.sub)) .fr-label span { font-size: 25px; }
+  body.fr-phone #front:has(.fr-col:not(.sub)) .fr-label small { font-size: 12px; }
+  /* A short screen: only the focused row says more, so most of the menu is in view. */
+  body.fr-phone #front:has(.fr-col:not(.sub)) .fr-row:not(.on) .fr-label small { display: none; }
+}
+
+/* Make room for both an invite and Continue on short screens. Keep larger targets
+   where space permits and allow scrolling if safe insets need more space. */
+@media (orientation: portrait) and (max-height: 610px) {
+  body.fr-phone #front:has(.fr-col:not(.sub)) .fr-row { padding-block: 2px; }
+  body.fr-phone #front:has(.fr-col:not(.sub)) .fr-label span { font-size: 28px; }
+}
+@media (orientation: landscape) and (max-height: 375px) {
+  body.fr-phone #front:has(.fr-col:not(.sub)) .fr-col {
+    top: max(4px, env(safe-area-inset-top)); bottom: max(4px, env(safe-area-inset-bottom));
+  }
+  body.fr-phone #front:has(.fr-col:not(.sub)) .fr-row {
+    min-height: clamp(32px, calc((100dvh - var(--edge-t) - var(--edge-b) - 8px) / 9), 38px);
+    padding-block: 1px;
+  }
+  body.fr-phone #front:has(.fr-col:not(.sub)) .fr-label span { font-size: 22px; }
+}
+
+/* ── Past the first screen ────────────────────────────────────────────────────────────────── */
+
+/* The wordmark and the card step aside: the screen's title is the bar along the top, with the
+   way back. */
+body.fr-phone:not(.fr-building) #front:has(.fr-col.sub) .fr-top,
+body.fr-phone:not(.fr-building) #front:has(.fr-col.sub) .fr-who { display: none; }
+body.fr-phone:not(.fr-building) #front:has(.fr-col.sub) .fr-shade { background: rgba(4,6,9,0.74); }
+body.fr-phone:not(.fr-building) .fr-col.sub {
+  top: 0; bottom: 0; left: 0; right: 0; width: auto; padding: 0 var(--edge-r) var(--edge-b) calc(var(--edge-l) - 16px);
+  scrollbar-width: none; scroll-padding-top: calc(var(--edge-t) + 60px);
+}
+body.fr-phone:not(.fr-building) .fr-col.sub .fr-head {
+  position: sticky; top: 0; z-index: 2; box-sizing: border-box; min-height: calc(var(--edge-t) + 52px);
+  margin: 0 calc(16px - var(--edge-l)) 6px 0; padding: var(--edge-t) 12px 0 calc(var(--edge-l) - 2px); gap: 10px;
+  font: 28px/1 'Bebas Neue', var(--font); letter-spacing: 0.06em; color: #fff; cursor: pointer;
+  background: linear-gradient(180deg, rgba(6,8,11,0.96) 0, rgba(6,8,11,0.9) 82%, rgba(6,8,11,0));
+  backdrop-filter: blur(10px);
+}
+/* The back arrow, a full thumb wide. */
+body.fr-phone:not(.fr-building) .fr-col.sub .fr-head::before {
+  content: '‹'; display: grid; place-items: center; width: 40px; height: 40px; margin-left: -6px; background: none;
+  font: 600 34px/1 var(--font); color: var(--accent);
+}
+body.fr-phone:not(.fr-building) .fr-col.sub .fr-group { margin: 18px 0 4px 18px; font-size: 11px; letter-spacing: 0.26em; }
+body.fr-phone:not(.fr-building) .fr-col.sub .fr-row { min-height: 48px; box-sizing: border-box; padding: 6px 4px 6px 18px; }
+body.fr-phone:not(.fr-building) .fr-col.sub .fr-row.on { padding-left: 22px; }
+body.fr-phone:not(.fr-building) .fr-col.sub .fr-row:not(.long-label) .fr-label span { font-size: 18px; letter-spacing: 0.035em; }
+body.fr-phone:not(.fr-building) .fr-col.sub .fr-label small { font-size: 12.5px; line-height: 1.3; }
+body.fr-phone:not(.fr-building) .fr-col.sub .fr-row.text { min-height: 0; padding: 3px 4px 3px 36px; }
+body.fr-phone:not(.fr-building) .fr-col.sub .fr-row.back { margin-top: 10px; }
+/* Steppers a thumb can hit. */
+body.fr-phone .fr-col.sub .fr-step {
+  display: grid; place-items: center; width: 44px; height: 44px; padding: 0; font-size: 28px;
+}
+body.fr-phone .fr-col.sub .fr-value { gap: 0; }
+body.fr-phone .fr-col.sub .fr-value span { min-width: 84px; font-size: 15px; }
+/* Narrow and upright: a setting's value keeps to its label's line where both fit. */
+@media (orientation: portrait) {
+  /* (A row with a line under its label keeps the wider label, its value going under it.) */
+  body.fr-phone:not(.fr-building) .fr-col.sub .fr-row:not(.binding):not(:has(.fr-label small)) .fr-label { flex-basis: 130px; }
+  body.fr-phone:not(.fr-building) .fr-col.sub .fr-row:not(.long-label) .fr-label span { font-size: 17px; }
+  body.fr-phone .fr-col.sub .fr-step { width: 36px; }
+  body.fr-phone .fr-col.sub .fr-value span { min-width: 100px; font-size: 14px; }
+}
+body.fr-phone .fr-col.sub .fr-box { font-size: 18px; padding: 10px 12px; }
+
+/* Sideways there's room for the panel on the focused row: the list left, the panel right. */
+@media (orientation: landscape) {
+  body.fr-phone:not(.fr-building) .fr-col.sub { right: 44vw; }
+  body.fr-phone:not(.fr-building) #front:has(.fr-col.sub) .fr-shade { background:
+    linear-gradient(90deg, rgba(4,6,9,0.9) 0, rgba(4,6,9,0.8) 52%, rgba(4,6,9,0.5) 100%); }
+  body.fr-phone:not(.fr-building):not(.fr-title) .fr-detail {
+    display: flex; top: var(--edge-t); bottom: var(--edge-b); right: var(--edge-r); width: calc(44vw - var(--edge-r) - 12px);
+  }
+  body.fr-phone .fr-detail .fr-card { padding: 14px 16px 16px 18px; }
+  body.fr-phone .fr-detail .fr-card h3 { margin-bottom: 8px; padding-bottom: 8px; font-size: 18px; }
+  body.fr-phone .fr-detail .fr-card p, body.fr-phone .fr-detail .fr-card ul { font-size: 13.5px; line-height: 1.45; }
+}
+
+body.fr-phone .fr-error { left: var(--edge-l); right: var(--edge-r); bottom: var(--edge-b); font-size: 14px; }
+
+/* When the list has about 320px to itself, give long headings the full row. */
+@media (max-width: 355px), (orientation: landscape) and (max-width: 635px) {
+  body.fr-phone.fr-title .fr-who { gap: 5px; padding-inline: 6px; }
+  body.fr-phone .fr-who b { font-size: 13px; letter-spacing: normal; }
+  body.fr-phone .fr-col.sub .fr-box.wide { font-size: 16px; padding-inline: 6px; }
+  body.fr-phone .fr-col.sub .fr-label .fr-badge { float: none; display: inline-block; margin: 0 0 5px; }
+  body.fr-phone:not(.fr-building) .fr-col.sub .fr-row:has(.fr-badge) { padding-inline: 14px 0; }
+  body.fr-phone:not(.fr-building) .fr-col.sub .fr-label small { font-size: 12px; letter-spacing: normal; }
+  body.fr-phone:not(.fr-building) .fr-col.sub .fr-row.long-label .fr-label span { font-size: 14px; }
+}

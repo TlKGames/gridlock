@@ -221,3 +221,9 @@ export const ROADMAP: RoadmapItem[] = [
 
 /** The groups, in the order they first appear. */
 export const ROADMAP_GROUPS: string[] = [...new Set(ROADMAP.map((it) => it.group))];
+
+/** The Roadmap row's subtitle on the main menu (front/screens/main.ts). */
+export function roadmapSub(): string {
+  const n = (s: string) => ROADMAP.filter((it) => it.state === s).length;
+  return `${n('In progress')} in progress, ${n('Planned')} planned`;
+}

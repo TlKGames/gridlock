@@ -4,16 +4,18 @@
 //   - the boot (main.ts's chunk) and the front end (lobby.ts's, and everything it imports up front)
 //     stay inside their budgets;
 //   - the game's own code (game/game.ts) is a chunk of its own the front end only imports on demand
-//     (front/launch.ts), never up front.
+//     (front/launch.ts), never up front;
+//   - the patch notes (changelog.ts, hundreds of KB of text) aren't up front either (front/news.ts).
 // `npx tsx scripts/front-budget.ts`. Raise a budget on purpose, in the same change as what needs it.
 import { build } from 'vite';
 import type { OutputChunk, RollupOutput } from 'rollup';
 
 const KB = 1024;
-/** Budgets in KB, minified (before gzip) as Vite writes them; some 12-15% over today's (December
- *  2026: boot 246, front end 1,699 of which three.js is most). On staging before this pass the game's
- *  code was in the front end's chunk: 2,255 KB up front. */
-const BUDGET = { boot: 280, front: 1900 };
+/** Budgets in KB, minified (before gzip) as Vite writes them; some 12-15% over today's (December 15
+ *  2026: boot 27, front end 1,203 of which three.js is 612). Before the load pass of December 15 the
+ *  front end carried the whole changelog: 1,699 KB; before the first pass the game's code was in the
+ *  front end's chunk too: 2,255 KB up front. */
+const BUDGET = { boot: 280, front: 1400 };
 
 let failed = 0;
 const check = (ok: boolean, what: string) => {
@@ -53,6 +55,8 @@ check(!bootSet.has(bayhaven), 'boot waits for city selection before loading Bayh
 check(size(bootSet) <= BUDGET.boot, `boot: ${size(bootSet)} KB (budget ${BUDGET.boot})`);
 check(size(frontSet) <= BUDGET.front, `Bayhaven front end including boot and city packs: ${size(frontSet)} KB over ${frontSet.size} chunks (budget ${BUDGET.front})`);
 check(game !== front && !frontSet.has(game) && !bootSet.has(game), `the game's code is its own chunk, loaded on demand (${game.fileName}, ${Math.round(Buffer.byteLength(game.code) / KB)} KB)`);
+const notes = holding('src/client/changelog.ts');
+check(!!notes && !frontSet.has(notes), `the patch notes are fetched after the menu, not up front (${notes?.fileName ?? 'missing'})`);
 check(!!(front.dynamicImports.includes(game.fileName) || [...frontSet].some((c) => c.dynamicImports.includes(game.fileName))), 'the front end imports the game on demand');
 console.log(failed ? `${failed} failed` : 'all ok');
 process.exit(failed ? 1 : 0);

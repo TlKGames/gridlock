@@ -3,21 +3,11 @@
 import { CHANGELOG, type ChangeEntry, NEWS } from '../../changelog';
 import { SOURCE_URL } from '../../config';
 import { card, list } from '../context';
+import { markSeen, seen } from '../news';
 import type { Menu, Row, Screen } from '../menu';
 
-const SEEN_KEY = 'gridlock.changelogSeen';
 /** How many of the latest updates What's new lists itself. */
 const SHOWN = 24;
-
-function seen(): number {
-  try { return Number(localStorage.getItem(SEEN_KEY)) || 0; } catch { return 0; }
-}
-
-/** Updates not seen yet (since What's new was last opened). */
-export function unseen(): number {
-  const s = seen();
-  return s ? CHANGELOG.filter((e) => e.id > s).length : 0;
-}
 
 /** A list of updates: each a row, its lines in the panel beside the menu; chosen, they open under
  *  it as rows of their own (one update open at a time), so a phone (no panel) and a pad or keys
@@ -38,7 +28,7 @@ function updates(menu: Menu, entries: ChangeEntry[], before: number): Screen['ro
 
 export function whatsNewScreen(menu: Menu): Screen {
   const before = seen();
-  try { localStorage.setItem(SEEN_KEY, String(CHANGELOG[0]?.id ?? 0)); } catch { /* private mode */ }
+  markSeen();
   const latest = updates(menu, NEWS.slice(0, SHOWN), before);
   const first = CHANGELOG[CHANGELOG.length - 1];
   return {

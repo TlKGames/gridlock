@@ -8,6 +8,7 @@ import './actor-visibility';
 import * as THREE from 'three';
 import { CityMap, generateCity } from '../src/shared/world/city';
 import { GroundAtlas } from '../src/client/render/groundAtlas';
+import { loadStart, loadToward } from '../src/client/front/loadBar';
 import { TitleOpening } from '../src/client/front/titleOpening';
 import { menuFrameDue } from '../src/client/render/menuFrames';
 import { cabinDepth } from '../src/client/render/cabinDepth';
@@ -646,25 +647,27 @@ console.log('Distant pedestrians preserve articulated poses, held props and deta
 // Feed the opening completed frames on a synthetic clock so a busy CI renderer can't mask a
 // regression by taking the timeout path on every run.
 {
-  const page = Object.assign(new EventTarget(), { hidden: false });
+  const progress: string[] = [];
+  const bar = { style: { setProperty: (_key: string, value: string) => progress.push(value) } };
+  const page = Object.assign(new EventTarget(), { hidden: false, getElementById: () => bar });
   Object.assign(globalThis, { document: page, window: { setTimeout } });
   const classes = new Set<string>();
   const front = { inert: true, classList: { add: (s: string) => classes.add(s), remove: (s: string) => classes.delete(s) } };
   const menu = { paused: false };
   const opening = new TitleOpening(front as unknown as HTMLElement, menu);
   assert.ok(menu.paused && classes.has('fr-warming'));
-  for (let t = 0; t <= 400; t += 40) opening.presented(t);
+  for (let t = 0; t <= 280; t += 40) opening.presented(t);
   assert.ok(front.inert && !classes.has('fr-warming'));
-  for (let t = 550; t <= 950; t += 40) opening.presented(t);
+  for (let t = 550; t <= 830; t += 40) opening.presented(t);
   assert.ok(front.inert, 'a single hitch restarts the quiet interval');
   page.hidden = true;
   page.dispatchEvent(new Event('visibilitychange'));
   opening.presented(1200);
   page.hidden = false;
   page.dispatchEvent(new Event('visibilitychange'));
-  for (let t = 1500; t <= 1940; t += 40) opening.presented(t);
+  for (let t = 1500; t <= 1780; t += 40) opening.presented(t);
   assert.ok(front.inert, 'time spent in another tab does not count');
-  opening.presented(1980);
+  opening.presented(1800);
   assert.ok(opening.finished && !menu.paused);
   opening.reveal('timeout');
   assert.deepEqual(performance.getEntriesByName('front:reveal').map(mark => (mark as PerformanceMark).detail), ['steady']);
@@ -677,10 +680,24 @@ console.log('Distant pedestrians preserve articulated poses, held props and deta
     return new TitleOpening(front as unknown as HTMLElement, menu);
   };
   const late = restart();
+  let warmups = 0;
+  late.onReveal = () => warmups++;
   late.reveal('timeout');
+  assert.equal(warmups, 0);
+  late.cityDrawn();
+  assert.equal(warmups, 1);
   assert.ok(late.finished && !menu.paused && classes.has('fr-fallback') && !classes.has('fr-warming'));
   assert.ok(late.needsPresentation);
+  progress.length = 0;
+  const join = loadStart(0.08);
+  loadToward(0.99);
   late.presented(12500, false);
+  join(0.35);
+  join(0.85);
+  const retry = loadStart(0.08);
+  join(1);
+  retry(0.35);
+  assert.deepEqual(progress, ['0.080', '0.350', '0.850', '0.080', '0.350']);
   assert.ok(classes.has('fr-fallback'), 'a completed frame during the black dip is still covered');
   page.hidden = true;
   late.presented(13000, true);
@@ -689,6 +706,7 @@ console.log('Distant pedestrians preserve articulated poses, held props and deta
   late.presented(13500, true);
   assert.ok(!classes.has('fr-fallback') && !late.needsPresentation && !menu.paused);
   late.reveal('error');
+  assert.equal(warmups, 1);
   assert.ok(classes.has('fr-fallback') && !late.needsPresentation, 'loss after reveal restores the artwork');
   assert.deepEqual(performance.getEntriesByName('front:reveal').map(mark => (mark as PerformanceMark).detail), ['steady', 'timeout']);
 

@@ -7,10 +7,13 @@ import { setDaysPerMonth } from '../shared/calendar';
 import { titleUniverse, titleWorld } from './front/lastWorld';
 import { loadClientAssets } from '../universes/client';
 import { setAssets } from './assets';
+import { loadAt } from './front/loadBar';
 
 void (async () => {
+  loadAt(0.06);
   const id = titleUniverse(location.search);
   const [u, assets] = await Promise.all([loadUniverse(id), loadClientAssets(id)]);
+  loadAt(0.2);
   installUniverse(u);
   setAssets(assets);
   const preview = titleWorld();

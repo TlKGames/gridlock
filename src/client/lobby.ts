@@ -4,19 +4,21 @@
 import './style.css';
 import { MODES, RULES } from '../shared/packs';
 import { lockedBy } from '../shared/hardcore';
-import { CHANGELOG } from './changelog';
 import { Backdrop } from './front/backdrop';
 import { drawNews as drawNewsCard, drawWho as drawWhoCard } from './front/cards';
+import { loadNews } from './front/news';
+import { loadAt } from './front/loadBar';
 import { type Front, isCode } from './front/context';
 import './front/front.css';
-import { launch, type LaunchDeps, type Trip } from './front/launch';
+import './front/phone.css';
+import { watchPhone } from './front/phone';
+import { launch, type LaunchDeps, type Trip, warmGame } from './front/launch';
 import { Menu } from './front/menu';
 import { TitleOpening } from './front/titleOpening';
 import { Portrait } from './front/portrait';
 import { charactersScreen } from './front/screens/characters';
-import { mainScreen } from './front/screens/main';
+import { loadInfoScreens, mainScreen } from './front/screens/main';
 import { checkGames } from './front/screens/gameList';
-import { whatsNewScreen } from './front/screens/whatsNew';
 import { uiSound } from './front/uiSound';
 import { builderScreen } from './front/builder/builder';
 import { loadCharacters } from './lobby/characterStore';
@@ -28,6 +30,10 @@ import { loadModels } from './render/models';
 
 // Only the exterior scenery is needed for the title. Joining starts the gameplay models.
 const models = loadModels();
+loadAt(0.35);
+// The city's drawing code downloads alongside the models, not after them (front/backdrop.ts and
+// the game import it once the models are in).
+void import('./render/cityScene').catch(() => { /* the backdrop's own import reports it */ });
 
 const $ = (id: string) => document.getElementById(id)!;
 const front = $('front'), errorEl = $('fr-error'), who = $('fr-who'), news = $('fr-news');
@@ -36,8 +42,6 @@ const pref = {
   get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } },
   set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private window */ } },
 };
-// A first visit has nothing new to show: everything so far counts as seen.
-if (pref.get('gridlock.changelogSeen') === null) pref.set('gridlock.changelogSeen', String(CHANGELOG[0]?.id ?? 0));
 
 /** ?play=Name joins straight away as this account's character of that name (dev and testing). */
 const guest = new URLSearchParams(location.search).get('play');
@@ -53,11 +57,20 @@ const showError = (text: string) => {
 
 const menu = new Menu($('fr-col'), $('fr-detail'));
 const opening = guest ? null : new TitleOpening(front, menu);
+// Once the menu's in view, the game's code and models download behind it while the player chooses,
+// so joining needs only the connection and the city's last pieces.
+if (opening) {
+  opening.onReveal = () => {
+    const later = (go: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(go, { timeout: 3000 }) : setTimeout(go, 1500));
+    later(() => { warmGame(); models.warm(); });
+  };
+}
 const backdrop = opening && new Backdrop($('view') as HTMLCanvasElement, $('fr-veil'), opening);
 menu.sound = uiSound;
 // The character beside every menu (front/portrait.ts), following the screens.
 const portrait = new Portrait(front, menu, () => f.character());
 menu.onScreen = () => portrait.update();
+watchPhone(() => portrait.update());
 const resized = () => portrait.update();
 window.addEventListener('resize', resized);
 const deps: LaunchDeps = { backdrop, front, loading: $('loading'), modelsReady: models.all, error: showError,
@@ -151,7 +164,7 @@ if (guest) {
   drawWho();
   drawNews();
   who.addEventListener('click', () => { if (menu.screen?.title !== 'Characters') menu.push(charactersScreen(f)); });
-  news.addEventListener('click', () => { menu.push(whatsNewScreen(menu)); drawNews(); });
+  news.addEventListener('click', () => void import('./front/screens/whatsNew').then((m) => { menu.push(m.whatsNewScreen(menu)); drawNews(); }));
   menu.push(mainScreen(f));
   pruneGames();
   // Load-time marks (scripts/front-load.ts, docs/PLAN.md "Performance pass"): the menus are up,
@@ -159,7 +172,15 @@ if (guest) {
   performance.mark('front:menu');
   (window as unknown as { __front: unknown }).__front = { menu, backdrop, f }; // dev/debug hook
   // The city starts once its scenery is in. Joining takes over this same exterior.
-  void models.scenery.then(() => { performance.mark('front:models'); return backdrop!.start(); });
+  void models.scenery.then(() => {
+    performance.mark('front:models');
+    loadAt(0.6);
+    // The patch notes (front/news.ts) download while the city builds; the news card and the
+    // What's new row fill in when they land.
+    void loadNews().then(() => { drawNews(); menu.refresh(); }).catch(() => { /* the card stays hidden */ });
+    void loadInfoScreens().catch(() => { /* fetched again when chosen */ });
+    return backdrop!.start();
+  });
   // No characters yet (once the server's said), or one just checked out (lobby/checkOutExit.ts):
   // straight to the creator.
   const next = createNext();

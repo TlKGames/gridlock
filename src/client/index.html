@@ -51,6 +51,12 @@
     @keyframes fr-drift { from { transform: scale(.985); } to { transform: scale(1); } }
     /* The artwork includes its title. The HTML title shows through only while the image loads. */
     .fr-shot::after { content: ''; position: absolute; inset: 0; background: var(--splash-art) center / 100% 100% no-repeat; }
+    /* How far the load has come (front/loadBar.ts sets --load on #fr-opening). */
+    .fr-load-bar {
+      position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; height: 3px; background: #ffcc65;
+      transform-origin: left center; transform: scaleX(var(--load, 0)); transition: transform .45s ease-out;
+      box-shadow: 0 0 10px rgba(255, 204, 101, .55);
+    }
     .fr-marquee { position: absolute; left: 4%; bottom: 5.5%; color: #d9dcd2; }
     .fr-marquee small { display: block; font-size: max(8px, .8cqw); letter-spacing: .15em; }
     .fr-marquee strong { display: block; margin-top: .12em; font: 900 6cqw/.9 'Arial Black', system-ui, sans-serif; letter-spacing: -.055em; }
@@ -62,6 +68,24 @@
       --shot-motion: paused; opacity: 0; visibility: hidden; pointer-events: none;
       transition: opacity var(--fade) ease-out, visibility 0s var(--fade);
     }
+    .fr-turn { display: none; }
+    /* Held upright: the artwork's own colors, blurred, fill the screen around it, and a phone is told
+       sideways shows more (the game plays either way). */
+    @media (orientation: portrait) {
+      #fr-opening { grid-template-rows: 1fr auto 1.15fr; }
+      #fr-opening::before {
+        content: ''; position: absolute; inset: -48px; z-index: -1;
+        background: var(--splash-art) center / cover no-repeat; filter: blur(30px) brightness(.4) saturate(1.1);
+      }
+      .fr-shot { box-shadow: 0 18px 48px rgba(0, 0, 0, .5); }
+      .fr-load-status { justify-content: center; margin-top: 14px; text-align: center; }
+      .fr-turn {
+        display: block; position: absolute; left: var(--gutter); right: var(--gutter);
+        bottom: max(28px, env(safe-area-inset-bottom)); margin: 0; text-align: center;
+        font-size: 13px; line-height: 1.4; color: rgba(255, 246, 230, .62);
+      }
+    }
+    @media (orientation: portrait) and (pointer: fine) { .fr-turn { display: none; } }
     @media (prefers-reduced-motion: reduce) {
       .fr-shot { animation: none; }
       #fr-opening { --fade: 0s; }
@@ -87,11 +111,13 @@
   <div id="fr-opening">
     <div class="fr-shot">
       <div class="fr-marquee"><small></small><strong>GRIDLOCK</strong></div>
+      <div class="fr-load-bar" aria-hidden="true"></div>
     </div>
     <div class="fr-load-status" role="status" aria-live="polite" aria-atomic="true">
       <span id="loading" hidden></span>
       <span class="fr-boot-status">Loading the city…</span>
     </div>
+    <p class="fr-turn">Turn your phone sideways to see more of the city</p>
   </div>
   <script type="module" src="./main.ts"></script>
 </body>

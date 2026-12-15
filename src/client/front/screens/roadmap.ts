@@ -72,9 +72,3 @@ export function roadmapScreen(menu: Menu): Screen {
     })),
   };
 }
-
-/** The Roadmap row's line on the main screen: how many items it has. */
-export function roadmapSub(): string {
-  const n = (s: string) => ROADMAP.filter((it) => it.state === s).length;
-  return `${n('In progress')} in progress, ${n('Planned')} planned`;
-}

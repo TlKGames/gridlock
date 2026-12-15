@@ -21,6 +21,13 @@ export default defineConfig({
     outDir: '../../dist',
     emptyOutDir: true,
     chunkSizeWarningLimit: 1500,
+    rollupOptions: {
+      output: {
+        // three.js in a file of its own: it changes only when the package does, so it stays cached
+        // through game updates instead of riding in whichever chunk the menu or the game puts it in.
+        manualChunks: (id) => (id.includes('/node_modules/three/') ? 'three' : undefined),
+      },
+    },
   },
   server: {
     port: 5229,

@@ -113,11 +113,12 @@ function* onStage(seed: number, city: City, map: CityMap, stage: Stage): Generat
     rinks: frozen(scene, () => new RinkView(scene, city)),
     jetBridges: new JetBridges(scene, city),
   };
-  frozen(scene, () => {
-    buildFuelTanks(scene, city);
-    if (RULES.graffiti) new Graffiti(scene, city, meshes.graffitiSpots);
-  });
+  frozen(scene, () => buildFuelTanks(scene, city));
   yield view;
+  // The gangs' tags paint their atlas on a canvas, about a second on a phone: after the view, so
+  // the title's first frame doesn't wait for them (the game, which finishes the build, has them).
+  if (RULES.graffiti) frozen(scene, () => new Graffiti(scene, city, meshes.graffitiSpots));
+  yield null;
   const statics = new StaticWorld(city);
   yield null;
   const tables = new GameTables(scene, city);

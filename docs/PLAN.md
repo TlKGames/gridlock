@@ -121,6 +121,18 @@ item reports before-and-after numbers measured the same way. The tester checks n
   cold and warm load to first interactive frame: bundle size and split, what the front loads
   before it can draw (models, the character's 3D figure, fonts, audio, room lists, /api calls),
   and lazy-load anything the menus don't need. Set a target and add a check that guards it.
+  - Load pass 2 (2026-12-15, #634): three.js in its own chunk (cached through updates); the
+    changelog (285 KB) fetched after the menu (front/news.ts), What's new and Roadmap on demand;
+    the city's code downloads alongside the scenery models, not after them; the build writes
+    .br/.gz copies the server sends (scripts/compress.mjs, server/httpFiles.ts encodedFile); the
+    title's graffiti waits until after the first frame; the reveal holds at most 9 s, and 2 s once
+    the city has drawn (front/titleOpening.ts); the game's code and models download after the reveal;
+    a load bar (front/loadBar.ts) and an upright layout (index.html). front-budget.ts now 1,400 KB
+    and guards the changelog. Measured as a phone on 4G (no GPU): menu code ready 2.0 s → 0.75 s,
+    scenery models 3.8 s → 2.7 s, before the reveal 4.4 MB → 2.5 MB on the wire (JavaScript 2.4 MB
+    → 0.7 MB).
+  - Next: the city build itself (generateCity and the buildings, about 5 s of the remaining work
+    without a GPU) in a Web Worker (L2), and a time-to-menu check run as a throttled phone.
 - Then the game itself: frame time in the busiest districts in each view, server tick cost with
   6 players, memory, glb sizes and draw calls, snapshot size and bandwidth.
 - Candidate (Perf, 2026-12-06): the client's per-frame matrix pass costs about 6 ms over about

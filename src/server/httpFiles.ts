@@ -1,6 +1,6 @@
 // Shared filesystem boundaries for static assets and streamed audio.
 import { createReadStream, existsSync, realpathSync } from 'node:fs';
-import type { ServerResponse } from 'node:http';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { pipeline } from 'node:stream';
 
@@ -23,4 +23,18 @@ export function staticFile(root: string, pathname: string): string | null {
  *  pipeline installs error listeners on both ends, including errors after headers were sent. */
 export function pipeFile(res: ServerResponse, file: string, range?: { start: number; end: number }): void {
   pipeline(createReadStream(file, range), res, () => { /* the response is already destroyed on error */ });
+}
+
+/** The build's compressed copy of `file` the browser accepts (scripts/compress.mjs writes .br and
+ *  .gz beside each text file), brotli first; null to send the file as it is. */
+export function encodedFile(req: IncomingMessage, file: string): { path: string; encoding: 'br' | 'gzip' } | null {
+  // "br;q=0" refuses it; a missing q means 1.
+  const takes = (coding: string) => String(req.headers['accept-encoding'] ?? '').split(',').some((part) => {
+    const [name, ...params] = part.trim().toLowerCase().split(';');
+    const q = params.map((x) => x.trim()).find((x) => x.startsWith('q='));
+    return name.trim() === coding && (q === undefined || Number(q.slice(2)) > 0);
+  });
+  if (takes('br') && existsSync(`${file}.br`)) return { path: `${file}.br`, encoding: 'br' };
+  if (takes('gzip') && existsSync(`${file}.gz`)) return { path: `${file}.gz`, encoding: 'gzip' };
+  return null;
 }

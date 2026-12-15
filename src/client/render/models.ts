@@ -141,9 +141,10 @@ function index(scene: THREE.Object3D, into: Map<string, Model>): void {
   }
 }
 
-/** Start the exterior scenery immediately. Calling all() also loads the gameplay models.
+/** Start the exterior scenery immediately. Calling all() also loads the gameplay models; warm()
+ *  only downloads them into the browser's cache (no parsing on the page), so all() finds them there.
  *  Failed model sets keep their stand-ins. */
-export function loadModels(): { scenery: Promise<void>; all: () => Promise<void> } {
+export function loadModels(): { scenery: Promise<void>; all: () => Promise<void>; warm: () => void } {
   const loader = new GLTFLoader().setDRACOLoader(draco());
   const one = async (url: string, into: Map<string, Model>) => {
     try { index((await loader.loadAsync(url)).scene, into); } catch (e) { console.warn('models: could not load', url, e); }
@@ -161,16 +162,23 @@ export function loadModels(): { scenery: Promise<void>; all: () => Promise<void>
     one(snowmenGlb, snowmen),
     one(ruralGlb, rural),
   ]).then(() => {});
+  // The gameplay models: the installed universe's (client/assets.ts; a universe without them draws
+  // box models), and the zoo's animals (art/animals.py), which are vehicles too (packs:
+  // zooAnimals.ts): same map, own file.
+  const gameplay: [string | undefined, Map<string, Model>][] = [
+    [ASSETS.vehiclesGlb, vehicles], [ASSETS.weaponsGlb, weapons], [furnitureGlb, furniture],
+    [animalsGlb, vehicles], [swiftyGlb, robots], [garageGlb, garage],
+  ];
   let rest: Promise<void> | undefined;
-  const all = () => rest ??= scenery.then(() => Promise.all([
-    // The installed universe's models (client/assets.ts); a universe without them draws box models.
-    ASSETS.vehiclesGlb ? one(ASSETS.vehiclesGlb, vehicles) : undefined,
-    ASSETS.weaponsGlb ? one(ASSETS.weaponsGlb, weapons) : undefined,
-    one(furnitureGlb, furniture),
-    // The zoo's animals (art/animals.py) are vehicles too (packs: zooAnimals.ts): same map, own file.
-    one(animalsGlb, vehicles),
-    one(swiftyGlb, robots),
-    one(garageGlb, garage),
-  ])).then(() => {});
-  return { scenery, all };
+  const all = () => rest ??= scenery.then(() => Promise.all(gameplay.map(([url, into]) => (url ? one(url, into) : undefined))))
+    .then(() => {});
+  let warmed = false;
+  const warm = () => {
+    if (warmed || rest) return;
+    warmed = true;
+    for (const [url] of gameplay) {
+      if (url) void fetch(url, { priority: 'low' } as RequestInit).then((r) => r.arrayBuffer()).catch(() => { /* all() tries again */ });
+    }
+  };
+  return { scenery, all, warm };
 }

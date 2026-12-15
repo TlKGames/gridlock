@@ -1,7 +1,6 @@
 // The front end's first screen (docs/FRONTEND.md): an invite link's game at the top, then Continue
 // (when the character has a game to go back to), Games, Multiplayer, Characters, Account, Settings, What's new, Roadmap. Until there's a
 // character, only Characters.
-import { NEWS } from '../../changelog';
 import { MODES } from '../../../shared/packs';
 import { ago, card, type Front } from '../context';
 import { gamesOf } from '../../lobby/characterStore';
@@ -10,9 +9,21 @@ import { accountScreen } from './account';
 import { charactersScreen } from './characters';
 import { gamesScreen } from './games';
 import { multiplayerScreen } from './multiplayer';
-import { roadmapScreen, roadmapSub } from './roadmap';
+import { roadmapSub } from '../../roadmap';
 import { settingsScreen } from './settings';
-import { unseen, whatsNewScreen } from './whatsNew';
+import { news, unseen } from '../news';
+
+/** What's new and the Roadmap come with the patch notes (front/news.ts), just after the menu: once
+ *  they're in, choosing one opens it at once, as every other row does. */
+type WhatsNew = typeof import('./whatsNew');
+type Roadmap = typeof import('./roadmap');
+let whatsNew: WhatsNew | null = null, roadmap: Roadmap | null = null;
+export function loadInfoScreens(): Promise<unknown> {
+  return Promise.all([import('./whatsNew').then((m) => (whatsNew = m)), import('./roadmap').then((m) => (roadmap = m))]);
+}
+const opened = <M>(have: M | null, load: () => Promise<M>, open: (m: M) => void) => {
+  if (have) open(have); else void load().then(open);
+};
 
 export function mainScreen(f: Front): Screen {
   // The character you're playing as stands bottom right (front/portrait.ts), their name to its left
@@ -70,13 +81,14 @@ export function mainScreen(f: Front): Screen {
           detail: () => card('Settings', ['Volume, graphics quality, and your keys and controller buttons.', 'The menu in a game changes the same settings.']),
         },
         {
-          label: 'What\'s new', sub: fresh ? `${fresh} new update${fresh === 1 ? '' : 's'}` : NEWS[0]?.title ?? '',
-          act: () => f.menu.push(whatsNewScreen(f.menu)),
-          detail: () => card('What\'s new', NEWS.slice(0, 3).map((e) => `${e.title} · ${e.pinned ? 'pinned' : e.date}`)),
+          // The notes arrive just after the menu (front/news.ts); the screen comes with them.
+          label: 'What\'s new', sub: fresh ? `${fresh} new update${fresh === 1 ? '' : 's'}` : news()[0]?.title ?? '',
+          act: () => opened(whatsNew, () => import('./whatsNew'), (m) => f.menu.push(m.whatsNewScreen(f.menu))),
+          detail: () => card('What\'s new', news().slice(0, 3).map((e) => `${e.title} · ${e.pinned ? 'pinned' : e.date}`)),
         },
         {
           label: 'Roadmap', sub: roadmapSub(),
-          act: () => f.menu.push(roadmapScreen(f.menu)),
+          act: () => opened(roadmap, () => import('./roadmap'), (m) => f.menu.push(m.roadmapScreen(f.menu))),
           detail: () => card('Roadmap', ['What\'s being worked on now, and what\'s planned for the game.']),
         },
       ];

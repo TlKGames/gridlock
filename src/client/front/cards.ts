@@ -6,12 +6,11 @@ import '@fontsource/bebas-neue/latin-400.css';
 import type { CharacterSave } from '../../shared/packs';
 import { levelProgress } from '../../shared/levels';
 import { hasRules, inside, jailUniform, outLine, rulesLabel, uniformLook } from '../../shared/hardcore';
-import { NEWS } from '../changelog';
 import { figureCanvas } from '../lobby/figure';
 import { gamesOf, playTime } from '../lobby/characterStore';
 import { el } from './context';
 import { fitCredit } from './creditFit';
-import { unseen } from './screens/whatsNew';
+import { news as latestNews, unseen } from './news';
 
 const money = (n: number) => `$${n.toLocaleString('en-US')}`;
 
@@ -67,7 +66,7 @@ export function drawWho(who: HTMLElement, c: CharacterSave | null): void {
 
 export function drawNews(news: HTMLElement): void {
   // A pinned update stays here, ahead of the latest.
-  const e = NEWS[0];
+  const e = latestNews()[0];
   news.hidden = !e;
   if (!e) return;
   const tag = el('small', 'fr-news-tag', `${e.pinned ? 'Pinned' : 'Latest update'} · ${new Date(`${e.date}T12:00`).toLocaleDateString('en-US', { day: 'numeric', month: 'short' })}`);

@@ -17,6 +17,7 @@ import { QUALITY_CHANGED, savedQuality } from '../game/quality';
 import { menuFrameDue } from '../render/menuFrames';
 import type { TitleOpening } from './titleOpening';
 import { BackdropSnow } from './backdropSnow';
+import { loadAt, loadToward } from './loadBar';
 
 /** Lets the page get on with anything waiting (input, the menus) before the next piece of work. */
 const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -99,7 +100,7 @@ export class Backdrop {
         break;
       }
       view = step.value;
-      if (!view) { await pause(0); if (this.gone) return; }
+      if (!view) { loadToward(0.88, 0.03); await pause(0); if (this.gone) return; }
     }
     this.stage = view.stage;
     const gl = view.stage.renderer.getContext();
@@ -110,12 +111,15 @@ export class Backdrop {
     this.cut();
     this.pose(view, 0);
     // The first frame's shaders, compiled off the page's back where the browser can.
+    loadAt(0.9);
     try { await view.stage.renderer.compileAsync(view.stage.scene, view.stage.camera); } catch { /* compiles on first draw */ }
     if (this.gone) return;
+    loadAt(0.95);
     // Its textures (the ground's canvases, the models' maps) up to the graphics card one at a time.
     // Uploaded in the first frame they cost it a few hundred milliseconds.
     for (const t of texturesIn(view.stage.scene)) {
       view.stage.renderer.initTexture(t);
+      loadToward(0.99, 0.1);
       await pause(0);
       if (this.gone) return;
     }
@@ -175,6 +179,7 @@ export class Backdrop {
     if (!this.drawn) {
       this.drawn = true;
       performance.mark('front:city');
+      this.opening.cityDrawn();
     }
     this.raf = requestAnimationFrame(this.frame);
   };

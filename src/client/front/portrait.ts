@@ -2,12 +2,13 @@
 // screen bottom right from mid-stomach up, their name beside them as an opening credit (front.css
 // body.fr-title .fr-credit); on the other screens head to toe between the menu column and the panel,
 // the camera easing from one to the other. One figure for all of them, built once. The builder
-// shows its own (Screen.ownFigure), so this one steps aside; on a phone there's no room beside a
-// list, so only the title screen has it. Characters shows whoever has focus (preview).
+// shows its own (Screen.ownFigure), so this one steps aside; a phone has none (front/phone.ts: the
+// character rides in its card). Characters shows whoever has focus (preview).
 import type { CharacterSave } from '../../shared/packs';
 import { inside, jailUniform, uniformLook } from '../../shared/hardcore';
 import { Stage } from './builder/stage';
 import type { Menu } from './menu';
+import { isPhone } from './phone';
 
 /** The title screen's figure: its center 56 px plus 30% of the height in from the right. */
 const TITLE_X = (w: number, h: number) => w - 56 - 0.3 * h;
@@ -37,7 +38,8 @@ export class Portrait {
     const c = this.other ?? this.chosen();
     const screens = this.menu.screens, title = screens.length <= 1;
     if (!c) { this.stage?.dispose(); this.stage = null; this.shown = ''; return; }
-    if (screens.some((s) => s.ownFigure) || (!title && window.innerWidth <= 760)) { this.stage?.pause(true); return; }
+    // A phone shows the character in its card (front/phone.css), not as a figure of its own.
+    if (screens.some((s) => s.ownFigure) || isPhone()) { this.stage?.pause(true); return; }
     const stage = this.stage ??= new Stage(this.front, this.front.querySelector('.fr-top'),
       { view: 'bust', facing: -0.3, anchor: TITLE_X, idle: true });
     if (title) stage.pose('bust', TITLE_X, -0.3); else stage.pose('stand', BESIDE_X, -0.5);

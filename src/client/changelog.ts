@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 639, date: '2026-12-15', title: 'Loading and phone menus', items: [
+    'When you join a game, the loading bar follows your connection even if the title city finishes drawing in the background.',
+    'Short phone screens have more room for both an invite and Continue on the main menu.',
+    'Games hosted with npm run share now send compressed game files to browsers that support them.',
+  ] },
   { id: 638, date: '2026-12-15', title: 'See nearby streets as soon as you join', items: [
     'The radar now shows the streets around you as soon as you enter Bayhaven or rejoin a game.',
     'If the city takes longer to load, seasonal artwork stays behind the menu so you can create a character or change settings while you wait.',
@@ -15,6 +20,18 @@ export const CHANGELOG: ChangeEntry[] = [
     'The server gives you more time to connect while Bayhaven loads, so a slow first frame is less likely to disconnect you.',
     'The game prepares more graphics before you start driving and when you change quality settings, reducing pauses on your first trip.',
     'The city skips more work on streets outside your view and scenery hidden behind the dashboard.',
+  ] },
+  { id: 635, date: '2026-12-15', title: 'New menus on phones', items: [
+    'Held upright, the menu sits low where your thumb is, with the city open above it.',
+    'Sideways, every row of the title menu is in view, and the panel beside a list tells you about the row you picked.',
+    'Bigger rows and arrows to tap, a title bar with a back arrow on every screen, and your character in a small card at the top.',
+  ] },
+  { id: 634, date: '2026-12-15', title: 'A faster start', items: [
+    'The game downloads almost half as much before the menu appears, and the menu is ready about a second sooner.',
+    'The title waits less for the city behind it. A slow phone gets the menu once the city has drawn, without the long hold.',
+    'A bar along the bottom of the artwork shows how far loading has come, at the start and when you join a game.',
+    'Held upright, the loading screen fills with the artwork\'s colors instead of black.',
+    'The game\'s code and models download while you\'re in the menus, so joining a game is quicker.',
   ] },
   { id: 633, date: '2026-12-14', title: 'Clearer desktop HUD and winter streets', items: [
     'Incoming messages keep your chat draft intact. Mission details, inspections, music, quick slots and the compass give each other more room.',

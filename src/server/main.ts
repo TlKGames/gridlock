@@ -12,7 +12,7 @@ import { soundtrackRoutes } from './soundtrack';
 import { startOverRoute } from './startOver';
 import { gamesRoute } from './deleteGame';
 import { accountRoute } from './accountRoutes';
-import { pipeFile, staticFile } from './httpFiles';
+import { encodedFile, pipeFile, staticFile } from './httpFiles';
 import { openStore } from './db/open';
 
 const PORT = Number(process.env.GRIDLOCK_PORT ?? process.env.PORT ?? 5228);
@@ -98,11 +98,15 @@ function serve(req: IncomingMessage, res: ServerResponse): void {
     return;
   }
   const ext = extname(file);
+  // Compressed by the build where the browser takes it (scripts/compress.mjs).
+  const encoded = encodedFile(req, file);
   res.writeHead(200, {
     'content-type': MIME[ext] ?? 'application/octet-stream',
     'cache-control': ext === '.html' ? 'no-cache' : 'public, max-age=31536000, immutable',
+    ...(encoded ? { 'content-encoding': encoded.encoding } : {}),
+    vary: 'accept-encoding',
   });
-  pipeFile(res, file);
+  pipeFile(res, encoded?.path ?? file);
 }
 
 const wss = new WebSocketServer({
