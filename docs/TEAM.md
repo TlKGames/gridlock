@@ -39,7 +39,7 @@ them. The "Change sizes" and "The life of a feature" sections below are history.
 
 ## Handover (2026-12-06, end of day)
 Every session has stopped; nothing is in flight. A new developer or session starts at docs/STATUS.md
-"Start here", then docs/SPRINT.md "HANDOVER STATE" (open branches, flaky checks, the queue). The roles
+"Start here", then docs/SPRINT.md "STATE" (open branches, flaky checks, the queue). The roles
 below describe how the team ran; one developer can do the whole flow alone: check out the item's branch,
 build it, run typecheck, the build and `npm run test:changed`, merge staging once, add the changelog
 entry (next id; bump PROTOCOL_VERSION or SAVE_VERSION if needed), merge to staging, fast-forward

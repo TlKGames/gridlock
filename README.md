@@ -25,21 +25,15 @@ Open http://localhost:5228, create a game, then press **Esc → Invite friends**
 
 - **Same Wi-Fi or Ethernet.** Click **Copy same Wi-Fi invite**. If your PC has several network adapters, choose the one connected to your friends' network.
 - **Internet from your PC for a play session.** Install Cloudflare's `cloudflared` once (on Windows, `winget install --id Cloudflare.cloudflared --exact`). Start the game with `npm run share` in place of `npm run play`. Click **Copy internet invite** and keep the host terminal open while you play. This publishes your game server through a temporary Cloudflare Tunnel. Each launch gets a new public address and your router can keep its existing settings. [Cloudflare Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)
-- **Over the internet, always on (recommended):** run the server on a host that never sleeps, so
-  nobody has to host: any player can carry on a game whenever they like, with or without the
-  others. On Railway (`railway.json` sets build `npm run build`, start `npm start` and the health
-  check `/api/health`): create a project from this repo, add a **volume** (any mount path, e.g.
-  `/data`) and set the variable **`GRIDLOCK_DATA`** to that path, so room saves survive redeploys.
-  Share `https://<your-app>.up.railway.app/#CODE`. `/api/health` reports rooms, players, tick
-  time and memory (`memMB`: ~80 MB idle, ~140 MB with a room of four, at the cost of a Hobby
-  plan's included usage).
+- **Always-on hosting.** On Railway, connect the game service to a PostgreSQL service. Set
+  `DATABASE_URL` on the game service to `${{Postgres.DATABASE_URL}}` if the database service is
+  named Postgres. Keep testing, staging and production databases separate. [railway.json](railway.json)
+  sets the production build, Node start command and health check at `/api/health`.
+  Share `https://<your-app>.up.railway.app/#CODE` with players.
 - **Existing public address.** Opening the game at its public URL makes **Copy internet invite** available there. To offer that same link from localhost or Wi-Fi, set `GRIDLOCK_PUBLIC_URL` to the externally reachable origin before starting the server. Include the external port if needed. For example, use `https://play.example.com` for a reverse proxy or `http://your-public-ip:5228` for an existing port forward.
 
-Room saves (who owns which property, business safes, the clock) live in `data/` (or
-`GRIDLOCK_DATA`). Characters live in the players' browsers. Both are tagged with their universe
-and only load where it matches. The game is in early access: an update that changes the city can
-start every room's world over (old room saves are wiped), but characters and the gear they bought
-always carry over.
+PostgreSQL stores accounts, characters and room state, including property ownership, business
+safes and the clock. See [Accounts and Postgres](docs/ACCOUNTS-DB.md) for local setup and recovery.
 
 **Radio:** each vehicle's radio comes tuned to its own station; press Q or . (, for the previous
 station; controller: D-pad down on the Default layout) to cycle that vehicle's radio through Off and the stations

@@ -245,6 +245,7 @@ export const CHANGELOG: ChangeEntry[] = [
   { id: 580, date: '2026-12-12', title: 'Roadmap progress in Bayhaven', items: [
     'The Roadmap now shows what you can already do and what remains, with links to the updates that added each part.',
     'Look in What’s new for finished features like Saltmarsh racing, snow plows, character name changes and the loading screen.',
+    'Saltmarsh still has pit tuning and race classes to come. Seasonal corn is in, with cut stalks after harvest still planned.',
   ] },
   { id: 579, date: '2026-12-11', title: 'Impacts follow the car instead of snapping', items: [
     'Collision momentum now transfers across a slightly gentler 90 ms crash pulse instead of one abrupt physics tick, including heavy semi-to-car impacts. First-contact visuals follow the resulting velocity rather than inventing a positional shove, for all ground vehicles. Contact islands handle overlap recovery; trailer mass is counted separately from tractor mass.',
@@ -263,6 +264,10 @@ export const CHANGELOG: ChangeEntry[] = [
   ] },
   { id: 574, date: '2026-12-10', title: 'Motorcycles and trailers take more natural hits', items: [
     'Motorcycles, snowmobiles and tracked vehicles now share the weight-based, off-center impact response used by cars. Articulated trailers use their full box shape rather than a few approximate probes, transferring pushes into nearby traffic in the same step.',
+  ] },
+  { id: 573, date: '2026-12-10', title: 'The roadmap, brought up to date', items: [
+    'Snow plows, the loading screen, name changes and corn fields are done, so they\'ve left the Roadmap.',
+    'Snowmen are in the yards; the parks are next. The speedway, the countryside and ranching show their latest progress.',
   ] },
   { id: 572, date: '2026-12-10', title: 'Smoother first impact in car crashes', items: [
     'The first struck car now eases into its immediate collision correction over a few frames instead of visibly jumping. Follow-on vehicle momentum and authoritative collision physics remain unchanged.',

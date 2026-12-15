@@ -20,8 +20,8 @@ firms, homes, bar games, a zoo, ranches, a harbor and an airport. `redrock` (a w
   game days). Chosen per character, or forced on everyone by the host (`src/shared/hardcore.ts`).
 - **Host settings**: friendly fire, which views are allowed, hardcore rules, players on the compass
   (`src/shared/roomSettings.ts`).
-- **Rooms**: a four-letter code. The server saves each room to `data/room-CODE.json` and unloads it
-  after ten idle minutes; the code opens it again.
+- **Rooms**: a four-letter code. The server saves room state in PostgreSQL. Use the same code
+  and database when checking persistence after restart.
 - **Views**: third-person chase (the default), top-down and first person. `\` (pad R3) cycles them,
   and the last one used is remembered on that browser.
 - **Clock**: a game day lasts 24 real minutes.
@@ -144,6 +144,7 @@ Screenshots work after stepping. Reload the page to get normal frames back.
 
 ## Test servers from a worktree
 
+Run `npm run db` in the worktree with Docker running to configure its local PostgreSQL database.
 Don't run `npm run dev` outside the shared checkout: it wants port 5229 and quits when it's taken.
 Start the two halves on your role's ports (`docs/TEAM.md`): first port server, second client.
 
@@ -155,8 +156,7 @@ $env:GRIDLOCK_PORT='5240'; $env:GRIDLOCK_DEV='1'; npx tsx src/server/main.ts
 $env:GRIDLOCK_PORT='5240'; node node_modules/vite/bin/vite.js --port 5241
 ```
 
-Each worktree keeps its own room saves in its own `data/`, and each port is its own origin, so
-characters don't carry between them. Close servers and tabs when you're done.
+Each worktree has its own local database. Different client ports also have separate browser storage. Close servers and tabs when you're done.
 
 ## Known traps
 
@@ -177,8 +177,8 @@ characters don't carry between them. Close servers and tabs when you're done.
 
 ## Test scripts
 
-Run one with `npx tsx scripts/<name>.ts`. They are headless, build their own rooms (saves go to
-`data-smoke/`) and need no server. Another universe:
+Run one with `npx tsx scripts/<name>.ts`. These headless checks create their own rooms.
+An in-memory check cannot verify persistence across a server restart. Another universe:
 `npx tsx scripts/universe.ts redrock <name> [args]`. Types: `npx tsc --noEmit -p .`
 
 ### Which script covers what
@@ -213,8 +213,8 @@ runs only those its changes need, and `node scripts/test-all.mjs <name>` runs on
 ### Already failing or flaky
 
 Parked (the `skip` entries in `scripts/tests/manifest.mjs`; no run picks them): `service-shifts`,
-`shop-staff`, `heavy-tow`, `tow-yards`. Known flaky on GitHub's CI (docs/SPRINT.md "HANDOVER
-STATE" has the current list): the kids "out front of it" check, medics (an ambulance stuck in
+`shop-staff`, `heavy-tow`, `tow-yards`. Known flaky on GitHub's CI (docs/SPRINT.md
+"STATE" has the current list): the kids "out front of it" check, medics (an ambulance stuck in
 traffic, SPRINT queue 44), the rinks kid draw, and revive kneel. Others in the old lists
 (`npc-driving`, `npc-commute`, `placing`, `citystats`, `indoors`) have failed on busy runs before.
 If one fails, run it again, then on `origin/staging`, before blaming the branch.

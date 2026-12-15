@@ -1,6 +1,14 @@
 # Gridlock roadmap health
 
-**December 13, 2026 · TlKGames/gridlock · [original audit at c0e149c](https://github.com/TlKGames/gridlock/tree/c0e149cd4efeef6c593be208032dbe3e909a7614) · Updated through #598**
+**December 15, 2026 · TlKGames/gridlock · [original audit at c0e149c](https://github.com/TlKGames/gridlock/tree/c0e149cd4efeef6c593be208032dbe3e909a7614) · Reconciled through #639**
+
+## What players see at #639
+
+The [live Roadmap](../src/client/roadmap.ts) has **37 active cards** across all four branches. The menu shows **1 in progress, 36 planned**. All 37 IDs are unique and every progress link resolves to a published update.
+
+**Speedway tuning and classes** is the extra card. Saltmarsh already has the track (#478), organized races (#481) and improved passing (#517). The card tracks the remaining work to let players tune cars in the pits and enter classes based on vehicle ratings. The [design](SPEEDWAY.md) describes that work. The in-progress label reflects the existing racing system. Pit tuning and class eligibility are still pending.
+
+## Original backlog
 
 Of the 56 cards on the [original roadmap](https://github.com/TlKGames/gridlock/blob/c0e149cd4efeef6c593be208032dbe3e909a7614/src/client/roadmap.ts), **20 meet their original goals and 36 still lack the core behavior**. The original list tracked upcoming work, so these counts measure only that backlog. Each card counts once regardless of size. They cannot tell us the percentage of the whole game built or how many weeks remain.
 
@@ -20,7 +28,16 @@ Of the 56 cards on the [original roadmap](https://github.com/TlKGames/gridlock/b
 
 ## Evidence and limits
 
-This is a Bayhaven review. Dallas is counted once because it had a card, and remains parked. The [engineering plan](PLAN.md) also tracks work outside these 56 cards, including performance, art and follow-up features. The original audit covers main at c0e149c. This revision also credits updates #581 through #594. Update numbers refer to [recent changes](../src/client/changelog.ts) and [earlier changes](../src/client/changelogHistory.ts). The tables use the original titles so renamed and retired cards remain traceable.
+This is a Bayhaven review. Dallas is counted once because it had a card, and remains parked. The [engineering plan](PLAN.md) also tracks work outside these 56 cards, including performance, art and follow-up features. The original audit covers main at c0e149c. The original classifications include changes through #594. The #639 review compared the active list with the later update history and checked the menu links. It did not repeat every gameplay test. Update numbers refer to [recent changes](../src/client/changelog.ts) and [earlier changes](../src/client/changelogHistory.ts). The tables use the original titles so renamed and retired cards remain traceable.
+
+### Changes since the previous report
+
+- **#599–630.** The [Bayhaven checks](BAYHAVEN-REAUDIT-599.md) through the [camera audit](BAYHAVEN-REAUDIT-630.md) cover simulation, housing, traffic and rendering fixes. These changes leave the original backlog totals intact.
+- **#631–639.** HUD, winter roads, phone layouts, loading and first-drive changes are covered by [Status](STATUS.md). The synchronized menu restores the Speedway follow-up and the historical notes at #573 and #580. The original circuit-racing card remains shipped.
+
+### Historical counts by release
+
+Branch counts below describe each release at the time. Use the live totals above for current planning.
 
 **Update #598.** The [census and camera re-audit](BAYHAVEN-REAUDIT-598.md) covers ten years of household growth, save tracking for new arrivals, and rendering in all three camera views. Roadmap counts are unchanged.
 
@@ -32,31 +49,31 @@ This is a Bayhaven review. Dallas is counted once because it had a card, and rem
 
 **Update #594.** The [Bayhaven re-audit](BAYHAVEN-REAUDIT.md) covers payroll after moving, Sellow room availability, service households, camp returns and regression coverage. No new card was retired.
 
-**Update #593.** Weed Grow completes the last of the original eleven partial cards on this branch. There are 36 active cards. The [room test](../scripts/weed-grow.ts) covers purchasing equipment, processing a batch, a customer sale, hiring, saving, crew permissions and rival interference. The [design](GROW.md) separates this playable scope from expansion ideas.
+**Update #593.** Weed Grow completes the last of the original eleven partial cards on main. At that point main had 36 active cards and testing had 37 including the Speedway follow-up. The [room test](../scripts/weed-grow.ts) covers purchasing equipment, processing a batch, a customer sale, hiring, saving, crew permissions and rival interference. The [design](GROW.md) separates this playable scope from expansion ideas.
 
-**Update #592.** Swiftbox secrets is the tenth of the original eleven partial systems. Its storm and salvage encounter also fulfill two related foundation cards. There are 37 active cards. The [multiplayer test](../scripts/swiftbox-secrets.ts) exercises the pickup, disconnect, handoff, saved city, music and a second independent room.
+**Update #592.** Swiftbox secrets is the tenth of the original eleven partial systems. Its storm and salvage encounter also fulfill two related foundation cards. There are 37 active cards on main. Testing has 38 including speedway tuning. The [multiplayer test](../scripts/swiftbox-secrets.ts) exercises the pickup, disconnect, handoff, saved city, music and a second independent room.
 
-**Update #591.** A bigger Bayhaven is the ninth of the original eleven partial systems completed. There are 40 active cards. The [east Bayhaven check](../scripts/east-bayhaven.ts) covers village interiors, track clearance, sheriff dispatch, traffic and robot delivery refunds. Dirt tracks are for player driving. NPCs use the paved road network.
+**Update #591.** A bigger Bayhaven is the ninth of the original eleven partial systems completed. There are 40 active cards on main. Testing has 41 including speedway tuning. The [east Bayhaven check](../scripts/east-bayhaven.ts) covers village interiors, track clearance, sheriff dispatch, traffic and robot delivery refunds. Dirt tracks are for player driving. NPCs use the paved road network.
 
-**Update #590.** Act 1 story missions are the eighth of the original eleven partial systems completed. There are 41 active cards. The [checkpoint check](../scripts/story-checkpoints.ts) covers party scene timing, restoring a route after a bust or a wreck, payouts, replay selection and leader handoff. The phone pins a start marker. The latest checkpoint belongs to the current session and the host. Completed chapters stay with the character.
+**Update #590.** Act 1 story missions are the eighth of the original eleven partial systems completed. There are 41 active cards on main. Testing has 42 including speedway tuning and classes. The [checkpoint check](../scripts/story-checkpoints.ts) covers party scene timing, restoring a route after a bust or a wreck, payouts, replay selection and leader handoff. The phone pins a start marker. The latest checkpoint belongs to the current session and the host. Completed chapters stay with the character.
 
-**Update #589.** Ranching is the seventh of the original eleven partial systems completed. The separate ranch staff fix also closes, leaving 42 active cards. The [livestock check](../scripts/livestock.ts) covers both ranches, all three species, both buyers, a restart during delivery, duplicate sales, transfer and reset. The [ranch business check](../scripts/ranch-business.ts) now passes including staff professions, wages, horse sales and till collection.
+**Update #589.** Ranching is the seventh of the original eleven partial systems completed. The separate ranch staff fix also closes, leaving 42 active cards on main. Testing has 43 including speedway tuning and classes. The [livestock check](../scripts/livestock.ts) covers both ranches, all three species, both buyers, a restart during delivery, duplicate sales, transfer and reset. The [ranch business check](../scripts/ranch-business.ts) now passes including staff professions, wages, horse sales and till collection.
 
-**Update #588.** Conversations leave 43 active cards from the original list and 44 including the ranch staffing fix. The [conversation check](../scripts/conversations.ts) covers seven topics, nearby listeners, private records, vacancy and ownership changes, and contacting an employee after a restart.
+**Update #588.** Conversations leave 43 active cards from the original list and 44 including the ranch staffing fix. Testing has 45 active cards including speedway tuning and classes. The [conversation check](../scripts/conversations.ts) covers seven topics, nearby listeners, private records, vacancy and ownership changes, and contacting an employee after a restart.
 
-**Update #587.** Household migration leaves 44 original cards active, plus the ranch staffing fix. The [migration check](../scripts/migration.ts) advances the housing, employment, district and rent systems for 30 game days per seed. Seed 1337 gained 50 residents (164 in, 114 out) and seed 1338 gained 24 (146 in, 122 out). Both retained job seekers and open positions. These runs isolate migration from births, deaths and street traffic.
+**Update #587.** Household migration leaves 44 original cards active, plus the ranch staffing fix. Testing has 46 active cards including speedway tuning and classes. The [migration check](../scripts/migration.ts) advances the housing, employment, district and rent systems for 30 game days per seed. Seed 1337 gained 50 residents (164 in, 114 out) and seed 1338 gained 24 (146 in, 122 out). Both retained job seekers and open positions. These runs isolate migration from births, deaths and street traffic.
 
-**Update #586.** Coldwater breakouts leave 45 active cards from the original list and 46 including the ranch staffing fix. The [breakout check](../scripts/breakout.ts) covers puzzle solutions, failed attempts, bail, rejoining and a restart after escape.
+**Update #586.** Coldwater breakouts leave 45 active cards from the original list and 46 including the ranch staffing fix on main. Testing has 47 including speedway tuning and classes. The [breakout check](../scripts/breakout.ts) covers puzzle solutions, failed attempts, bail, rejoining and a restart after escape.
 
-**Update #585.** The new planned card **Fix ranch staff professions** brings the active list to 47. It tracks the [ranch business check](../scripts/ranch-business.ts) separately from the 56 original cards. Horse boarding is complete.
+**Update #585.** The new planned card **Fix ranch staff professions** brings the active list to 47 on main. Testing has 48 including speedway tuning and classes. It tracks the [ranch business check](../scripts/ranch-business.ts) separately from the 56 original cards. Horse boarding is complete.
 
 **Update #584.** Horse boarding leaves 46 active cards from the original list. The stables regression covers ownership, a full barn, overnight turnout, save and reload, whistle and phone recall. The ranch staffing check below still fails on both this branch and its parent.
 
-**Update #583.** Market shopping leaves 47 active cards. The market check covers all three stall types in both squares, declined sales and reconnects.
+**Update #583.** Market shopping leaves 47 active cards from the original list. Testing has 48 with speedway tuning and classes. The market check covers all three stall types in both squares, declined sales and reconnects.
 
-**Update #582.** Deep-winter snow leaves 48 active cards. Only ground depth is saved. Road snow, wetness and individual plow tracks remain transient.
+**Update #582.** Deep-winter snow leaves 48 active cards from the original list. Testing also tracks speedway tuning and classes, bringing its total to 49. Only ground depth is saved. Road snow, wetness and individual plow tracks remain transient.
 
-**Update #581.** The active list fell to 49 cards. The seasonal scenery, rendering and skating checks cover park placement, crop changes, traffic phases and rink clearances. A browser WebGL check confirmed all three signal colors at 550 m after dark and no distant glow by day. The default map used one draw call for 1,936 signal points. This is a rendering check, not a hardware frame-rate benchmark.
+**Update #581.** The original list had 49 active cards, with 50 on testing. The seasonal scenery, rendering and skating checks cover park placement, crop changes, traffic phases and rink clearances. A browser WebGL check confirmed all three signal colors at 550 m after dark and no distant glow by day. The default map used one draw call for 1,936 signal points. This is a rendering check, not a hardware frame-rate benchmark.
 
 **Original roadmap checks.** All 52 active cards opened and 51 progress links resolved to their intended updates. A focused browser check opened the list and five detail cards at five sizes from 390×844 to 1366×768 without clipped labels. The broader menu walk stalled in character customization on desktop, so only the focused layout check is credited.
 

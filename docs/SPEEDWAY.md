@@ -4,7 +4,9 @@ The speedway on the east-country plot kept for it (country.ts RESERVES `speedway
 y 1317-1949). The user handed the design to Worker E ("Go with E, I won't check its design"), so these
 are E's calls. PLAN.md "A speedway, after the east expansion" has the ask.
 
-**Status (2026-12-06):** slices 1 (#478) and 2 (#481) shipped. Slice 3 is designed below but not
+**Status at #639 (2026-12-15).** The Roadmap tracks pit tuning and rating-based classes separately from the original course and race work. Both remain pending.
+
+**Delivery history.** Slices 1 (#478) and 2 (#481) shipped, and computer drivers pass cleanly since #517. Slice 3 is designed below but not
 started: the user put it in the backlog (PLAN.md speedway entry), with an art pass on the buildings.
 Code for it was started and thrown away, so start from this plan.
 

@@ -154,6 +154,24 @@ Why these choices:
 The only button shared between overlapping contexts is D-pad down. A vehicle takes it from Scores
 on purpose (`game/input.ts`).
 
+## Touch (phones and tablets)
+
+No gamepad is drawn. A thumb on the screen makes a stick where it lands (client/game/touch.ts), and
+a key, the mouse or a controller turns touch off until the next touch.
+
+| | Top-down | First person | Chase view |
+|---|---|---|---|
+| Left thumb on foot | walk where it points; push past the edge to run | walk the camera's way | walk the camera's way |
+| Right thumb on foot | drag to aim and fire, tap to fire once | drag to look | drag to look |
+| Fire | right thumb | fire button (tap, hold, drag to look) | fire button |
+| Left thumb driving | point where to go; behind the car on the move is a handbrake turn | steering stick: up gas, down brake then reverse, across steers on a curve | gas and brake only (up and down) |
+| Right thumb driving | rest it for the handbrake; drag to aim and fire | rest it for the handbrake; drag to look | steers left and right; pull it down for the handbrake |
+
+Taps: the radar opens the map, the weapon readout switches weapons, the action chip (bottom right)
+gets in, out and through doors. The top row holds pause, the phone, chat and the camera button,
+which cycles top-down, first person and the chase view. Driving: game/pointDrive.ts (top-down),
+game/analogDrive.ts (behind the car).
+
 ## Every action has a button
 
 Every rebindable keyboard action (`ACTIONS`) and controller action (`PAD_ACTIONS`) has a binding in
