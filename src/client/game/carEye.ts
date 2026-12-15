@@ -110,8 +110,8 @@ export class HeadLook {
 
   /** Each frame in a vehicle's first person: the head after the mouse or stick (they turn
    *  `input.fpYaw`/`fpPitch`, game/input.ts), the turn taken as a change since last frame. */
-  step(input: Input, rest = 0): { yaw: number; pitch: number } {
-    if (!this.on) { this.on = true; this.yaw = 0; this.pitch = rest; this.lastYaw = input.fpYaw; this.lastPitch = input.fpPitch; }
+  step(input: Input, rest = 0, initialYaw = 0): { yaw: number; pitch: number } {
+    if (!this.on) { this.on = true; this.yaw = initialYaw; this.pitch = rest; this.lastYaw = input.fpYaw; this.lastPitch = input.fpPitch; }
     const dy = input.fpYaw - this.lastYaw, dp = input.fpPitch - this.lastPitch;
     this.lastYaw = input.fpYaw; this.lastPitch = input.fpPitch;
     this.yaw = Math.max(-TURN, Math.min(TURN, this.yaw + dy));

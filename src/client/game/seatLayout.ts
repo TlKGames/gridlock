@@ -24,6 +24,12 @@ export function sizeBasedEye(spec: VehicleSpec): EyePoint {
  *  sit lower than its driver. Never past the tail. */
 export function passengerEye(spec: VehicleSpec, e: EyePoint, seat: number, at?: [number, number, number]): EyePoint {
   if (at) return { x: at[0], y: at[1], z: at[2] };
+  // The L's doors are at ±0.28 of its length (art/train.py). Four pairs
+  // of window seats fit between them, above the 2.05 m window sill.
+  if (spec.id === 'metro') {
+    const row = Math.floor((seat - 1) / 2);
+    return { x: (1.5 - row) * 1.1 + SEAT_BACK, y: (seat % 2 ? -1 : 1) * (spec.width / 2 - 0.42), z: 2.45 };
+  }
   const tail = -spec.length / 2 + 0.7;
   if (spec.seats > 6) {
     const i = seat - 1, k = i % 4, row = Math.floor(i / 4), half = spec.width / 2 - 0.32;

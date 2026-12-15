@@ -3,6 +3,7 @@
 // the top-down view. On foot in either, the mouse (or the right stick) turns you and W/A/S/D walk the
 // way you look (game/input.ts, steering.ts); in a vehicle you sit at the driver's eyes and turn your
 // head (game/carEye.ts). Where the camera goes is render/seatView.ts.
+import { onRails } from '../../shared/sim/kinds';
 import { stanceDrop } from '../../shared/sim/combatStance';
 import type { VehicleSpec } from '../../shared/packs';
 import type { OwnState } from '../render/worldView';
@@ -34,10 +35,12 @@ export const seatLook = (): number | null => head.looking ?? orbit.looking;
  *  floor above, over `floor` (m), which a chase camera stops under; undefined in the open. */
 export function viewSpot(mode: ViewMode, own: OwnState, at: { x: number; y: number }, floor: number, input: Input, room?: SeatSpot['room'], riding?: VehicleSpec, seat = 0, ceil?: number, view?: SeatView): SeatSpot | null {
   const chase = mode === 'chase';
+  const rail = riding && onRails(riding);
+  const heading = orbit.railHeading(rail ? own.vid : 0, own.angle, own.vx, own.vy);
   if (mode === 'top' || chase || !own.vid) { head.off(); sway.off(); }
   if (mode === 'top' || !chase || !own.vid) orbit.off();
   if (mode === 'top') {
-    view?.follow(at.x, at.y, floor, own.angle);
+    view?.follow(at.x, at.y, floor, heading);
     return null;
   }
   const base = { x: at.x, y: at.y, floor, ...(room && !own.vid ? { room } : {}) };
@@ -46,10 +49,11 @@ export function viewSpot(mode: ViewMode, own: OwnState, at: { x: number; y: numb
   if (own.vid) {
     if (chase) {
       // The right stick or the mouse swings it round the vehicle (game/chaseOrbit.ts).
-      return vehicleChase(at.x, at.y, floor, own.angle, own.vid, riding, zoom, ceil, orbit, input, Math.hypot(own.vx, own.vy));
+      return vehicleChase(at.x, at.y, floor, heading, own.vid, riding, zoom, ceil, orbit, input, Math.hypot(own.vx, own.vy));
     }
     const e = riding ? eyePoint(riding, seat) : { x: 0.12, y: 0, z: 1.3 };
-    const look = head.step(input, riding ? restPitch(riding) : 0);
+    // A passenger looks out through the nearest window, clear of the next car.
+    const look = head.step(input, riding ? restPitch(riding) : 0, rail ? Math.sign(e.y) * 1.25 : 0);
     // Your head goes with the car's pull: out of a turn, forward when it brakes.
     const s = riding ? sway.step(riding, own.angle, own.vx, own.vy) : sway;
     return { ...base, angle: own.angle, eye: e.z - (riding ? afloat(riding) : 0), fwd: e.x - SEAT_BACK + s.fwd, side: e.y + s.side, turn: look.yaw, pitch: look.pitch + s.pitch };

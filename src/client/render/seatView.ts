@@ -50,7 +50,7 @@ export interface SeatSpot {
   x: number; y: number; floor: number; angle: number; room?: { room: Rect; wallH: number };
   eye?: number; pitch?: number; back?: number; ceiling?: number; smooth?: boolean;
   /** A hitch change swaps the body without changing the vehicle ID. */
-  vehicle?: number; body?: string; rear?: number; roof?: number;
+  vehicle?: number; body?: string; rail?: boolean; rear?: number; roof?: number;
   fwd?: number; side?: number; turn?: number; clear?: boolean;
   /** The lens: under 1 sees wider than the game's own (a driver's seat, to take in the road past the dash). */
   wide?: number;
@@ -152,20 +152,34 @@ export class SeatView {
     }
     // A chase view swings round after the vehicle, not snapping with every twitch of the wheel.
     if (!this.spot.smooth || was <= 0) this.heading = angle;
-    else this.heading += Math.atan2(Math.sin(angle - this.heading), Math.cos(angle - this.heading)) * Math.min(1, dt * SWING);
+    else {
+      const delta = Math.atan2(Math.sin(angle - this.heading), Math.cos(angle - this.heading)) * Math.min(1, dt * SWING);
+      // A terminus reverses travel by half a turn. Limit the initial swing.
+      this.heading += this.spot.rail ? THREE.MathUtils.clamp(delta, -3 * dt, 3 * dt) : delta;
+    }
     // The eye stays over the seat, facing its way; the head turns from there. A chase view hangs
     // `back` behind that point, looking along the same line.
-    const head = this.heading, h = head + this.yaw, p = TILT + this.pitch, chase = !!this.spot.back;
+    const head = this.heading, h = head + this.yaw, chase = !!this.spot.back;
+    let p = TILT + this.pitch;
     let back = (this.spot.back ?? 0) * (1 - SHOULDER_IN * this.aim);
     const over = SHOULDER * Math.max(this.aim, this.armed && seat ? ARMED_SIDE : 0) * this.shoulder;
     this.side += (over - this.side) * Math.min(1, dt * AIM_RATE);
     // Up against cover, the view leans out past its edge and comes down a little (game/coverView.ts).
     const side = (chase ? this.side : this.spot.side ?? 0) + this.lean.side;
-    const dx = Math.cos(h) * Math.cos(p), dy = -Math.sin(p), dz = Math.sin(h) * Math.cos(p);
+    let dx = Math.cos(h) * Math.cos(p), dy = -Math.sin(p), dz = Math.sin(h) * Math.cos(p);
+    if (chase) {
+      // Probe above the rail deck, clear of the columns and street below.
+      const z = this.spot.rail ? floor + (this.spot.eye ?? EYE_H) : this.spot.vehicle ? 1.6 : this.spot.eye ?? EYE_H;
+      const reach = this.clearBack(x, y, back, dx, dz, side, head, z, dt);
+      if (this.spot.rail && reach < back) {
+        // A building beside the track leaves no space to pull in behind
+        // the rider. Swing up at constant radius, clear of the next car.
+        const run = Math.max(0.001, Math.cos(p) * reach / back);
+        p = Math.acos(run);
+        dx = Math.cos(h) * run; dy = -Math.sin(p); dz = Math.sin(h) * run;
+      } else back = reach;
+    } else this.reach = -1;
     const fwd = chase ? 0 : this.spot.fwd ?? EYE_FWD;
-    // Keep sampling blockers at the original street height even for tall rigs.
-    if (chase) back = this.clearBack(x, y, back, dx, dz, side, head, this.spot.vehicle ? 1.6 : this.spot.eye ?? EYE_H, dt);
-    else this.reach = -1;
     // Looking up from behind, the camera comes in under your head rather than into the ground.
     if (chase && dy > 0) back = Math.min(back, Math.max(MIN_BACK, ((this.spot.eye ?? EYE_H) - FLOOR_GAP) / dy));
     if (chase && dy < 0 && this.spot.ceiling !== undefined) {
