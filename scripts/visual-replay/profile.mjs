@@ -70,7 +70,7 @@ export function attachGC(passes, events) {
     else spans.push([lo, hi])
   }
   if (spans.length) for (const pass of Object.values(passes)) {
-    for (const f of [pass.switched, ...pass.frames]) {
+    for (const f of [pass.switched, ...pass.frames, ...(pass.entry ? [pass.entry] : [])]) {
       const end = f.at + f.interval - f.queueMs
       f.gcOverlapMs = spans.reduce((n, [lo, hi]) => n + Math.max(0, Math.min(end, hi) - Math.max(f.at, lo)), 0)
     }
@@ -78,15 +78,18 @@ export function attachGC(passes, events) {
   return { available: spans.length > 0, spans }
 }
 
-export function profileGuard(source) {
+export function profileGuard(source, { highDrive = false } = {}) {
   function change(from, to) {
     if (source.split(from).length !== 2) throw Error('Profile hook changed: ' + from)
     source = source.replace(from, () => to)
   }
-  change('const runs = audit ? 3 : 1;', 'const runs = 5;')
+  if (!highDrive) change('const runs = audit ? 3 : 1;', 'const runs = 5;')
   change('const sample = async (m, measure = true) => {',
     'const probe = (' + installProbe.toString() + ')(g); let round; const sample = async (m, measure = true) => {')
-  change('window.__forceTime = hour * 60;', 'round = run; window.__forceTime = hour * 60;')
+  if (highDrive) change('    passes: out', '    diagnosticOnly:true, passes: out')
+  // Keep the live tile policy in every High pass. No canvas A/B in this profile.
+  change('window.__forceTime = hour * 60;', highDrive ?
+    'round = 2; window.__forceTime = hour * 60;' : 'round = run; window.__forceTime = hour * 60;')
   change('const t = performance.now();\n      g.frame(t);', 'probe.begin(round); const t = performance.now();\n      g.frame(t);')
   change('frame.interval = performance.now() - t;', 'frame.interval = performance.now() - t; probe.finish(t,frame);')
   change('const measured = await evaluate(MEASURE);', `

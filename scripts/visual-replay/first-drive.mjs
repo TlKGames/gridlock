@@ -7,7 +7,7 @@ export function schedule(sessions) {
     .map(s => ({ ...s, hours: s.width === 1280 ? [12, 22] : [22, 12] }))
 }
 
-export function driveGuard(source, hours, trace = false, cold = false) {
+export function driveGuard(source, hours, trace = false) {
   function change(from, to) {
     assert.equal(source.split(from).length, 2, 'Unexpected drive harness: ' + from)
     source = source.replace(from, () => to)
@@ -16,16 +16,13 @@ export function driveGuard(source, hours, trace = false, cold = false) {
   change("  window.__forceTime = ${hour * 60};", '  window.__forceTime = ' + hours[0] * 60 + ';')
   // The first recorded driver frame otherwise disappears between setup and camera switches.
   change("        await sample(route[0], false);\n        for (const v",
-    "        const entry = await sample(route[0], false);\n        for (const v")
+    "        const entry = await sample(route[0]);\n        for (const v")
   change('out[key] = { switched, frames };', "out[key] = { switched, frames, ...(v === 'top' ? {entry} : {}) };")
   change('initialQuality, presetMs, setupMs, passes: out', `initialQuality, presetMs, setupMs,
     snapshotObservedMs: presetStart,
     titleRevealMs: performance.getEntriesByName('front:reveal')[0]?.startTime ?? null,
     passes: out`)
   if (!trace) return source
-  if (cold) change('  const presetStart =', `  if (typeof g.stage.preparePreset !== 'function') throw Error('Missing preset preparation');
-  g.stage.preparePreset = undefined;
-  const presetStart =`)
   change('const runs = audit ? 3 : 1;', 'const runs = 1;')
 
   // A separate fresh profile. Never install per-draw hooks in the timing matrix.
@@ -52,6 +49,37 @@ export function driveGuard(source, hours, trace = false, cold = false) {
         frame.programMaterials = Array.from(observed);
       frame.links = links;
       if (query) pending.push({ query, frame });`)
-  change('    passes: out', `    diagnosticOnly:true, coldPreset:${cold}, programs:Object.fromEntries(programs), passes: out`)
+  change('    passes: out', `    diagnosticOnly:true, programs:Object.fromEntries(programs), passes: out`)
   return source
+}
+
+// Keep the actual first-entry cost visible beside navigation and setup, even
+// if a change merely shifted the delay into loading.
+export function entryReport(session) {
+  const entry = Object.values(session.passes)[0]?.entry
+  assert(entry?.interval > 0 && Number.isInteger(entry.shaders), 'Missing first driver frame')
+  const start = session.snapshotObservedMs + session.setupMs
+  assert(Number.isFinite(start), 'Missing startup timing')
+  return { start, interval: entry.interval, shaderCalls: entry.shaders, throughEntry: start + entry.interval,
+    gpu: entry.gpu ?? null, interrupted: !!entry.visibilityInterrupted }
+}
+
+// The uploaded RTX 3080 run stalled at first-person steps 61–67 at noon.
+// Validate all three passes and retain the actual samples, including shoulders.
+export function highWindow(session, population) {
+  assert(session.width === 1920 && session.height === 1080 && session.unmasked && session.software === false,
+    'Expected 1080p hardware run')
+  return [1, 2, 3].map(round => {
+    const frames = session.passes['high-' + round + '-12-first']?.frames
+    assert(frames?.length === 120, 'Missing High first-person pass')
+    const window = frames.slice(55, 72).map((f, i) => {
+      const step = i + 56
+      assert(f.density === population[step] && f.interval > 0 && f.calls > 0, 'Wrong High replay sample')
+      return { step, ...f }
+    })
+    const target = window.filter(f => f.step >= 61 && f.step <= 67)
+    const complete = window.every(f => f.gpu > 0 && !f.visibilityInterrupted)
+    return { round, complete, max: Math.max(...target.map(f => f.interval)),
+      stalls: target.filter(f => f.interval > 100).length, window }
+  })
 }

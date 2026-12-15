@@ -5,8 +5,8 @@ import { createHash } from 'node:crypto'
 export const joinParent = '5ca8a396a1509c2ab4cdbb7184b857082eb53b1d'
 export const firstDrive = process.env.GRIDLOCK_FIRST_DRIVE === '1'
 export const control = firstDrive ? {
-  sha: '128408d1b564d194a42a1080dc35226d74272ec7',
-  bundle: '329f2d6af5e4abb883227343ae479df987ea754816cfde8f98f8e1e17101b1fb',
+  sha: '7fac6a2e5001bc83c7f595ee7429f81a64bc717d',
+  bundle: '3774fa047249907779fe8bdc54ff29d7c325516b36358383be891436c42ec56e',
   traffic: 'd6982796e16d1b5ebe6f10f616e6c33f5e1df08f6d51f72d49d7a36ecfd54419',
 } : {
   sha: process.env.GRIDLOCK_JOIN_REPLAY === '1' ? joinParent : 'f927592ae5ee9cbbdc2aae797d17e0a16383252c',
@@ -161,7 +161,7 @@ export function compare(a, b, expected) {
     const diff = (u, v) =>
       Object.fromEntries(
         ['fps', 'meanCalls', 'meanTriangles', 'medianSubmissionMs', 'medianGpuMs', 'fencedFrames',
-          'deferred', 'queueMs', 'shaderFrames', 'shaderStalls', 'median', 'p95', 'p99', 'max', 'over25', 'over33', 'over100', 'switchMs']
+          'deferred', 'queueMs', 'shaderFrames', 'shaderStalls', 'median', 'p95', 'p99', 'max', 'over25', 'over33', 'over100', 'switchMs', 'entryMs', 'entryShaderCalls']
           .filter((k) => k in u && k in v)
           .map((k) => [k, v[k] - u[k]]),
       )

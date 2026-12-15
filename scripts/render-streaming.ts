@@ -865,7 +865,18 @@ for (const [look, pieces, draws] of [
     getContext: () => ({ getExtension: () => null }), info: { programs: [] },
     getRenderTarget: () => target, setRenderTarget: (t: THREE.WebGLRenderTarget | null) => { target = t; },
     properties: { get: () => ({ currentProgram: shared, programs }) },
-    compile(root: THREE.Object3D) { passes.push(root.children.length); },
+    compile(root: THREE.Object3D) {
+      passes.push(root.children.length);
+      const meshes = root.children.filter((o): o is THREE.Mesh<THREE.BufferGeometry, THREE.Material> =>
+        o instanceof THREE.Mesh && !Array.isArray(o.material));
+      if (!meshes.some(m => m.material.customProgramCacheKey().includes('wheel-spin-overhead-cutaway'))) return;
+      const pane = meshes.find(m => m.material instanceof THREE.MeshStandardMaterial &&
+        m.material.transparent && m.material.side === THREE.DoubleSide);
+      assert.equal(pane?.geometry.attributes.color.itemSize, 4, 'window program must include vertex alpha');
+      assert.equal(meshes.filter(m => m.material.customProgramCacheKey().endsWith('-overhead-cutaway')).length, 4);
+      assert(meshes.some(m => m instanceof THREE.InstancedMesh && m.instanceColor &&
+        m.material.customProgramCacheKey().includes('hedgeSeason')));
+    },
   } as unknown as THREE.WebGLRenderer;
   const stage = Object.assign(Object.create(Stage.prototype), {
     quality: 'high', sun, renderer, scene: city, camera, resize() {},
@@ -875,19 +886,19 @@ for (const [look, pieces, draws] of [
     globalThis.requestAnimationFrame = cb => { cb(0); return 1; };
     stage.preparePreset = await warmShaders(renderer, city, camera, tracks);
   } finally { globalThis.requestAnimationFrame = raf; }
-  assert.deepEqual(passes.splice(0), [2, 2, 2, 3, 9]);
+  assert.deepEqual(passes.splice(0), [2, 2, 2, 3, 9, 9]);
   stage.setQuality('low');
-  assert.deepEqual(passes.splice(0), [3, 2, 3]);
+  assert.deepEqual(passes.splice(0), [12, 2, 3]);
   assert.equal(renderer.shadowMap.enabled, false);
   stage.setQuality('low');
   assert.equal(passes.length, 0);
   stage.setQuality('medium');
   assert.equal(renderer.shadowMap.type, THREE.PCFShadowMap);
-  assert.deepEqual(passes.splice(0), [3, 2, 3, 9]);
+  assert.deepEqual(passes.splice(0), [12, 2, 3, 9]);
   stage.setQuality('high');
   assert.equal(renderer.shadowMap.type, THREE.PCFSoftShadowMap);
   assert.equal(material.version, 3);
-  assert.deepEqual(passes.splice(0), [3, 2, 3, 9]);
+  assert.deepEqual(passes.splice(0), [12, 2, 3, 9]);
   programs.set('two', {});
   const tinted = new THREE.InstancedMesh(geo, material, 1);
   tinted.setColorAt(0, new THREE.Color());
@@ -900,8 +911,8 @@ for (const [look, pieces, draws] of [
   city.traverse = visit => { walks++; traverse(visit); };
   stage.setQuality('low');
   assert.equal(walks, 1);
-  // One ordinary mesh, both instance layouts, RGBA and two moving samples.
-  assert.deepEqual(passes.splice(0), [6, 2, 3]);
+  // One ordinary mesh, both instance layouts, RGBA, two moving and nine driver samples.
+  assert.deepEqual(passes.splice(0), [15, 2, 3]);
   assert.equal(material.version, 4);
   assert.equal(tinted.parent, city);
   assert.equal(city.fog, fog);

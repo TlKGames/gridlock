@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { driveGuard, schedule } from './first-drive.mjs'
+import { profileGuard } from './profile.mjs'
+import { driveGuard, schedule, entryReport, highWindow } from './first-drive.mjs'
 import { transform } from './harness.mjs'
 import { compare, control, digest, sessions, summarize } from './results.mjs'
 
@@ -202,12 +203,12 @@ test('first drive separates direct draw tracing from timing and reverses the sec
     const timed = driveGuard(raw, hours), traced = driveGuard(raw, hours, true)
     assert.equal(hours[0], width === 1280 ? 12 : 22)
     assert(timed.includes('for (const hour of ' + JSON.stringify(hours) + ')'))
+    assert(timed.includes('const entry = await sample(route[0]);'))
     assert(!timed.includes('frame.programMaterials'))
     assert(traced.includes('frame.programMaterials'))
     assert(traced.includes('diagnosticOnly:true'))
     assert(!timed.includes('preparePreset = undefined'))
     assert(!traced.includes('preparePreset = undefined'))
-    assert(driveGuard(raw, hours, true, true).includes('preparePreset = undefined'))
   }
   const {run, desktop} = fixture()
   desktop['1280-low'].diagnosticOnly = true
@@ -234,4 +235,32 @@ test('a trace associates a new program with the draw that requested it', () => {
   assert.deepEqual(frame.programMaterials, [[8,42]])
   assert.equal(frame.links[0].material, 42)
   assert.equal(frame.links[0].calls, 3)
+})
+
+test('High profiling preserves the schedule and checks steps 61–67 including both endpoints', () => {
+  const {run, desktop} = fixture()
+  const d = desktop['1920-high']
+  const frames = d.passes['high-1-12-first'].frames
+  for (const i of [59, 60, 66, 67]) frames[i].interval = 120
+  frames[66].gpu = null
+  const rows = highWindow(d, run.population)
+  assert.deepEqual(rows.map(r => r.stalls), [2, 0, 0])
+  assert.deepEqual(rows.map(r => r.complete), [false, true, true])
+  assert.deepEqual(rows[0].window.map(f => f.step), Array.from({length:17}, (_, i) => i + 56))
+  frames[60].density++
+  assert.throws(() => highWindow(d, run.population), /Wrong High/)
+  for (const hours of [[12,22], [22,12]]) {
+    const guard = profileGuard(driveGuard(transform(source,1920,1080), hours), {highDrive:true})
+    assert(guard.includes('diagnosticOnly:true'))
+    assert(guard.includes('for (const hour of ' + JSON.stringify(hours) + ')'))
+    assert(guard.includes('const runs = audit ? 3 : 1'))
+    assert(guard.includes('round = 2;'))
+  }
+})
+
+test('first driver total counts setup exactly once and rejects a missing entry', () => {
+  const d = { snapshotObservedMs: 8000, setupMs: 1200, presetMs: 91, passes: { top: {} } }
+  assert.throws(() => entryReport(d), /Missing first driver/)
+  d.passes.top.entry = { interval: 70, shaders: 0 }
+  assert.deepEqual(entryReport(d), { start: 9200, interval: 70, shaderCalls: 0, throughEntry: 9270, gpu: null, interrupted: false })
 })
