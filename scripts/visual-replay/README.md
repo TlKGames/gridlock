@@ -31,7 +31,9 @@ Use the full SHA from `git rev-parse HEAD` and the folder containing the baselin
 
 ## Crash investigation
 
-Run stress separately. It starts one isolated 720p Low session, then repeated pairs for at least 15 minutes unless a failure stops it. Both windows need desktop space. Background throttling can cause timeouts. Each pair restarts the browsers, so this checks concurrent pressure and cannot exclude a long-lived leak. Ignore stress timing for performance comparisons.
+On Windows run `scripts\visual-replay\Stress.cmd` from the repository root. It saves a sibling ZIP even on a failed test. Keep both windows visible. After one isolated 720p Low control, two browsers replay in separate windows for 16 minutes each. Browser flags reduce background throttling only for these disposable profiles. Stress timing is unsuitable for performance comparisons.
+
+The index reports the number of one-second buckets with at least two visible moving frames in each browser, and the longest consecutive streak. Fewer than 900 shared seconds fails the test. Process uptime alone cannot pass. Each pair uses the same two pages throughout. Passing cannot rule out longer-term leaks.
 
 Match the last .partial checkpoint to the session .log, .ndjson trace and index step. Check free system memory, runner RSS, page heap metrics, context loss, page crashes, socket codes and browser/server exits. A snapshot close after capture is intentional. A browser exit during cleanup is expected. A simultaneous failure alone does not establish a renderer defect. Reproduce separately before changing the game.
 

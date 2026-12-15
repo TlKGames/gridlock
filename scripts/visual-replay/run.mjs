@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import * as fs from 'node:fs'
 import assert from 'node:assert/strict'
+import { overlap } from './overlap.mjs'
 import { transform } from './harness.mjs'
 import { control, compare, digest, identify, sessions, summarize } from './results.mjs'
 
@@ -42,7 +43,7 @@ const out = process.env.REPLAY_OUTPUT
   ? resolve(process.env.REPLAY_OUTPUT, mode)
   : resolve('..', 'visual-' + mode + '-' + Date.now())
 const method = digest(
-  ['harness.mjs', 'results.mjs', 'run.mjs', 'local-only.cjs']
+  ['harness.mjs', 'overlap.mjs', 'results.mjs', 'run.mjs', 'local-only.cjs']
     .map((f) => read(join(import.meta.dirname, f)).replace(/\r\n?/g, '\n'))
     .join('\n'),
 )
@@ -122,7 +123,8 @@ async function session(key, quality) {
       GUARD_QUALITY: quality,
       GUARD_PORT: String(await port()),
       GUARD_FRAMES: '120',
-      GUARD_TIMEOUT_MS: '1200000',
+      GUARD_TIMEOUT_MS: stress ? '1500000' : '1200000',
+      REPLAY_SIDE: key.endsWith('B') ? 'B' : 'A',
       GUARD_RECORDING: route,
       EXPECTED_GAME_HASH: meta.bundle,
       REPLAY_FILE: meta.filename,
@@ -188,12 +190,16 @@ try {
     // Keep this evidence out of the timing matrix. Compare one process with two.
     fs.writeFileSync(harness, transform(raw, 1280, 720))
     await session('isolated', 'low')
-    const end = Date.now() + 15 * 60_000
-    for (let i = 1; Date.now() < end; i++) {
-      const pair = await Promise.allSettled(['A', 'B'].map((id) => session('pair-' + i + id, 'low')))
-      for (const r of pair) if (r.status === 'rejected') throw r.reason
-    }
-    console.log('Concurrent diagnostics finished. See per-process traces.')
+    fs.writeFileSync(harness, transform(raw, 1280, 720, true))
+    meta.stressSettings = { minutes: 16, quality: 'low', width: 1280, height: 720, minimumSharedSeconds: 900 }
+    const pair = await Promise.allSettled(['A', 'B'].map((id) => session('continuous-' + id, 'low')))
+    for (const r of pair) if (r.status === 'rejected') throw r.reason
+    meta.overlap = overlap(pair[0].value, pair[1].value)
+    console.log('Concurrent coverage', meta.overlap)
+    assert(
+      meta.overlap.sharedSeconds >= meta.stressSettings.minimumSharedSeconds,
+      'Insufficient concurrent rendering. Keep both windows visible and check the traces.',
+    )
   } else {
     const desktop = {},
       errors = []

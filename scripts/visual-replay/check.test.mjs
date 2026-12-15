@@ -114,3 +114,32 @@ test('preserve pauses and distinguish capture completeness from comparability', 
   )
   assert.equal(run.summary.sessions['1280-low'].first.max, 117386.4)
 })
+
+import { overlap } from './overlap.mjs'
+test('stress requires actual simultaneous frames and leaves ordinary timing unchanged', () => {
+  const regular = transform(source, 1280, 720)
+  const stress = transform(source, 1280, 720, true)
+  assert.equal(stress, transform(source.replace(/\r?\n/g, '\r\n'), 1280, 720, true))
+  assert(stress.includes('frame.startedAt = performance.timeOrigin'))
+  assert(!regular.includes('frame.startedAt'))
+  assert(stress.includes('window-position='))
+  const page = (seconds, flags = {}) => ({
+    passes: {
+      one: {
+        frames: seconds.flatMap((s) =>
+          [10, 30].map((t) => ({ startedAt: s * 1000 + t, calls: 500, interval: 17, ...flags })),
+        ),
+      },
+    },
+  })
+  const a = page([1, 2, 3, 4, 5])
+  assert.equal(overlap(a, page([6, 7])).sharedSeconds, 0)
+  assert.equal(overlap(a, page([1, 2], { visibilityInterrupted: true })).sharedSeconds, 0)
+  assert.equal(overlap(a, page([1, 2], { interval: 32000 })).sharedSeconds, 0)
+  assert.deepEqual(overlap(a, page([2, 3, 5, 6])), {
+    leftSeconds: 5,
+    rightSeconds: 4,
+    sharedSeconds: 3,
+    longestSharedStreak: 2,
+  })
+})

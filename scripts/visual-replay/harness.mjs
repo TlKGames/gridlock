@@ -1,5 +1,5 @@
 // Only touches the runner's temporary copy. Check each integration point exactly once.
-export function transform(raw, width, height) {
+export function transform(raw, width, height, concurrent = false) {
   let s = raw.replace(/\r\n?/g, '\n')
   function change(a, b) {
     if (s.split(a).length !== 2) throw Error('Expected exactly one match for ' + a)
@@ -16,7 +16,7 @@ export function transform(raw, width, height) {
     "if (m.method === 'Page.loadEventFired')",
     `if(m.method==='Runtime.consoleAPICalled' && m.params.args[0]?.value==='route-checkpoint'){
     const cp=JSON.parse(m.params.args[1].value)
-    if(/^(low|medium|high)-[123]-(12|22)-(top|chase|first)$/.test(cp.key))writeFileSync(process.env.GUARD_REPORT!+'.'+cp.key+'.partial',JSON.stringify(cp))
+    if(/^(low|medium|high)-[1-9][0-9]*-(12|22)-(top|chase|first)$/.test(cp.key))writeFileSync(process.env.GUARD_REPORT!+'.'+cp.key+'.partial',JSON.stringify(cp))
   }
   if (m.method === 'Page.loadEventFired')`,
   )
@@ -118,5 +118,25 @@ if(measured?.passes){
   if(measured.loadedBundle!==process.env.EXPECTED_GAME_HASH) throw Error('Browser loaded wrong bundle');
 }`,
   )
+  if (concurrent) {
+    // Keep a pair of fresh profiles alive beyond the historical 14m44 crash.
+    change(
+      "'--window-size=1024,768'",
+      `'--window-size=900,720',
+      '--window-position='+(process.env.REPLAY_SIDE==='B'?'920,0':'0,0'),
+      '--disable-backgrounding-occluded-windows','--disable-renderer-backgrounding',
+      '--disable-background-timer-throttling'`,
+    )
+    change(
+      'for (let run = 1; run <= ${runs}; run++)',
+      'const deadline = performance.now() + 16 * 60000; for (let run = 1; performance.now() < deadline; run++)',
+    )
+    change('entries.length !== 6 * qualities.length * runs', 'entries.length < 6 || entries.length % 6 !== 0')
+    change(
+      'frame.interval = performance.now() - t;',
+      `frame.interval = performance.now() - t;
+      frame.startedAt = performance.timeOrigin + t;`,
+    )
+  }
   return s
 }
