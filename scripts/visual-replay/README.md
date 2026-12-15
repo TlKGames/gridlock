@@ -29,6 +29,14 @@ node scripts/visual-replay/run.mjs stress
 
 Use the full SHA from `git rev-parse HEAD` and the folder containing the baseline index. A wrong checkout, changed route, mismatched browser response, different adapter or browser, or changed measurement code invalidates a pair. Keep both builds on the same PC. Retain the original control if a later protocol change requires a new recording.
 
+## Branch 00 closeout
+
+Accepted for desktop replay comparisons on December 15, 2026. The RTX 3080 retest of 633 against 0b53bbb completed 216 passes, 25,920 moving frames and 216 switches with matching game and traffic hashes, no missing GPU timings and no flagged interruptions. This validates the comparison workflow. The first-drive stalls remain open for Branch 02.
+
+**Deferred to Branches 13–14** — investigate the Phase 11 concurrent browser crashes alongside nearby playback and remote-player visibility. The original stress run ended cleanly in all 17 browsers, but background throttling prevented proof of sustained simultaneous rendering. The revised overlap check passed automated tests and still needs a hardware run. This investigation does not block Branches 01–12.
+
+When starting Branch 13, run the stress check below and retain both traces. Review any crashes or missing coverage again during Branch 14. The two replays use independent local rooms. Test live multiplayer separately for player visibility and movement.
+
 ## Crash investigation
 
 On Windows run `scripts\visual-replay\Stress.cmd` from the repository root. It saves a sibling ZIP even on a failed test. Keep both windows visible. After one isolated 720p Low control, two browsers replay in separate windows for 16 minutes each. Browser flags reduce background throttling only for these disposable profiles. Stress timing is unsuitable for performance comparisons.
