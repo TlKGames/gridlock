@@ -13,7 +13,8 @@ import { installWays } from '../../shared/world/ways';
 import { RULES } from '../../shared/packs';
 import { buildFuelTanks, JetBridges } from './airportView';
 import { CityMeshes } from './cityMeshes';
-import { freeze, frozen } from './freeze';
+import { FrozenCity } from './frozenCity';
+import { frozen } from './freeze';
 import { GameTables } from './gameTables';
 import { GasStations } from './gasStations';
 import { Graffiti } from './graffiti';
@@ -84,15 +85,17 @@ function* onStage(seed: number, city: City, map: CityMap, stage: Stage): Generat
   const before = new Set(scene.children);
   const meshes = new CityMeshes(scene, city, true, map);
   yield* sliced(meshes.steps());
+  const fixed = new FrozenCity(scene, scene.children.filter(c => !before.has(c)));
   scene.onBeforeRender = (renderer, world, camera) => {
     meshes.trim.update(camera);
     const shadow = stage.sun.shadow;
     const drawShadows = renderer.shadowMap.enabled && (renderer.shadowMap.autoUpdate || renderer.shadowMap.needsUpdate)
       && stage.sun.castShadow && (shadow.autoUpdate || shadow.needsUpdate);
     if (drawShadows) shadow.updateMatrices(stage.sun);
+    fixed.prepare(camera, drawShadows ? shadow.getFrustum() : null);
     meshes.furniture.batches.prepare(world, camera, camera === stage.camera, drawShadows ? shadow.getFrustum() : null);
   };
-  freeze(scene.children.filter((c) => !before.has(c)));
+  scene.onAfterRender = () => fixed.restore();
   yield null;
   const overview = raisedPavements(map) ? document.createElement('canvas') : undefined;
   if (overview) yield* sliced(paintCityGround(map, overview, stage.renderer.capabilities.maxTextureSize));

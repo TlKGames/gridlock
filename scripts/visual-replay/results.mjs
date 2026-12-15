@@ -33,8 +33,16 @@ const positive = (n) => Number.isFinite(n) && n > 0
 function stats(frames) {
   const times = frames.map((f) => f.interval).sort((a, b) => a - b)
   const max = times.at(-1)
+  const mean = key => frames.reduce((sum, f) => sum + f[key], 0) / frames.length
+  const median = key => frames.map(f => f[key]).sort((a, b) => a - b)[Math.ceil(frames.length / 2) - 1]
   return {
     fps: 1000 * times.length / times.reduce((sum, ms) => sum + ms, 0),
+    meanCalls: mean('calls'),
+    medianSubmissionMs: median('ms'),
+    ...(frames.every(f => positive(f.gpu)) ? { medianGpuMs: median('gpu') } : {}),
+    ...(frames.every(f => Number.isFinite(f.tris)) ? { meanTriangles: mean('tris') } : {}),
+    ...(frames.every(f => typeof f.fencePending === 'boolean') ?
+      { fencedFrames: frames.filter(f => f.fencePending).length } : {}),
     deferred: frames.reduce((sum, f) => sum + (f.deferred ?? 0), 0),
     shaderFrames: frames.filter(f => f.shaders > 0).length,
     shaderStalls: frames.filter(f => f.shaders > 0 && f.interval > 100).length,
@@ -137,8 +145,9 @@ export function compare(a, b, expected) {
     assert(x.renderer === y.renderer && x.browser === y.browser, 'Adapter or browser changed')
     const diff = (u, v) =>
       Object.fromEntries(
-        ['fps', 'deferred', 'shaderFrames', 'shaderStalls', 'median', 'p95', 'max', 'over33', 'over100', 'switchMs']
-          .filter((k) => k in u)
+        ['fps', 'meanCalls', 'meanTriangles', 'medianSubmissionMs', 'medianGpuMs', 'fencedFrames',
+          'deferred', 'shaderFrames', 'shaderStalls', 'median', 'p95', 'max', 'over33', 'over100', 'switchMs']
+          .filter((k) => k in u && k in v)
           .map((k) => [k, v[k] - u[k]]),
       )
     assert.equal(x.initialQuality, y.initialQuality, 'Initial quality changed')

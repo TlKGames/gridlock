@@ -85,3 +85,39 @@ The preliminary shader build used the browser's default canvas policy for the HU
 Final game bundle SHA-256 `ba2a8b30dab906bef766a8565b9b25e288d9ab0f5dc04e808fdca804cc824e7b`. Production build, typecheck, audit suite, rendering tests and both replay test configurations passed. The queue test covers idle retirement, reactivation, timeout recovery, failed waits and resource cleanup.
 
 On the final build, fresh Chromium SwiftShader sessions at 720p reached movement in all three cases. Both Low starts passed the 15-second live check (784 and 689 snapshots since welcome). Medium missed a five-second window despite the queue guard remaining active. In the second Low start, W keydown to movement packet still took 6.28 seconds. These are limited software results. Keep the branch open pending a hardware replay and live checks.
+
+## Sustained driving pass
+
+The RTX 3080 replay of main `5ca8a39` and Branch 01 `ba28e79` covered 12,960 moving frames per build across 720p and 1080p. Frames over 100 ms fell from 22 to zero and the worst interval fell from 459.1 to 43.9 ms. The 8,640 repeat-drive frames per build exposed a separate throughput problem. Combined FPS fell from 63.50 to 59.80 (5.8%), with chase falling from 63.92 to 59.52 and first person from 57.54 to 54.24. Measured queue waits totaled only 16.8 ms on the branch across those repeats. Explicit waits alone cannot account for the difference.
+
+This pass skips matrix traversal below the fixed city root and tests groups of static instances against each camera and the active sun before individual object tests. Expensive opaque street props use 32 m visibility ranges within their original 160 m streaming tiles. Population, detail distances and graphics presets stay the same. A GPU that completes one frame while keeping another in flight can now retire sync checks after 32 polls with progress. A 50 ms frame reactivates protection. The new replay summary includes draw calls, triangles, submission and GPU timing, and frames with outstanding fences where available.
+
+### Local comparison with ba28e79
+
+Production game bundle SHA-256 `f497d165661cc9315825f7f0c42e8c7bc6d22001f7f6dbfc3fa8e81ebf3c5112`. Sequential Chromium runs used the same 121 recorded snapshots at 720p noon, High then Low then Medium. Each preset had 12 settling frames and two drives through top-down, chase and first person, with 120 moving frames per view. The test checked the recorded population at every sample and used a fixed 60 Hz game clock. WebGL draws and clears were suppressed. These measurements cover CPU work and geometry submitted by Three, excluding rasterization, startup and preset changes. One run per build cannot establish a hardware FPS gain.
+
+| Repeat drive | Median CPU ms, prior → revised | 95th percentile CPU ms | Mean triangles, change | Frames above 33 ms |
+|---|---:|---:|---:|---:|
+| All | 23.40 → 21.60 | 35.6 → 34.6 | -6.6% | 77 → 67 |
+| Low | 19.10 → 18.55 | 29.8 → 32.0 | -6.9% | 11 → 15 |
+| Medium | 24.00 → 23.10 | 35.6 → 37.3 | -6.5% | 21 → 27 |
+| High | 26.65 → 23.20 | 38.5 → 34.6 | -6.5% | 45 → 25 |
+| Top-down | 21.50 → 18.45 | 31.1 → 28.0 | -6.4% | 14 → 3 |
+| Chase | 23.50 → 21.10 | 35.8 → 32.1 | -7.3% | 27 → 15 |
+| First person | 25.55 → 25.60 | 36.5 → 41.6 | -6.1% | 36 → 49 |
+
+The preset and view rows break down the same 1,080 second-drive frames per build. Median matrix work fell from 3.5 to 2.7 ms. Mean calls rose slightly from 829.3 to 831.7. Neither build linked any new programs across 2,160 moving samples. Both still had two pending fences at each repeat sample in this software test. The regression test separately models a steadily advancing GPU and verifies 33 fences over 160 submissions with reactivation after a 55 ms frame.
+
+High, chase and top-down saw fewer slow CPU frames. Low, Medium and first person saw more. In first person the median shadow pass rose from 3.0 to 3.7 ms even though the renderer submitted 6.1% fewer triangles.
+
+### First-person follow-up
+
+A second comparison ran the revised build first, then the prior build, with three drives per preset in first person only. Across the 720 repeat frames per build, median CPU time fell from 30.0 to 25.7 ms and the 95th percentile fell from 47.1 to 40.3 ms. Frames over 33 ms fell from 272 to 116 (Low 44 → 20, Medium 116 → 59, High 112 → 37). The prior build was considerably slower here than in the mixed-camera run. Both test order and camera history changed. The 6.4% reduction in submitted triangles was consistent with the mixed-camera test, but the first-person timing result was not.
+
+### Live rendering and release status
+
+With actual rasterization enabled, fresh Chromium SwiftShader starts at 720p both reached movement. Low moved at 40.02 s and passed all three five-second windows, with 764 snapshots since welcome. Medium moved at 43.03 s but missed a window. The server logged update gaps of 6.60 s on Low and 6.74 s on Medium near startup. These single software runs show the join risk remains. No live High or 1080p retest was performed in this pass.
+
+Production build, typecheck, audit suite, rendering and streaming checks, rejoin and last-world checks, and both replay test configurations passed. The revised analyzer also accepted the prior paired hardware ZIP.
+
+Keep Branch 01 open. Run `scripts\visual-replay\Join.cmd` on the RTX 3080 to compare this build with pinned main. Check first-person and chase repeat FPS, 95th percentile intervals, frames over 100 ms, GPU timing and fence counts. A live join is a separate check because recorded traffic cannot establish connection continuity.

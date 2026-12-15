@@ -866,3 +866,108 @@ for (const [look, pieces, draws] of [
   tracks.dispose();
   console.log('PASS warm hidden preset variants, wheels and tracks without reparenting or repeated uploads');
 }
+
+// Distant static cells must not disappear when a different camera or the sun
+// can see them. Compare the exact per-mesh sphere tests with and without cells.
+{
+  const { FrozenCity } = await import('../src/client/render/frozenCity');
+  const town = new THREE.Scene(), material = new THREE.MeshBasicMaterial();
+  const roots: THREE.InstancedMesh[] = [];
+  for (let row = -8; row <= 8; row++) for (let col = -8; col <= 8; col++) {
+    const m = new THREE.InstancedMesh(box, material, 1);
+    m.position.set(col * 90, row % 7, row * 80);
+    m.setMatrixAt(0, new THREE.Matrix4().makeScale(10, 30, 20));
+    m.computeBoundingSphere();
+    town.add(m);
+    roots.push(m);
+  }
+  const dynamic = new THREE.Object3D();
+  town.add(dynamic);
+  const fixed = new FrozenCity(town, roots);
+  const center = roots[144];
+  let visits = 0;
+  center.updateMatrixWorld = () => { visits++; };
+  dynamic.position.x = 13;
+  town.updateMatrixWorld(true);
+  assert.equal(visits, 0);
+  assert.equal(dynamic.matrixWorld.elements[12], 13);
+  const view = new THREE.Frustum();
+  for (const x of [-500, 0, 370]) {
+    const camera = cameraAt(x);
+    view.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    for (const sun of [null, shadow]) {
+      fixed.prepare(camera, sun);
+      const visible = new Set<THREE.Object3D>();
+      town.traverseVisible(o => visible.add(o));
+      assert.ok(visible.size < roots.length);
+      for (const m of roots) {
+        if (view.intersectsObject(m) || sun?.intersectsObject(m)) assert.ok(visible.has(m));
+      }
+      fixed.restore();
+      for (const m of roots) assert.ok(m.parent!.visible);
+    }
+  }
+}
+
+// Two expensive objects in the same streaming tile, at opposite ends.
+// The mirror and the shadow must get the correct independent packed ranges.
+{
+  const group = new TileBatches(), town = new THREE.Scene(), geo = new THREE.SphereGeometry(1, 12, 8);
+  const a = group.add(16, 0, 'solid', geo), b = group.add(144, 0, 'solid', geo);
+  group.build(town);
+  assert.equal(group.built.length, 1);
+  a.setMatrix(matrix.makeTranslation(16, 0, 0));
+  b.setMatrix(matrix.makeTranslation(144, 0, 0));
+  group.flush();
+  const one = cameraAt(16), two = cameraAt(144);
+  const light = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(two.projectionMatrix, two.matrixWorldInverse));
+  group.prepare(town, one, true, light);
+  const [main, sun] = town.children as THREE.InstancedMesh[];
+  assert.equal(main.count, 1);
+  main.getMatrixAt(0, matrix); assert.equal(matrix.elements[12], 16);
+  sun.onBeforeShadow(unused, town, one, two, geo, sun.material as THREE.Material, drawGroup);
+  assert.equal(sun.count, 1);
+  sun.getMatrixAt(0, matrix); assert.equal(matrix.elements[12], 144);
+  sun.onAfterShadow(unused, town, one, two, geo, sun.material as THREE.Material, drawGroup);
+  group.prepare(town, two, false, null);
+  const mirror = town.children[2] as THREE.InstancedMesh;
+  assert.equal(mirror.count, 1);
+  mirror.getMatrixAt(0, matrix); assert.equal(matrix.elements[12], 144);
+  a.setVisible(false); b.setMatrix(matrix.makeTranslation(14, 0, 0));
+  b.setColor(new THREE.Color(0x123456));
+  group.flush(); group.prepare(town, one, true, null);
+  assert.equal(main.count, 1);
+  main.getMatrixAt(0, matrix); assert.equal(matrix.elements[12], 14);
+  main.getColorAt(0, actual); assert.equal(actual.getHex(), 0x123456);
+  group.built[0].tile.visible = false;
+  group.flush(); group.prepare(town, one, true, light);
+  assert.ok(town.children.every(m => !m.visible));
+  console.log('PASS fixed city visibility, dense prop ranges, shadows, mirror and live edits');
+}
+
+// A driver that completes the oldest frame before the next submission but
+// keeps the newest one in flight should not pay for a fence forever.
+{
+  let count = 0;
+  const live = new Set<number>();
+  const queue = new FrameQueue({
+    TIMEOUT_EXPIRED: 1, WAIT_FAILED: 2, isContextLost: () => false,
+    fenceSync: () => { live.add(++count); return count; },
+    clientWaitSync: (id: number) => id === count ? 1 : 3,
+    deleteSync: (id: number) => assert.ok(live.delete(id)),
+  } as unknown as WebGL2RenderingContext);
+  for (let i = 0; i < 160; i++) {
+    assert.ok(queue.available(0.020));
+    assert.ok(queue.available()); // the replay can poll twice before submitting
+    queue.submitted();
+    assert.ok(live.size <= 2);
+  }
+  assert.equal(count, 33);
+  assert.equal(live.size, 0);
+  assert.ok(queue.available(0.055));
+  queue.submitted();
+  assert.equal(live.size, 1);
+  queue.dispose();
+  assert.equal(live.size, 0);
+  console.log('PASS steady one-frame GPU backlog retires fences and long frames resume them');
+}

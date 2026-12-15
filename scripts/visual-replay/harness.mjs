@@ -44,6 +44,7 @@ export function transform(raw, width, height, concurrent = false) {
   change(
     'frame.interval = performance.now() - t;',
     `frame.interval = performance.now() - t;
+      frame.fencePending = (g.frames?.pending?.length ?? 0) > 0;
       frame.deferred = deferred;
       frame.queueMs = queueMs;
       frame.interval += queueMs;

@@ -21,7 +21,7 @@ test('Windows and LF produce identical guards and drift fails closed', () => {
 
 function fixture() {
   const run = { ...control, seed: 1337, population: Array(121).fill(181) }
-  const frame = () => ({ density: 181, ms: 5, calls: 900, interval: 12, gpu: 8 })
+  const frame = () => ({ density: 181, ms: 5, calls: 900, tris: 2000000, fencePending: false, interval: 12, gpu: 8 })
   const desktop = {}
   for (const { key, width, height, quality } of sessions) {
     const passes = {}
@@ -56,13 +56,18 @@ test('self-comparison and different candidate bundle', () => {
   assert.equal(run.summary.passes, 108)
   const self = compare(run, run, control.sha)
   assert.equal(self.delta['1920-high'].first.max, 0)
+  assert.equal(self.delta['1920-high'].first.medianGpuMs, 0)
+  assert.equal(run.summary.sessions['1280-low'].warm.medianSubmissionMs, 5)
+  assert.equal(run.summary.sessions['1280-low'].warm.meanCalls, 900)
   const next = { ...run, sha: 'a'.repeat(40), bundle: digest('changed') }
   for (const d of Object.values(desktop)) d.loadedBundle = next.bundle
   Object.assign(desktop['1280-low'], { presetMs: 40, setupMs: 5100 })
-  Object.assign(desktop['1280-low'].passes['low-1-12-top'].frames[0], { interval: 120, shaders: 3 })
+  Object.assign(desktop['1280-low'].passes['low-1-12-top'].frames[0], { interval: 120, shaders: 3, tris: 1928000, fencePending: true })
   next.summary = summarize(next, desktop, next.sha)
   const delta = compare(run, next, next.sha)
   assert.equal(delta.delta['1280-low'].first.max, 108)
+  assert.equal(delta.delta['1280-low'].first.meanTriangles, -100)
+  assert.equal(delta.delta['1280-low'].first.fencedFrames, 1)
   assert.equal(delta.delta['1280-low'].first.shaderFrames, 1)
   assert.equal(delta.delta['1280-low'].first.shaderStalls, 1)
   assert.equal(delta.delta['1280-low'].presetMs, 30)

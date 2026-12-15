@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { lampHeadMaterial } from './lampLight';
 import { withSnow } from './seasonLook';
-import { tileKey } from './instancing';
+import { TILE, tileKey } from './instancing';
 import { StreetPropPass, type PropRange } from './streetPropPass';
 
 const partSphere = new THREE.Sphere();
@@ -50,46 +50,64 @@ class Tile {
 class Group {
   /** CPU source of the nearby instances, ordered by tile. Only the pass meshes enter the scene. */
   private source!: THREE.InstancedMesh;
-  readonly tiles: Tile[] = [];
+  // The original tile still controls streaming. Each shape packs only occupied
+  // ranges, with finer frustum tests for expensive opaque geometry.
+  private tiles: Tile[] = [];
+  private rangeOf: number[] = [];
+  private cells = new Map<number, number>();
+  private readonly divisions: number;
   private matrices!: Float32Array;
   private colors!: Float32Array;
   private hidden!: Uint8Array;
   /** Each instance's place in the mesh (-1: not drawn). */
   private packed!: Int32Array;
-  /** The instances by tile (`order`, from `start[t]` to `start[t + 1]` for tile t). */
+  /** Instances by occupied range, from start[t] to start[t + 1]. */
   private order!: Int32Array;
   private start!: Int32Array;
-  /** Tiles containing an instance of this shape, regardless of visibility. */
-  private populatedTiles: number[] = [];
   dirty = true;
   private ranges: PropRange[] = [];
   private main!: StreetPropPass;
   private other?: StreetPropPass;
   private sun?: StreetPropPass;
 
-  constructor(readonly geo: THREE.BufferGeometry, readonly mat: THREE.Material, readonly shadow: boolean) {}
+  constructor(readonly geo: THREE.BufferGeometry, readonly mat: THREE.Material, readonly shadow: boolean) {
+    const vertices = geo.index?.count ?? geo.getAttribute('position')?.count ?? 0;
+    this.divisions = !mat.transparent && vertices >= 96 * 3 ? 5 : 1;
+  }
 
-  build(scene: THREE.Scene, tileCount: number): void {
-    const n = this.tiles.length;
+  reserve(tile: Tile, x: number, z: number): number {
+    const d = this.divisions;
+    const col = Math.min(d - 1, Math.floor((x / TILE - Math.floor(x / TILE)) * d));
+    const row = Math.min(d - 1, Math.floor((z / TILE - Math.floor(z / TILE)) * d));
+    const key = (tile.index * d + row) * d + col;
+    let range = this.cells.get(key);
+    if (range === undefined) {
+      range = this.tiles.length;
+      this.cells.set(key, range);
+      this.tiles.push(tile);
+    }
+    return this.rangeOf.push(range) - 1;
+  }
+
+  build(scene: THREE.Scene): void {
+    this.cells.clear();
+    const n = this.rangeOf.length, tileCount = this.tiles.length;
     this.matrices = new Float32Array(n * 16);
     for (let i = 0; i < n; i++) this.matrices[i * 16] = this.matrices[i * 16 + 5] = this.matrices[i * 16 + 10] = this.matrices[i * 16 + 15] = 1;
     this.colors = new Float32Array(n * 3).fill(1);
     this.hidden = new Uint8Array(n);
     this.packed = new Int32Array(n).fill(-1);
     this.start = new Int32Array(tileCount + 1);
-    for (const t of this.tiles) this.start[t.index + 1]++;
+    for (const range of this.rangeOf) this.start[range + 1]++;
     for (let t = 0; t < tileCount; t++) this.start[t + 1] += this.start[t];
-    this.populatedTiles.length = 0;
-    for (let t = 0; t < tileCount; t++)
-      if (this.start[t + 1] !== this.start[t]) this.populatedTiles.push(t);
     const next = this.start.slice(0, tileCount);
     this.order = new Int32Array(n);
-    this.tiles.forEach((t, i) => { this.order[next[t.index]++] = i; });
+    this.rangeOf.forEach((range, i) => { this.order[next[range]++] = i; });
     const mesh = (this.source = new THREE.InstancedMesh(this.geo, this.mat, n));
     mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3);
     mesh.count = 0;
     this.ranges = Array.from({ length: tileCount }, () => ({ first: 0, count: 0, revision: 0, bounds: new THREE.Sphere() }));
-    this.main = new StreetPropPass(mesh, tileCount, false, this.populatedTiles);
+    this.main = new StreetPropPass(mesh, tileCount, false);
     scene.add(this.main.mesh);
     if (!this.geo.boundingSphere) this.geo.computeBoundingSphere();
   }
@@ -98,7 +116,7 @@ class Group {
     const source = this.source;
     if (source.count && !source.boundingSphere) source.computeBoundingSphere();
     if (!primary && !this.other) {
-      this.other = new StreetPropPass(source, this.ranges.length, false, this.populatedTiles);
+      this.other = new StreetPropPass(source, this.ranges.length, false);
       scene.add(this.other.mesh);
     }
     if (primary && this.other) this.other.mesh.visible = false;
@@ -106,7 +124,7 @@ class Group {
     (primary ? this.main : this.other!).update(source, this.ranges, view);
     if (light && this.shadow) {
       if (!this.sun) {
-        this.sun = new StreetPropPass(source, this.ranges.length, true, this.populatedTiles);
+        this.sun = new StreetPropPass(source, this.ranges.length, true);
         scene.add(this.sun.mesh);
       }
       this.sun.update(source, this.ranges, light);
@@ -114,7 +132,7 @@ class Group {
   }
 
   setMatrix(i: number, m: THREE.Matrix4): void {
-    const r = this.ranges[this.tiles[i].index];
+    const r = this.ranges[this.rangeOf[i]];
     r.bounds.union(partSphere.copy(this.geo.boundingSphere!).applyMatrix4(m));
     r.revision++;
     m.toArray(this.matrices, i * 16);
@@ -123,25 +141,26 @@ class Group {
   }
 
   setColor(i: number, c: THREE.Color): void {
-    this.ranges[this.tiles[i].index].revision++;
+    this.ranges[this.rangeOf[i]].revision++;
     c.toArray(this.colors, i * 3);
     const p = this.packed[i];
     if (p >= 0) c.toArray(this.source.instanceColor!.array, p * 3);
   }
 
-  flush(tiles: Tile[], all: boolean): void {
-    if (all || this.dirty) this.pack(tiles);
+  flush(all: boolean): void {
+    if (all || this.dirty) this.pack();
   }
 
   setHidden(i: number, hide: boolean): void {
     if (!!this.hidden[i] === hide) return;
     this.hidden[i] = hide ? 1 : 0;
-    this.ranges[this.tiles[i].index].revision++;
+    this.ranges[this.rangeOf[i]].revision++;
     this.dirty = true;
   }
 
   /** Copies the drawn instances to the front of the mesh. */
-  private pack(tiles: Tile[]): void {
+  private pack(): void {
+    const tiles = this.tiles;
     this.dirty = false;
     this.packed.fill(-1);
     const am = this.source.instanceMatrix, ac = this.source.instanceColor!;
@@ -203,8 +222,7 @@ export class TileBatches {
     let g = byMat.get(m);
     // A signal's lens and cap are in its housing's shadow.
     if (!g) byMat.set(m, (g = new Group(shape, m, look !== 'glow')));
-    g.tiles.push(t);
-    return new BatchSlot(g, g.tiles.length - 1, t);
+    return new BatchSlot(g, g.reserve(t, x, y), t);
   }
 
   // Cluster detail switches so driving through town does not walk every prop or
@@ -235,7 +253,7 @@ export class TileBatches {
   afterBuild(fn: () => void): void { this.ready.push(fn); }
 
   build(scene: THREE.Scene): void {
-    for (const byMat of this.groups.values()) for (const g of byMat.values()) g.build(scene, this.tiles.length);
+    for (const byMat of this.groups.values()) for (const g of byMat.values()) g.build(scene);
     for (const cell of this.levels.values()) for (const slot of cell.far) slot.select(false);
     for (const fn of this.ready) fn();
     this.ready = [];
@@ -252,7 +270,7 @@ export class TileBatches {
   flush(): void {
     const all = this.dirty;
     this.dirty = false;
-    for (const byMat of this.groups.values()) for (const g of byMat.values()) g.flush(this.tiles, all);
+    for (const byMat of this.groups.values()) for (const g of byMat.values()) g.flush(all);
   }
 }
 
