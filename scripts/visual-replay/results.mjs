@@ -43,7 +43,7 @@ function stats(frames) {
 
 export function summarize(run, desktop, expected) {
   identify(run, expected)
-  const result = { passes: 0, moving: 0, switches: 0, missingGpu: 0, sessions: {} }
+  const result = { passes: 0, moving: 0, switches: 0, missingGpu: 0, interruptions: [], sessions: {} }
   for (const { width, height, quality, key } of sessions) {
     const d = desktop[key]
     assert(d, 'Missing session ' + key)
@@ -78,6 +78,20 @@ export function summarize(run, desktop, expected) {
             )
             assert.equal(f.density, run.population[i], 'Traffic mismatch ' + id + ' ' + i)
             if (!positive(f.gpu)) result.missingGpu++
+            // Elapsed GPU and submission times can overlap. Flag unexplained
+            // callback delays for review without deleting or correcting samples.
+            const gap = f.interval - Math.max(f.ms, positive(f.gpu) ? f.gpu : 0)
+            if (f.visibilityInterrupted || gap >= 1000) {
+              result.interruptions.push({
+                key,
+                id,
+                step: i,
+                interval: f.interval,
+                ms: f.ms,
+                gpu: f.gpu,
+                reason: f.visibilityInterrupted ? 'visibility changed' : 'long callback gap',
+              })
+            }
           }
           rows.passes[id] = {
             ...stats(p.frames),
@@ -98,6 +112,7 @@ export function summarize(run, desktop, expected) {
   }
   assert.deepEqual([result.passes, result.moving, result.switches], [108, 12960, 108])
   result.complete = result.missingGpu === 0
+  result.comparable = result.complete && !result.interruptions.length
   return result
 }
 
@@ -128,6 +143,7 @@ export function compare(a, b, expected) {
     candidate: b.sha,
     identicalBundle: a.bundle === b.bundle,
     complete: a.summary.complete && b.summary.complete,
+    comparable: a.summary.comparable && b.summary.comparable,
     delta,
   }
 }

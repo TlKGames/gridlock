@@ -24,6 +24,18 @@ export function transform(raw, width, height) {
     'out[key] = { switched, frames };',
     "out[key] = { switched, frames }; console.log('route-checkpoint',JSON.stringify({key,renderer,switched,frames}));",
   )
+  change(
+    'const sample = async (m, measure = true) => {',
+    `let visibilityChanges = 0;
+    document.addEventListener('visibilitychange', () => visibilityChanges++);
+    const sample = async (m, measure = true) => {
+      const changesBefore = visibilityChanges, hiddenBefore = document.hidden;`,
+  )
+  change(
+    'frame.interval = performance.now() - t;',
+    `frame.interval = performance.now() - t;
+      frame.visibilityInterrupted = hiddenBefore || document.hidden || changesBefore !== visibilityChanges;`,
+  )
   change('timer: !!ext', 'timerExtension: !!ext, timer: !!ext')
   change(
     "console.log('WebGL check', probe);",
@@ -82,6 +94,9 @@ setInterval(async()=>{
 },5000).unref();
 await send('Page.addScriptToEvaluateOnNewDocument',{source:\`
   const reportVisual = data => console.log('visual-event', JSON.stringify(data));
+  for(const event of ['visibilitychange','blur','focus','freeze','resume']){
+    window.addEventListener(event,()=>reportVisual({event,visibility:document.visibilityState,focused:document.hasFocus(),at:performance.now()}),true);
+  }
   window.addEventListener('webglcontextlost',e=>reportVisual({lost:true,message:e.statusMessage}),true);
   window.addEventListener('webglcontextrestored',()=>reportVisual({restored:true}),true);
   window.WebSocket=class extends WebSocket{

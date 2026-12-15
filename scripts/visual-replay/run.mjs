@@ -220,11 +220,14 @@ try {
       s.missingGpu,
       'missing GPU timings',
     )
-    if (!(meta.comparison ?? s).complete) {
-      console.warn('Partial timing evidence. Keep the raw files.')
+    if (s.interruptions.length) console.table(s.interruptions)
+    if (!(meta.comparison ?? s).comparable) {
+      console.warn(
+        'Timing comparison requires review. Check interruptions and missing GPU samples in both indexes.',
+      )
       process.exitCode = 2
     }
-    if (candidate)
+    if (candidate && meta.comparison.comparable)
       console.table(
         Object.entries(meta.comparison.delta).map(([session, d]) => ({
           session,

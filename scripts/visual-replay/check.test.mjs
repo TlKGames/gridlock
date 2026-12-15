@@ -95,3 +95,22 @@ test('real query results override a failed probe, unavailable values remain miss
   assert.equal(s.missingGpu, 1)
   assert.equal(s.complete, false)
 })
+
+test('preserve pauses and distinguish capture completeness from comparability', () => {
+  const { run, desktop } = fixture()
+  const baseline = { ...run, summary: summarize(run, desktop, control.sha) }
+  const pass = desktop['1280-low'].passes['low-1-22-first']
+  pass.frames[114].interval = 117386.4
+  pass.switched.visibilityInterrupted = true
+  pass.frames[1].interval = 1500
+  pass.frames[1].gpu = 1499
+  run.summary = summarize(run, desktop, control.sha)
+  const pair = compare(baseline, run, control.sha)
+  assert.equal(pair.complete, true)
+  assert.equal(pair.comparable, false)
+  assert.deepEqual(
+    run.summary.interruptions.map((x) => x.step),
+    [0, 115],
+  )
+  assert.equal(run.summary.sessions['1280-low'].first.max, 117386.4)
+})

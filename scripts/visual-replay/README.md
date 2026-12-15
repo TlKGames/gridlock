@@ -16,7 +16,7 @@ This builds f927592ae5ee9cbbdc2aae797d17e0a16383252c and then the HEAD pinned at
 
 On the tooling branch expect identical game hashes. For a rendering change, investigate identicalBundle=true before claiming improvement. Verify the candidate SHA in candidate/index.json. The comparison deltas are candidate minus reference in milliseconds or counts. Negative times mean faster. First means round one in a fresh profile after city setup. Warm combines rounds two and three. Neither resets the driver cache. These are animation callback intervals, not screen presentation times. GPU and submission work overlap. Do not add them.
 
-Each side requires 108 exact passes, 12,960 moving frames and 108 switches. Each pass uses a switch and 120 moving snapshots from seed 1337. The runner compares the downloaded game script with its build and checks the frozen route and replay entity counts at every step. Timings come from the game even if the standalone timer probe fails. Exit 0 means full measurements, 2 means missing GPU timings, 1 means failure. Partial checkpoints and traces survive a failed session. Inspect raw JSON for null GPU readings. Completion says nothing about visual correctness.
+Each side requires 108 exact passes, 12,960 moving frames and 108 switches. Each pass uses a switch and 120 moving snapshots from seed 1337. The runner compares the downloaded game script with its build and checks the frozen route and replay entity counts at every step. Timings come from the game even if the standalone timer probe fails. Exit 0 means full measurements, 2 means missing GPU timings or a timing interruption, 1 means failure. Partial checkpoints and traces survive a failed session. Inspect raw JSON for null GPU readings. Completion says nothing about visual correctness.
 
 ## Separate runs
 
@@ -34,3 +34,7 @@ Use the full SHA from `git rev-parse HEAD` and the folder containing the baselin
 Run stress separately. It starts one isolated 720p Low session, then repeated pairs for at least 15 minutes unless a failure stops it. Both windows need desktop space. Background throttling can cause timeouts. Each pair restarts the browsers, so this checks concurrent pressure and cannot exclude a long-lived leak. Ignore stress timing for performance comparisons.
 
 Match the last .partial checkpoint to the session .log, .ndjson trace and index step. Check free system memory, runner RSS, page heap metrics, context loss, page crashes, socket codes and browser/server exits. A snapshot close after capture is intentional. A browser exit during cleanup is expected. A simultaneous failure alone does not establish a renderer defect. Reproduce separately before changing the game.
+
+## Interrupted sessions
+
+Check comparable before interpreting deltas. A complete capture can include a suspended tab. A hidden page during a sample or an interval at least 1,000 ms beyond the larger of submission and GPU time flags the pair for review. This threshold is a diagnostic heuristic. It cannot identify the cause. Each interruption records the session, pass and step (0 means camera switch). All samples remain in raw results and summaries. Look for visibility, focus and lifecycle events in the trace. Repeat with the browser in front before using flagged runs for performance claims.
