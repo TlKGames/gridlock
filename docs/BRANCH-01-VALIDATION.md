@@ -156,3 +156,37 @@ Production build, typecheck, audit suite, rendering, rejoin, last-world and both
 One fresh 720p SwiftShader session per preset reached movement. Low passed all three five-second windows (779 snapshots since welcome) but the first movement packet took 6.53 s after keydown. Medium reached movement at 45.53 s and missed a live window. Startup update gaps reached 6.65 s on Low and 7.17 s on Medium. The live join issue remains open.
 
 Run `scripts\visual-replay\Join.cmd` on the same RTX 3080 for a paired hardware check. Compare first-person GPU timing, 1080p Low queue waits, counts above 25 ms, and the worst moving frames against the baseline above. Check live startup separately. No new hardware FPS measurement is available for this revision.
+
+## Final diagnostic pass on 353fd58
+
+### Repeat-drive frame analysis
+
+The latest Windows capture paired clean builds of pinned main and Branch 01 on the same RTX 3080 with matching recorded traffic. Across 8,640 repeat-drive frames per build, 110 branch intervals exceeded 25 ms versus 29 on main. The five one-based route positions below repeated 72 times each across views, presets, resolutions, times of day and rounds. Every one of those 360 samples per build streamed ground detail.
+
+| Route position | Main above 25 ms | Branch above 25 ms | Median main ground ms | Median branch ground ms |
+|---|---:|---:|---:|---:|
+| 11 | 1 | 18 | 1.70 | 5.90 |
+| 34 | 9 | 44 | 2.50 | 7.15 |
+| 57 | 3 | 17 | 2.30 | 6.60 |
+| 81 | 0 | 8 | 1.80 | 6.15 |
+| 104 | 1 | 8 | 2.60 | 6.80 |
+| Five positions combined | 14 | 95 | 2.10 | 6.50 |
+| Other 8,280 frames | 15 | 15 | 0.00 | 0.00 |
+
+All 81 additional slow frames were concentrated at those crossings. Across them, branch median CPU submission rose from 17.8 to 21.5 ms and median GPU time fell from 14.65 to 9.04 ms. The median interval increased from 18.65 to 23.0 ms. On the rest of the route the branch median interval improved from 15.2 to 14.2 ms. None of the 110 slow branch frames waited on the explicit GPU queue. All 360 branch crossing updates exceeded 3 ms, versus 21 on main. Ground checks its 3 ms budget between generator steps, so an individual paint or texture upload can carry an update past that budget.
+
+One candidate is the near-ground canvas readback hint introduced in c0f7d4a. A nearby tile goes to WebGL as a texture. The far-ground worker separately reads pixels and needs its own policy. The replay did not measure GC or separate near-tile painting from texture upload, so attributing these stalls to either one would be premature. No production code or synchronization policy changed in this pass.
+
+### New evidence from Live.cmd
+
+Run the launcher described in the [benchmark instructions](../scripts/visual-replay/README.md). It checks live local connections first. A separate 720p Medium replay alternates the two near-tile policies in one build with the usual camera views and traffic. Inspect upload time inside texture work, other CPU stages, time after submission, main-thread GC overlap and GPU cost. Look for work shifting from CPU to GPU. Recheck the full hardware matrix before adopting a canvas change.
+
+A reduced local smoke test ran 600 first-person samples on Chromium SwiftShader with WebGL draws suppressed. None of the 26 repeat-drive streaming samples overlapped a recorded main-thread V8 GC slice. The default canvas policy showed large outliers on this software path. The synthetic run validates the instrumentation only. It cannot identify the best RTX canvas policy or exclude GC on Windows.
+
+### Live socket timing
+
+One preliminary 720p Medium software run had 113, 85 and 70 fresh updates in the three five-second windows, yet a 5.44 s silence crossed a window boundary. Live.cmd now checks continuous silence as well as those fixed windows. It also logs the local server's WebSocket send calls for comparison against Chrome's transport events and delivery to the game.
+
+The final Medium SwiftShader smoke test reached movement, stayed connected and received 0, 133 and 56 fresh updates across the three windows. For the pair of consecutive snapshots surrounding the first gap, the server called send 72.01 ms apart. Chrome reported them 8,692 ms apart and the game handled them 8,692.6 ms apart. The second long gap measured 63.01 ms between sends versus 3,436.1 ms between game callbacks. This rules out a multi-second pause between those server send calls. It does not distinguish socket buffering, browser scheduling or graphics stalls. DevTools timestamps are not packet captures. The hardware gate correctly rejected SwiftShader.
+
+All 12 tests passed with each replay configuration. The Windows batch launcher and Windows ZIP creation remain unverified on this Linux host. Use the returned hardware ZIP to evaluate the six live cases and the separate canvas comparison before making gameplay changes.
