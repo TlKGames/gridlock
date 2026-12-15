@@ -70,7 +70,7 @@ try {
   await once(leave.ws, 'close');
   const resumed = await join('Leave', 'resume');
   const live = [healthy, slow, replacement, resumed];
-  for (const target of [35000, 49500, 65000]) {
+  for (const target of [35000, 49500, 65000, 95000]) {
     const counts = live.map(c => c.snaps);
     await sleep(target - elapsed());
     console.log(elapsed(), [healthy, slow, gone, loading, replacement, resumed].map(({ws,...stats}) => stats));
@@ -81,9 +81,9 @@ try {
     assert.ok(gone.closed >= 29500 && gone.closed < 35000);
     if (target === 35000) assert.equal(slow.pings, 1);
     else assert.ok(slow.ready >= 41500 && slow.pings >= 2);
-    if (target < 60000) assert.equal(loading.closed, 0);
+    if (target < 90000) assert.equal(loading.closed, 0);
   }
-  assert.ok(loading.closed >= 59500 && loading.closed < 65000);
+  assert.ok(loading.closed >= 89500 && loading.closed < 95000);
   await join('Fresh', 'healthy');
   await join('Another', 'healthy');
   console.log('PASS delayed pong, stale pong, deadline, six seats, takeover, resume and seat reuse');

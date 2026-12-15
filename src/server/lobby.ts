@@ -260,7 +260,7 @@ export class Lobby {
       if (closed) { this.out.left(char.id, host.leave(res.seat)); return; }
       seat = res.seat;
       if (msg.frameReady === true) {
-        startup = setTimeout(() => ws.terminate(), 60_000);
+        startup = setTimeout(() => ws.terminate(), 90_000);
         startup.unref();
       }
       member = { name, send };
