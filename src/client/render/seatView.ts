@@ -82,7 +82,10 @@ export class SeatView {
   private spot: SeatSpot | null = null;
   private near: number;
   private from = new THREE.Vector3();
-  private fromQ = new THREE.Quaternion();
+  private pivot = new THREE.Vector3();
+  private inverse = new THREE.Quaternion();
+  private orbitYaw = 0;
+  private orbit = new THREE.Euler(0, 0, 0, 'YXZ');
   private eye = new THREE.Vector3();
   private look = new THREE.Vector3();
   private toQ = new THREE.Quaternion();
@@ -103,6 +106,16 @@ export class SeatView {
 
   /** Whether the view's yours (far enough down that your own head would be in the way). */
   get inside(): boolean { return this.k > 0.55; }
+
+  /** Keep the street end of a pullback attached to the displayed player, not the last
+   *  frame before the switch. Furniture seats have no explicit pitch and stay put. */
+  follow(x: number, y: number, floor: number, angle: number): void {
+    if (!this.k || this.spot?.pitch === undefined) return;
+    this.spot.x = x;
+    this.spot.y = y;
+    this.spot.floor = floor;
+    if (this.spot.smooth) this.spot.angle = angle;
+  }
 
   /** After the chase camera's placed this frame: `seat` while you sit, null standing; `look` where
    *  you're turning your head, -1..1 across and down (the mouse or the right stick: game/input.ts);
@@ -165,10 +178,30 @@ export class SeatView {
     this.look.set(this.eye.x + dx, this.eye.y + dy, this.eye.z + dz);
     this.m.lookAt(this.eye, this.look, this.up);
     this.toQ.setFromRotationMatrix(this.m);
-    this.from.copy(this.cam.position);
-    this.fromQ.copy(this.cam.quaternion);
-    this.cam.position.lerpVectors(this.from, this.eye, s);
-    this.cam.quaternion.slerpQuaternions(this.fromQ, this.toQ, s);
+    if (s === 1) {
+      this.cam.position.copy(this.eye);
+      this.cam.quaternion.copy(this.toQ);
+    } else {
+      // Blend the offsets in each camera's own axes. The overhead lead therefore
+      // shrinks with distance instead of swinging the player out of frame.
+      this.pivot.set(x, floor + (this.spot.eye ?? EYE_H) - HUG_DROP * this.lean.hug, y);
+      this.from.subVectors(this.cam.position, this.pivot).applyQuaternion(this.inverse.copy(this.cam.quaternion).invert());
+      this.eye.sub(this.pivot).applyQuaternion(this.inverse.copy(this.toQ).invert());
+      // Top faces north, with a small roll from camera shake. Unwrap the heading
+      // throughout the switch so crossing south cannot reverse a half-finished turn.
+      const north = -Math.atan2(this.cam.up.x, -this.cam.up.z);
+      const turn = -h - Math.PI / 2 - north;
+      if (was === 0 || was === 1) this.orbitYaw = 0;
+      const delta = turn - this.orbitYaw;
+      this.orbitYaw += Math.atan2(Math.sin(delta), Math.cos(delta));
+      // Tilt before swinging north. A long overhead radius at street pitch
+      // would sweep through nearby buildings, especially on a narrow sidewalk.
+      const tilt = s * s * s * s;
+      const yaw = 1 - (1 - s) * (1 - s);
+      this.orbit.set(THREE.MathUtils.lerp(-Math.PI / 2, -p, tilt), north + this.orbitYaw * yaw, 0);
+      this.cam.quaternion.setFromEuler(this.orbit);
+      this.cam.position.lerpVectors(this.from, this.eye, s).applyQuaternion(this.cam.quaternion).add(this.pivot);
+    }
     // The near plane comes in as the camera does (only once it's close: from up high it'd cost depth).
     this.cam.near = THREE.MathUtils.lerp(this.near, NEAR, s * s);
     // In your eyes a fitted optic magnifies more the further its top-down zoom closes in (render/camera.ts).
