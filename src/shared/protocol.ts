@@ -106,7 +106,7 @@ export type C2S =
     /** A headless monitor (scripts/monitor.ts) watching a running room with the server's MONITOR_KEY:
      *  it gets the room's performance samples, roster and snapshot beats, and takes no place in it. */
     watch?: string }
-  /** Sent once after rendering the first playable frame, only by clients advertising frameReady. */
+  /** Sent once after a round trip following the first playable frame, only by clients advertising frameReady. */
   | { t: 'ready' }
   | { t: 'in'; i: InputMsg[] }
   /** The host makes their game public or private (server lobby.ts). */

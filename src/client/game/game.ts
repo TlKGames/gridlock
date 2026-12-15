@@ -1294,7 +1294,7 @@ export class Game {
     this.stage.render();
     if (this.loadingScreen && this.you && own) {
       this.loadingScreen.hidden = true;
-      this.conn.send({ t: 'ready' });
+      this.conn.firstFrame();
       this.loadingScreen = null;
     }
     this.fpWeapon.draw(this.stage.renderer, this.stage.camera, this.stage);
