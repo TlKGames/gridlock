@@ -19,7 +19,7 @@ export class Rounds {
   }
 
   score(pl: Player): number {
-    return this.mode.score === 'frags' ? pl.frags : this.mode.score === 'earned' ? pl.earned : this.mode.score === 'tag' ? Math.round(pl.itTime) : 0;
+    return this.mode.score === 'frags' ? pl.frags : this.mode.score === 'earned' ? pl.earned : this.mode.score === 'tag' ? pl.itTime : 0;
   }
 
   modeMsg(): S2C {
@@ -40,7 +40,7 @@ export class Rounds {
     const it = players.find((p) => p.id === this.it);
     if (!it) { this.pickIt(w, players); return; }
     it.itTime += dt;
-    if (w.time >= this.ends) this.finish(w, players, [...players].sort((a, b) => a.itTime - b.itTime)[0]);
+    if (w.time >= this.ends) this.finish(w, players);
   }
 
   private pickIt(w: World, players: Player[]): void {
@@ -66,10 +66,17 @@ export class Rounds {
     if (winner) this.finish(w, players, winner);
   }
 
-  private finish(w: World, players: Player[], winner: Player): void {
-    const least = this.mode.score === 'tag';
-    const standings = players.map((p) => [p.name, this.score(p)] as [string, number]).sort((a, b) => (least ? a[1] - b[1] : b[1] - a[1]));
-    w.broadcast({ t: 'round', mode: this.mode.id, winner: winner.name, standings } satisfies S2C);
+  private finish(w: World, players: Player[], raceWinner?: Player): void {
+    // Races keep the first qualifier, even if a second player overshot the
+    // target in the same check. Stable sorting preserves join order on ties.
+    const direction = this.mode.score === 'tag' ? 1 : -1;
+    players.sort((a, b) => direction * (this.score(a) - this.score(b)));
+    if (raceWinner && players[0] !== raceWinner) {
+      players.splice(players.indexOf(raceWinner), 1);
+      players.unshift(raceWinner);
+    }
+    const standings = players.map((p): [string, number] => [p.name, this.score(p)]);
+    w.broadcast({ t: 'round', mode: this.mode.id, winner: players[0].name, standings } satisfies S2C);
     for (const p of players) { p.frags = 0; p.earned = 0; p.itTime = 0; }
     this.round++;
     this.ends = 0;
