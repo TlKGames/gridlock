@@ -67,6 +67,8 @@ for (const spec of VEHICLES) {
   const id = spec.bodyModelId ?? spec.id, root = roots.get(id);
   if (!root || !spec.seats) continue;
   const roof: Triangle[] = [], mirror: Vector3[] = [], solid: Triangle[] = [], gauges: Vector3[] = [];
+  const panes: Triangle[] = [], cushions: Triangle[] = [], floor: Triangle[] = [];
+  const metro = id === 'metro';
   const meta = root.extras!;
   const driver = spec.eye ?? (meta.eye ? { x: meta.eye[0], y: meta.eye[1], z: meta.eye[2] } : sizeBasedEye(spec));
   const roadCab = spec.movement === 'wheels' && root.children?.some(i => kit.nodes[i].extras?.anim === 'steer');
@@ -77,8 +79,14 @@ for (const spec of VEHICLES) {
       const mat = kit.materials[p.material].name, body = !child.extras?.anim;
       const lining = mat === 'headliner' || (body && (mat === 'glass' || (id === 'army_truck' && mat === 'canvas') ||
         (id === 'metro' && mat === 'stainless') || (['trawler', 'lobster_boat', 'cruiser'].includes(id) && mat === 'white')));
-      if (!roadCab && !lining && mat !== 'door_mirror') continue;
+      if (!metro && !roadCab && !lining && mat !== 'door_mirror') continue;
       const tris = triangles(p, child.translation ?? [0, 0, 0]);
+      if (metro) {
+        if (mat === 'glass') panes.push(...tris);
+        else solid.push(...tris);
+        if (mat === 'cabin_transit' && child.extras?.anim === 'cabin') cushions.push(...tris);
+        if (child.extras?.anim === 'cabin' && mat === 'cabin_cloth') floor.push(...tris);
+      }
       if (lining) roof.push(...tris);
       if (mat === 'door_mirror') for (const t of tris) mirror.push(t.a, t.b, t.c);
       if (roadCab && mat === 'dash_screen') for (const t of tris) gauges.push(t.a, t.b, t.c);
@@ -113,6 +121,24 @@ for (const spec of VEHICLES) {
   if (!roof.length || spec.openTop || spec.saddles?.length) continue;
   for (let seat = 0; seat < spec.seats; seat++) {
     const { x, y, z } = seat ? passengerEye(spec, driver, seat, meta.seat_eyes?.[seat]) : driver;
+    if (metro && seat > 0) {
+      const label = 'metro passenger ' + seat;
+      ray.origin.set(x - SEAT_BACK, z, y);
+      ray.direction.set(0, -1, 0);
+      assert.ok(cushions.some(t => blocks(t, 1)), label + ' missing cushion');
+      ray.origin.z = 0;
+      assert.ok(floor.some(t => blocks(t, 1.5)), label + ' missing aisle floor');
+      ray.direction.set(0, 1, 0);
+      assert.ok(solid.some(t => blocks(t, 1)), label + ' missing ceiling');
+      // Check from both sides. An opaque uncut shell can be invisible from inside.
+      ray.origin.z = y;
+      ray.direction.set(0, 0, Math.sign(y));
+      assert.ok(!solid.some(t => blocks(t, 1)), label + ' obstructed window');
+      ray.origin.z = Math.sign(y) * (spec.width / 2 + 0.3);
+      ray.direction.negate();
+      assert.ok(panes.some(t => blocks(t, 0.5)), label + ' missing outward-facing glass');
+      assert.ok(!solid.some(t => blocks(t, 0.7)), label + ' opaque wall over glass');
+    }
     for (const dx of [-0.22, -0.1, 0.04]) for (const dy of [-0.11, 0.11]) {
       down.origin.set(x + dx, 12, y * 0.9 + dy);
       let ceiling = -Infinity;

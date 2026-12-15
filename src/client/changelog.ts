@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 643, date: '2026-12-15', title: 'Inside the L train', items: [
+    'Each car now has eight blue window seats, a center aisle, overhead rails and yellow grab poles.',
+    'Watch Bayhaven go by through the glass in the side windows, doors and ends of each car.',
+  ] },
   { id: 642, date: '2026-12-15', title: 'A better view from the L train', items: [
     'The chase camera looks over neighboring cars and turns smoothly when the train reverses at the end of the line.',
     'In first person, you start facing the nearest window so you can see the platform and the city passing by.',
