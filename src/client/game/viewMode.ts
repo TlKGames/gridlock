@@ -10,6 +10,7 @@ import type { SeatSpot, SeatView } from '../render/seatView';
 import type { Input } from './input';
 import { eyePoint, HeadLook, HeadSway, restPitch } from './carEye';
 import { SEAT_BACK } from './seatLayout';
+import { vehicleChase } from './vehicleChase';
 import { ChaseOrbit } from './chaseOrbit';
 import { CHASE_ZOOM } from './cameraZoom';
 import { afloat } from '../render/boats';
@@ -20,24 +21,12 @@ export const nextView = (m: ViewMode): ViewMode => (m === 'top' ? 'first' : m ==
 
 /** Standing eye height (m). */
 const EYE_FOOT = 1.65;
-/** The chase view: on foot, this far behind your shoulders; in a vehicle, this far behind and
- *  this far over its middle, looking this far down (rad). */
 const CHASE_FOOT = 3.2, CHASE_FOOT_H = 1.75;
-const CHASE_CAR = 7, CHASE_CAR_H = 1.6, CHASE_CAR_TILT = 0.24;
-/** A chase camera stops this far (m) under the ceiling or the floor above you. */
-const CEIL_GAP = 0.3;
 const head = new HeadLook(), sway = new HeadSway(), orbit = new ChaseOrbit();
 
 /** Looking out of a vehicle's seat, or swinging its chase view round: the turn from its heading
  *  (rad), where a drive-by goes (game/steering.ts); null in any other view. */
 export const seatLook = (): number | null => head.looking ?? orbit.looking;
-
-/** The most a chase camera `back` behind a pivot `eye` over the floor may look down (rad) before it
- *  would rise into a ceiling `ceil` over the floor: it stops there, and can go no higher. */
-function ceilingPitch(ceil: number | undefined, eye: number, back: number): number {
-  if (ceil === undefined) return Infinity;
-  return Math.asin(Math.max(-1, Math.min(1, (ceil - CEIL_GAP - eye) / back)));
-}
 
 /** Where the camera goes in a view: `at` where you are drawn (upstairs: over your building), `floor`
  *  the ground or floor under you, `room` the walk-in room you're in (its ceiling goes back on),
@@ -57,9 +46,7 @@ export function viewSpot(mode: ViewMode, own: OwnState, at: { x: number; y: numb
   if (own.vid) {
     if (chase) {
       // The right stick or the mouse swings it round the vehicle (game/chaseOrbit.ts).
-      const back = CHASE_CAR * zoom, cap = ceilingPitch(ceil, CHASE_CAR_H, back) - CHASE_CAR_TILT;
-      const o = orbit.step(input, Math.hypot(own.vx, own.vy), cap);
-      return { ...base, angle: own.angle, eye: CHASE_CAR_H, back, turn: o.yaw, pitch: CHASE_CAR_TILT + o.pitch, smooth: true };
+      return vehicleChase(at.x, at.y, floor, own.angle, own.vid, riding, zoom, ceil, orbit, input, Math.hypot(own.vx, own.vy));
     }
     const e = riding ? eyePoint(riding, seat) : { x: 0.12, y: 0, z: 1.3 };
     const look = head.step(input, riding ? restPitch(riding) : 0);

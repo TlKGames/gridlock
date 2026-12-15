@@ -49,6 +49,8 @@ const ARMED_SIDE = 0.85;
 export interface SeatSpot {
   x: number; y: number; floor: number; angle: number; room?: { room: Rect; wallH: number };
   eye?: number; pitch?: number; back?: number; ceiling?: number; smooth?: boolean;
+  /** A hitch change swaps the body without changing the vehicle ID. */
+  vehicle?: number; body?: string; rear?: number; roof?: number;
   fwd?: number; side?: number; turn?: number; clear?: boolean;
   /** The lens: under 1 sees wider than the game's own (a driver's seat, to take in the road past the dash). */
   wide?: number;
@@ -121,6 +123,12 @@ export class SeatView {
    *  you're turning your head, -1..1 across and down (the mouse or the right stick: game/input.ts);
    *  `aim`: Aim held (right mouse or the left trigger), closing the view in. */
   apply(dt: number, seat: SeatSpot | null, look: { x: number; y: number }, aim = false): void {
+    // Never ease out from walking distance into the back of a newly occupied
+    // truck. Recheck the wall on this very frame, including after hitching.
+    if (seat && (seat.vehicle !== this.spot?.vehicle || seat.body !== this.spot?.body)) {
+      this.reach = -1;
+      this.heading = seat.angle;
+    }
     if (seat) this.spot = seat;
     this.aim += ((aim && seat ? 1 : 0) - this.aim) * Math.min(1, dt * AIM_RATE);
     // Your head turns after the mouse or the stick, quickly but not snapping; facing front again stood up.
@@ -155,7 +163,8 @@ export class SeatView {
     const side = (chase ? this.side : this.spot.side ?? 0) + this.lean.side;
     const dx = Math.cos(h) * Math.cos(p), dy = -Math.sin(p), dz = Math.sin(h) * Math.cos(p);
     const fwd = chase ? 0 : this.spot.fwd ?? EYE_FWD;
-    if (chase) back = this.clearBack(x, y, back, dx, dz, side, head, this.spot.eye ?? EYE_H, dt);
+    // Keep sampling blockers at the original street height even for tall rigs.
+    if (chase) back = this.clearBack(x, y, back, dx, dz, side, head, this.spot.vehicle ? 1.6 : this.spot.eye ?? EYE_H, dt);
     else this.reach = -1;
     // Looking up from behind, the camera comes in under your head rather than into the ground.
     if (chase && dy > 0) back = Math.min(back, Math.max(MIN_BACK, ((this.spot.eye ?? EYE_H) - FLOOR_GAP) / dy));
@@ -169,6 +178,13 @@ export class SeatView {
       floor + (this.spot.eye ?? EYE_H) - dy * back - HUG_DROP * this.lean.hug,
       y + Math.sin(head) * fwd - dz * back + Math.cos(head) * side,
     );
+    // When a wall shortens the boom, lift over the roof instead of entering
+    // the cargo. Fade this floor away beyond the tail for low bumper orbits.
+    if (this.spot.roof !== undefined && this.spot.rear !== undefined) {
+      const past = Math.max(0, back * Math.cos(p) - this.spot.rear);
+      const safe = Math.min(this.spot.roof + 0.25, (this.spot.ceiling ?? Infinity) - FLOOR_GAP);
+      this.eye.y = Math.max(this.eye.y, floor + safe - past * 0.5);
+    }
     // On foot, a van parked against you or a container you're pressed to mustn't swallow your eyes.
     if (this.spot.clear && this.pushOut) {
       const p = { x: this.eye.x, y: this.eye.z };

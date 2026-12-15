@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 641, date: '2026-12-15', title: 'A clearer view in large vehicles', items: [
+    'The chase camera pulls back as soon as you board a bus or climb into a truck so you can see the road ahead.',
+    'The camera adjusts when you hitch or unhitch a trailer and lifts over the roof when a wall pushes it closer.',
+  ] },
   { id: 640, date: '2026-12-15', title: 'Smoother camera switches', items: [
     'The camera keeps following you as you switch between chase and overhead views, on foot or behind the wheel.',
     'Changing your mind halfway through a switch now brings the camera smoothly back to your previous view.',
