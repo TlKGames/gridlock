@@ -2,6 +2,12 @@
    menu column, the panel on the focused row top right, the character's card bottom right. */
 #front { position: fixed; inset: 0; z-index: 12; overflow: hidden; user-select: none; }
 #fr-veil { position: absolute; inset: 0; background: #000; opacity: 1; pointer-events: none; }
+/* Crop the lettering from the opening artwork. Keep the menu and portrait above it. */
+.fr-still { position: absolute; inset: 0; pointer-events: none; opacity: 0; visibility: hidden;
+  background: var(--splash-art) center top / max(100vw, 300vh) auto no-repeat, linear-gradient(150deg, #61747b, #263841 48%, #101820);
+  transition: opacity 650ms ease-out, visibility 0s 650ms; }
+.fr-fallback .fr-still { opacity: 1; visibility: visible; transition: none; }
+@media (prefers-reduced-motion: reduce) { .fr-still { transition: none; } }
 .fr-shade { position: absolute; inset: 0; pointer-events: none;
   background:
     linear-gradient(90deg, rgba(4,6,9,0.92) 0, rgba(4,6,9,0.7) 30%, rgba(4,6,9,0.15) 58%, transparent 75%),

@@ -1312,11 +1312,6 @@ export class Game {
     this.combatDebug.metrics = this.feel.telemetry.summary();
     this.combatDebug.frame(own);
     this.stage.render();
-    if (this.loadingScreen && this.you && own) {
-      this.loadingScreen.hidden = true;
-      this.conn.firstFrame();
-      this.loadingScreen = null;
-    }
     this.fpWeapon.draw(this.stage.renderer, this.stage.camera, this.stage);
     this.frames.submitted();
     // Call bubbles hang beside your head (upstairs: over your building, at your floor's height).
@@ -1346,6 +1341,11 @@ export class Game {
     this.compass.update(facing, disp ?? { x: 0, y: 0 }, this.compassMarks);
     this.objectiveBadge.update(this.stage.camera, dt, this.you, this.jobs.objectiveAt(this.you), this.heading.job, up?.f ?? 0);
     this.updateHud(own, disp, formatHudDateTime(this.gameMinutes, this.calendarDay), sat?.angle);
+    if (this.loadingScreen && this.you && disp) {
+      this.loadingScreen.hidden = true;
+      this.conn.firstFrame();
+      this.loadingScreen = null;
+    }
     this.performancePanel.frame(now, this.stage.renderer.info, this.conn.rtt, this.stage.quality,
       !!own && own.vx * own.vx + own.vy * own.vy >= 1, this.you?.mode === Mode.Driver ? this.viewMode : undefined);
   }
@@ -1447,7 +1447,8 @@ export class Game {
     this.hud.update(you, clock, seen);
     this.onFire.set(you.mode !== Mode.Dead && !!((this.store.all.get(you.pid)?.data[6] ?? 0) & PF.burning));
     // Radar, place lookup and menu refresh don't need full frame rate.
-    if ((this.hudFrame = (this.hudFrame + 1) % 2) !== 0) return;
+    // Paint the first playable frame before the cover fades, then alternate as usual.
+    if (this.hudFrame++ % 2 !== 0) return;
     const spot = this.interact.find(own.x, own.y, you, this.jailCard.cellAt(own.x, own.y));
     this.interact.current = spot;
     this.jailCard.update();

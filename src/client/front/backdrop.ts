@@ -65,7 +65,7 @@ export class Backdrop {
   /** The stage being drawn on, once there's a view. */
   private stage: Stage | null = null;
 
-  /** The city failed to build: the menus go on over black, nothing is left on the canvas (the build
+  /** The city failed to build: the menus stay over the seasonal artwork, nothing is left on the canvas (the build
    *  takes its stage with it; anything after that, here), and joining a game builds the city anew. */
   private fail(e: unknown): void {
     console.error('The backdrop city failed to build', e);
@@ -155,18 +155,18 @@ export class Backdrop {
       // Sample the preceding draw without blocking or suspending the live camera.
       // Several more submissions may be needed before its fence signals on a busy GPU.
       const gl = this.gpu;
-      if (this.fence && this.opening.finished) this.clearFence();
-      if (this.drawn && !this.opening.finished) {
+      if (this.fence && !this.opening.needsPresentation) this.clearFence();
+      if (this.drawn && this.opening.needsPresentation) {
         const result = gl && this.fence ? gl.clientWaitSync(this.fence, 0, 0) : undefined;
         if (!gl || result === undefined || result === gl.ALREADY_SIGNALED || result === gl.CONDITION_SATISFIED) {
           this.clearFence();
-          this.opening.presented(performance.now());
+          this.opening.presented(performance.now(), this.t >= DIP && this.t <= SHOT - DIP);
         } else if (result === gl.WAIT_FAILED) this.clearFence();
       }
       this.pose(cs, Math.min(0.1, (now - this.last) / 1000));
       this.last = now;
       cs.stage.render();
-      if (gl && !this.fence && !this.opening.finished) {
+      if (gl && !this.fence && this.opening.needsPresentation) {
         // Submit explicitly while the opaque cover can prevent the canvas from compositing.
         this.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
         gl.flush();
