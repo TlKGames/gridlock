@@ -137,6 +137,10 @@ async function session(key, quality) {
     .map((line) => JSON.parse(line))
   assert(!events.some((e) => e.event === 'page' && e.data?.lost), 'Context lost during ' + key)
   const d = json(file)
+  const heaps = events.filter(e => e.event === 'page-metrics')
+    .map(e => e.data.find(m => m.name === 'JSHeapUsedSize')?.value).filter(Number.isFinite)
+  meta.heap ??= {}
+  meta.heap[key] = heaps.length ? { samples: heaps.length, first: heaps[0], peak: Math.max(...heaps), last: heaps.at(-1) } : null
   assert.equal(d.loadedBundle, meta.bundle)
   return d
 }
@@ -175,7 +179,7 @@ try {
   meta.filename = files[0]
   meta.bundle = hash(join(assets, files[0]))
   if (candidate && meta.bundle === control.bundle)
-    console.warn('Same game script as 633. This comparison cannot demonstrate a client change.')
+    console.warn('Same game script as the reference. This comparison cannot demonstrate a client change.')
   if (candidate) fs.copyFileSync(join(reference, 'route.json'), route)
   else await run('traffic', ['--import', 'tsx', 'scripts/camera-route.ts', '120', route])
   meta.traffic = hash(route)

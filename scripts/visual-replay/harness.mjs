@@ -29,11 +29,24 @@ export function transform(raw, width, height, concurrent = false) {
     `let visibilityChanges = 0;
     document.addEventListener('visibilitychange', () => visibilityChanges++);
     const sample = async (m, measure = true) => {
-      const changesBefore = visibilityChanges, hiddenBefore = document.hidden;`,
+      const changesBefore = visibilityChanges, hiddenBefore = document.hidden;
+      // Wait before advancing the recording. Charge every deferred callback
+      // to this sample, outside the GPU timer. Never ingest the same row twice.
+      const queuedAt = performance.now();
+      let deferred = 0;
+      while (g.frames && !g.frames.available()) {
+        if (gl.isContextLost()) throw Error('Context lost while waiting for a draw');
+        deferred++;
+        await nextFrame();
+      }
+      const queueMs = deferred ? performance.now() - queuedAt : 0;`,
   )
   change(
     'frame.interval = performance.now() - t;',
     `frame.interval = performance.now() - t;
+      frame.deferred = deferred;
+      frame.queueMs = queueMs;
+      frame.interval += queueMs;
       frame.visibilityInterrupted = hiddenBefore || document.hidden || changesBefore !== visibilityChanges;`,
   )
   change('timer: !!ext', 'timerExtension: !!ext, timer: !!ext')
@@ -135,7 +148,7 @@ if(measured?.passes){
     change(
       'frame.interval = performance.now() - t;',
       `frame.interval = performance.now() - t;
-      frame.startedAt = performance.timeOrigin + t;`,
+      frame.startedAt = performance.timeOrigin + t - queueMs;`,
     )
   }
   return s

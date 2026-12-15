@@ -574,6 +574,9 @@ export class Game {
   }
 
   async start(): Promise<void> {
+    // The connection delivers its queued inventory in a microtask after construction.
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    if (this.you?.mode === Mode.Foot) this.hud.hotbar.prepareIcons();
     await warmShaders(this.stage.renderer, this.stage.scene, this.stage.camera);
     requestAnimationFrame(() => this.frame());
   }

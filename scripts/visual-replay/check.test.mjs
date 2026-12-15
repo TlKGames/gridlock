@@ -143,3 +143,35 @@ test('stress requires actual simultaneous frames and leaves ordinary timing unch
     longestSharedStreak: 2,
   })
 })
+
+test('a queued replay waits for a free slot and charges those callbacks to the frame', async () => {
+  const guard = transform(source, 1280, 720)
+  const start = guard.indexOf('const changesBefore =')
+  const end = guard.indexOf('poll();', start)
+  const accounting = guard.slice(guard.indexOf('frame.interval = performance.now() - t;'), guard.indexOf('return frame;', end))
+  assert.ok(start > 0 && end > start && end < guard.indexOf('g.store.ingest(', start))
+  // Exercise the generated code with a clock and two deferred animation callbacks.
+  const sample = new Function('g', 'gl', `return (async () => {
+    let time = 20, visibilityChanges = 0
+    const document = {hidden:false}, performance = {now:()=>time}
+    const nextFrame = async () => { time += 10 }
+    ${guard.slice(start, end)}
+    const frame = {}, t = performance.now()
+    await nextFrame()
+    ${accounting}
+    return frame
+  })()`)
+  let checks = 0
+  const frame = await sample({frames:{available:()=> ++checks === 3}}, {isContextLost:()=>false})
+  assert.equal(frame.interval, 30)
+  assert.equal(frame.deferred, 2)
+  assert.equal(frame.queueMs, 20)
+  assert.equal((await sample({}, {})).interval, 10)
+  await assert.rejects(sample({frames:{available:()=>false}}, {isContextLost:()=>true}), /Context lost/)
+  const {run, desktop} = fixture()
+  const frames = desktop['1280-low'].passes['low-1-12-top'].frames
+  Object.assign(frames[0], frame)
+  const stats = summarize(run, desktop, control.sha).sessions['1280-low'].passes['low-1-12-top']
+  assert.equal(stats.deferred, 2)
+  assert.equal(stats.fps, 120000 / (119 * 12 + 30))
+})
