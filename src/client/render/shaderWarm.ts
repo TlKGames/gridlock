@@ -16,8 +16,8 @@ const nextFrame = () => new Promise<void>(resolve => requestAnimationFrame(() =>
 export async function warmShaders(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, tracks: SnowTracks): Promise<(samples: THREE.Group) => void> {
   // Keep the same representative materials for all presets. Creating new ones on
   // each change would keep increasing Three's program reference counts.
-  const wheels = spinMesh(new THREE.BufferGeometry(), wheelSpin());
-  const moving = later(wheels), casters = shadows(), driver = driverSamples(wheels);
+  const spin = wheelSpin(), wheels = spinMesh(new THREE.BufferGeometry(), spin);
+  const moving = later(wheels), casters = shadows(spin.depth), driver = driverSamples(wheels);
   function prepareTargets(): void {
     const target = new THREE.WebGLRenderTarget(1, 1), was = renderer.getRenderTarget(), fog = scene.fog;
     try {
@@ -124,8 +124,12 @@ function later(wheels: THREE.Mesh): THREE.Scene {
 /** The sun's shadow of anything textured: three's own depth material with the caster's map, turned
  *  to the side the shadow pass draws (front faces cast from their backs, double-sided from both),
  *  for single meshes and instanced ones, tinted or not. */
-function shadows(): THREE.Scene {
+function shadows(wheelDepth: THREE.MeshDepthMaterial): THREE.Scene {
   const s = new THREE.Scene(), geo = new THREE.BufferGeometry(), map = new THREE.Texture();
+  // PCF and PCFSoft both draw the back of each front-facing tire. Match
+  // Three's shadow pass, including the actual wheel-turn vertex transform.
+  wheelDepth.side = THREE.BackSide;
+  s.add(new THREE.Mesh(geo, wheelDepth));
   for (const side of [THREE.FrontSide, THREE.BackSide, THREE.DoubleSide]) {
     const mat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, side });
     const tinted = new THREE.InstancedMesh(geo, mat, 1);

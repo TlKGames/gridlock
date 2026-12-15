@@ -869,6 +869,12 @@ for (const [look, pieces, draws] of [
       passes.push(root.children.length);
       const meshes = root.children.filter((o): o is THREE.Mesh<THREE.BufferGeometry, THREE.Material> =>
         o instanceof THREE.Mesh && !Array.isArray(o.material));
+      if (root.children.length === 10) {
+        const wheel = meshes.find(m => m.material.customProgramCacheKey().endsWith('|wheel-turn'));
+        assert(wheel?.material instanceof THREE.MeshDepthMaterial);
+        assert.equal(wheel.material.side, THREE.BackSide);
+        assert(target && !city.fog);
+      }
       if (!meshes.some(m => m.material.customProgramCacheKey().includes('wheel-spin-overhead-cutaway'))) return;
       const pane = meshes.find(m => m.material instanceof THREE.MeshStandardMaterial &&
         m.material.transparent && m.material.side === THREE.DoubleSide);
@@ -886,7 +892,7 @@ for (const [look, pieces, draws] of [
     globalThis.requestAnimationFrame = cb => { cb(0); return 1; };
     stage.preparePreset = await warmShaders(renderer, city, camera, tracks);
   } finally { globalThis.requestAnimationFrame = raf; }
-  assert.deepEqual(passes.splice(0), [2, 2, 2, 3, 9, 9]);
+  assert.deepEqual(passes.splice(0), [2, 2, 2, 3, 10, 9]);
   stage.setQuality('low');
   assert.deepEqual(passes.splice(0), [12, 2, 3]);
   assert.equal(renderer.shadowMap.enabled, false);
@@ -894,11 +900,11 @@ for (const [look, pieces, draws] of [
   assert.equal(passes.length, 0);
   stage.setQuality('medium');
   assert.equal(renderer.shadowMap.type, THREE.PCFShadowMap);
-  assert.deepEqual(passes.splice(0), [12, 2, 3, 9]);
+  assert.deepEqual(passes.splice(0), [12, 2, 3, 10]);
   stage.setQuality('high');
   assert.equal(renderer.shadowMap.type, THREE.PCFSoftShadowMap);
   assert.equal(material.version, 3);
-  assert.deepEqual(passes.splice(0), [12, 2, 3, 9]);
+  assert.deepEqual(passes.splice(0), [12, 2, 3, 10]);
   programs.set('two', {});
   const tinted = new THREE.InstancedMesh(geo, material, 1);
   tinted.setColorAt(0, new THREE.Color());
