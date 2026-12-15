@@ -2,8 +2,7 @@
 import * as THREE from 'three';
 import { SEASON_GLSL, seasonUniforms } from './seasonLook';
 import { trackUniforms } from './snowTrackLook';
-import { OverheadFade } from './overheadFade';
-import type { Rect } from '../../shared/math';
+import { BridgeFade } from './bridgeFade';
 import { Rng } from '../../shared/rng';
 import type { CityMap } from '../../shared/world/city';
 import { waterfrontRails, RAIL_HEIGHT } from '../../shared/world/waterfront';
@@ -40,27 +39,6 @@ function normalMap(): THREE.CanvasTexture {
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   return t;
-}
-
-function spanEdge(b: Rect, x: number, y: number): number {
-  return Math.max(b.x0 - x, x - b.x1, b.y0 - y, y - b.y1);
-}
-
-export class BridgeFade extends OverheadFade {
-  constructor(private spans: Rect[]) { super(); }
-
-  follow(x: number, y: number, length: number): void {
-    // Begin before the bow enters and hold until the stern clears, in either direction.
-    let strength = 0;
-    if (length) for (const b of this.spans) {
-      strength = 1 - THREE.MathUtils.smoothstep(spanEdge(b, x, y) - length / 2, 0, 3);
-      if (strength > 0) {
-        this.bounds.set(b.x0 - 0.5, b.y0 - 1, b.x1 + 0.5, b.y1 + 1);
-        break;
-      }
-    }
-    this.focus.value.set(x, -4, y, strength);
-  }
 }
 
 // Reuse the cutaway's world position so the deck samples the same street and tire

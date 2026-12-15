@@ -2,12 +2,15 @@
 import * as THREE from 'three';
 import { onEyeLevel } from './eyeLevel';
 
-/** 0 while you see out of your own eyes: the cutaways are for seeing yourself from above, so at eye
- *  level every one of them stays shut. */
+/** By default only open cutaways from above. Boats share the road deck's
+ * elevation, so BridgeFade also opens along the local camera sightline. */
 const cutawayOn = { value: 1 };
 onEyeLevel((eyes) => { cutawayOn.value = eyes ? 0 : 1; });
 
 export class OverheadFade {
+  protected enabled = cutawayOn;
+  // Ground offset to the far end and reciprocal squared length. Zero for a circle.
+  protected segment = new THREE.Vector3();
   protected focus = { value: new THREE.Vector4() };
   protected bounds = new THREE.Vector4(-1e9, -1e9, 1e9, 1e9);
   /** Where it opens: fully inside radius x, closed beyond y (m, across the ground); only between
@@ -24,7 +27,8 @@ export class OverheadFade {
       shader.uniforms.uCutawayBounds = { value: this.bounds };
       shader.uniforms.uCutawayFocus = this.focus;
       shader.uniforms.uCutawayShape = { value: this.shape };
-      shader.uniforms.uCutawayOn = cutawayOn;
+      shader.uniforms.uCutawayOn = this.enabled;
+      shader.uniforms.uCutawaySegment = { value: this.segment };
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vCutawayPosition;')
         .replace('#include <project_vertex>', `#include <project_vertex>
@@ -34,11 +38,13 @@ export class OverheadFade {
           #endif
           vCutawayPosition = (modelMatrix * cutawayPosition).xyz;`);
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vCutawayPosition;\nuniform vec4 uCutawayFocus;\nuniform vec4 uCutawayBounds;\nuniform vec4 uCutawayShape;\nuniform float uCutawayOn;')
+        .replace('#include <common>', '#include <common>\nvarying vec3 vCutawayPosition;\nuniform vec4 uCutawayFocus;\nuniform vec4 uCutawayBounds;\nuniform vec4 uCutawayShape;\nuniform vec3 uCutawaySegment;\nuniform float uCutawayOn;')
         .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
           if (uCutawayOn > 0.5 && uCutawayFocus.w > 0.0 && vCutawayPosition.y > uCutawayFocus.y + uCutawayShape.z && vCutawayPosition.y < uCutawayFocus.y + uCutawayShape.w &&
               all(greaterThanEqual(vCutawayPosition.xz, uCutawayBounds.xy)) && all(lessThanEqual(vCutawayPosition.xz, uCutawayBounds.zw))) {
-            float mask = uCutawayFocus.w * (1.0 - smoothstep(uCutawayShape.x, uCutawayShape.y, distance(vCutawayPosition.xz, uCutawayFocus.xz)));
+            vec2 delta = vCutawayPosition.xz - uCutawayFocus.xz;
+            delta -= uCutawaySegment.xy * clamp(dot(delta, uCutawaySegment.xy) * uCutawaySegment.z, 0.0, 1.0);
+            float mask = uCutawayFocus.w * (1.0 - smoothstep(uCutawayShape.x, uCutawayShape.y, length(delta)));
             float pattern = mod(floor(gl_FragCoord.x) + 2.0 * floor(gl_FragCoord.y), 4.0);
             if (pattern + 0.5 < 3.0 * mask) discard;
           }`);

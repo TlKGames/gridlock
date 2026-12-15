@@ -211,6 +211,7 @@ export const CHECKS = [
   { script: 'shop-staff', covers: ['src/server/game/shopStaff.ts', 'src/shared/shopHours.ts', 'src/server/game/systems/business.ts', ...LIFE] },
   { script: 'npc-commute', weight: 2, covers: [...LIFE, ...PARKING] },
   { script: 'train-chase', covers: ['src/client/game/{carEye,chaseOrbit,viewMode,vehicleChase}.ts', 'src/client/render/{seatView,railFade}.ts', 'src/server/game/systems/trains.ts'] },
+  { script: 'boat-bridge-view', covers: ['src/client/render/{water,bridgeFade,overheadFade,worldView,seatView}.ts', 'src/client/game/{game,vehicleChase}.ts'] },
   { script: 'npc-rail', covers: ['src/server/game/systems/trains.ts', 'src/server/game/transit.ts'] },
   { script: 'npc-bus', covers: ['src/server/game/systems/{buses,trains}.ts', 'src/server/game/transit.ts', 'src/shared/world/busRoute.ts'] },
   { script: 'stolen-vehicles', covers: [...POLICE, 'src/server/game/vehicleRegistry.ts', 'src/server/game/systems/insurance.ts', 'src/server/resume.ts'] },
