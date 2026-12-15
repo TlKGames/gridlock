@@ -25,6 +25,8 @@ export class RaceHud {
 
   constructor(root: HTMLElement, private me: () => number, private courseName: (r: RaceView) => string) {
     this.panel = el('div', 'race-hud', root);
+    // Let the status block (including a wrapping Tag line) determine our top.
+    root.querySelector('.hud-tr')?.after(this.panel);
     this.head = el('div', 'rh-head', this.panel);
     this.place = el('div', 'rh-place', this.panel);
     this.times = el('div', 'rh-times', this.panel);
@@ -44,7 +46,7 @@ export class RaceHud {
     // On the grid: the seconds to the green; then GO for a moment.
     const count = r && mine ? (r.phase === 'grid' ? (t > 3 ? 'Get ready' : String(Math.max(1, Math.ceil(t)))) : r.phase === 'racing' && t < 1.5 ? 'GO' : '') : '';
     this.count.textContent = count;
-    this.count.style.display = count ? '' : 'none';
+    this.count.hidden = !count;
     if (!shown || !r || !mine) return;
     const i = r.cars.indexOf(mine), lap = Math.min(r.laps, mine.lap + 1);
     this.head.textContent = `${this.courseName(r)} · ${r.phase === 'done' ? 'Finished' : `Lap ${lap} of ${r.laps}`}`;

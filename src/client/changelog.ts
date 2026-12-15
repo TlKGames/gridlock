@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 646, date: '2026-12-15', title: 'A clearer driving view', items: [
+    'Mission markers and distances move around wanted stars and other HUD panels. Race standings leave room for the Tag clock and your role.',
+    'The performance monitor shows FPS, ping, server tick time and memory while you play. Open Performance details in the pause menu for the full report.',
+  ] },
   { id: 645, date: '2026-12-15', title: 'Brake and reverse lights in daylight', items: [
     'You can now see red brake lights and white reverse lights even when headlights are off. Both show when a driver brakes while backing up.',
     'On a turning semi, the lights and their reflections on wet roads follow the trailer.',
