@@ -133,6 +133,12 @@ export class SnowTracks {
     this.scene.add(this.wipes, this.fill, this.stamps);
   }
 
+  /** Compile all three passes on the caller's small linear target, even when
+   *  the car hasn't yet moved far enough to expose an edge of the buffer. */
+  prepare(renderer: THREE.WebGLRenderer): void {
+    renderer.compile(this.scene, this.camera);
+  }
+
   forget(id: number): void { this.wheels.delete(id); }
 
   /** One vehicle, every frame (render/worldView.ts): where it is (x, z on the ground), its heading

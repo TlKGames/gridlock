@@ -11,6 +11,9 @@ import { GroundAtlas } from '../src/client/render/groundAtlas';
 import { TitleOpening } from '../src/client/front/titleOpening';
 import { menuFrameDue } from '../src/client/render/menuFrames';
 import { FrameQueue } from '../src/client/render/frameQueue';
+import { Stage } from '../src/client/render/scene';
+import { warmShaders } from '../src/client/render/shaderWarm';
+import { SnowTracks } from '../src/client/render/snowTracks';
 import { Ground } from '../src/client/render/ground';
 import { streetLift } from '../src/shared/world/pavement';
 import { FarGround } from '../src/client/render/farGround';
@@ -782,4 +785,84 @@ for (const [look, pieces, draws] of [
   fallback.submitted();
   assert.ok(fallback.available());
   console.log('PASS bounded graphics queue, nonblocking polls and failure cleanup');
+}
+
+// A steady renderer stops submitting fences. A long frame must rearm the guard.
+{
+  let count = 0, freed = 0, delayed = false;
+  const queue = new FrameQueue({
+    TIMEOUT_EXPIRED: 1, WAIT_FAILED: 2, isContextLost: () => false,
+    fenceSync: () => ++count, clientWaitSync: () => delayed ? 1 : 3,
+    deleteSync: () => freed++, flush() {},
+  } as unknown as WebGL2RenderingContext);
+  for (let i = 0; i < 120; i++) {
+    assert.ok(queue.available(0.016));
+    queue.submitted();
+  }
+  assert.equal(count, 32);
+  assert.equal(freed, count);
+  delayed = true;
+  assert.ok(queue.available(0.06));
+  queue.submitted();
+  assert.ok(queue.available(0.016));
+  queue.submitted();
+  assert.equal(queue.available(0.016), false);
+  // Simulate a stalled driver without sleeping through the recovery timeout.
+  Object.assign(queue, { blockedSince: performance.now() - 5100 });
+  assert.ok(queue.available(0.016));
+  queue.submitted();
+  assert.equal(count, 35);
+  assert.equal(queue.available(0.016), false);
+  delayed = false;
+  assert.ok(queue.available(0.016));
+  queue.dispose();
+  assert.equal(freed, count);
+  console.log('PASS steady frames retire fences and long frames restore backpressure');
+}
+
+// Exercise the real preset switch, including offscreen objects and shadow type
+// changes on the return from Medium to High.
+{
+  const city = new THREE.Scene(), camera = new THREE.PerspectiveCamera();
+  const fog = city.fog = new THREE.Fog(0, 1, 100);
+  const sun = new THREE.DirectionalLight(), tracks = new SnowTracks();
+  const material = new THREE.MeshLambertMaterial(), geo = new THREE.BufferGeometry();
+  const a = new THREE.Mesh(geo, material), b = new THREE.Mesh(geo, material);
+  a.visible = b.visible = false;
+  city.add(a, b);
+  let target: THREE.WebGLRenderTarget | null = null;
+  const shared = {}, passes: number[] = [];
+  const renderer = {
+    shadowMap: { enabled: true, type: THREE.PCFSoftShadowMap },
+    getContext: () => ({ getExtension: () => null }), info: { programs: [] },
+    getRenderTarget: () => target, setRenderTarget: (t: THREE.WebGLRenderTarget | null) => { target = t; },
+    properties: { get: () => ({ currentProgram: shared, programs: new Map([['one', shared]]) }) },
+    compile(root: THREE.Object3D) { passes.push(root.children.length); },
+  } as unknown as THREE.WebGLRenderer;
+  const stage = Object.assign(Object.create(Stage.prototype), {
+    quality: 'high', sun, renderer, scene: city, camera, resize() {},
+  }) as Stage;
+  const raf = globalThis.requestAnimationFrame;
+  try {
+    globalThis.requestAnimationFrame = cb => { cb(0); return 1; };
+    stage.preparePreset = await warmShaders(renderer, city, camera, tracks);
+  } finally { globalThis.requestAnimationFrame = raf; }
+  assert.deepEqual(passes.splice(0), [2, 2, 2, 3, 9]);
+  stage.setQuality('low');
+  assert.deepEqual(passes.splice(0), [1, 2, 2, 3]);
+  assert.equal(renderer.shadowMap.enabled, false);
+  stage.setQuality('low');
+  assert.equal(passes.length, 0);
+  stage.setQuality('medium');
+  assert.equal(renderer.shadowMap.type, THREE.PCFShadowMap);
+  assert.deepEqual(passes.splice(0), [1, 2, 2, 3, 9]);
+  stage.setQuality('high');
+  assert.equal(renderer.shadowMap.type, THREE.PCFSoftShadowMap);
+  assert.equal(material.version, 3);
+  assert.equal(city.fog, fog);
+  assert.equal(target, null);
+  assert.equal(a.parent, city);
+  assert.equal(b.parent, city);
+  tracks.dispose();
+  console.log('PASS warm hidden preset variants, wheels and tracks without reparenting or repeated uploads');
 }

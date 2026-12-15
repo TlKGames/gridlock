@@ -36,6 +36,8 @@ function stats(frames) {
   return {
     fps: 1000 * times.length / times.reduce((sum, ms) => sum + ms, 0),
     deferred: frames.reduce((sum, f) => sum + (f.deferred ?? 0), 0),
+    shaderFrames: frames.filter(f => f.shaders > 0).length,
+    shaderStalls: frames.filter(f => f.shaders > 0 && f.interval > 100).length,
     median: times[Math.ceil(times.length / 2) - 1],
     p95: times[Math.ceil(0.95 * times.length) - 1],
     max,
@@ -64,6 +66,9 @@ export function summarize(run, desktop, expected) {
     assert.equal(d.loadedBundle, run.bundle, 'Loaded bundle mismatch')
     assert.equal(Object.keys(d.passes).length, 18)
     const rows = (result.sessions[key] = {
+      initialQuality: d.initialQuality,
+      presetMs: d.presetMs,
+      setupMs: d.setupMs,
       renderer: d.renderer,
       browser: d.browserVersion || d.browser,
       passes: {},
@@ -132,11 +137,14 @@ export function compare(a, b, expected) {
     assert(x.renderer === y.renderer && x.browser === y.browser, 'Adapter or browser changed')
     const diff = (u, v) =>
       Object.fromEntries(
-        ['fps', 'deferred', 'median', 'p95', 'max', 'over33', 'over100', 'switchMs']
+        ['fps', 'deferred', 'shaderFrames', 'shaderStalls', 'median', 'p95', 'max', 'over33', 'over100', 'switchMs']
           .filter((k) => k in u)
           .map((k) => [k, v[k] - u[k]]),
       )
+    assert.equal(x.initialQuality, y.initialQuality, 'Initial quality changed')
     delta[key] = {
+      ...(Number.isFinite(x.setupMs) && Number.isFinite(y.setupMs) ?
+        { presetMs: y.presetMs - x.presetMs, setupMs: y.setupMs - x.setupMs } : {}),
       first: diff(x.first, y.first),
       warm: diff(x.warm, y.warm),
       passes: Object.fromEntries(Object.keys(x.passes).map((id) => [id, diff(x.passes[id], y.passes[id])])),

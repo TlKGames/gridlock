@@ -10,6 +10,8 @@ On Windows, double-click `scripts/visual-replay/Join.cmd` from the Branch 01 che
 
 Each index includes sampled JavaScript heap bytes by session under `heap` (first, peak and last, sampled every five seconds). These samples exclude native and graphics memory. FPS is moving draws per second calculated from the sum of frame intervals. When the graphics queue is full, the replay keeps the same recorded position until it can draw. The wait contributes to the interval and `deferred` counts skipped callbacks. GPU time excludes the wait. Check `comparison.comparable` before interpreting deltas.
 
+Fresh profiles start on High. Low and Medium exercise a preset switch after startup. In each session, `initialQuality` records the starting preset and `presetMs` measures the synchronous switch. The broader `setupMs` includes that switch, waiting for the snapshot and the initial warmup frames. These are separate from driving intervals. Compare both to see if work moved ahead of the drive. The `shaderFrames` count includes moving frames with compile or link calls. The `shaderStalls` subset also exceeded 100 ms. These counts show coincidence and cannot establish how long the driver spent compiling.
+
 The recorded drive deliberately closes the socket after capture. It cannot measure live input latency or confirm that a player stayed connected. After `npm run build`, use Python with Playwright and Chromium installed for live joins. The default `python scripts/join-browser.py` runs three software-rendered starts at 720p Low. Add `--matrix` to run one fresh browser at each resolution and preset. Add `--hardware` to use a visible browser and check the adapter. Set CHROME to the browser executable if needed.
 
 ```sh

@@ -43,3 +43,45 @@ On 1080p Medium a program log query took 1,077 ms and a shader log query took 58
 Use [the paired replay instructions](../scripts/visual-replay/README.md) on an accelerated Windows desktop. Run `scripts\visual-replay\Join.cmd` from an updated Branch 01 checkout with dependencies installed. The main build matched the Branch 00 reference game and 121-snapshot route hashes. The replay now waits for a free graphics slot before consuming each traffic sample and includes the wait in frame intervals. Review the ZIP for the expected adapter, comparable runs, frame rates, interval tails, deferred draws and heap samples.
 
 The paired drive closes its socket. Separately run `npm run build` and `python scripts/join-browser.py --matrix --hardware` with Python Playwright and Chromium installed to check live input and snapshot delivery. Verify reconnect and Leave → Continue in the UI before merging. First-drive changes remain outside Branch 01.
+
+## Follow-up after the RTX 3080 replay
+
+The supplied Windows replay compared main `5ca8a396` with Branch 01 `20a1ccf3` on the same RTX 3080, browser, display configuration and recording. Both builds had 12,960 moving frames, 108 camera changes, complete GPU timing coverage and no visibility interruptions. This was one paired run. It predates the changes below.
+
+| Measurement | Main | Previous Branch 01 |
+|---|---:|---:|
+| Moving frames over 100 ms | 21 | 19 |
+| Longest moving interval | 707.5 ms | 677.6 ms |
+| Repeat-drive FPS across all sessions | 54.73 | 52.39 |
+| Repeat-drive frames over 33.3 ms | 6 | 17 |
+
+Every candidate moving frame with a shader compile or link call also exceeded 100 ms. All 19 occurred on the first noon drive at Low or Medium. None recorded a deferred callback. The worst was chase sample 73 at 1080p Medium. First-person followed the other views, so its clean run cannot establish what would happen if it went first.
+
+### What changed
+
+The replay boots on High and applies the requested preset after startup. Three includes the shadow type and enabled flag in program selection. Low disables shadows, Medium uses PCF and High uses soft PCF. Previously a change invalidated materials without preparing hidden variants for the new setting. Changing Medium back to High could also skip invalidation.
+
+Preset changes now start compilation for the new shadow settings, including offscreen city objects and materials used for moving wheels, the vehicle outline and snow tracks. Materials with the same single known program share a representative. The initial texture upload stays in startup. The queue stops issuing fences after 32 consecutive clear submissions and resumes protection on a frame of at least 50 ms. If two fences stay pending for five seconds, the queue now releases the oldest fence for one recovery draw and continues polling. Previously the timeout permanently turned off the guard. Population, draw distances, graphics presets and the join protocol are unchanged.
+
+### Local check of the new build
+
+Shader diagnostic build SHA-256 `54ea8a617e47191f38b3ee07f14198614a21c1ae280ea60008d345f27ac9958d`. A Chromium diagnostic used the 121 recorded snapshots at 1280 × 720, noon, with a fresh High start followed by a preset switch. It tracked new Three program IDs with WebGL draw calls suppressed. This exercised material selection, culling and compilation without rasterizing the scene. It used 12 settling frames and one stationary first-person sample before top-down, chase and first-person traversals. Initial setup and the stationary sample still create programs.
+
+| Preset | Previous switch | Revised switch | Previous new programs in motion | Revised new programs in motion |
+|---|---:|---:|---:|---:|
+| Low | 5.8 ms | 126.7 ms | 7 | 0 |
+| Medium | 4.0 ms | 221.0 ms | 8 | 0 |
+
+Each count covers 360 moving frames across the three camera views. On the previous build, newly encountered programs included overhead cutaways and seasonal foliage near top-down samples 113–117 and chase samples 71–75. A browser crashed in a concurrent Medium comparison. The previous build and final candidate both completed the separate runs used for Medium here.
+
+Those switch durations are single software measurements. They illustrate a cost of preparing variants ahead of the drive. The hardware replay now reports preset and setup time separately from driving intervals, plus moving frames with shader calls and how many exceeded 100 ms. Reprocessing the original ZIP through those counters reproduced 21 and 19 shader-associated stalls.
+
+The outstanding hardware check is to run `scripts\visual-replay\Join.cmd` on the same RTX 3080. Compare setup time, first-drive shader events, frame interval tails, camera switches and sustained FPS against main. The local test cannot verify a GPU speedup or prove that moving compilation prevented every driver stall.
+
+### Live check after queue recovery changes
+
+The preliminary shader build used the browser's default canvas policy for the HUD. With rendering enabled, two saved Low starts missed a live window and one Medium start passed. Restoring the existing HUD canvas settings produced one Low pass and one failure. Those settings remain as they were on Branch 01. The final build also retains graphics queue protection after a five-second timeout. Neither change alters the shader selection code tested above.
+
+Final game bundle SHA-256 `ba2a8b30dab906bef766a8565b9b25e288d9ab0f5dc04e808fdca804cc824e7b`. Production build, typecheck, audit suite, rendering tests and both replay test configurations passed. The queue test covers idle retirement, reactivation, timeout recovery, failed waits and resource cleanup.
+
+On the final build, fresh Chromium SwiftShader sessions at 720p reached movement in all three cases. Both Low starts passed the 15-second live check (784 and 689 snapshots since welcome). Medium missed a five-second window despite the queue guard remaining active. In the second Low start, W keydown to movement packet still took 6.28 seconds. These are limited software results. Keep the branch open pending a hardware replay and live checks.

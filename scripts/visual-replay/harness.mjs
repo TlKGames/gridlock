@@ -49,6 +49,16 @@ export function transform(raw, width, height, concurrent = false) {
       frame.interval += queueMs;
       frame.visibilityInterrupted = hiddenBefore || document.hidden || changesBefore !== visibilityChanges;`,
   )
+  // Include the work before the drive, so moving stalls into preset setup
+  // cannot make the whole session appear faster than it was.
+  change("  g.stage.setQuality('", `  const presetStart = performance.now(), initialQuality = g.stage.quality;
+  g.stage.setQuality('`)
+  change('  const r = g.stage.renderer, info = r.info;', `  const presetMs = performance.now() - presetStart;
+  const r = g.stage.renderer, info = r.info;`)
+  change('  const out = {};\n  if (gl.isContextLost())', `  const setupMs = performance.now() - presetStart;
+  const out = {};
+  if (gl.isContextLost())`)
+  change('height: innerHeight, passes: out', 'height: innerHeight, initialQuality, presetMs, setupMs, passes: out')
   change('timer: !!ext', 'timerExtension: !!ext, timer: !!ext')
   change(
     "console.log('WebGL check', probe);",

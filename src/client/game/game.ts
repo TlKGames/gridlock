@@ -577,7 +577,7 @@ export class Game {
     // The connection delivers its queued inventory in a microtask after construction.
     await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
     if (this.you?.mode === Mode.Foot) this.hud.hotbar.prepareIcons();
-    await warmShaders(this.stage.renderer, this.stage.scene, this.stage.camera);
+    this.stage.preparePreset = await warmShaders(this.stage.renderer, this.stage.scene, this.stage.camera, this.view.snowTracks);
     requestAnimationFrame(() => this.frame());
   }
 
@@ -1091,7 +1091,7 @@ export class Game {
     // In a vehicle with a dash mount (VehicleSpec.dash) the phone sits on it, turned on its side.
     this.phone.landscape = aboard && !this.touch.active && !!VEHICLES[this.you?.vt ?? -1]?.dash;
     // Keep stepping controls and prediction above, even if both graphics frames are pending.
-    if (!this.frames.available()) {
+    if (!this.frames.available(dt)) {
       this.deferredTime = Math.min(0.1, this.deferredTime + dt);
       return;
     }
