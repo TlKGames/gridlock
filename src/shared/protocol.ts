@@ -88,7 +88,7 @@ export type C2S =
   | { t: 'inspect'; kind?: InspectionTarget['kind']; id: number }
   /** `char`: the player's character from their browser; without it `name` plays an unsaved guest. */
   /** `universe`: the one this page runs (a new room is made in it; a room in another is refused). */
-  | { t: 'hello'; v: number; universe: string; room: string; create: boolean; mode?: string; resume?: boolean;
+  | { t: 'hello'; v: number; universe: string; room: string; create: boolean; mode?: string; resume?: boolean; frameReady?: boolean;
     /** Who's joining: this browser's account key (client lobby/account.ts) and one of its characters
      *  by id; the server plays its own copy (server/lobbyJoin.ts). No character, no join. */
     key?: string; charId?: string;
@@ -106,6 +106,8 @@ export type C2S =
     /** A headless monitor (scripts/monitor.ts) watching a running room with the server's MONITOR_KEY:
      *  it gets the room's performance samples, roster and snapshot beats, and takes no place in it. */
     watch?: string }
+  /** Sent once after a round trip following the first playable frame, only by clients advertising frameReady. */
+  | { t: 'ready' }
   | { t: 'in'; i: InputMsg[] }
   /** The host makes their game public or private (server lobby.ts). */
   | { t: 'privacy'; public: boolean }

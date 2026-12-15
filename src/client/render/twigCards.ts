@@ -47,7 +47,7 @@ export function twigAtlas(): THREE.Texture {
   }
   const c = document.createElement('canvas');
   c.width = c.height = SIZE;
-  const g = c.getContext('2d')!;
+  const g = c.getContext('2d', { willReadFrequently: true })!;
   const rng = new Rng(4219);
   g.strokeStyle = '#fff';
   g.lineCap = 'round';
@@ -73,7 +73,7 @@ export function twigAtlas(): THREE.Texture {
   for (let s = SIZE / 2; s >= 1; s /= 2) {
     const m = document.createElement('canvas');
     m.width = m.height = s;
-    const mg = m.getContext('2d')!;
+    const mg = m.getContext('2d', { willReadFrequently: true })!;
     mg.drawImage(levels[levels.length - 1], 0, 0, s, s);
     const d = mg.getImageData(0, 0, s, s);
     for (let i = 3; i < d.data.length; i += 4) d.data[i] = Math.min(255, d.data[i] * 1.62);

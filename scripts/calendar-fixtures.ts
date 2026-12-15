@@ -29,7 +29,7 @@ export class CalendarSocket extends EventEmitter {
   send(data: string, cb?: (error?: Error) => void): void {
     const m = JSON.parse(data) as S2C; this.got.push(m); this.emit('sent', m); cb?.();
   }
-  ping(): void { this.emit('pong'); }
+  ping(data: string): void { this.emit('pong', Buffer.from(data)); }
   close(): void { if (this.readyState === 3) return; this.readyState = 3; this.emit('close'); }
   terminate(): void { this.close(); }
   say(m: object): void { this.emit('message', Buffer.from(JSON.stringify(m))); }

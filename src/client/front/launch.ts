@@ -124,7 +124,10 @@ export function launch(d: LaunchDeps, who: CharacterSave, trip: Trip): void {
       show('Entering the city…');
       await new Promise<void>(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
       history.replaceState(null, '', withMark(false));
-      const game = new Game(conn, m.id, m.room, m.seed, () => { location.hash = ''; location.reload(); }, d.backdrop?.handOver());
+      const city = await Game.city(m.seed, await d.backdrop?.handOver());
+      const game = new Game(conn, m.id, m.room, () => { location.hash = ''; location.reload(); }, city);
+      show('Preparing the first frame…');
+      await game.start();
       game.setVoice(who.voice);
       (window as unknown as { __game: Game }).__game = game; // dev/debug hook
       // Game dismisses the overlay after rendering the first playable frame.

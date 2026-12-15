@@ -12,13 +12,16 @@ test('Windows and LF produce identical guards and drift fails closed', () => {
     assert(actual.includes('width: ' + width + ', height: ' + height))
     assert(actual.includes('Network.getResponseBody'))
     assert(actual.includes('webglcontextlost'))
+    assert(actual.indexOf('const presetStart =') < actual.indexOf('g.stage.setQuality('))
+    assert(actual.indexOf('const setupMs =') > actual.indexOf('await step(${quick'))
+    assert(actual.includes('initialQuality, presetMs, setupMs, passes: out'))
     assert.throws(() => transform(source.replace('timer: !!ext', 'timer: false'), width, height))
   }
 })
 
 function fixture() {
   const run = { ...control, seed: 1337, population: Array(121).fill(181) }
-  const frame = () => ({ density: 181, ms: 5, calls: 900, interval: 12, gpu: 8 })
+  const frame = () => ({ density: 181, ms: 5, calls: 900, tris: 2000000, fencePending: false, queueMs: 0, interval: 12, gpu: 8 })
   const desktop = {}
   for (const { key, width, height, quality } of sessions) {
     const passes = {}
@@ -35,6 +38,7 @@ function fixture() {
       height,
       passes,
       renderer: 'NVIDIA',
+      initialQuality: 'high', presetMs: 10, setupMs: 5000,
       unmasked: true,
       software: false,
       browser: 'Chrome',
@@ -52,12 +56,25 @@ test('self-comparison and different candidate bundle', () => {
   assert.equal(run.summary.passes, 108)
   const self = compare(run, run, control.sha)
   assert.equal(self.delta['1920-high'].first.max, 0)
+  assert.equal(self.delta['1920-high'].first.medianGpuMs, 0)
+  assert.equal(run.summary.sessions['1280-low'].warm.medianSubmissionMs, 5)
+  assert.equal(run.summary.sessions['1280-low'].warm.meanCalls, 900)
   const next = { ...run, sha: 'a'.repeat(40), bundle: digest('changed') }
   for (const d of Object.values(desktop)) d.loadedBundle = next.bundle
-  desktop['1280-low'].passes['low-1-12-top'].frames[0].interval = 120
+  Object.assign(desktop['1280-low'], { presetMs: 40, setupMs: 5100 })
+  Object.assign(desktop['1280-low'].passes['low-1-12-top'].frames[0], { interval: 120, queueMs: 4.5, shaders: 3, tris: 1928000, fencePending: true })
   next.summary = summarize(next, desktop, next.sha)
   const delta = compare(run, next, next.sha)
   assert.equal(delta.delta['1280-low'].first.max, 108)
+  assert.equal(delta.delta['1280-low'].first.queueMs, 4.5)
+  assert.equal(delta.delta['1280-low'].first.over25, 1)
+  assert.equal(delta.delta['1280-low'].first.p99, 0)
+  assert.equal(delta.delta['1280-low'].first.meanTriangles, -100)
+  assert.equal(delta.delta['1280-low'].first.fencedFrames, 1)
+  assert.equal(delta.delta['1280-low'].first.shaderFrames, 1)
+  assert.equal(delta.delta['1280-low'].first.shaderStalls, 1)
+  assert.equal(delta.delta['1280-low'].presetMs, 30)
+  assert.equal(delta.delta['1280-low'].setupMs, 100)
   assert.equal(delta.delta['1280-low'].warm.max, 0)
   assert.equal(delta.identicalBundle, false)
 })
@@ -142,4 +159,36 @@ test('stress requires actual simultaneous frames and leaves ordinary timing unch
     sharedSeconds: 3,
     longestSharedStreak: 2,
   })
+})
+
+test('a queued replay waits for a free slot and charges those callbacks to the frame', async () => {
+  const guard = transform(source, 1280, 720)
+  const start = guard.indexOf('const changesBefore =')
+  const end = guard.indexOf('poll();', start)
+  const accounting = guard.slice(guard.indexOf('frame.interval = performance.now() - t;'), guard.indexOf('return frame;', end))
+  assert.ok(start > 0 && end > start && end < guard.indexOf('g.store.ingest(', start))
+  // Exercise the generated code with a clock and two deferred animation callbacks.
+  const sample = new Function('g', 'gl', `return (async () => {
+    let time = 20, visibilityChanges = 0
+    const document = {hidden:false}, performance = {now:()=>time}
+    const nextFrame = async () => { time += 10 }
+    ${guard.slice(start, end)}
+    const frame = {}, t = performance.now()
+    await nextFrame()
+    ${accounting}
+    return frame
+  })()`)
+  let checks = 0
+  const frame = await sample({frames:{available:()=> ++checks === 3}}, {isContextLost:()=>false})
+  assert.equal(frame.interval, 30)
+  assert.equal(frame.deferred, 2)
+  assert.equal(frame.queueMs, 20)
+  assert.equal((await sample({}, {})).interval, 10)
+  await assert.rejects(sample({frames:{available:()=>false}}, {isContextLost:()=>true}), /Context lost/)
+  const {run, desktop} = fixture()
+  const frames = desktop['1280-low'].passes['low-1-12-top'].frames
+  Object.assign(frames[0], frame)
+  const stats = summarize(run, desktop, control.sha).sessions['1280-low'].passes['low-1-12-top']
+  assert.equal(stats.deferred, 2)
+  assert.equal(stats.fps, 120000 / (119 * 12 + 30))
 })

@@ -1,8 +1,36 @@
 # Bayhaven desktop replay
 
-Branch 00 adds measurement tools only. Nothing changes in the shipped client, server, saves or player-facing release notes.
+The Branch 00 replay tools run against isolated checkouts with in-memory rooms.
 
 Use a full Git clone with Update 633 in local history, Node 22+, installed dependencies (`npm ci`), and hardware-accelerated Chrome or Edge. Run from the project root. Set CHROME to an executable path if needed. Close other benchmarks and leave each browser in front. The temporary checkouts use the installed node_modules, so reinstall after dependency changes. The reference bundle must still match exactly.
+
+## Branch 01 live connections and slow frames
+
+On Windows, double-click `scripts/visual-replay/Live.cmd` from the branch checkout. It needs Node 22+, Git, installed project dependencies and accelerated Chrome or Edge. It builds the current commit in a temporary checkout, ignoring uncommitted game edits. Leave each browser visible and let the test control movement. The sibling folder and `Gridlock-live-<timestamp>.zip` contain the results even if a session fails. If Windows tar is unavailable, keep the folder. The cross-platform entry point is `node scripts/visual-replay/run.mjs live` and writes a folder on non-Windows systems.
+
+The first six cases each use a fresh browser profile and a new loopback-only, in-memory server. They start with 720p Medium and cover Low, Medium and High at both 720p and 1080p. A software renderer invalidates the hardware run. Each case checks the requested preset and viewport, one welcome and ready, a W input packet, and movement confirmed by a server snapshot within 20 seconds. After movement, each of three fixed five-second windows needs an advancing server timestamp delivered to the game. The movement snapshot itself does not count. The test also fails on five continuous seconds without a fresh snapshot, even across window boundaries. A disconnect, hidden page during observation or lost WebGL context also fails the check. This exercises a local multiplayer connection with one client. It does not measure internet latency or multi-player load.
+
+Read `index.json` for the live verdict and each case JSON for exact samples. The two arrays pair local times in milliseconds with server timestamps. Match by server timestamp. DevTools transport times start at the first snapshot, whereas game delivery times use the page clock after loading. Compare gaps within each series. Do not subtract their absolute times. The maximum transport gap includes startup. The server log records LIVE_SEND lines with the server’s local send time and simulation stamp, plus any NET and LATE entries. A send call measures when the server handed the message to its socket. It cannot establish when the bytes arrived at the client. The key-to-packet measurement stops at the game's send call.
+
+A separate 720p Medium recorded drive then compares ground canvases with the branch readback hint and with browser defaults. This extra session deliberately closes its socket after capture. It uses a warmup round, then current, default, default, current, with three views at noon and 10 PM per round. Only new 512 × 512 near-ground canvases change. The ZIP includes `tile-profile.json` with per-frame CPU times for scene submission, world sync, HUD, texture work and texture upload. Upload is included in texture work. After-submission time includes browser scheduling and presentation waits. V8 main-thread GC overlap is optional, includes nested slices only once and cannot establish causation. A missing trace is unknown. Compare like-for-like tile counts, GPU timing and long frames before deciding which canvas policy to use. This diagnostic adds overhead and is separate from the standard FPS comparison.
+
+## Branch 01 comparison
+
+On Windows, double-click `scripts/visual-replay/Join.cmd` from the Branch 01 checkout. Use the same prerequisites as above with commit `5ca8a396a1509c2ab4cdbb7184b857082eb53b1d` in local history. This compares the main revision Branch 01 started from with the current commit. The baseline game and route hashes match Update 633. The original `Run.cmd` still targets 633.
+
+Each index includes sampled JavaScript heap bytes by session under `heap` (first, peak and last, sampled every five seconds). These samples exclude native and graphics memory. FPS is moving draws per second calculated from the sum of frame intervals. When the graphics queue is full, the replay keeps the same recorded position until it can draw. The wait contributes to the interval and `deferred` counts skipped callbacks. GPU time excludes the wait. Check `comparison.comparable` before interpreting deltas.
+
+Use the session summaries and pass deltas to separate work submitted from time spent. `meanCalls` and `meanTriangles` cover all render passes per moving frame. `medianSubmissionMs` measures the game frame call. `medianGpuMs` is available only with complete GPU queries. These measurements overlap. `fencedFrames` counts samples with a pending graphics sync after submission. Only `deferred` counts callbacks actually skipped for a full queue. Earlier ZIPs without fence samples omit that metric.
+
+Fresh profiles start on High. Low and Medium exercise a preset switch after startup. In each session, `initialQuality` records the starting preset and `presetMs` measures the synchronous switch. The broader `setupMs` includes that switch, waiting for the snapshot and the initial warmup frames. These are separate from driving intervals. Compare both to see if work moved ahead of the drive. The `shaderFrames` count includes moving frames with compile or link calls. The `shaderStalls` subset also exceeded 100 ms. These counts show coincidence and cannot establish how long the driver spent compiling.
+
+The recorded drive deliberately closes the socket after capture. It cannot measure live input latency or confirm that a player stayed connected. For a standalone alternative to Live.cmd, build with `npm run build` and use Python with Playwright and Chromium installed. The default `python scripts/join-browser.py` runs three software-rendered starts at 720p Low. Add `--matrix` to run one fresh browser at each resolution and preset. Add `--hardware` to use a visible browser and check the adapter. Set CHROME to the browser executable if needed.
+
+```sh
+python scripts/join-browser.py --matrix --hardware
+```
+
+Keep the window in the foreground. The live check prints the adapter, preset, W keydown time from navigation and time from W keydown to the first outgoing movement packet. It requires movement, one welcome, one ready and advancing snapshots in each of three five-second windows. This is a separate test of the checked-out Branch 01 build. It does not run from the ZIP launcher or measure time to screen presentation.
 
 ## One paired run
 
@@ -14,7 +42,7 @@ node scripts/visual-replay/pair.mjs
 
 This builds f927592ae5ee9cbbdc2aae797d17e0a16383252c and then the HEAD pinned at launch in separate disposable checkouts. Local edits are flagged and excluded. Servers use loopback and in-memory rooms. Six fresh browser profiles per build cover 720p and 1080p at Low, Medium and High. Keep the sibling Gridlock-replay folder or Windows ZIP. Nothing is uploaded. Logs may contain paths and adapter details.
 
-On the tooling branch expect identical game hashes. For a rendering change, investigate identicalBundle=true before claiming improvement. Verify the candidate SHA in candidate/index.json. The comparison deltas are candidate minus reference in milliseconds or counts. Negative times mean faster. First means round one in a fresh profile after city setup. Warm combines rounds two and three. Neither resets the driver cache. These are animation callback intervals, not screen presentation times. GPU and submission work overlap. Do not add them.
+On the tooling branch expect identical game hashes. For a rendering change, investigate identicalBundle=true before claiming improvement. Verify the candidate SHA in candidate/index.json. The comparison deltas are candidate minus reference in FPS, milliseconds or counts. Negative times mean faster. First means round one in a fresh profile after city setup. Warm combines rounds two and three. Neither resets the driver cache. These are animation callback intervals, not screen presentation times. GPU and submission work overlap. Do not add them.
 
 Each side requires 108 exact passes, 12,960 moving frames and 108 switches. Each pass uses a switch and 120 moving snapshots from seed 1337. The runner compares the downloaded game script with its build and checks the frozen route and replay entity counts at every step. Timings come from the game even if the standalone timer probe fails. Exit 0 means full measurements, 2 means missing GPU timings or a timing interruption, 1 means failure. Partial checkpoints and traces survive a failed session. Inspect raw JSON for null GPU readings. Completion says nothing about visual correctness.
 
@@ -44,6 +72,10 @@ On Windows run `scripts\visual-replay\Stress.cmd` from the repository root. It s
 The index reports the number of one-second buckets with at least two visible moving frames in each browser, and the longest consecutive streak. Fewer than 900 shared seconds fails the test. Process uptime alone cannot pass. Each pair uses the same two pages throughout. Passing cannot rule out longer-term leaks.
 
 Match the last .partial checkpoint to the session .log, .ndjson trace and index step. Check free system memory, runner RSS, page heap metrics, context loss, page crashes, socket codes and browser/server exits. A snapshot close after capture is intentional. A browser exit during cleanup is expected. A simultaneous failure alone does not establish a renderer defect. Reproduce separately before changing the game.
+
+## Frame consistency
+
+Compare the 95th and 99th percentile intervals and counts above 25 ms alongside average FPS. Each pass reports total queue wait in milliseconds when captured. This time already contributes to frame intervals. A pending fence alone does not mean a frame was deferred. Compare the same view, quality and resolution between runs.
 
 ## Interrupted sessions
 

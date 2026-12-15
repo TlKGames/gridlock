@@ -29,13 +29,37 @@ export function transform(raw, width, height, concurrent = false) {
     `let visibilityChanges = 0;
     document.addEventListener('visibilitychange', () => visibilityChanges++);
     const sample = async (m, measure = true) => {
-      const changesBefore = visibilityChanges, hiddenBefore = document.hidden;`,
+      const changesBefore = visibilityChanges, hiddenBefore = document.hidden;
+      // Wait before advancing the recording. Charge every deferred callback
+      // to this sample, outside the GPU timer. Never ingest the same row twice.
+      const queuedAt = performance.now();
+      let deferred = 0;
+      while (g.frames && !g.frames.available()) {
+        if (gl.isContextLost()) throw Error('Context lost while waiting for a draw');
+        deferred++;
+        await nextFrame();
+      }
+      const queueMs = deferred ? performance.now() - queuedAt : 0;`,
   )
   change(
     'frame.interval = performance.now() - t;',
     `frame.interval = performance.now() - t;
+      frame.fencePending = (g.frames?.pending?.length ?? 0) > 0;
+      frame.deferred = deferred;
+      frame.queueMs = queueMs;
+      frame.interval += queueMs;
       frame.visibilityInterrupted = hiddenBefore || document.hidden || changesBefore !== visibilityChanges;`,
   )
+  // Include the work before the drive, so moving stalls into preset setup
+  // cannot make the whole session appear faster than it was.
+  change("  g.stage.setQuality('", `  const presetStart = performance.now(), initialQuality = g.stage.quality;
+  g.stage.setQuality('`)
+  change('  const r = g.stage.renderer, info = r.info;', `  const presetMs = performance.now() - presetStart;
+  const r = g.stage.renderer, info = r.info;`)
+  change('  const out = {};\n  if (gl.isContextLost())', `  const setupMs = performance.now() - presetStart;
+  const out = {};
+  if (gl.isContextLost())`)
+  change('height: innerHeight, passes: out', 'height: innerHeight, initialQuality, presetMs, setupMs, passes: out')
   change('timer: !!ext', 'timerExtension: !!ext, timer: !!ext')
   change(
     "console.log('WebGL check', probe);",
@@ -135,8 +159,36 @@ if(measured?.passes){
     change(
       'frame.interval = performance.now() - t;',
       `frame.interval = performance.now() - t;
-      frame.startedAt = performance.timeOrigin + t;`,
+      frame.startedAt = performance.timeOrigin + t - queueMs;`,
     )
   }
   return s
+}
+
+// Reuse the existing browser, local server, response verification and cleanup.
+// Stop before the replay's socket-closing script is installed.
+export function liveGuard(raw, width, height) {
+  const source = transform(raw, width, height)
+  const end = source.indexOf('// Reject unusable hardware runs')
+  if (end < 0 || !source.slice(0, end).includes('const evaluate =')) throw Error('Draw guard startup changed')
+  const prefix = source.slice(0, end)
+    .replace("['--import', 'tsx', 'src/server/main.ts']", "['--require', './scripts/visual-replay/live-sends.cjs', '--import', 'tsx', 'src/server/main.ts']")
+    .replace("GRIDLOCK_DEV: '1'", "GRIDLOCK_DEV: ''")
+    .replace("stdio: ['ignore','ignore','inherit']", "stdio: ['ignore','inherit','inherit']")
+    .replace("recording = JSON.stringify(JSON.parse(readFileSync(process.env.GUARD_RECORDING!, 'utf8')));", '')
+  if (!prefix.includes('live-sends.cjs') || prefix.includes('GUARD_RECORDING') || !prefix.includes("GRIDLOCK_DEV: ''")) throw Error('Unexpected server setup')
+  return prefix + `
+const { liveSession } = await import('./visual-replay/live.mjs');
+await send('Emulation.setDeviceMetricsOverride', { width: ${width}, height: ${height}, deviceScaleFactor: 1, mobile: false });
+const save = (d: unknown) => writeFileSync(process.env.GUARD_REPORT!, JSON.stringify(d, null, 2));
+try {
+  const data = await liveSession({ send, evaluate, ws, base, width: ${width}, height: ${height}, quality: qualities[0], save });
+  const response = await send('Network.getResponseBody', {requestId: bundleRequest});
+  if (!response.body) throw Error('Game response unavailable');
+  data.loadedBundle = createHash('sha256').update(Buffer.from(response.body,response.base64Encoded?'base64':'utf8')).digest('hex');
+  save(data);
+  if(data.loadedBundle !== process.env.EXPECTED_GAME_HASH) throw Error('Browser loaded wrong bundle');
+  await exit(0);
+} catch (error) { console.error(error); await exit(1); }
+`
 }

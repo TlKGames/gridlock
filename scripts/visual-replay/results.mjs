@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 
+// Branch 01's parent and Update 633 have the same verified game and traffic hashes.
+export const joinParent = '5ca8a396a1509c2ab4cdbb7184b857082eb53b1d'
 export const control = {
-  sha: 'f927592ae5ee9cbbdc2aae797d17e0a16383252c',
+  sha: process.env.GRIDLOCK_JOIN_REPLAY === '1' ? joinParent : 'f927592ae5ee9cbbdc2aae797d17e0a16383252c',
   bundle: '2f17a7298550bb9679e359bf7ff8e733a43c587b841cb01d6ec608f53f40747c',
   traffic: 'd6982796e16d1b5ebe6f10f616e6c33f5e1df08f6d51f72d49d7a36ecfd54419',
 }
@@ -21,7 +23,7 @@ export function identify(run, expected) {
   assert.equal(run.sha, expected, 'Wrong checkout')
   assert.equal(run.traffic, control.traffic, 'Wrong traffic recording')
   assert.match(run.bundle, /^[a-f0-9]{64}$/)
-  if (expected === control.sha) assert.equal(run.bundle, control.bundle, 'Wrong 633 bundle')
+  if (expected === control.sha) assert.equal(run.bundle, control.bundle, 'Wrong reference bundle')
   assert.equal(run.seed, 1337)
   assert.equal(run.population.length, 121)
   assert(run.population.every((n) => Number.isSafeInteger(n) && n > 0))
@@ -31,11 +33,27 @@ const positive = (n) => Number.isFinite(n) && n > 0
 function stats(frames) {
   const times = frames.map((f) => f.interval).sort((a, b) => a - b)
   const max = times.at(-1)
+  const mean = key => frames.reduce((sum, f) => sum + f[key], 0) / frames.length
+  const median = key => frames.map(f => f[key]).sort((a, b) => a - b)[Math.ceil(frames.length / 2) - 1]
   return {
+    fps: 1000 * times.length / times.reduce((sum, ms) => sum + ms, 0),
+    meanCalls: mean('calls'),
+    medianSubmissionMs: median('ms'),
+    ...(frames.every(f => positive(f.gpu)) ? { medianGpuMs: median('gpu') } : {}),
+    ...(frames.every(f => Number.isFinite(f.tris)) ? { meanTriangles: mean('tris') } : {}),
+    ...(frames.every(f => typeof f.fencePending === 'boolean') ?
+      { fencedFrames: frames.filter(f => f.fencePending).length } : {}),
+    ...(frames.every(f => Number.isFinite(f.queueMs) && f.queueMs >= 0) ?
+      { queueMs: frames.reduce((sum, f) => sum + f.queueMs, 0) } : {}),
+    deferred: frames.reduce((sum, f) => sum + (f.deferred ?? 0), 0),
+    shaderFrames: frames.filter(f => f.shaders > 0).length,
+    shaderStalls: frames.filter(f => f.shaders > 0 && f.interval > 100).length,
     median: times[Math.ceil(times.length / 2) - 1],
     p95: times[Math.ceil(0.95 * times.length) - 1],
+    p99: times[Math.ceil(0.99 * times.length) - 1],
     max,
     peakSample: frames.findIndex((f) => f.interval === max) + 1,
+    over25: times.filter((n) => n > 25).length,
     over33: times.filter((n) => n > 33.3).length,
     over100: times.filter((n) => n > 100).length,
   }
@@ -60,6 +78,9 @@ export function summarize(run, desktop, expected) {
     assert.equal(d.loadedBundle, run.bundle, 'Loaded bundle mismatch')
     assert.equal(Object.keys(d.passes).length, 18)
     const rows = (result.sessions[key] = {
+      initialQuality: d.initialQuality,
+      presetMs: d.presetMs,
+      setupMs: d.setupMs,
       renderer: d.renderer,
       browser: d.browserVersion || d.browser,
       passes: {},
@@ -128,11 +149,15 @@ export function compare(a, b, expected) {
     assert(x.renderer === y.renderer && x.browser === y.browser, 'Adapter or browser changed')
     const diff = (u, v) =>
       Object.fromEntries(
-        ['median', 'p95', 'max', 'over33', 'over100', 'switchMs']
-          .filter((k) => k in u)
+        ['fps', 'meanCalls', 'meanTriangles', 'medianSubmissionMs', 'medianGpuMs', 'fencedFrames',
+          'deferred', 'queueMs', 'shaderFrames', 'shaderStalls', 'median', 'p95', 'p99', 'max', 'over25', 'over33', 'over100', 'switchMs']
+          .filter((k) => k in u && k in v)
           .map((k) => [k, v[k] - u[k]]),
       )
+    assert.equal(x.initialQuality, y.initialQuality, 'Initial quality changed')
     delta[key] = {
+      ...(Number.isFinite(x.setupMs) && Number.isFinite(y.setupMs) ?
+        { presetMs: y.presetMs - x.presetMs, setupMs: y.setupMs - x.setupMs } : {}),
       first: diff(x.first, y.first),
       warm: diff(x.warm, y.warm),
       passes: Object.fromEntries(Object.keys(x.passes).map((id) => [id, diff(x.passes[id], y.passes[id])])),

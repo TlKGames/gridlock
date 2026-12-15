@@ -123,6 +123,8 @@ export class Stage {
   }
 
   quality: Quality = 'high';
+  // Only installed after gameplay startup has warmed the initial preset.
+  preparePreset?: () => void;
   private shadowHalf = 140;
   /** The light's view axes (across and up the shadow map), reused each frame. */
   private lightX = new THREE.Vector3();
@@ -146,7 +148,6 @@ export class Stage {
   /** Trades resolution and shadow quality for speed. */
   setQuality(q: Quality): void {
     if (q === this.quality) return;
-    const shadowsBefore = this.renderer.shadowMap.enabled;
     this.quality = q;
     const r = this.renderer;
     const size = q === 'high' ? 2048 : 1024;
@@ -157,14 +158,16 @@ export class Stage {
       this.sun.shadow.map?.dispose();
       this.sun.shadow.map = null;
     }
-    // Shadow on/off changes shader variants.
-    if (shadowsBefore !== r.shadowMap.enabled || q !== 'high') {
-      this.scene.traverse((o) => {
-        const m = (o as THREE.Mesh).material;
-        if (Array.isArray(m)) m.forEach((x) => { x.needsUpdate = true; }); else if (m) m.needsUpdate = true;
-      });
-    }
+    // Both the shadow type and its enabled flag affect program selection,
+    // including Medium -> High where both presets have shadows enabled.
+    const materials = new Set<THREE.Material>();
+    this.scene.traverse(o => {
+      const m = (o as THREE.Mesh).material;
+      if (Array.isArray(m)) m.forEach(x => materials.add(x)); else if (m) materials.add(m);
+    });
+    for (const material of materials) material.needsUpdate = true;
     this.resize();
+    this.preparePreset?.();
   }
 
   resize(): void {

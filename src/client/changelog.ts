@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 636, date: '2026-12-15', title: 'More reliable joins and smoother drives', items: [
+    'The server gives you more time to connect while Bayhaven loads, so a slow first frame is less likely to disconnect you.',
+    'The game prepares more graphics before you start driving and when you change quality settings, reducing pauses on your first trip.',
+    'The city skips more work on streets outside your view and scenery hidden behind the dashboard.',
+  ] },
   { id: 633, date: '2026-12-14', title: 'Clearer desktop HUD and winter streets', items: [
     'Incoming messages keep your chat draft intact. Mission details, inspections, music, quick slots and the compass give each other more room.',
     'Map labels stay on screen, chat clears the filters and the driving HUD stays out of the margins.',

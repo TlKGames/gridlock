@@ -9,6 +9,11 @@ import { LastWorldRecorder } from '../front/lastWorld';
 export class Connection {
   private ws: WebSocket;
   private preview = new LastWorldRecorder();
+  // The renderer can submit a frame while the browser is still blocked on graphics
+  // work. Wait for an existing game ping sent after that frame to make a round trip.
+  private renderedAt?: number;
+  firstFrame(): void { this.renderedAt = performance.now(); }
+
   private pingTimer?: ReturnType<typeof setInterval>;
   private handlers = new Set<(m: S2C) => void>();
   onClose: (reason: string) => void = () => {};
@@ -35,7 +40,7 @@ export class Connection {
       document.removeEventListener('visibilitychange', flushPreview);
     });
     this.ws.onopen = () => {
-      this.send({ t: 'hello', v: PROTOCOL_VERSION, universe: UNIVERSE.id, room, create, mode, resume, ...game, key: accountKey(), charId: who.id });
+      this.send({ t: 'hello', frameReady: true, v: PROTOCOL_VERSION, universe: UNIVERSE.id, room, create, mode, resume, ...game, key: accountKey(), charId: who.id });
       this.pingTimer = setInterval(() => this.send({ t: 'ping', ts: performance.now(), net: this.report?.() }), 2000);
       // Play time: every half minute in the game while it's on screen, onto the character.
       if (typeof who !== 'string') {
@@ -66,7 +71,14 @@ export class Connection {
       // Their story's over (One Life) or they're sent down: the connection closes without a fuss.
       // Checked out (server/checkOut.ts): the card's deleted, not kept.
       if (m.t === 'fate') { if (m.fate?.gone) dropCharacter(m.id); else saveFate(m.id, m.rules, m.fate); if (lockedBy(m.fate)) this.ended = true; }
-      if (m.t === 'pong') this.rtt = this.rtt ? this.rtt * 0.7 + (performance.now() - m.ts) * 0.3 : performance.now() - m.ts;
+      if (m.t === 'pong') {
+        const elapsed = performance.now() - m.ts;
+        this.rtt = this.rtt ? this.rtt * 0.7 + elapsed * 0.3 : elapsed;
+        if (this.renderedAt !== undefined && m.ts > this.renderedAt) {
+          this.renderedAt = undefined;
+          this.send({ t: 'ready' });
+        }
+      }
       // Between the lobby letting go (on 'welcome') and the game listening, the joining messages wait
       // (and anything after them, so they're handled in order).
       if (!this.handlers.size || this.held.length) { this.held.push(m); return; }

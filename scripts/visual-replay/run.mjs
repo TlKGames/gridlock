@@ -1,11 +1,13 @@
-import { spawn, execFileSync } from 'node:child_process'
+import { spawn, spawnSync, execFileSync } from 'node:child_process'
 import { createServer } from 'node:net'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import * as fs from 'node:fs'
 import assert from 'node:assert/strict'
 import { overlap } from './overlap.mjs'
-import { transform } from './harness.mjs'
+import { longestGap } from './live.mjs'
+import { profileGuard, profileSummary } from './profile.mjs'
+import { transform, liveGuard } from './harness.mjs'
 import { control, compare, digest, identify, sessions, summarize } from './results.mjs'
 
 const [mode, arg, reference, ...extra] = process.argv.slice(2)
@@ -25,25 +27,26 @@ const port = () =>
       })
   })
 const candidate = mode === 'candidate',
+  live = mode === 'live',
   stress = mode === 'stress'
 assert(
-  ['baseline', 'candidate', 'stress'].includes(mode) &&
+  ['baseline', 'candidate', 'stress', 'live'].includes(mode) &&
     !extra.length &&
     (candidate ? arg && reference : !arg && !reference),
-  'Use baseline | candidate <full commit SHA> <baseline folder> | stress',
+  'Use baseline | candidate <full commit SHA> <baseline folder> | stress | live',
 )
 assert(
   +process.versions.node.split('.')[0] >= 22 && fs.existsSync('node_modules/tsx'),
   'Use Node 22+ and npm ci at the project root',
 )
 const head = git(root, 'rev-parse', 'HEAD')
-const target = candidate ? arg : stress ? head : control.sha
+const target = candidate ? arg : (stress || live) ? head : control.sha
 if (candidate) assert.equal(target, head, 'Check out the exact candidate first')
 const out = process.env.REPLAY_OUTPUT
   ? resolve(process.env.REPLAY_OUTPUT, mode)
-  : resolve('..', 'visual-' + mode + '-' + Date.now())
+  : resolve('..', (live ? 'Gridlock-live-' : 'visual-' + mode + '-') + Date.now())
 const method = digest(
-  ['harness.mjs', 'overlap.mjs', 'results.mjs', 'run.mjs', 'local-only.cjs']
+  ['harness.mjs', 'overlap.mjs', 'results.mjs', 'run.mjs', 'local-only.cjs', ...(live ? ['live.mjs', 'live-sends.cjs', 'profile.mjs'] : [])]
     .map((f) => read(join(import.meta.dirname, f)).replace(/\r\n?/g, '\n'))
     .join('\n'),
 )
@@ -57,8 +60,8 @@ const meta = {
   node: process.version,
   platform: process.platform,
   steps: [],
-  seed: 1337,
-  settings: {
+  seed: live ? undefined : 1337,
+  settings: live ? { sessions, windows: 3, windowMs: 5000 } : {
     sessions,
     hours: [12, 22],
     views: ['top', 'chase', 'first'],
@@ -123,7 +126,7 @@ async function session(key, quality) {
       GUARD_QUALITY: quality,
       GUARD_PORT: String(await port()),
       GUARD_FRAMES: '120',
-      GUARD_TIMEOUT_MS: stress ? '1500000' : '1200000',
+      GUARD_TIMEOUT_MS: live && key !== 'tile-profile' ? '190000' : stress ? '1500000' : '1200000',
       REPLAY_SIDE: key.endsWith('B') ? 'B' : 'A',
       GUARD_RECORDING: route,
       EXPECTED_GAME_HASH: meta.bundle,
@@ -137,6 +140,10 @@ async function session(key, quality) {
     .map((line) => JSON.parse(line))
   assert(!events.some((e) => e.event === 'page' && e.data?.lost), 'Context lost during ' + key)
   const d = json(file)
+  const heaps = events.filter(e => e.event === 'page-metrics')
+    .map(e => e.data.find(m => m.name === 'JSHeapUsedSize')?.value).filter(Number.isFinite)
+  meta.heap ??= {}
+  meta.heap[key] = heaps.length ? { samples: heaps.length, first: heaps[0], peak: Math.max(...heaps), last: heaps.at(-1) } : null
   assert.equal(d.loadedBundle, meta.bundle)
   return d
 }
@@ -175,7 +182,26 @@ try {
   meta.filename = files[0]
   meta.bundle = hash(join(assets, files[0]))
   if (candidate && meta.bundle === control.bundle)
-    console.warn('Same game script as 633. This comparison cannot demonstrate a client change.')
+    console.warn('Same game script as the reference. This comparison cannot demonstrate a client change.')
+  if (live) await checkLive()
+  else await replay()
+} catch (e) {
+  meta.error = e.message
+  console.error(e.message)
+  process.exitCode = 1
+} finally {
+  meta.finished = new Date()
+  save()
+  if (live && win) {
+    const zip = out + '.zip'
+    const packed = spawnSync('tar.exe', ['-a', '-cf', zip, '-C', out, '.'], { stdio: 'inherit' })
+    if (packed.status !== 0) process.exitCode = 1
+    console.log(packed.status === 0 ? 'Saved ' + zip : 'Archive unavailable. Keep ' + out)
+  }
+  fs.rmSync(temp, { recursive: true, force: true, maxRetries: 6, retryDelay: 300 })
+}
+
+async function replay() {
   if (candidate) fs.copyFileSync(join(reference, 'route.json'), route)
   else await run('traffic', ['--import', 'tsx', 'scripts/camera-route.ts', '120', route])
   meta.traffic = hash(route)
@@ -243,12 +269,44 @@ try {
         })),
       )
   }
-} catch (e) {
-  meta.error = e.message
-  console.error(e.message)
-  process.exitCode = 1
-} finally {
-  meta.finished = new Date()
+}
+
+async function checkLive() {
+  const raw = read(harness)
+  for (const file of ['live.mjs', 'live-sends.cjs'])
+    fs.copyFileSync(join(import.meta.dirname, file), join(temp, 'scripts/visual-replay', file))
+  meta.live = {}
+  // Exercise the previously missed 720p Medium window first.
+  const cases = [...sessions].sort((a, b) => Number(b.key === '1280-medium') - Number(a.key === '1280-medium'))
+  for (const { key, width, height, quality } of cases) {
+    fs.writeFileSync(harness, liveGuard(raw, width, height))
+    try {
+      const d = await session(key, quality)
+      const sends = [...read(join(out, key + '.log')).matchAll(/^LIVE_SEND ([\d.]+) (\d+)/gm)]
+        .map(m => [Number(m[1]), Number(m[2])])
+      if (!sends.length) d.failures.push('missing server send timings')
+      meta.live[key] = { serverGapMs: longestGap(sends.map(([t]) => t)), holdGapMs: d.holdGapMs,
+        failures: d.failures, windows: d.windows, renderer: d.renderer,
+        keyToPacketMs: d.keyToPacketMs, transportGapMs: d.transportGapMs, deliveryGapMs: d.deliveryGapMs }
+      console.log(key, d.failures.length ? d.failures.join(', ') : 'PASS', d.windows)
+      if (d.failures.includes('unverified GPU')) break
+    } catch (error) {
+      meta.live[key] = { failures: [error.message] }
+      console.error(key, error.message)
+    }
+    save()
+  }
+  meta.passed = sessions.every(({key}) => meta.live[key]?.failures.length === 0)
+  if (!meta.passed) process.exitCode = 1
   save()
-  fs.rmSync(temp, { recursive: true, force: true, maxRetries: 6, retryDelay: 300 })
+  if (!Object.values(meta.live).some(d => d.renderer && !d.failures.includes('unverified GPU'))) return
+  console.log('Live checks finished. Running separate 720p Medium tile comparison.')
+  await run('traffic', ['--import', 'tsx', 'scripts/camera-route.ts', '120', route])
+  meta.traffic = hash(route)
+  assert.equal(meta.traffic, control.traffic, 'Wrong traffic file')
+  fs.writeFileSync(harness, profileGuard(transform(raw, 1280, 720)))
+  const profile = await session('tile-profile', 'medium')
+  meta.tileProfile = profileSummary(profile)
+  console.table(meta.tileProfile.groups)
+  if (!meta.tileProfile.complete) process.exitCode = 2
 }

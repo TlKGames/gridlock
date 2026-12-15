@@ -33,6 +33,15 @@ class Xray {
     return (own[pass] ??= turned(this[pass]));
   }
 
+  /** Match the isolated, unlit pass used for the vehicle outline. */
+  prepare(renderer: THREE.WebGLRenderer, camera: THREE.Camera, wheels: THREE.Mesh): void {
+    const samples = new THREE.Scene();
+    for (const pass of PASSES) {
+      samples.add(new THREE.Mesh(wheels.geometry, this.passFor(wheels, pass)));
+    }
+    renderer.compile(samples, camera);
+  }
+
   /** This frame's subject: your ped on foot, or what you drive (worldView.ts). */
   mark(o: THREE.Object3D): void { this.next = o; }
 

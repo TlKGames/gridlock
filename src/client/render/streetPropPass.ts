@@ -18,7 +18,7 @@ export class StreetPropPass {
   private populated: readonly number[];
 
   constructor(source: THREE.InstancedMesh, tiles: number, private shadow: boolean, populated?: readonly number[]) {
-    // Preserve the full scan for standalone callers; shared TileBatches supplies a sparse list.
+    // TileBatches packs occupied ranges contiguously. Sparse callers can supply explicit indices.
     this.populated = populated ?? Array.from({ length: tiles }, (_, i) => i);
     const mesh = this.mesh = new THREE.InstancedMesh(source.geometry, source.material, 0);
     this.offsets = new Int32Array(tiles).fill(-1);

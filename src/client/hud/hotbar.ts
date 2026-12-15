@@ -50,6 +50,13 @@ export class Hotbar {
 
   setBag(b: GearView): void { this.bag = b; this.drawn = ''; }
 
+  /** Read the initial icons back before the city draw fills the graphics queue.
+   *  Later equipment changes still use the usual cache in update(). */
+  prepareIcons(): void {
+    const bag = this.bag;
+    if (bag) iconsFor(GUN_SLOTS.map(slot => bag.slots[slot]).filter(t => !!t));
+  }
+
   update(you: YouState): void {
     const bag = this.bag;
     const show = !!bag && you.mode === Mode.Foot;

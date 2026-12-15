@@ -5,6 +5,7 @@
 // built a piece at a time between the menus' own work (render/cityScene.ts cityBuild), drawn as soon
 // as everything outside is up. Collision and rooms finish behind the game's loading screen.
 import * as THREE from 'three';
+import { texturesIn } from '../render/sceneTextures';
 import type { Building } from '../../shared/world/cityTypes';
 import type { CityScene, CityView } from '../render/cityScene';
 import type { Stage } from '../render/scene';
@@ -26,28 +27,13 @@ const FOV = 34;
 /** First visits alone use a slowly warming afternoon; a remembered world keeps its observed clock. */
 const LIGHT_RATE = 0.6;
 
-/** Every texture the visible scene's materials use. */
-function texturesIn(scene: THREE.Scene): Set<THREE.Texture> {
-  const out = new Set<THREE.Texture>();
-  scene.traverseVisible((o) => {
-    const m = (o as THREE.Mesh).material;
-    if (!m) return;
-    for (const mat of Array.isArray(m) ? m : [m]) {
-      for (const v of Object.values(mat)) if (v instanceof THREE.Texture) out.add(v);
-      const u = (mat as THREE.ShaderMaterial).uniforms;
-      if (u) for (const k in u) if (u[k]?.value instanceof THREE.Texture) out.add(u[k].value);
-    }
-  });
-  return out;
-}
-
 interface Shot { from: (k: number) => THREE.Vector3; at: (k: number) => THREE.Vector3; focus: { x: number; y: number } }
 
 export class Backdrop {
   /** What's drawn: the city as far as it's been built, once you can see it. */
   private cs: CityView | null = null;
   /** The build still going, and the whole city once it's done. */
-  private finish: (() => CityScene) | null = null;
+  private finish: (() => Promise<CityScene>) | null = null;
   private raf = 0;
   private shot: Shot | null = null;
   private t = 0;
@@ -108,7 +94,7 @@ export class Backdrop {
       const step = build.next();
       if (step.done) {
         const complete = step.value;
-        this.finish = () => complete;
+        this.finish = async () => complete;
         view = complete;
         break;
       }
@@ -148,8 +134,8 @@ export class Backdrop {
   }
 
   /** Finish the saved build after the game models arrive. With no build, the game makes its own. */
-  handOver(): CityScene | undefined {
-    const cs = this.finish?.();
+  async handOver(): Promise<CityScene | undefined> {
+    const cs = await this.finish?.();
     this.cs = null; this.finish = null; this.stage = null;
     cs?.stage.setBackdrop(false, savedQuality() ?? 'high');
     cs?.stage.camera.up.set(0, 0, -1);

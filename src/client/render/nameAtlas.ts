@@ -15,7 +15,7 @@ interface Entry { text: string; plate: string | null; ink: string; rule: string;
 
 export class NameAtlas {
   private entries = new Map<string, Entry>();
-  private measure = document.createElement('canvas').getContext('2d')!;
+  private measure = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
   private x = 0;
   private y = 0;
 
@@ -39,7 +39,7 @@ export class NameAtlas {
     const c = document.createElement('canvas');
     c.width = WIDTH;
     c.height = THREE.MathUtils.ceilPowerOfTwo(this.y + ROW + 2 * PAD);
-    const g = c.getContext('2d')!;
+    const g = c.getContext('2d', { willReadFrequently: true })!;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     for (const e of this.entries.values()) {

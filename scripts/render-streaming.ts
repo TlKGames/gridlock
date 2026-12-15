@@ -10,6 +10,11 @@ import { CityMap, generateCity } from '../src/shared/world/city';
 import { GroundAtlas } from '../src/client/render/groundAtlas';
 import { TitleOpening } from '../src/client/front/titleOpening';
 import { menuFrameDue } from '../src/client/render/menuFrames';
+import { cabinDepth } from '../src/client/render/cabinDepth';
+import { FrameQueue } from '../src/client/render/frameQueue';
+import { Stage } from '../src/client/render/scene';
+import { warmShaders } from '../src/client/render/shaderWarm';
+import { SnowTracks } from '../src/client/render/snowTracks';
 import { Ground } from '../src/client/render/ground';
 import { streetLift } from '../src/shared/world/pavement';
 import { FarGround } from '../src/client/render/farGround';
@@ -738,4 +743,274 @@ for (const [look, pieces, draws] of [
   delete sessions[0].passes['low-1-12-top'];
   assert.throws(() => cameraReport(sessions, 120), /Invalid pass/);
   console.log('Camera matrix validates complete passes, repeat tails, adapters and GPU query coverage.');
+}
+
+// Never block on the GPU. Leave a second frame in flight, and release all fences on exit.
+{
+  let status = 1, issued = 0, flushes = 0;
+  const deleted: number[] = [];
+  const gl = {
+    TIMEOUT_EXPIRED: 1, WAIT_FAILED: 2, isContextLost: () => false,
+    flush() { flushes++; }, fenceSync: () => ++issued,
+    clientWaitSync(_sync: number, flags: number, timeout: number) {
+      assert.equal(flags, 0);
+      assert.equal(timeout, 0);
+      return status;
+    },
+    deleteSync(sync: number) { deleted.push(sync); },
+  };
+  const queue = new FrameQueue(gl as unknown as WebGL2RenderingContext);
+  queue.submitted();
+  assert.ok(queue.available());
+  queue.submitted();
+  assert.equal(queue.available(), false);
+  assert.equal(queue.available(), false);
+  assert.equal(flushes, 1, 'do not flush on every retry');
+  status = 3;
+  assert.ok(queue.available());
+  assert.deepEqual(deleted, [1, 2]);
+  queue.submitted();
+  queue.submitted();
+  status = gl.WAIT_FAILED;
+  assert.ok(queue.available());
+  queue.submitted();
+  queue.dispose();
+  assert.deepEqual(deleted, [1, 2, 3, 4]);
+  assert.equal(issued, 4, 'stop inserting fences on drivers that cannot poll them');
+  const active = new FrameQueue(gl as unknown as WebGL2RenderingContext);
+  active.submitted();
+  active.dispose();
+  active.dispose();
+  assert.deepEqual(deleted, [1, 2, 3, 4, 5]);
+  const fallback = new FrameQueue({} as WebGLRenderingContext);
+  fallback.submitted();
+  assert.ok(fallback.available());
+  console.log('PASS bounded graphics queue, nonblocking polls and failure cleanup');
+}
+
+// A steady renderer stops submitting fences. A long frame must rearm the guard.
+{
+  let count = 0, freed = 0, delayed = false;
+  const queue = new FrameQueue({
+    TIMEOUT_EXPIRED: 1, WAIT_FAILED: 2, isContextLost: () => false,
+    fenceSync: () => ++count, clientWaitSync: () => delayed ? 1 : 3,
+    deleteSync: () => freed++, flush() {},
+  } as unknown as WebGL2RenderingContext);
+  for (let i = 0; i < 120; i++) {
+    assert.ok(queue.available(0.016));
+    queue.submitted();
+  }
+  assert.equal(count, 8);
+  assert.equal(freed, count);
+  delayed = true;
+  assert.ok(queue.available(0.06));
+  queue.submitted();
+  assert.ok(queue.available(0.016));
+  queue.submitted();
+  assert.equal(queue.available(0.016), false);
+  // Simulate a stalled driver without sleeping through the recovery timeout.
+  Object.assign(queue, { blockedSince: performance.now() - 5100 });
+  assert.ok(queue.available(0.016));
+  queue.submitted();
+  assert.equal(count, 11);
+  assert.equal(queue.available(0.016), false);
+  delayed = false;
+  assert.ok(queue.available(0.016));
+  queue.dispose();
+  assert.equal(freed, count);
+  console.log('PASS steady frames retire fences and long frames restore backpressure');
+}
+
+// Exercise the real preset switch, including offscreen objects and shadow type
+// changes on the return from Medium to High.
+{
+  const city = new THREE.Scene(), camera = new THREE.PerspectiveCamera();
+  const fog = city.fog = new THREE.Fog(0, 1, 100);
+  const sun = new THREE.DirectionalLight(), tracks = new SnowTracks();
+  const material = new THREE.MeshLambertMaterial(), geo = new THREE.BufferGeometry();
+  const a = new THREE.Mesh(geo, material), b = new THREE.Mesh(geo, material);
+  a.visible = b.visible = false;
+  city.add(a, b);
+  let target: THREE.WebGLRenderTarget | null = null;
+  const shared = {}, passes: number[] = [];
+  const renderer = {
+    shadowMap: { enabled: true, type: THREE.PCFSoftShadowMap },
+    getContext: () => ({ getExtension: () => null }), info: { programs: [] },
+    getRenderTarget: () => target, setRenderTarget: (t: THREE.WebGLRenderTarget | null) => { target = t; },
+    properties: { get: () => ({ currentProgram: shared, programs: new Map([['one', shared]]) }) },
+    compile(root: THREE.Object3D) { passes.push(root.children.length); },
+  } as unknown as THREE.WebGLRenderer;
+  const stage = Object.assign(Object.create(Stage.prototype), {
+    quality: 'high', sun, renderer, scene: city, camera, resize() {},
+  }) as Stage;
+  const raf = globalThis.requestAnimationFrame;
+  try {
+    globalThis.requestAnimationFrame = cb => { cb(0); return 1; };
+    stage.preparePreset = await warmShaders(renderer, city, camera, tracks);
+  } finally { globalThis.requestAnimationFrame = raf; }
+  assert.deepEqual(passes.splice(0), [2, 2, 2, 3, 9]);
+  stage.setQuality('low');
+  assert.deepEqual(passes.splice(0), [1, 2, 2, 3]);
+  assert.equal(renderer.shadowMap.enabled, false);
+  stage.setQuality('low');
+  assert.equal(passes.length, 0);
+  stage.setQuality('medium');
+  assert.equal(renderer.shadowMap.type, THREE.PCFShadowMap);
+  assert.deepEqual(passes.splice(0), [1, 2, 2, 3, 9]);
+  stage.setQuality('high');
+  assert.equal(renderer.shadowMap.type, THREE.PCFSoftShadowMap);
+  assert.equal(material.version, 3);
+  assert.equal(city.fog, fog);
+  assert.equal(target, null);
+  assert.equal(a.parent, city);
+  assert.equal(b.parent, city);
+  tracks.dispose();
+  console.log('PASS warm hidden preset variants, wheels and tracks without reparenting or repeated uploads');
+}
+
+// Distant static cells must not disappear when a different camera or the sun
+// can see them. Compare the exact per-mesh sphere tests with and without cells.
+{
+  const { FrozenCity } = await import('../src/client/render/frozenCity');
+  const town = new THREE.Scene(), material = new THREE.MeshBasicMaterial();
+  const roots: THREE.InstancedMesh[] = [];
+  for (let row = -8; row <= 8; row++) for (let col = -8; col <= 8; col++) {
+    const m = new THREE.InstancedMesh(box, material, 1);
+    m.position.set(col * 90, row % 7, row * 80);
+    m.setMatrixAt(0, new THREE.Matrix4().makeScale(10, 30, 20));
+    m.computeBoundingSphere();
+    town.add(m);
+    roots.push(m);
+  }
+  const dynamic = new THREE.Object3D();
+  town.add(dynamic);
+  const fixed = new FrozenCity(town, roots);
+  const center = roots[144];
+  let visits = 0;
+  center.updateMatrixWorld = () => { visits++; };
+  dynamic.position.x = 13;
+  town.updateMatrixWorld(true);
+  assert.equal(visits, 0);
+  assert.equal(dynamic.matrixWorld.elements[12], 13);
+  const view = new THREE.Frustum();
+  for (const x of [-500, 0, 370]) {
+    const camera = cameraAt(x);
+    view.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    for (const sun of [null, shadow]) {
+      fixed.prepare(camera, sun);
+      const visible = new Set<THREE.Object3D>();
+      town.traverseVisible(o => visible.add(o));
+      assert.ok(visible.size < roots.length);
+      for (const m of roots) {
+        if (view.intersectsObject(m) || sun?.intersectsObject(m)) assert.ok(visible.has(m));
+      }
+      fixed.restore();
+      for (const m of roots) assert.ok(m.parent!.visible);
+    }
+  }
+}
+
+// Two expensive objects in the same streaming tile, at opposite ends.
+// The mirror and the shadow must get the correct independent packed ranges.
+{
+  const group = new TileBatches(), town = new THREE.Scene(), geo = new THREE.SphereGeometry(1, 12, 8);
+  const a = group.add(16, 0, 'solid', geo), b = group.add(144, 0, 'solid', geo);
+  group.build(town);
+  assert.equal(group.built.length, 1);
+  a.setMatrix(matrix.makeTranslation(16, 0, 0));
+  b.setMatrix(matrix.makeTranslation(144, 0, 0));
+  group.flush();
+  const one = cameraAt(16), two = cameraAt(144);
+  const light = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(two.projectionMatrix, two.matrixWorldInverse));
+  group.prepare(town, one, true, light);
+  const [main, sun] = town.children as THREE.InstancedMesh[];
+  assert.equal(main.count, 1);
+  main.getMatrixAt(0, matrix); assert.equal(matrix.elements[12], 16);
+  sun.onBeforeShadow(unused, town, one, two, geo, sun.material as THREE.Material, drawGroup);
+  assert.equal(sun.count, 1);
+  sun.getMatrixAt(0, matrix); assert.equal(matrix.elements[12], 144);
+  sun.onAfterShadow(unused, town, one, two, geo, sun.material as THREE.Material, drawGroup);
+  group.prepare(town, two, false, null);
+  const mirror = town.children[2] as THREE.InstancedMesh;
+  assert.equal(mirror.count, 1);
+  mirror.getMatrixAt(0, matrix); assert.equal(matrix.elements[12], 144);
+  a.setVisible(false); b.setMatrix(matrix.makeTranslation(14, 0, 0));
+  b.setColor(new THREE.Color(0x123456));
+  group.flush(); group.prepare(town, one, true, null);
+  assert.equal(main.count, 1);
+  main.getMatrixAt(0, matrix); assert.equal(matrix.elements[12], 14);
+  main.getColorAt(0, actual); assert.equal(actual.getHex(), 0x123456);
+  group.built[0].tile.visible = false;
+  group.flush(); group.prepare(town, one, true, light);
+  assert.ok(town.children.every(m => !m.visible));
+  console.log('PASS fixed city visibility, dense prop ranges, shadows, mirror and live edits');
+}
+
+// A driver that completes the oldest frame before the next submission but
+// keeps the newest one in flight should not pay for a fence forever.
+{
+  let count = 0;
+  const live = new Set<number>();
+  const queue = new FrameQueue({
+    TIMEOUT_EXPIRED: 1, WAIT_FAILED: 2, isContextLost: () => false,
+    fenceSync: () => { live.add(++count); return count; },
+    clientWaitSync: (id: number) => id === count ? 1 : 3,
+    deleteSync: (id: number) => assert.ok(live.delete(id)),
+  } as unknown as WebGL2RenderingContext);
+  for (let i = 0; i < 160; i++) {
+    assert.ok(queue.available(0.020));
+    assert.ok(queue.available()); // the replay can poll twice before submitting
+    queue.submitted();
+    assert.ok(live.size <= 2);
+  }
+  assert.equal(count, 9);
+  assert.equal(live.size, 0);
+  assert.ok(queue.available(0.055));
+  queue.submitted();
+  assert.equal(live.size, 1);
+  queue.dispose();
+  assert.equal(live.size, 0);
+  console.log('PASS steady one-frame GPU backlog retires fences and long frames resume them');
+}
+
+// A fast spell ends on a long interval or a full queue. Untimed preflight
+// polls cannot shorten the observation window on slower machines.
+for (const seconds of [0, 0.033]) {
+  let issued = 0, deleted = 0;
+  const queue = new FrameQueue({
+    TIMEOUT_EXPIRED: 1, WAIT_FAILED: 2, isContextLost: () => false,
+    fenceSync: () => ++issued, clientWaitSync: () => 3, deleteSync: () => deleted++,
+  } as unknown as WebGL2RenderingContext);
+  for (let i = 0; i < 45; i++) {
+    assert.ok(queue.available());
+    assert.ok(queue.available(seconds));
+    queue.submitted();
+  }
+  assert.equal(issued, 32);
+  assert.equal(deleted, issued);
+  assert.ok(queue.available(0.05));
+  queue.submitted();
+  for (let i = 0; i < 12; i++) {
+    assert.ok(queue.available());
+    assert.ok(queue.available(i === 5 ? 0.03 : 0.016));
+    queue.submitted();
+  }
+  assert.equal(issued, 45);
+  queue.dispose();
+  assert.equal(deleted, issued);
+}
+{
+  const root = new THREE.Group();
+  const body = new THREE.Mesh(box, new THREE.MeshStandardMaterial());
+  const glass = new THREE.Mesh(box, new THREE.MeshStandardMaterial({ transparent: true }));
+  const decal = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ polygonOffset: true }));
+  const special = new THREE.Mesh(box, new THREE.MeshBasicMaterial());
+  special.renderOrder = -2;
+  const overlay = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ depthWrite: false }));
+  root.add(body, glass, decal, special, overlay);
+  cabinDepth(root, true);
+  assert.deepEqual(root.children.map(p => p.renderOrder), [-11, 0, 0, -2, 0]);
+  cabinDepth(root, false);
+  assert.deepEqual(root.children.map(p => p.renderOrder), [0, 0, 0, -2, 0]);
+  console.log('PASS early opaque cabin depth preserves glass, decals and special passes and resets on exit');
 }
