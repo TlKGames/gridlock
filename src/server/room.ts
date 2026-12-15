@@ -977,8 +977,12 @@ export class Room {
       }
       case 'waypoint': {
         // Your map waypoint, shared with whoever rides with you (sent in the player list).
-        const at = Array.isArray(msg.at) ? msg.at.map(Number) : null;
-        pl.waypoint = at && at.length === 2 && at.every(Number.isFinite) && onMap(at[0], at[1]) ? [Math.round(at[0]), Math.round(at[1])] : null;
+        const at = msg.at;
+        // Only an explicit clear should remove a rider's last valid destination.
+        if (at === null) pl.waypoint = null;
+        else if (Array.isArray(at) && at.length === 2 && Number.isFinite(at[0]) && Number.isFinite(at[1]) && onMap(at[0], at[1])) {
+          pl.waypoint = [Math.round(at[0]), Math.round(at[1])];
+        }
         break;
       }
       case 'settings': {

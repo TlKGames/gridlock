@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 649, date: '2026-12-15', title: 'Easier navigation on the city map', items: [
+    'Panning stops at the edge of the map. Clicking outside it keeps your current route, and you can still set a waypoint on the water.',
+    'Player names move apart in crowds and stay inside the map. Downed players and the player you follow get priority when space is tight.',
+  ] },
   { id: 648, date: '2026-12-15', title: 'Clearer mission and round updates', items: [
     'Opening your inventory hides the station and song title while the music keeps playing.',
     'The failure notice clears as soon as your mission restarts at a checkpoint.',
