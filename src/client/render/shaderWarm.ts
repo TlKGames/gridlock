@@ -10,7 +10,7 @@ const nextFrame = () => new Promise<void>(resolve => requestAnimationFrame(() =>
 
 /** Start each shader pass separately. Poll completion before asking Three for the
  *  uniform locations that would otherwise stall its first draw. */
-export async function warmShaders(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, tracks: SnowTracks): Promise<() => void> {
+export async function warmShaders(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, tracks: SnowTracks): Promise<(samples: THREE.Group) => void> {
   // Keep the same representative materials for all presets. Creating new ones on
   // each change would keep increasing Three's program reference counts.
   const wheels = spinMesh(new THREE.BufferGeometry(), wheelSpin());
@@ -31,9 +31,10 @@ export async function warmShaders(renderer: THREE.WebGLRenderer, scene: THREE.Sc
   // A live preset switch changes the program key even for materials outside the
   // current view. Kick off compilation now, without waiting for uniform reads
   // or uploading the city's artwork a second time.
-  function preparePreset(): void {
-    renderer.compile(presetSamples(renderer, scene), camera, scene);
-    renderer.compile(moving, camera, scene);
+  function preparePreset(samples: THREE.Group): void {
+    // Same lighting and output target. Let Three gather the city's lights once.
+    samples.children.push(...moving.children);
+    renderer.compile(samples, camera, scene);
     xray.prepare(renderer, camera, wheels);
     prepareTargets();
   }
@@ -75,27 +76,6 @@ export async function warmShaders(renderer: THREE.WebGLRenderer, scene: THREE.Sc
     }
   }
   return preparePreset;
-}
-
-/** A quality switch changes the shadow flags uniformly. Materials sharing one
- *  known program only need one representative. Keep every ambiguous or new
- *  variant (e.g. a material drawn both instanced and individually). */
-function presetSamples(renderer: THREE.WebGLRenderer, scene: THREE.Scene): THREE.Group {
-  const samples = new THREE.Group(), seen = new Set<object>();
-  scene.traverse(o => {
-    const material = (o as THREE.Mesh).material;
-    if (!material) return;
-    if (!Array.isArray(material)) {
-      const state = renderer.properties.get(material) as { currentProgram?: object; programs?: Map<string, object> };
-      if (state.currentProgram && state.programs?.size === 1) {
-        if (seen.has(state.currentProgram)) return;
-        seen.add(state.currentProgram);
-      }
-    }
-    // Borrow the object without reparenting it or adding its children's lights.
-    samples.children.push(o.children.length ? Object.assign(Object.create(o), { children: [] }) : o);
-  });
-  return samples;
 }
 
 /** Programs first needed while driving: turning wheels and distant articulated pedestrians. */

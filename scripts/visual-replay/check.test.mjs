@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { driveGuard, schedule } from './first-drive.mjs'
 import { transform } from './harness.mjs'
 import { compare, control, digest, sessions, summarize } from './results.mjs'
 
@@ -191,4 +192,46 @@ test('a queued replay waits for a free slot and charges those callbacks to the f
   const stats = summarize(run, desktop, control.sha).sessions['1280-low'].passes['low-1-12-top']
   assert.equal(stats.deferred, 2)
   assert.equal(stats.fps, 120000 / (119 * 12 + 30))
+})
+
+test('first drive separates direct draw tracing from timing and reverses the second schedule', () => {
+  const cases = schedule(sessions)
+  assert.deepEqual(cases.map(s => s.quality), ['low','medium','high','high','medium','low'])
+  for (const { width, height, hours } of cases) {
+    const raw = transform(source, width, height)
+    const timed = driveGuard(raw, hours), traced = driveGuard(raw, hours, true)
+    assert.equal(hours[0], width === 1280 ? 12 : 22)
+    assert(timed.includes('for (const hour of ' + JSON.stringify(hours) + ')'))
+    assert(!timed.includes('frame.programMaterials'))
+    assert(traced.includes('frame.programMaterials'))
+    assert(traced.includes('diagnosticOnly:true'))
+    assert(!timed.includes('preparePreset = undefined'))
+    assert(!traced.includes('preparePreset = undefined'))
+    assert(driveGuard(raw, hours, true, true).includes('preparePreset = undefined'))
+  }
+  const {run, desktop} = fixture()
+  desktop['1280-low'].diagnosticOnly = true
+  assert.throws(() => summarize(run, desktop, control.sha), /Trace supplied/)
+})
+
+test('a trace associates a new program with the draw that requested it', () => {
+  const guard = driveGuard(transform(source, 1280, 720), [12, 22], true)
+  const hook = guard.slice(guard.indexOf('const draw = r.renderBufferDirect'), guard.indexOf('const pending = [];'))
+  const record = guard.slice(guard.indexOf('const step = route.indexOf(m)'), guard.indexOf('if (query) pending.push'))
+  const run = new Function(`
+    let shaders = 0
+    const r = {
+      renderBufferDirect() { shaders += 3 },
+      properties: {get: () => ({ currentProgram: {id:8, cacheKey:'test'} })}
+    }
+    ${hook}
+    r.renderBufferDirect(null,null,null,{id:42, type:'MeshLambertMaterial'}, {type:'Mesh'})
+    const route = Array.from({length:121}, (_,i) => i), m = 73, frame = {}
+    ${record}
+    return frame
+  `)
+  const frame = run()
+  assert.deepEqual(frame.programMaterials, [[8,42]])
+  assert.equal(frame.links[0].material, 42)
+  assert.equal(frame.links[0].calls, 3)
 })

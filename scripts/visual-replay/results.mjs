@@ -3,7 +3,12 @@ import { createHash } from 'node:crypto'
 
 // Branch 01's parent and Update 633 have the same verified game and traffic hashes.
 export const joinParent = '5ca8a396a1509c2ab4cdbb7184b857082eb53b1d'
-export const control = {
+export const firstDrive = process.env.GRIDLOCK_FIRST_DRIVE === '1'
+export const control = firstDrive ? {
+  sha: '128408d1b564d194a42a1080dc35226d74272ec7',
+  bundle: '329f2d6af5e4abb883227343ae479df987ea754816cfde8f98f8e1e17101b1fb',
+  traffic: 'd6982796e16d1b5ebe6f10f616e6c33f5e1df08f6d51f72d49d7a36ecfd54419',
+} : {
   sha: process.env.GRIDLOCK_JOIN_REPLAY === '1' ? joinParent : 'f927592ae5ee9cbbdc2aae797d17e0a16383252c',
   bundle: '2f17a7298550bb9679e359bf7ff8e733a43c587b841cb01d6ec608f53f40747c',
   traffic: 'd6982796e16d1b5ebe6f10f616e6c33f5e1df08f6d51f72d49d7a36ecfd54419',
@@ -65,6 +70,7 @@ export function summarize(run, desktop, expected) {
   for (const { width, height, quality, key } of sessions) {
     const d = desktop[key]
     assert(d, 'Missing session ' + key)
+    assert(!d.diagnosticOnly, 'Trace supplied as timing data')
     assert(
       d.width === width &&
         d.height === height &&
@@ -81,6 +87,10 @@ export function summarize(run, desktop, expected) {
       initialQuality: d.initialQuality,
       presetMs: d.presetMs,
       setupMs: d.setupMs,
+      snapshotObservedMs: d.snapshotObservedMs,
+      titleRevealMs: d.titleRevealMs,
+      ...(key === '1920-high' ? { nightChase37: [1, 2, 3].map(round =>
+        d.passes['high-' + round + '-22-chase']?.frames[36]?.interval) } : {}),
       renderer: d.renderer,
       browser: d.browserVersion || d.browser,
       passes: {},
@@ -117,6 +127,7 @@ export function summarize(run, desktop, expected) {
           rows.passes[id] = {
             ...stats(p.frames),
             switchMs: p.switched.interval,
+            ...(p.entry ? { entryMs: p.entry.interval, entryShaderCalls: p.entry.shaders } : {}),
             missingGpu: all.filter((f) => !positive(f.gpu)).length,
           }
           result.passes++

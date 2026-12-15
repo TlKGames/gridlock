@@ -833,11 +833,12 @@ for (const [look, pieces, draws] of [
   city.add(a, b);
   let target: THREE.WebGLRenderTarget | null = null;
   const shared = {}, passes: number[] = [];
+  const programs = new Map([['one', shared]]);
   const renderer = {
     shadowMap: { enabled: true, type: THREE.PCFSoftShadowMap },
     getContext: () => ({ getExtension: () => null }), info: { programs: [] },
     getRenderTarget: () => target, setRenderTarget: (t: THREE.WebGLRenderTarget | null) => { target = t; },
-    properties: { get: () => ({ currentProgram: shared, programs: new Map([['one', shared]]) }) },
+    properties: { get: () => ({ currentProgram: shared, programs }) },
     compile(root: THREE.Object3D) { passes.push(root.children.length); },
   } as unknown as THREE.WebGLRenderer;
   const stage = Object.assign(Object.create(Stage.prototype), {
@@ -850,16 +851,33 @@ for (const [look, pieces, draws] of [
   } finally { globalThis.requestAnimationFrame = raf; }
   assert.deepEqual(passes.splice(0), [2, 2, 2, 3, 9]);
   stage.setQuality('low');
-  assert.deepEqual(passes.splice(0), [1, 2, 2, 3]);
+  assert.deepEqual(passes.splice(0), [3, 2, 3]);
   assert.equal(renderer.shadowMap.enabled, false);
   stage.setQuality('low');
   assert.equal(passes.length, 0);
   stage.setQuality('medium');
   assert.equal(renderer.shadowMap.type, THREE.PCFShadowMap);
-  assert.deepEqual(passes.splice(0), [1, 2, 2, 3, 9]);
+  assert.deepEqual(passes.splice(0), [3, 2, 3, 9]);
   stage.setQuality('high');
   assert.equal(renderer.shadowMap.type, THREE.PCFSoftShadowMap);
   assert.equal(material.version, 3);
+  assert.deepEqual(passes.splice(0), [3, 2, 3, 9]);
+  programs.set('two', {});
+  const tinted = new THREE.InstancedMesh(geo, material, 1);
+  tinted.setColorAt(0, new THREE.Color());
+  city.add(new THREE.InstancedMesh(geo, material, 1), tinted);
+  const alpha = new THREE.BufferGeometry();
+  alpha.setAttribute('color', new THREE.Float32BufferAttribute([1, 1, 1, 1], 4));
+  city.add(new THREE.Mesh(alpha, material));
+  let walks = 0;
+  const traverse = city.traverse.bind(city);
+  city.traverse = visit => { walks++; traverse(visit); };
+  stage.setQuality('low');
+  assert.equal(walks, 1);
+  // One ordinary mesh, both instance layouts, RGBA and two moving samples.
+  assert.deepEqual(passes.splice(0), [6, 2, 3]);
+  assert.equal(material.version, 4);
+  assert.equal(tinted.parent, city);
   assert.equal(city.fog, fog);
   assert.equal(target, null);
   assert.equal(a.parent, city);

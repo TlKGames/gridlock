@@ -4,6 +4,14 @@ The Branch 00 replay tools run against isolated checkouts with in-memory rooms.
 
 Use a full Git clone with Update 633 in local history, Node 22+, installed dependencies (`npm ci`), and hardware-accelerated Chrome or Edge. Run from the project root. Set CHROME to an executable path if needed. Close other benchmarks and leave each browser in front. The temporary checkouts use the installed node_modules, so reinstall after dependency changes. The reference bundle must still match exactly.
 
+## Branch 02 first drive
+
+On Windows, run `scripts/visual-replay/FirstDrive.cmd` on the candidate checkout with the prerequisites above and commit `128408d1b564d194a42a1080dc35226d74272ec7` available locally. Keep the browser visible on the same GPU and display throughout. The launcher saves the paired ZIP beside the repository.
+
+Both timing runs use normal preset preparation and identical recorded traffic. At 720p the order is Low, Medium, High with noon first. At 1080p the order reverses with 10 PM first. Each fresh profile covers both hours, all three cameras and three rounds. In each index inspect `firstDriveStalls` for first-round moving intervals above 100 ms, and `nightChase37` for the three 1080p High night chase samples. Compare repeat p95, switches, heap samples, preset and setup times, and the first recorded driver frame (`entryMs` under top, before the switch). On a direct join `snapshotObservedMs` is time from navigation to the harness observing player state, not network latency. A missing title reveal is null. Check title startup separately on a normal launch and run Live.cmd to check sustained connections.
+
+After timing, four additional fresh profiles per build record Low and Medium program use. Only the diagnostic baseline disables the preset preparation hook to expose first uses. The candidate traces keep it enabled. Ignore timings in `trace-*.json`. For steps 0, 1, 37, 71–75 and 113–117, `programMaterials` pairs each program with its first material in that sample. `links` records draws with compile/link activity even at other steps. IDs are local to each profile. Compare the program keys and material types, and check total shader calls for work outside direct draws. Neither a link request nor software rendering establishes driver stall time.
+
 ## Branch 01 live connections and slow frames
 
 On Windows, double-click `scripts/visual-replay/Live.cmd` from the branch checkout. It needs Node 22+, Git, installed project dependencies and accelerated Chrome or Edge. It builds the current commit in a temporary checkout, ignoring uncommitted game edits. Leave each browser visible and let the test control movement. The sibling folder and `Gridlock-live-<timestamp>.zip` contain the results even if a session fails. If Windows tar is unavailable, keep the folder. The cross-platform entry point is `node scripts/visual-replay/run.mjs live` and writes a folder on non-Windows systems.

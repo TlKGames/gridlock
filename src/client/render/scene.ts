@@ -124,7 +124,7 @@ export class Stage {
 
   quality: Quality = 'high';
   // Only installed after gameplay startup has warmed the initial preset.
-  preparePreset?: () => void;
+  preparePreset?: (samples: THREE.Group) => void;
   private shadowHalf = 140;
   /** The light's view axes (across and up the shadow map), reused each frame. */
   private lightX = new THREE.Vector3();
@@ -161,13 +161,46 @@ export class Stage {
     // Both the shadow type and its enabled flag affect program selection,
     // including Medium -> High where both presets have shadows enabled.
     const materials = new Set<THREE.Material>();
+    const samples = this.preparePreset && new THREE.Group();
+    const seen = new Set<object>();
+    const variants = new Map<THREE.Material, number>();
     this.scene.traverse(o => {
       const m = (o as THREE.Mesh).material;
-      if (Array.isArray(m)) m.forEach(x => materials.add(x)); else if (m) materials.add(m);
+      if (!m) return;
+      if (Array.isArray(m)) {
+        for (const part of m) materials.add(part);
+      } else {
+        materials.add(m);
+        if (samples) {
+          // A single known program changes uniformly with the shadow preset.
+          // Keep new and ambiguous variants, including shared instanced materials.
+          const state = r.properties.get(m) as { currentProgram?: object; programs?: Map<string, object> };
+          if (state.currentProgram && state.programs?.size === 1) {
+            if (seen.has(state.currentProgram)) return;
+            seen.add(state.currentProgram);
+          } else {
+            // After two presets, even ordinary materials own multiple programs.
+            // Repeated static meshes still need just one sample per layout.
+            const mesh = o as THREE.InstancedMesh;
+            const geo = mesh.geometry;
+            if ((o.constructor === THREE.Mesh || o.constructor === THREE.InstancedMesh) &&
+                !geo.attributes.tangent && geo.attributes.color?.itemSize !== 4 &&
+                !geo.morphAttributes.position && !geo.morphAttributes.normal && !geo.morphAttributes.color &&
+                !mesh.morphTexture) {
+              const bit = !mesh.isInstancedMesh ? 1 : mesh.instanceColor ? 2 : 4;
+              const mask = variants.get(m) ?? 0;
+              if (mask & bit) return;
+              variants.set(m, mask | bit);
+            }
+          }
+        }
+      }
+      // Borrow leaves without reparenting; don't compile children twice.
+      if (samples) samples.children.push(o.children.length ? Object.assign(Object.create(o), { children: [] }) : o);
     });
     for (const material of materials) material.needsUpdate = true;
     this.resize();
-    this.preparePreset?.();
+    if (samples) this.preparePreset?.(samples);
   }
 
   resize(): void {
