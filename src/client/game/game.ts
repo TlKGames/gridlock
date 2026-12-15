@@ -1145,7 +1145,7 @@ export class Game {
     // (Mid-move your eyes go with you at once, not eased as up stairs.)
     const stood = !own ? 0 : own.vid ? upH + own.alt : this.stairEye.step(myMove ? 60 : dt, upH + own.alt + this.statics.stairs.liftAt(own.x, own.y));
     const eyes = !sat && own && up && !shot && this.you?.mode !== Mode.Dead
-      ? viewSpot(this.viewMode, own, up, stood, this.input, walkIn, riding, seat, ceil) : null;
+      ? viewSpot(this.viewMode, own, up, stood, this.input, walkIn, riding, seat, ceil, this.seatView) : null;
     if (eyes && up && up.f !== 0) eyes.clear = false; // upstairs the street's things aren't round you
     // Kneeling to get someone up, your eyes come down with you (render/revivePose.ts).
     this.kneel += ((this.you?.rv ? 1 : 0) - this.kneel) * Math.min(1, dt * 8);

@@ -6,7 +6,7 @@
 import { stanceDrop } from '../../shared/sim/combatStance';
 import type { VehicleSpec } from '../../shared/packs';
 import type { OwnState } from '../render/worldView';
-import type { SeatSpot } from '../render/seatView';
+import type { SeatSpot, SeatView } from '../render/seatView';
 import type { Input } from './input';
 import { eyePoint, HeadLook, HeadSway, restPitch } from './carEye';
 import { SEAT_BACK } from './seatLayout';
@@ -43,11 +43,14 @@ function ceilingPitch(ceil: number | undefined, eye: number, back: number): numb
  *  the ground or floor under you, `room` the walk-in room you're in (its ceiling goes back on),
  *  `riding` the vehicle you're in, `seat` yours in it (0: the driver's). `ceil`: the ceiling or the
  *  floor above, over `floor` (m), which a chase camera stops under; undefined in the open. */
-export function viewSpot(mode: ViewMode, own: OwnState, at: { x: number; y: number }, floor: number, input: Input, room?: SeatSpot['room'], riding?: VehicleSpec, seat = 0, ceil?: number): SeatSpot | null {
+export function viewSpot(mode: ViewMode, own: OwnState, at: { x: number; y: number }, floor: number, input: Input, room?: SeatSpot['room'], riding?: VehicleSpec, seat = 0, ceil?: number, view?: SeatView): SeatSpot | null {
   const chase = mode === 'chase';
   if (mode === 'top' || chase || !own.vid) { head.off(); sway.off(); }
   if (mode === 'top' || !chase || !own.vid) orbit.off();
-  if (mode === 'top') return null;
+  if (mode === 'top') {
+    view?.follow(at.x, at.y, floor, own.angle);
+    return null;
+  }
   const base = { x: at.x, y: at.y, floor, ...(room && !own.vid ? { room } : {}) };
   // The chase view's distance, zoomed in or out by the wheel or the stick (game/cameraZoom.ts).
   const zoom = chase ? CHASE_ZOOM.now() : 1;

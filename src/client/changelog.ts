@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 640, date: '2026-12-15', title: 'Smoother camera switches', items: [
+    'The camera keeps following you as you switch between chase and overhead views, on foot or behind the wheel.',
+    'Changing your mind halfway through a switch now brings the camera smoothly back to your previous view.',
+  ] },
   { id: 639, date: '2026-12-15', title: 'Loading and phone menus', items: [
     'When you join a game, the loading bar follows your connection even if the title city finishes drawing in the background.',
     'Short phone screens have more room for both an invite and Continue on the main menu.',
