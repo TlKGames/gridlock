@@ -4,6 +4,14 @@ The Branch 00 replay tools run against isolated checkouts with in-memory rooms.
 
 Use a full Git clone with Update 633 in local history, Node 22+, installed dependencies (`npm ci`), and hardware-accelerated Chrome or Edge. Run from the project root. Set CHROME to an executable path if needed. Close other benchmarks and leave each browser in front. The temporary checkouts use the installed node_modules, so reinstall after dependency changes. The reference bundle must still match exactly.
 
+## Branch 03 first visible frame
+
+After `npm run build`, run `python scripts/join-browser.py --opening` with Python Playwright and Chromium installed. Set `CHROME` to the executable if needed. Add `--hardware` for a visible window with adapter verification.
+
+The check pairs fresh starts with same-profile, same-room rejoins at 720p Low and 1080p Medium. It repeats both pairs with Chromium screencasting and discards the images. A mutation observer samples the radar when the loading indicator closes, before the next game frame. Each sample must contain an opaque center and more than 32 colors. Screen capture must produce frames on each recorded visit. Use this check for first-frame content only. Pixel reads and screen capture affect timing.
+
+For the title, delay the city scene download past 12 seconds on a fresh profile. Check that the menu fades in over seasonal artwork, the name field and character controls work, and an invite appears after character creation. Release the download and confirm the city replaces the artwork without resetting the menu. On a returning profile, open the pause menu, resume, then leave and use Continue to return to the same room. Run `node --import tsx scripts/render-streaming.ts` to check the steady, delayed, failed and interrupted opening paths.
+
 ## Branch 02 first drive
 
 On Windows, run `scripts/visual-replay/FirstDrive.cmd` on the candidate checkout with the prerequisites above and commit `d9dc684b302a61de9876e1a305fbe874547b254a` available locally. Keep the browser visible on the same GPU and display throughout. The launcher saves the paired ZIP beside the repository.

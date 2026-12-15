@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 638, date: '2026-12-15', title: 'See nearby streets as soon as you join', items: [
+    'The radar now shows the streets around you as soon as you enter Bayhaven or rejoin a game.',
+    'If the city takes longer to load, seasonal artwork stays behind the menu so you can create a character or change settings while you wait.',
+  ] },
   { id: 637, date: '2026-12-15', title: 'A smoother first drive in Bayhaven', items: [
     'The game prepares wheel shadows and seasonal foliage effects ahead of time to reduce stutters when you first start driving.',
     'Nearby cars and pedestrians now share more of their 3D models, so busy streets load faster while keeping the same crowds, outfits and paint colors.',

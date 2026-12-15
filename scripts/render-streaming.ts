@@ -668,6 +668,40 @@ console.log('Distant pedestrians preserve articulated poses, held props and deta
   assert.ok(opening.finished && !menu.paused);
   opening.reveal('timeout');
   assert.deepEqual(performance.getEntriesByName('front:reveal').map(mark => (mark as PerformanceMark).detail), ['steady']);
+  assert.ok(!opening.needsPresentation && !classes.has('fr-fallback'));
+
+  // Keep controls available on a slow device, even before the first city frame.
+  const restart = () => {
+    front.inert = true;
+    classes.clear();
+    return new TitleOpening(front as unknown as HTMLElement, menu);
+  };
+  const late = restart();
+  late.reveal('timeout');
+  assert.ok(late.finished && !menu.paused && classes.has('fr-fallback') && !classes.has('fr-warming'));
+  assert.ok(late.needsPresentation);
+  late.presented(12500, false);
+  assert.ok(classes.has('fr-fallback'), 'a completed frame during the black dip is still covered');
+  page.hidden = true;
+  late.presented(13000, true);
+  assert.ok(classes.has('fr-fallback'));
+  page.hidden = false;
+  late.presented(13500, true);
+  assert.ok(!classes.has('fr-fallback') && !late.needsPresentation && !menu.paused);
+  late.reveal('error');
+  assert.ok(classes.has('fr-fallback') && !late.needsPresentation, 'loss after reveal restores the artwork');
+  assert.deepEqual(performance.getEntriesByName('front:reveal').map(mark => (mark as PerformanceMark).detail), ['steady', 'timeout']);
+
+  const slow = restart();
+  slow.presented(10000, true);
+  slow.reveal('timeout');
+  assert.ok(!slow.needsPresentation && !classes.has('fr-fallback'), 'keep an already visible city');
+  const failed = restart();
+  failed.reveal('error');
+  assert.ok(failed.finished && !menu.paused && classes.has('fr-fallback') && !failed.needsPresentation);
+  const joined = restart();
+  joined.reveal('join');
+  assert.ok(joined.finished && !classes.has('fr-fallback') && !joined.needsPresentation);
   console.log('The title waits for steady foreground frames and enables navigation exactly once.');
 }
 

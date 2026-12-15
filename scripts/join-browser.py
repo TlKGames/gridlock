@@ -13,9 +13,26 @@ from playwright.sync_api import sync_playwright
 
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("--matrix", action="store_true", help="one fresh start per resolution and preset")
+mode = parser.add_mutually_exclusive_group()
+mode.add_argument("--matrix", action="store_true", help="one fresh start per resolution and preset")
 parser.add_argument("--hardware", action="store_true", help="use a visible accelerated Chromium window")
+mode.add_argument("--opening", action="store_true", help="check first radar on cold starts and rejoins with and without screencasting")
 args = parser.parse_args()
+
+
+def check_renderer(page, trial, quality):
+    renderer, actual, start = page.evaluate("""() => {
+        const gl = __game.stage.renderer.getContext();
+        const info = gl.getExtension('WEBGL_debug_renderer_info');
+        return [info && gl.getParameter(info.UNMASKED_RENDERER_WEBGL),
+                __game.stage.quality, __game.you.body.slice(0, 2)];
+    }""")
+    print(trial, renderer, actual, flush=True)
+    assert actual == quality, (actual, quality)
+    if args.hardware:
+        assert renderer and not any(x in renderer.lower() for x in
+            ("swiftshader", "llvmpipe", "softpipe", "software", "basic render")), "No verified hardware renderer"
+    return start
 
 
 def cold_start(browser, url, trial, width, quality):
@@ -67,17 +84,7 @@ def cold_start(browser, url, trial, width, quality):
     page.goto(f"{url}/?play=Cold{trial}")
     page.wait_for_function("window.__game?.you && document.getElementById('loading').hidden", timeout=115000)
     if args.matrix or args.hardware:
-        renderer, actual, start = page.evaluate("""() => {
-            const gl = __game.stage.renderer.getContext();
-            const info = gl.getExtension('WEBGL_debug_renderer_info');
-            return [info && gl.getParameter(info.UNMASKED_RENDERER_WEBGL),
-                    __game.stage.quality, __game.you.body.slice(0, 2)];
-        }""")
-        print(trial, renderer, actual, flush=True)
-        assert actual == quality, (actual, quality)
-        if args.hardware:
-            assert renderer and not any(x in renderer.lower() for x in
-                ("swiftshader", "llvmpipe", "softpipe", "software", "basic render")), "No verified hardware renderer"
+        start = check_renderer(page, trial, quality)
     else:
         start = page.evaluate("__game.you.body.slice(0, 2)")
     page.keyboard.down("w")
@@ -94,6 +101,53 @@ def cold_start(browser, url, trial, width, quality):
         assert stamps[-1] > before and "closed" not in events, "lost live snapshots"
     assert events.count("ready") == 1 and events.count("welcome") == 1, events
     record(f"held 15s, {len(stamps)} snapshots")
+
+
+def opening_pair(browser, url, trial, width, quality, recording):
+    """Read pixels at loading dismissal, before another animation frame can fix a blank radar."""
+    page = browser.new_page(viewport={"width": width, "height": width * 9 // 16})
+    page.add_init_script(f"localStorage.setItem('gridlock.quality', '{quality}')")
+    page.add_init_script("""(() => {
+        const observer = new MutationObserver(() => {
+            const radar = document.querySelector('#hud:not([hidden]) .hud-map canvas');
+            if (!radar || !document.querySelector('#loading[hidden]')) return;
+            observer.disconnect();
+            const data = radar.getContext('2d').getImageData(0, 0, radar.width, radar.height).data;
+            const pixels = new Uint32Array(data.buffer);
+            window.firstRadar = { colors: new Set(pixels).size, center: data[4 * (110 * radar.width + 110) + 3] };
+        });
+        observer.observe(document, {attributes: true, subtree: true, attributeFilter: ['hidden']});
+    })()""")
+    frames = 0
+    if recording:
+        session = page.context.new_cdp_session(page)
+
+        def capture(event):
+            nonlocal frames
+            frames += 1
+            session.send("Page.screencastFrameAck", {"sessionId": event["sessionId"]})
+
+        session.on("Page.screencastFrame", capture)
+        session.send("Page.startScreencast", {"format": "jpeg", "quality": 75})
+    name = f"Radar{trial}"
+    room = ""
+    for visit in ("cold", "returning"):
+        before = frames
+        page.goto(f"{url}/?play={name}{room}")
+        page.wait_for_function("window.firstRadar && window.__game?.you", timeout=180000)
+        check_renderer(page, trial, quality)
+        sample, code = page.evaluate("() => [firstRadar, location.hash]")
+        print(width, quality, recording, visit, sample, frames - before, flush=True)
+        assert code and (not room or room == code)
+        assert sample["colors"] > 32 and sample["center"] == 255, "Empty first radar"
+        if recording:
+            assert frames > before, "Missing screencast frames"
+        room = code
+        if visit == "cold":
+            page.goto("about:blank")
+    if recording:
+        session.send("Page.stopScreencast")
+    page.close()
 
 
 with tempfile.TemporaryDirectory() as data, sync_playwright() as pw:
@@ -118,14 +172,22 @@ with tempfile.TemporaryDirectory() as data, sync_playwright() as pw:
         else:
             raise RuntimeError("Server failed to start")
         failures = []
-        cases = ([(w, q) for w in (1280, 1920) for q in ("low", "medium", "high")]
-                 if args.matrix else [(1280, "low")] * 3)
-        for trial, (width, quality) in enumerate(cases, 1):
+        if args.opening:
+            cases = [(w, q, record) for record in (False, True)
+                     for w, q in ((1280, "low"), (1920, "medium"))]
+        elif args.matrix:
+            cases = [(w, q, False) for w in (1280, 1920) for q in ("low", "medium", "high")]
+        else:
+            cases = [(1280, "low", False)] * 3
+        for trial, (width, quality, recording) in enumerate(cases, 1):
             b = pw.chromium.launch(executable_path=os.getenv("CHROME"),
                                    headless=not args.hardware,
                                    args=[] if args.hardware else ["--enable-unsafe-swiftshader", "--use-angle=swiftshader", "--disable-gpu-watchdog"])
             try:
-                cold_start(b, base, trial, width, quality)
+                if args.opening:
+                    opening_pair(b, base, trial, width, quality, recording)
+                else:
+                    cold_start(b, base, trial, width, quality)
             except Exception as error:
                 failures.append((trial, str(error)))
                 print("FAIL", failures[-1], flush=True)
