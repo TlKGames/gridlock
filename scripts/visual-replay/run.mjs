@@ -1,0 +1,245 @@
+import { spawn, execFileSync } from 'node:child_process'
+import { createServer } from 'node:net'
+import { join, resolve } from 'node:path'
+import { tmpdir } from 'node:os'
+import * as fs from 'node:fs'
+import assert from 'node:assert/strict'
+import { transform } from './harness.mjs'
+import { control, compare, digest, identify, sessions, summarize } from './results.mjs'
+
+const [mode, arg, reference, ...extra] = process.argv.slice(2)
+const root = process.cwd(),
+  win = process.platform === 'win32'
+const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim()
+const read = (file) => fs.readFileSync(file, 'utf8')
+const hash = (file) => digest(fs.readFileSync(file))
+const json = (file) => JSON.parse(read(file))
+const port = () =>
+  new Promise((ok, no) => {
+    const s = createServer()
+      .on('error', no)
+      .listen(0, '127.0.0.1', () => {
+        const n = s.address().port
+        s.close(() => ok(n))
+      })
+  })
+const candidate = mode === 'candidate',
+  stress = mode === 'stress'
+assert(
+  ['baseline', 'candidate', 'stress'].includes(mode) &&
+    !extra.length &&
+    (candidate ? arg && reference : !arg && !reference),
+  'Use baseline | candidate <full commit SHA> <baseline folder> | stress',
+)
+assert(
+  +process.versions.node.split('.')[0] >= 22 && fs.existsSync('node_modules/tsx'),
+  'Use Node 22+ and npm ci at the project root',
+)
+const head = git(root, 'rev-parse', 'HEAD')
+const target = candidate ? arg : stress ? head : control.sha
+if (candidate) assert.equal(target, head, 'Check out the exact candidate first')
+const out = process.env.REPLAY_OUTPUT
+  ? resolve(process.env.REPLAY_OUTPUT, mode)
+  : resolve('..', 'visual-' + mode + '-' + Date.now())
+const method = digest(
+  ['harness.mjs', 'results.mjs', 'run.mjs', 'local-only.cjs']
+    .map((f) => read(join(import.meta.dirname, f)).replace(/\r\n?/g, '\n'))
+    .join('\n'),
+)
+const meta = {
+  method,
+  mode,
+  requested: target,
+  sourceHead: head,
+  dirty: !!git(root, 'status', '--porcelain'),
+  started: new Date(),
+  node: process.version,
+  platform: process.platform,
+  steps: [],
+  seed: 1337,
+  settings: {
+    sessions,
+    hours: [12, 22],
+    views: ['top', 'chase', 'first'],
+    rounds: 3,
+    scale: 1,
+    frames: 120,
+    spot: 'Crown Center',
+  },
+}
+const save = () => {
+  fs.writeFileSync(join(out, 'index.tmp'), JSON.stringify(meta, null, 2))
+  fs.renameSync(join(out, 'index.tmp'), join(out, 'index.json'))
+}
+function loadBaseline(dir) {
+  const a = json(join(dir, 'index.json'))
+  assert(a.mode === 'baseline' && a.finished && !a.error, 'Need a completed baseline')
+  assert.equal(a.method, method, 'Replay tooling changed. Record a new baseline.')
+  assert.equal(hash(join(dir, 'route.json')), control.traffic)
+  const data = Object.fromEntries(sessions.map(({ key }) => [key, json(join(dir, key + '.json'))]))
+  a.summary = summarize(a, data, control.sha)
+  return a
+}
+const baseline = candidate ? loadBaseline(resolve(reference)) : null
+fs.mkdirSync(out)
+console.log('Results', out)
+const temp = fs.mkdtempSync(join(tmpdir(), 'gridlock-replay-'))
+const env = { ...process.env, GRIDLOCK_STORE: 'memory', GRIDLOCK_DATA: join(temp, 'scratch') }
+for (const name of Object.keys(env)) if (name.startsWith('GUARD_')) delete env[name]
+function run(name, args, options = {}) {
+  const log = fs.openSync(join(out, name + '.log'), 'w')
+  const step = { name, start: Date.now() }
+  meta.steps.push(step)
+  save()
+  console.log(name)
+  return new Promise((ok, no) => {
+    const child = spawn(process.execPath, args, {
+      cwd: temp,
+      env: { ...env, ...options },
+      stdio: ['ignore', log, log],
+    })
+    fs.closeSync(log)
+    child.on('error', (e) => {
+      step.error = e.message
+    })
+    child.once('close', (status, signal) => {
+      Object.assign(step, { ms: Date.now() - step.start, status, signal })
+      save()
+      if (status === 0) ok()
+      else no(Error('Check ' + name + '.log'))
+    })
+  })
+}
+const harness = join(temp, 'scripts/perf-guard-draws.ts')
+const route = join(out, 'route.json')
+async function session(key, quality) {
+  const file = join(out, key + '.json')
+  await run(
+    key,
+    ['--import', 'tsx', 'scripts/perf-guard-draws.ts', '--camera-session', '--no-build', '--headed'],
+    {
+      GUARD_REPORT: file,
+      GUARD_QUALITY: quality,
+      GUARD_PORT: String(await port()),
+      GUARD_FRAMES: '120',
+      GUARD_TIMEOUT_MS: '1200000',
+      GUARD_RECORDING: route,
+      EXPECTED_GAME_HASH: meta.bundle,
+      REPLAY_FILE: meta.filename,
+      NODE_OPTIONS: '--require ' + JSON.stringify(join(import.meta.dirname, 'local-only.cjs')),
+    },
+  )
+  const events = read(file + '.ndjson')
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line))
+  assert(!events.some((e) => e.event === 'page' && e.data?.lost), 'Context lost during ' + key)
+  const d = json(file)
+  assert.equal(d.loadedBundle, meta.bundle)
+  return d
+}
+
+try {
+  save()
+  if (win) {
+    try {
+      meta.displays = JSON.parse(
+        execFileSync(
+          'powershell.exe',
+          [
+            '-NoProfile',
+            '-NonInteractive',
+            '-Command',
+            'Get-CimInstance Win32_VideoController | Select-Object Name,DriverVersion,CurrentRefreshRate,CurrentHorizontalResolution,CurrentVerticalResolution | ConvertTo-Json',
+          ],
+          { encoding: 'utf8', timeout: 20000 },
+        ),
+      )
+    } catch {
+      meta.displays = null
+    }
+  }
+  git(temp, 'init', '-q')
+  git(temp, 'fetch', '--no-tags', '--depth=1', root, target)
+  git(temp, 'checkout', '-q', '--detach', target)
+  meta.sha = git(temp, 'rev-parse', 'HEAD')
+  assert.equal(meta.sha, target)
+  assert.equal(git(temp, 'status', '--porcelain'), '')
+  fs.symlinkSync(join(root, 'node_modules'), join(temp, 'node_modules'), win ? 'junction' : 'dir')
+  await run('build', ['node_modules/vite/bin/vite.js', 'build', '--logLevel', 'error'])
+  const assets = join(temp, 'dist/assets')
+  const files = fs.readdirSync(assets).filter((n) => /^game-.*\.js$/.test(n))
+  assert.equal(files.length, 1, 'Expected one game bundle')
+  meta.filename = files[0]
+  meta.bundle = hash(join(assets, files[0]))
+  if (candidate && meta.bundle === control.bundle)
+    console.warn('Same game script as 633. This comparison cannot demonstrate a client change.')
+  if (candidate) fs.copyFileSync(join(reference, 'route.json'), route)
+  else await run('traffic', ['--import', 'tsx', 'scripts/camera-route.ts', '120', route])
+  meta.traffic = hash(route)
+  assert.equal(meta.traffic, control.traffic, 'Wrong traffic file')
+  meta.population = json(route).map((m) => m.e.length + m.k.length)
+  identify(meta, target)
+  const raw = read(harness)
+  meta.harness = digest(raw.replace(/\r\n?/g, '\n'))
+  if (candidate) assert.equal(meta.harness, baseline.harness, 'Guard changed. Review the measurement method.')
+  save()
+  if (stress) {
+    // Keep this evidence out of the timing matrix. Compare one process with two.
+    fs.writeFileSync(harness, transform(raw, 1280, 720))
+    await session('isolated', 'low')
+    const end = Date.now() + 15 * 60_000
+    for (let i = 1; Date.now() < end; i++) {
+      const pair = await Promise.allSettled(['A', 'B'].map((id) => session('pair-' + i + id, 'low')))
+      for (const r of pair) if (r.status === 'rejected') throw r.reason
+    }
+    console.log('Concurrent diagnostics finished. See per-process traces.')
+  } else {
+    const desktop = {},
+      errors = []
+    for (const { key, width, height, quality } of sessions) {
+      fs.writeFileSync(harness, transform(raw, width, height))
+      try {
+        desktop[key] = await session(key, quality)
+      } catch (e) {
+        errors.push(e.message)
+        if (/software renderer|swiftshader|llvmpipe/i.test(read(join(out, key + '.log')))) break
+      }
+    }
+    assert(!errors.length, errors.join(', '))
+    meta.summary = summarize(meta, desktop, target)
+    if (candidate) meta.comparison = compare(baseline, meta, target)
+    const s = meta.summary
+    console.log(
+      s.passes,
+      'passes,',
+      s.moving,
+      'moving frames,',
+      s.switches,
+      'switches,',
+      s.missingGpu,
+      'missing GPU timings',
+    )
+    if (!(meta.comparison ?? s).complete) {
+      console.warn('Partial timing evidence. Keep the raw files.')
+      process.exitCode = 2
+    }
+    if (candidate)
+      console.table(
+        Object.entries(meta.comparison.delta).map(([session, d]) => ({
+          session,
+          firstMaxDelta: d.first.max,
+          warmP95Delta: d.warm.p95,
+          warmMaxDelta: d.warm.max,
+        })),
+      )
+  }
+} catch (e) {
+  meta.error = e.message
+  console.error(e.message)
+  process.exitCode = 1
+} finally {
+  meta.finished = new Date()
+  save()
+  fs.rmSync(temp, { recursive: true, force: true, maxRetries: 6, retryDelay: 300 })
+}

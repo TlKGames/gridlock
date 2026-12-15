@@ -1,0 +1,107 @@
+// Only touches the runner's temporary copy. Check each integration point exactly once.
+export function transform(raw, width, height) {
+  let s = raw.replace(/\r\n?/g, '\n')
+  function change(a, b) {
+    if (s.split(a).length !== 2) throw Error('Expected exactly one match for ' + a)
+    s = s.replace(a, () => b)
+  }
+  change('width: 1024, height: 768', 'width: ' + width + ', height: ' + height)
+  change('let closing = false;', 'let closeBrowser: undefined | (() => void); let closing = false;')
+  change('closing = true;', 'closing = true; if(closeBrowser){try{closeBrowser()}catch{} await sleep(1600)}')
+  change(
+    'let seq = 0;',
+    "let seq = 0; closeBrowser=()=>ws.send(JSON.stringify({id:++seq,method:'Browser.close'}));",
+  )
+  change(
+    "if (m.method === 'Page.loadEventFired')",
+    `if(m.method==='Runtime.consoleAPICalled' && m.params.args[0]?.value==='route-checkpoint'){
+    const cp=JSON.parse(m.params.args[1].value)
+    if(/^(low|medium|high)-[123]-(12|22)-(top|chase|first)$/.test(cp.key))writeFileSync(process.env.GUARD_REPORT!+'.'+cp.key+'.partial',JSON.stringify(cp))
+  }
+  if (m.method === 'Page.loadEventFired')`,
+  )
+  change(
+    'out[key] = { switched, frames };',
+    "out[key] = { switched, frames }; console.log('route-checkpoint',JSON.stringify({key,renderer,switched,frames}));",
+  )
+  change('timer: !!ext', 'timerExtension: !!ext, timer: !!ext')
+  change(
+    "console.log('WebGL check', probe);",
+    "console.log('WebGL check', probe); writeFileSync(process.env.GUARD_REPORT!+'.probe',JSON.stringify(probe));",
+  )
+  if (width !== 1024) {
+    change(
+      'const error = probe.error || adapterProblem(probe.renderer, probe.unmasked, probe.timer);',
+      `const problem = probe.error || adapterProblem(probe.renderer, probe.unmasked, probe.timer);
+  const error = problem === 'WebGL GPU timer unavailable' ? undefined : problem;
+  if(problem && !error) console.log('Desktop timing only. No validated preflight GPU timer.');`,
+    )
+    change('software || !debug || !tq', 'software || !debug')
+    change('const frame = { ms, calls:', 'const frame = { density:g.store.all.size, ms, calls:')
+  }
+  change(
+    'import { tmpdir }',
+    `import { appendFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { freemem } from 'node:os';
+const trace = (event:string, data:unknown) => appendFileSync(process.env.GUARD_REPORT!+'.ndjson',
+  JSON.stringify({time:Date.now(),event,data,free:freemem(),runnerRSS:process.memoryUsage().rss})+'\\n');
+let bundleRequest = '';
+import { tmpdir }`,
+  )
+  for (const child of ['server', 'chrome']) {
+    change(
+      'children.push(' + child + ');',
+      `children.push(${child});
+  trace('${child}-start',${child}.pid);
+  ${child}.on('exit',(code,signal)=>trace('${child}-exit',{code,signal,closing}));
+  ${child}.on('error',err=>trace('${child}-error',err.message));`,
+    )
+  }
+  change(
+    "ws.addEventListener('close', () => {",
+    `ws.addEventListener('close', e => {
+    trace('devtools-close',{code:e.code,reason:e.reason,closing});`,
+  )
+  change(
+    'if (closing) return;',
+    `if(m.method==='Network.responseReceived' && new URL(m.params.response.url).pathname==='/assets/'+process.env.REPLAY_FILE) bundleRequest=m.params.requestId;
+  if(m.method==='Runtime.consoleAPICalled' && m.params.args[0]?.value==='visual-event') trace('page',JSON.parse(m.params.args[1].value));
+  if(['Inspector.targetCrashed','Inspector.detached','Network.webSocketFrameError'].includes(m.method)) trace(m.method,m.params);
+  if (closing) return;`,
+  )
+  change(
+    "await send('Inspector.enable');",
+    `await send('Inspector.enable');
+await send('Network.enable',{maxResourceBufferSize:32000000,maxTotalBufferSize:64000000});
+await send('Performance.enable');
+const version=await send('Browser.getVersion');
+trace('version',version);
+setInterval(async()=>{
+  if(!closing && ws.readyState===1) trace('page-metrics',(await send('Performance.getMetrics')).metrics);
+},5000).unref();
+await send('Page.addScriptToEvaluateOnNewDocument',{source:\`
+  const reportVisual = data => console.log('visual-event', JSON.stringify(data));
+  window.addEventListener('webglcontextlost',e=>reportVisual({lost:true,message:e.statusMessage}),true);
+  window.addEventListener('webglcontextrestored',()=>reportVisual({restored:true}),true);
+  window.WebSocket=class extends WebSocket{
+    constructor(...args){
+      super(...args);
+      this.addEventListener('close',e=>reportVisual({code:e.code,reason:e.reason,clean:e.wasClean,snapshot:!!window.__drawSnapshot}));
+    }
+  };
+\`});`,
+  )
+  change(
+    'const measured = await evaluate(MEASURE);',
+    `const measured = await evaluate(MEASURE);
+if(measured?.passes){
+  measured.browserVersion=version.product;
+  const response=await send('Network.getResponseBody',{requestId:bundleRequest});
+  if(!response.body) throw Error('Game response unavailable');
+  measured.loadedBundle=createHash('sha256').update(Buffer.from(response.body,response.base64Encoded?'base64':'utf8')).digest('hex');
+  if(measured.loadedBundle!==process.env.EXPECTED_GAME_HASH) throw Error('Browser loaded wrong bundle');
+}`,
+  )
+  return s
+}
