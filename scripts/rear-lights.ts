@@ -1,0 +1,125 @@
+// Check the actual wire flags as seen by a following player, then exercise the
+// same combinations on every model without requiring a browser or GPU.
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { hasRearLights, putCarLights } from '../src/client/render/carLights';
+import { markLens, rearLenses } from '../src/client/render/rearLenses';
+import type { ParticleLayer } from '../src/client/render/particles';
+import { hitchOffset } from '../src/shared/sim/trailer';
+import { VEHICLES, vehicleIndex } from '../src/shared/packs';
+import { VF } from '../src/shared/protocol';
+import { Room } from '../src/server/room';
+import { seatPed, spawnVehicle } from '../src/server/game/factory';
+import { buildSnapshot } from '../src/server/game/systems/snapshot';
+
+const room = new Room('LAMP', 1337, 'free');
+room.stop();
+const join = (name: string) => {
+  const p = room.join(name, { send() {}, close() {} });
+  room.stop();
+  if (typeof p === 'string') throw Error(p);
+  return p;
+};
+const driver = join('Driver'), observer = join('Observer'), w = room.world;
+const at = w.peds.get(observer.pid)!.body;
+const compact = vehicleIndex('compact');
+const car = spawnVehicle(w, compact, at.x + 8, at.y, 0);
+seatPed(w, w.peds.get(driver.pid)!, car, 0);
+w.rebuildHashes();
+
+function effects(type: number, flags: number, night: number, dents = [0, 0, 0, 0]) {
+  const beams: number[][] = [], glow: number[][] = [];
+  const layer = (rows: number[][]) => ({ put: (...v: number[]) => rows.push(v) }) as unknown as ParticleLayer;
+  putCarLights(layer(beams), layer(glow), VEHICLES[type], type, 0, 0, 0, 0, 0, 0, flags, night, dents);
+  return { beams, front: glow.filter(p => p[0] > 0), rear: glow.filter(p => p[0] <= 0) };
+}
+
+const { brake, reverse, lights, wreck, siren } = VF;
+const states = [0, brake, reverse, brake | reverse, brake | siren, reverse | siren, brake | reverse | wreck];
+const times = [720, 1019, 1020, 419, 420, 1320];
+assert.equal(VEHICLES.length, 88);
+for (const time of times) {
+  w.gameMinutes = time;
+  const running = time >= 1020 || time < 420 ? lights : 0;
+  for (const state of states.slice(0, 4)) {
+    car.ctl.throttle = state & brake ? -1 : 0;
+    car.body.vx = state & reverse ? -2 : 0;
+    observer.snapCount = 0;
+    const snapshot = buildSnapshot(w, observer);
+    assert.ok(snapshot.t === 's');
+    const row = snapshot.e.find(e => e[0] === car.id)!;
+    assert.equal(row[7] & (brake | reverse | lights), running | state);
+  }
+
+  let responsive = 0;
+  for (const [type, spec] of VEHICLES.entries()) {
+    const night = time === 1320 ? 1 : time === 419 ? 0.5 : 0;
+    const [idle, stop, back, both, emergency, backingEmergency, destroyed] =
+      states.map(state => effects(type, running | state, night));
+    assert.deepEqual(destroyed, { beams: [], front: [], rear: [] });
+    assert.deepEqual(stop, emergency);
+    assert.deepEqual(back, backingEmergency);
+    for (const signal of [stop, back, both]) {
+      assert.deepEqual(signal.beams, idle.beams);
+      assert.deepEqual(signal.front, idle.front);
+    }
+    if (!running) assert.deepEqual(idle, destroyed);
+    assert.equal(hasRearLights(type), (spec.trailer ?? spec).model.some(p => p.tag === 'taillight'));
+    if (!hasRearLights(type)) {
+      assert.deepEqual(stop.rear, idle.rear);
+      assert.deepEqual(back.rear, idle.rear);
+      continue;
+    }
+    responsive++;
+    const label = spec.id + ' at minute ' + time;
+    assert.notDeepEqual(stop.rear, idle.rear, label);
+    assert.notDeepEqual(back.rear, idle.rear, label);
+    assert.ok(stop.rear.some(p => p[7] < 0.2 && p[9] > 0.5), label);
+    assert.ok(back.rear.some(p => p[7] === 1 && p[8] > 0.9), label);
+    assert.ok(both.rear.some(p => p[7] === 1) && both.rear.some(p => p[7] < 0.2), label);
+  }
+  assert.equal(responsive, 59);
+}
+assert.equal(effects(compact, brake | reverse, 0, [0, 3, 0, 0]).rear.length, 0);
+assert.equal(effects(compact, brake, 0, [0, 2, 2, 0]).rear.filter(p => p[3] === 1.5).length, 1);
+assert.deepEqual(effects(compact, brake, 0, [3, 0, 0, 0]), effects(compact, brake, 0));
+
+// A right-angle articulation makes a cab-relative placement unambiguous.
+for (const [type, spec] of VEHICLES.entries()) {
+  if (!spec.trailer) continue;
+  const glow: number[][] = [];
+  const layer = { put: (...v: number[]) => glow.push(v) } as unknown as ParticleLayer;
+  putCarLights(layer, layer, spec, type, 0, 0, 0, 0, 0, Math.PI / 2, brake | reverse, 0, [0, 0, 0, 0]);
+  assert.ok(glow.length > 0);
+  for (const [x, y] of glow) {
+    assert.ok(Math.abs(x + hitchOffset(spec)) <= spec.trailer.width / 2, spec.id);
+    assert.ok(y < -spec.trailer.length + 0.5, spec.id);
+  }
+}
+
+const ends = markLens(new THREE.BoxGeometry(), 'ends');
+const pos = ends.getAttribute('position'), band = ends.getAttribute('rearBand');
+for (let i = 0; i < pos.count; i++) assert.equal(band.getX(i) > 0, pos.getX(i) < 0);
+const front = markLens(new THREE.BoxGeometry(), 'head');
+const rear = markLens(new THREE.BoxGeometry().translate(-2, 0, 0.6), 'tail');
+assert.ok(front.getAttribute('rearBand').array.every(v => v === 0));
+assert.deepEqual(new Set(rear.getAttribute('rearBand').array), new Set([1, 2]));
+for (const base of [new THREE.MeshStandardMaterial(), new THREE.MeshBasicMaterial()]) {
+  const idle = rearLenses(base, 0, 0);
+  for (const state of states.slice(0, 4)) {
+    const lamp = rearLenses(base, state, 0);
+    assert.equal(lamp, rearLenses(base, state | siren, 0));
+    assert.equal(lamp.customProgramCacheKey(), idle.customProgramCacheKey());
+    const shader = { ...THREE.ShaderLib.standard, uniforms: {} } as THREE.WebGLProgramParametersWithUniforms;
+    lamp.onBeforeCompile(shader, {} as THREE.WebGLRenderer);
+    assert.deepEqual(shader.uniforms.uRearSignal.value.toArray(), [+!!(state & brake), +!!(state & reverse), 0]);
+  }
+  let disposed = 0;
+  for (const side of [-1, 0, 1]) {
+    const m = rearLenses(base, brake, side);
+    m.addEventListener('dispose', () => disposed++);
+  }
+  base.dispose();
+  assert.equal(disposed, 3);
+}
+console.log('PASS observer flags, 88 definitions × 7 states × 6 times, 59 rear responses, damage and shared lens programs');

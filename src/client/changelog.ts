@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 645, date: '2026-12-15', title: 'Brake and reverse lights in daylight', items: [
+    'You can now see red brake lights and white reverse lights even when headlights are off. Both show when a driver brakes while backing up.',
+    'On a turning semi, the lights and their reflections on wet roads follow the trailer.',
+  ] },
   { id: 644, date: '2026-12-15', title: 'A clear view under bridges', items: [
     'In chase view, the bridge fades between the camera and your boat as you pass underneath, even when you swing the camera to the side.',
     'From the helm, you can see the river ahead through the far railing. Drivers on the bridge still see the full road and traffic.',

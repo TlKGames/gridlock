@@ -34,14 +34,21 @@ export class WetStreaks {
     this.fx = this.dir.x / l; this.fy = this.dir.z / l;
   }
 
-  /** A car with its lights on at (x, y), heading `a`, `len` long: its headlights if it's coming your
-   *  way, else its tail lights (brighter braking); `k` how strong its lamps are now. */
-  car(x: number, y: number, a: number, len: number, k: number, brake: boolean): void {
+  /** Reflect only the lit end facing the camera. Rigs can bend at the hitch. */
+  front(x: number, y: number, a: number, len: number, front: number): void {
     if (!this.on) return;
-    const c = Math.cos(a), s = Math.sin(a), toward = c * (this.ex - x) + s * (this.ey - y) > 0;
-    const e = toward ? len / 2 : -len / 2;
-    if (toward) this.light(x + c * e, y + s * e, 0.7, 1, 0.94, 0.82, 0.8 * k);
-    else this.light(x + c * e, y + s * e, 0.8, 1, 0.08, 0.04, (brake ? 0.8 : 0.4) * k);
+    const c = Math.cos(a), s = Math.sin(a);
+    if (c * (this.ex - x) + s * (this.ey - y) > 0)
+      this.light(x + c * len / 2, y + s * len / 2, 0.7, 1, 0.94, 0.82, 0.8 * front);
+  }
+
+  rear(rx: number, ry: number, ra: number, rearLen: number, red: number, white: number): void {
+    if (!this.on) return;
+    const rc = Math.cos(ra), rs = Math.sin(ra);
+    if (rc * (this.ex - rx) + rs * (this.ey - ry) >= 0) return;
+    const tx = rx - rc * rearLen / 2, ty = ry - rs * rearLen / 2;
+    if (red) this.light(tx, ty, 0.8, 1, 0.08, 0.04, 0.85 * red);
+    if (white) this.light(tx, ty, 0.7, 1, 1, 0.95, 0.4 * white);
   }
 
   /** A light at (x, y), `h` m up, its color and how bright (0..1). */
