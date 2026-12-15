@@ -531,17 +531,18 @@ export class Game {
     // Your waypoint goes to the server too: whoever rides with you sees it, in your color.
     this.bigMap.onWaypoint = (p) => {
       const o = this.ownState(1);
-      this.waypoint.set(p, o);
+      if (!this.waypoint.set(p, o)) return false;
       conn.send({ t: 'waypoint', at: p ? [p.x, p.y] : null });
+      return true;
     };
     // Another player picked on the map: the waypoint follows them till it's cleared.
     this.bigMap.onFollow = (p) => {
       const at = this.playerSpot(p);
-      this.waypoint.follow(p, at, this.ownState(1));
+      if (!this.waypoint.follow(p, at, this.ownState(1))) return;
       conn.send({ t: 'waypoint', at: [at.x, at.y] });
       this.hud.notify(`Your waypoint follows ${p.name}`, 'info');
     };
-    this.phone.sellow.mark = (x, y) => { this.bigMap.onWaypoint({ x, y }); this.hud.notify('Waypoint set: follow the route on your map', 'info'); };
+    this.phone.sellow.mark = (x, y) => { if (this.bigMap.onWaypoint({ x, y })) this.hud.notify('Waypoint set: follow the route on your map', 'info'); };
     this.waypoint.onArrive = () => { this.hud.notify('Waypoint reached', 'info'); conn.send({ t: 'waypoint', at: null }); };
     // Browsers only reveal a controller after one of its buttons is pressed: say when one is seen.
     // Only standard gamepads count (sticks, throttles and headsets also report as gamepads).

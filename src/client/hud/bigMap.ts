@@ -12,12 +12,12 @@ import type { YouState, PlayerInfo } from '../../shared/protocol';
 import type { CityMap } from '../../shared/world/city';
 import { atmsOf } from '../../shared/world/atms';
 import { groundOf } from '../../shared/world/levels';
+import { type Mark, validWaypoint } from '../game/waypoint';
 import { MAP_H, MAP_W } from '../../shared/world/cityTypes';
 import { type CardVenue, cardVenues } from '../../shared/world/tables';
 import { CARD_ICON, venueLabel } from './cardMarks';
 import type { Blip } from '../game/jobs';
 import type { Pt } from '../game/route';
-import type { Mark } from '../game/waypoint';
 import { graveMark } from './graveIcon';
 import { bakeCityMap } from './mapArt';
 import { drawGlyph } from './mapGlyphs';
@@ -71,7 +71,7 @@ export class BigMap {
   private drag: { x: number; y: number; moved: boolean } | null = null;
   private padMode = false;
   private last: MapFrame | null = null;
-  onWaypoint: (p: Pt | null) => void = () => {};
+  onWaypoint: (p: Pt | null) => boolean = () => false;
   /** Another player picked: the waypoint follows them. */
   onFollow: (p: PlayerInfo) => void = () => {};
 
@@ -89,13 +89,13 @@ export class BigMap {
       if (!this.drag) return;
       const dx = e.offsetX - this.drag.x, dy = e.offsetY - this.drag.y;
       if (Math.abs(dx) + Math.abs(dy) > 3) this.drag.moved = true;
-      if (this.drag.moved) { this.cx -= dx / this.zoom; this.cy -= dy / this.zoom; this.drag.x = e.offsetX; this.drag.y = e.offsetY; }
+      if (this.drag.moved) { this.center(this.cx - dx / this.zoom, this.cy - dy / this.zoom); this.drag.x = e.offsetX; this.drag.y = e.offsetY; }
     });
     canvas.addEventListener('mouseleave', () => { this.mouse = null; this.drag = null; });
     window.addEventListener('mouseup', (e) => {
       const d = this.drag;
       this.drag = null;
-      if (d && !d.moved && e.target === canvas) this.click(e.offsetX, e.offsetY);
+      if (d && !d.moved && e.target === canvas) this.pick(e.offsetX, e.offsetY);
     });
     canvas.addEventListener('contextmenu', (e) => { e.preventDefault(); this.onWaypoint(null); });
     canvas.addEventListener('wheel', (e) => {
@@ -104,17 +104,25 @@ export class BigMap {
     }, { passive: false });
     // Touch: drag, pinch, tap for the waypoint (hud/mapTouch.ts).
     attachMapTouch(canvas, {
-      pan: (dx, dy) => { this.cx -= dx / this.zoom; this.cy -= dy / this.zoom; },
+      pan: (dx, dy) => { this.center(this.cx - dx / this.zoom, this.cy - dy / this.zoom); },
       zoomAt: (f, sx, sy) => this.zoomAt(f, sx, sy),
-      tap: (sx, sy) => this.click(sx, sy),
+      tap: (sx, sy) => this.pick(sx, sy),
     });
   }
 
   get isOpen(): boolean { return !this.root.hidden; }
 
+  private center(x: number, y: number): void {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    this.cx = Math.max(0, Math.min(MAP_W, x));
+    this.cy = Math.max(0, Math.min(MAP_H, y));
+    this.pins = [];
+  }
+
   open(x: number, y: number): void {
     const ground = groundOf(x, y);
-    this.cx = ground.x; this.cy = ground.y;
+    this.center(ground.x, ground.y);
+    this.drag = this.mouse = this.last = null;
     this.root.hidden = false;
   }
 
@@ -124,20 +132,20 @@ export class BigMap {
   nav(c: string): void {
     this.padMode = true;
     const step = 140 / this.zoom;
-    if (c === 'up') this.cy -= step;
-    else if (c === 'down') this.cy += step;
-    else if (c === 'left') this.cx -= step;
-    else if (c === 'right') this.cx += step;
+    if (c === 'up') this.center(this.cx, this.cy - step);
+    else if (c === 'down') this.center(this.cx, this.cy + step);
+    else if (c === 'left') this.center(this.cx - step, this.cy);
+    else if (c === 'right') this.center(this.cx + step, this.cy);
     else if (c === 'zoomIn') this.zoomAt(1.25);
     else if (c === 'zoomOut') this.zoomAt(1 / 1.25);
-    else if (c === 'ok') this.pick(this.canvas.clientWidth / 2, this.canvas.clientHeight / 2);
+    else if (c === 'ok') this.pick(this.canvas.clientWidth / 2, this.canvas.clientHeight / 2, false);
   }
 
   private zoomAt(f: number, sx = this.canvas.clientWidth / 2, sy = this.canvas.clientHeight / 2): void {
     const before = this.toWorld(sx, sy);
     this.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, this.zoom * f));
     const after = this.toWorld(sx, sy);
-    this.cx += before.x - after.x; this.cy += before.y - after.y;
+    this.center(this.cx + (before.x - after.x), this.cy + (before.y - after.y));
   }
 
   private toWorld(sx: number, sy: number): Pt {
@@ -148,19 +156,23 @@ export class BigMap {
     return [(x - this.cx) * this.zoom + this.canvas.clientWidth / 2, (y - this.cy) * this.zoom + this.canvas.clientHeight / 2];
   }
 
-  private click(sx: number, sy: number): void {
-    // A group of pins (zoomed out): zoom in on it instead.
-    const g = this.pins.find((p) => p.group && Math.hypot(p.x - sx, p.y - sy) < 13);
-    if (g) { this.zoomAt(Math.max(2, GROUP_BELOW / this.zoom * 1.05), g.x, g.y); return; }
-    this.pick(sx, sy);
-  }
-
-  /** A player there: the waypoint follows them (picked again, it's cleared); else a waypoint there. */
-  private pick(sx: number, sy: number): void {
-    const f = this.last, p = f && !this.hidden.has('players') ? playerAt(f.players, f.meId, (x, y) => this.toScreen(x, y), sx, sy) : null;
-    if (!p) { this.toggleWaypoint(this.toWorld(sx, sy)); return; }
-    if (followed(f!.marks)?.follow === p.id) this.onWaypoint(null);
-    else this.onFollow(p);
+  /** Pick players first. Mouse and touch can also zoom into a grouped pin. */
+  private pick(sx: number, sy: number, groups = true): void {
+    const target = this.toWorld(sx, sy);
+    if (!validWaypoint(target)) return;
+    const f = this.last;
+    if (f && !this.hidden.has('players')) {
+      const follow = followed(f.marks)?.follow;
+      const p = playerAt(f.players, f.meId, (x, y) => this.toScreen(x, y), sx, sy, follow);
+      if (p) {
+        if (follow === p.id) this.onWaypoint(null);
+        else this.onFollow(p);
+        return;
+      }
+    }
+    const g = groups && this.pins.find(p => p.group && Math.hypot(p.x - sx, p.y - sy) < 13);
+    if (g) this.zoomAt(Math.max(2, GROUP_BELOW / this.zoom * 1.05), g.x, g.y);
+    else this.toggleWaypoint(target);
   }
 
   private toggleWaypoint(p: Pt): void {
@@ -295,8 +307,9 @@ export class BigMap {
   }
 
   private people(ctx: CanvasRenderingContext2D, f: MapFrame): void {
-    drawMapPlayers(ctx, f.players, f.meId, f.marks, (x, y) => this.toScreen(x, y), this.pins);
-    const [mx, my] = this.toScreen(f.me.x, f.me.y);
+    const me = this.toScreen(f.me.x, f.me.y);
+    drawMapPlayers(ctx, f.players, f.meId, f.marks, (x, y) => this.toScreen(x, y), this.pins, this.legend.box, me);
+    const [mx, my] = me;
     ctx.save(); ctx.translate(mx, my); ctx.rotate(f.me.angle);
     ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(11, 0); ctx.lineTo(-8, 7.5); ctx.lineTo(-4, 0); ctx.lineTo(-8, -7.5); ctx.closePath(); ctx.fill(); ctx.stroke();

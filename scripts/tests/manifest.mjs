@@ -101,6 +101,7 @@ export const CHECKS = [
   { script: 'wardrobe-fit', engine: false, covers: ['src/client/render/{pedDress,pedMesh,pedGear}.ts', 'src/shared/packs/{wardrobe,hairstyles}.ts'] },
   { script: 'driving-visuals', engine: false, covers: ['src/client/render/{glassTint,roadMarkings,coastalWater,beaches,water,parkBenches,instancedLevels}.ts', 'art/park.py', 'src/client/models/park.glb'] },
   { script: 'hud-layout', engine: false, covers: ['src/client/hud/{hudLayout,objectiveBadge,missionHud,performancePanel,raceHud,menu,compass}.ts', 'src/client/hud/{raceHud,hotbar}.css', 'src/client/style.css'] },
+  { script: 'map-navigation', covers: ['src/client/hud/{bigMap,mapPlayers,mapTouch}.ts', 'src/client/game/{waypoint,route}.ts', 'src/server/room.ts'] },
   { script: 'display-units', engine: false, covers: ['src/client/game/{units,settingsRegistry,mirrorSettings}.ts', 'src/client/hud/**', 'src/client/render/dashFace.ts'] },
   { script: 'seasonal-scenery', engine: false, covers: ['src/client/render/{farmCrops,farmCropArt,seasonLook,holidayLights,holidayView}.ts', 'src/shared/world/{rinks,parkLayout}.ts'] },
   { script: 'camera-switch', engine: false, covers: ['src/client/game/{game,viewMode,cameraZoom,viewSettings}.ts', 'src/client/render/{seatView,camera}.ts'] },

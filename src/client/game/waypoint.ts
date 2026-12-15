@@ -1,6 +1,6 @@
 // The player's map waypoint and its road route, re-planned as you move; cleared on arrival. Picking
 // another player on the map makes it follow them (hud/mapPlayers.ts) till it's cleared or they leave.
-import type { City } from '../../shared/world/cityTypes';
+import { type City, onMap } from '../../shared/world/cityTypes';
 import { type Pt, Router } from './route';
 
 const REPLAN_S = 0.5;
@@ -10,6 +10,9 @@ const ARRIVE_M = 18;
 const TELL_S = 1, TELL_M = 10;
 /** How long (s) a followed player must be missing from the player list to have left the game. */
 const GONE_S = 2;
+
+// Water is a valid destination. Only reject coordinates outside the world.
+export const validWaypoint = (p: Pt): boolean => Number.isFinite(p.x) && Number.isFinite(p.y) && onMap(p.x, p.y);
 
 export class Waypoint {
   point: Pt | null = null;
@@ -27,19 +30,22 @@ export class Waypoint {
     this.router = new Router(city);
   }
 
-  set(p: Pt | null, from: Pt | null): void {
+  set(p: Pt | null, from: Pt | null): boolean {
+    if (p !== null && !validWaypoint(p)) return false;
     this.following = null;
     this.point = p;
     this.route = p && from ? this.router.route(from, p) : [];
     this.t = performance.now() / 1000;
+    return true;
   }
 
   /** The waypoint follows a player from where they are now. */
-  follow(who: { id: number; name: string }, at: Pt, from: Pt | null): void {
-    this.set(at, from);
+  follow(who: { id: number; name: string }, at: Pt, from: Pt | null): boolean {
+    if (!this.set(at, from)) return false;
     this.following = { id: who.id, name: who.name };
     this.missing = null;
     this.told = { ...at, t: this.t };
+    return true;
   }
 
   /** Following: the point moves to where they are (`at`; null while they're not in the player list:
@@ -56,6 +62,7 @@ export class Waypoint {
       return 'gone';
     }
     this.missing = null;
+    if (!validWaypoint(at)) return null;
     this.point = at;
     if (now - this.told.t < TELL_S || Math.hypot(at.x - this.told.x, at.y - this.told.y) < TELL_M) return null;
     this.told = { ...at, t: now };

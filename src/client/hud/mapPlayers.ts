@@ -41,28 +41,80 @@ export function followRing(ctx: CanvasRenderingContext2D, x: number, y: number, 
 /** The player a waypoint follows, if one does. */
 export const followed = (marks: readonly Mark[]): Mark | undefined => marks.find((m) => m.follow !== undefined);
 
+const priority = (p: PlayerInfo, follow?: number) => (p.down ? 2 : 0) + Number(follow === p.id);
+
+type Box = { x: number; y: number; rx: number; ry: number };
+
+/** Try nearby rows on both sides of the dot, keeping the text and its halo in CSS pixels.
+ *  If a crowd fills the nearby space, keep the dot and its full tooltip. */
+function nameBox(x: number, y: number, width: number, w: number, h: number, legend: HTMLElement, taken: Box[]): Box | null {
+  const ry = 11;
+  for (let row = 0; row < 6; row++) {
+    for (const side of [-1, 1]) {
+      const cy = y + side * (29 + row * 23);
+      if (cy < ry || cy > h - ry) continue;
+      const left = cy - ry < legend.offsetTop + legend.offsetHeight ? legend.offsetLeft + legend.offsetWidth + 4 : 0;
+      const rx = Math.min(width, w - left) / 2;
+      if (w - left < 32) continue;
+      const cx = Math.max(left + rx, Math.min(w - rx, x));
+      if (!taken.some(b => Math.abs(cx - b.x) < rx + b.rx && Math.abs(cy - b.y) < ry + b.ry)) {
+        return { x: cx, y: cy, rx, ry };
+      }
+    }
+  }
+  return null;
+}
+
 /** Everyone else on the big map, named, each with a hover label saying what picking them does. */
-export function drawMapPlayers(ctx: CanvasRenderingContext2D, players: readonly PlayerInfo[], meId: number, marks: readonly Mark[], to: ToScreen, pins: Pin[]): void {
-  const f = followed(marks);
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.font = `700 14px ${FONT}`;
+export function drawMapPlayers(ctx: CanvasRenderingContext2D, players: readonly PlayerInfo[], meId: number, marks: readonly Mark[],
+  to: ToScreen, pins: Pin[], legend: HTMLElement, me: [number, number]): void {
+  const f = followed(marks), w = ctx.canvas.clientWidth, h = ctx.canvas.clientHeight;
+  const taken: Box[] = [{ x: me[0], y: me[1], rx: 13, ry: 13 }];
+  const dots = [];
   for (const p of players) {
     if (p.id === meId) continue;
-    const [px, py] = to(p.x, p.y), on = f?.follow === p.id;
-    if (on) followRing(ctx, px, py, MAP_PLAYER_R + 5, f.color);
-    playerDot(ctx, px, py, MAP_PLAYER_R, p.color, !!p.down);
-    halo(ctx, p.down ? `${p.name} · Down` : p.name, px, py - MAP_PLAYER_R - (on ? 15 : 11), '#fff');
-    pins.push({ x: px, y: py, label: `${p.name}${p.down ? ' · Down' : ''}\n${on ? 'Your waypoint follows them' : 'Set a waypoint that follows them'}` });
+    const [x, y] = to(p.x, p.y), on = f?.follow === p.id;
+    const r = on ? 17 : 11;
+    if (x < -r || y < -r || x > w + r || y > h + r) continue;
+    taken.push({ x, y, rx: r, ry: r });
+    dots.push({ p, x, y, on, priority: priority(p, f?.follow) });
+  }
+  // Give scarce rows to downed and followed players first, independent of packet order.
+  dots.sort((a, b) => b.priority - a.priority || a.p.id - b.p.id);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = `700 14px ${FONT}`;
+  for (const { p, x, y, on } of dots) {
+    const name = p.down ? `${p.name} · Down` : p.name;
+    pins.push({ x, y, label: `${name}\n${on ? 'Your waypoint follows them' : 'Set a waypoint that follows them'}` });
+    const width = ctx.measureText(name).width;
+    const box = nameBox(x, y, width + 8, w, h, legend, taken);
+    if (!box) continue;
+    taken.push(box);
+    ctx.save();
+    ctx.translate(box.x, box.y);
+    if (width > box.rx * 2 - 8) ctx.scale((box.rx * 2 - 8) / width, 1);
+    halo(ctx, name, 0, 0, '#fff');
+    ctx.restore();
+  }
+  // Paint priority dots last so a stack cannot bury the red cross.
+  for (const { p, x, y, on } of dots.reverse()) {
+    if (on) followRing(ctx, x, y, MAP_PLAYER_R + 5, f!.color);
+    playerDot(ctx, x, y, MAP_PLAYER_R, p.color, !!p.down);
   }
 }
 
 /** The player whose dot is under a screen point, if any (the nearest). */
-export function playerAt(players: readonly PlayerInfo[], meId: number, to: ToScreen, sx: number, sy: number): PlayerInfo | null {
+export function playerAt(players: readonly PlayerInfo[], meId: number, to: ToScreen, sx: number, sy: number, follow?: number): PlayerInfo | null {
   let best: PlayerInfo | null = null, bd = PICK_PX;
   for (const p of players) {
     if (p.id === meId) continue;
     const [px, py] = to(p.x, p.y), d = Math.hypot(px - sx, py - sy);
-    if (d < bd) { bd = d; best = p; }
+    if (d > bd || d >= PICK_PX) continue;
+    if (d === bd && best) {
+      const delta = priority(p, follow) - priority(best, follow);
+      if (delta < 0 || (delta === 0 && p.id > best.id)) continue;
+    }
+    bd = d; best = p;
   }
   return best;
 }
