@@ -223,6 +223,7 @@ export const CHECKS = [
   { script: 'boat-bridge-view', covers: ['src/client/render/{water,bridgeFade,overheadFade,worldView,seatView}.ts', 'src/client/game/{game,vehicleChase}.ts'] },
   { script: 'rear-lights', covers: ['src/client/render/{carLights,rearLenses,vehicleMesh,worldView,wetStreaks}.ts', 'src/server/game/systems/snapshot.ts'] },
   { script: 'npc-rail', covers: ['src/server/game/systems/trains.ts', 'src/server/game/transit.ts'] },
+  { script: 'bus-boarding', covers: ['src/client/render/{busBoarding,seated,worldView}.ts', 'src/client/net/entities.ts', 'src/server/game/systems/{buses,occupants,snapshot}.ts', 'art/specs/vehicles.json'] },
   { script: 'npc-bus', covers: ['src/server/game/systems/{buses,trains}.ts', 'src/server/game/transit.ts', 'src/shared/world/busRoute.ts'] },
   { script: 'stolen-vehicles', covers: [...POLICE, 'src/server/game/vehicleRegistry.ts', 'src/server/game/systems/insurance.ts', 'src/server/resume.ts'] },
   { script: 'walker-visibility', covers: ['src/server/game/systems/{snapshot,population,sightLines}.ts', 'src/server/game/residentPool.ts'] },

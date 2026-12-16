@@ -1,3 +1,4 @@
+import { BusBoarding } from './busBoarding';
 import { applyCombatPose } from './crouchPose';
 import { rowPose, PED_WORN, PED_PARTS, type CombatPose } from '../../shared/sim/combatPose';
 import { towAxle } from '../../shared/sim/wheelLift';
@@ -93,6 +94,7 @@ function setVesselOrder(root: THREE.Object3D, order: number): void {
 }
 
 export class WorldView {
+  private boarding = new BusBoarding();
   private peds = new Map<number, PedView>();
   private vehs = new Map<number, VehicleView>();
   /** Each vehicle's body on its springs (vehicleRide.ts). */
@@ -208,7 +210,8 @@ export class WorldView {
   /** What the top-down camera sees, with a margin (camera.ts viewRect), this frame. */
   private seenRect = { x0: -Infinity, y0: -Infinity, x1: Infinity, y1: Infinity };
 
-  sync(store: EntityStore, dt: number, own: OwnState | null, tags: Map<number, PlayerTag>, night: number, view: { x0: number; y0: number; x1: number; y1: number }): void {
+  sync(store: EntityStore, dt: number, own: OwnState | null, tags: Map<number, PlayerTag>, night: number, view: { x0: number; y0: number; x1: number; y1: number },
+    feeders?: [number, number][]): void {
     this.time += dt;
     this.store = store;
     this.seenRect = view;
@@ -218,8 +221,10 @@ export class WorldView {
     this.streaks.begin();
     // Vehicles first, so riders (peds sent with a vehicle and a seat) find the bike they sit on.
     this.tagsNow = tags;
+    this.boarding.begin();
     this.seated.begin();
-    for (const e of store.all.values()) if (e.kind === EK.Veh) this.vehicle(e, dt, own, night);
+    for (const e of store.all.values()) if (e.kind === EK.Veh) this.vehicle(e, dt, own, night, feeders);
+    this.boarding.end();
     this.seated.end();
     this.headlights.end(night);
     for (const e of store.all.values()) {
@@ -278,13 +283,13 @@ export class WorldView {
   }
 
   private prune(seen: ReadonlyMap<number, ViewEntity>): void {
-    for (const [id, v] of this.peds) if (!seen.has(id)) { v.dispose(); this.peds.delete(id); this.dropTag(id); this.hpBars.drop(id); moves.forget(id); }
+    for (const [id, v] of this.peds) if (!seen.has(id) && !this.boarding.walking.has(id)) { v.dispose(); this.peds.delete(id); this.dropTag(id); this.hpBars.drop(id); moves.forget(id); }
     for (const [id, v] of this.vehs) if (!seen.has(id)) this.dropVehicle(id, v);
     for (const [id, o] of this.objs) if (!seen.has(id)) { this.scene.remove(o); this.objs.delete(id); }
     this.rovers.prune(seen);
   }
 
-  dispose(): void { this.prune(new Map()); this.seated.dispose(); this.snowTracks.dispose(); }
+  dispose(): void { this.boarding.begin(); this.boarding.end(); this.prune(new Map()); this.seated.dispose(); this.snowTracks.dispose(); }
 
   /** Is something on strip f drawn? The street and the railway's viaduct always; a building's upper floor
    *  only when it's yours. */
@@ -545,7 +550,7 @@ export class WorldView {
     if (v) v.stompT = STOMP_TIME;
   }
 
-  private vehicle(e: ViewEntity, dt: number, own: OwnState | null, night: number): void {
+  private vehicle(e: ViewEntity, dt: number, own: OwnState | null, night: number, feeders?: [number, number][]): void {
     const d = e.data;
     const type = d[2], color = d[6], flags = d[7];
     const spec = VEHICLES[type];
@@ -637,8 +642,15 @@ export class WorldView {
     const inside = !!own && own.vid === e.id && this.firstPerson;
     // Whoever's in its seats (seated.ts), made out through its tinted glass, in every view.
     const fromX = own?.x ?? (sr.x0 + sr.x1) / 2, fromY = own?.y ?? (sr.y0 + sr.y1) / 2, d2 = (rx - fromX) ** 2 + (ry - fromY) ** 2;
+    // Transit pins carry rounded authoritative positions. Match against the same
+    // snapshot, not the delayed render position or a passing bus in traffic.
+    if (spec.id === 'bus' && v.root.visible && !wreck && !(flags & VF.burning) && d2 < 60 ** 2 &&
+      feeders?.some(([bx, by]) => Math.abs(bx - d[3]) <= .51 && Math.abs(by - d[4]) <= .51)) {
+      this.boarding.update(e, alt, this.time, this.peds, this.store!.all, this.tagsNow,
+        (ped, speed) => animatePed(ped, dt, speed, false, false, false, false));
+    }
     this.seated.place(e.id, v, spec, wreck ? undefined : e.occ, d2, this.store!, this.tagsNow,
-      own?.pid ?? 0, own?.vid === e.id, this.firstPerson, this.leaning);
+      own?.pid ?? 0, own?.vid === e.id, this.firstPerson, this.leaning, spec.id === 'bus' ? this.boarding.walking : undefined);
     // Its glass, the same whoever's in it (glassTint.ts), and its coarse cabin behind it near you.
     const close = d2 < CABIN_NEAR * CABIN_NEAR;
     cabinGlass(v, inside, close);
