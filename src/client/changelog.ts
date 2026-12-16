@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 662, date: '2026-12-15', title: 'Smoother updates and mouse control in Bayhaven', items: [
+    'Closing the map or phone now restores mouse look only if it was active before you opened it. If the cursor was free, click the game to resume mouse look.',
+    'Jukebox covers, ground textures and the starter inventory icon now require less graphics work while joining and exploring Bayhaven.',
+  ] },
   { id: 661, date: '2026-12-15', title: 'Finding your way around Bayhaven', items: [
     'Brighter frames highlight glass entrances after dark. White edge lines mark rural roads, and blue shading helps outline snowbanks along the curb.',
     'Look for distinctive tower colors in Crown Center, Exchange Row, Midtown and Lantern Square.',

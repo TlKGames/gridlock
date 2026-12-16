@@ -90,6 +90,8 @@ export class Input {
   private viewZoomed = false;
   /** The mouse was let go for the phone last frame (syncPointer). */
   private freed = false;
+  /** Only reacquire a lock that the map or phone actually released. */
+  private restorePointer = false;
   /** Set by steering each tick: aiming on purpose (Aim held, or the right stick). */
   aimingNow = false;
   get aimHelp(): boolean {
@@ -237,15 +239,21 @@ export class Input {
   /** The game should have the mouse now: first person or the chase view, nothing over the view. */
   private wantsLock(): boolean { return this.fp && this.on && !this.wantsCursor(); }
 
-  /** Each frame: while the phone is open on foot the mouse is let go and shows over the game (in
-   *  every view); as it closes the mouse is taken back in first person and the chase view, and in
-   *  the top view the crosshair is the pointer again. */
+  /** Free the cursor for the map or phone. Restore mouse look if it was active. */
   syncPointer(): void {
     const lock = this.lock;
     if (!lock) return;
     const free = this.wantsCursor();
-    if (free && document.pointerLockElement === lock) document.exitPointerLock();
-    else if (!free && this.freed && this.fp && this.on) this.takeMouse();
+    if (free && document.pointerLockElement === lock) {
+      this.restorePointer = true;
+      document.exitPointerLock();
+    } else if (!free && this.freed) {
+      // Closing an overlay is a user gesture. It must not turn a previously
+      // rejected lock into an unsolicited capture on an idle client.
+      const restore = this.restorePointer;
+      this.restorePointer = false;
+      if (restore && this.fp && this.on) this.takeMouse();
+    }
     this.freed = free;
     lock.style.cursor = free ? 'default' : 'none';
   }

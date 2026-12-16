@@ -1,0 +1,9 @@
+trial,map_client,client,peak_renderer_rss_mib,rss_at_104s_mib,snapshots,draws,worst_joint_gap_ms,matching_send_ms,joint_gaps_ge_1s,worst_join_or_joint_gap_ms,context_losses
+before-host,A,A,2436,2068,2699,102,2517.6,64,3,2517.6,0
+before-host,A,B,1147,994,2699,104,236.3,72,0,236.3,0
+before-observer-traced-host,B,A,1107,1005,2701,106,196.5,64,0,1962.2,0
+before-observer-traced-host,B,B,2146,2016,2695,108,2303.0,67,5,2303.0,0
+after-host,A,A,1112,1018,2699,123,211.9,60,0,211.9,0
+after-host,A,B,1127,991,2699,125,189.7,70,0,1123.5,0
+after-observer-workers,B,A,1115,1006,2696,120,361.3,356,0,361.3,0
+after-observer-workers,B,B,1153,1020,2696,120,357.0,357,0,1544.7,0

@@ -60,7 +60,7 @@ function grainTile(): HTMLCanvasElement {
   if (grain) return grain;
   grain = document.createElement('canvas');
   grain.width = grain.height = 128;
-  const g = grain.getContext('2d')!, img = g.createImageData(128, 128);
+  const g = grain.getContext('2d', { willReadFrequently: true })!, img = g.createImageData(128, 128);
   for (let i = 0; i < img.data.length; i += 4) { const v = Math.random() * 255; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255; }
   g.putImageData(img, 0, 0);
   return grain;
@@ -100,7 +100,9 @@ function label(g: CanvasRenderingContext2D, text: string, x: number, y: number, 
 function draw(artist: string, album: string, color: string, face: string, seed: number): HTMLCanvasElement {
   const cv = document.createElement('canvas');
   cv.width = cv.height = SIZE;
-  const g = cv.getContext('2d')!, r = rngOf(seed), S = SIZE;
+  // Exporting each sleeve to JPEG can synchronously wait for the whole GPU queue.
+  // Prefer CPU backing for the sleeve and its grain source, not the live cabinet.
+  const g = cv.getContext('2d', { willReadFrequently: true })!, r = rngOf(seed), S = SIZE;
   const h = hueOf(color) + (r() - 0.5) * 50, h2 = h + 25 + r() * 50, ha = h + 160 + r() * 40;
   const layout = (seed >>> 11) % 6;
   if (layout === 0) {
