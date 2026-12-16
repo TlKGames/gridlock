@@ -15,6 +15,7 @@ import { copied } from './db/saveBody';
 
 /** Main thread → worker. */
 export type ToWorker =
+  | { t: 'omePage'; rid: number; value?: import('../shared/ome').OMePage }
   | { t: 'receipt'; rid: number; value?: PaymentReceipt | null }
   | { t: 'catalog'; stations: RadioListing['stations'] }
   | { t: 'join'; cid: number; name: string; char: unknown; pass?: JoinPass }
@@ -25,6 +26,7 @@ export type ToWorker =
   | { t: 'stored'; rid: number; error?: string };
 /** Worker → main thread. */
 export type FromWorker =
+  | { t: 'omeQuery'; rid: number; actor: string; cmd: import('../shared/ome').OMeQuery }
   | { t: 'lookup'; rid: number; sender: string; request: string }
   | { t: 'ready' }
   | { t: 'consumed'; cid: number }
@@ -213,6 +215,11 @@ export class WorkerRoom implements RoomHost {
       case 'info': this.occupied = m.size; this.list = m.names; this.tickMs = m.tickMs; this.emptySince = m.emptySince; this.cheated = m.cheated; break;
       case 'closeFailed': this.closeWaiter?.reject(new Error(m.error)); break;
       case 'closed': this.saved = true; void this.worker.terminate(); break;
+      case 'omeQuery':
+        void this.store.ome(m.actor, this.code, m.cmd).then(
+          value => this.post({ t: 'omePage', rid: m.rid, value }),
+          () => this.post({ t: 'omePage', rid: m.rid }));
+        break;
       case 'lookup':
         void this.store.receipt(m.sender, m.request).then(
           value => this.post({ t: 'receipt', rid: m.rid, value }),

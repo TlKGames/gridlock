@@ -21,6 +21,7 @@ export interface Store extends AccountStore {
   createWorld(code: string, universe: string, host: string | null): Promise<boolean>;
   loadSaves(code: string): Promise<SaveSlot[]>;
   /** Lookup is scoped to the authenticated sender. */
+  ome: import('./ome').OMeStore;
   receipt(sender: string, request: string): Promise<import('../../shared/protocol').PaymentReceipt | null>;
   /** One transaction: the save in (the current one kept as the previous, unless it's damaged), the
    *  characters that changed, the handovers it took in marked recorded. */

@@ -17,12 +17,18 @@ const post = (m: FromWorker, transfer?: ArrayBuffer[]) => port.postMessage(m, tr
 const queue: ToWorker[] = [];
 let handle: ((m: ToWorker) => void) | null = null;
 /** Saves handed to the main thread, waiting for it to say they're kept. */
+const pages = new Map<number, (value?: import('../shared/ome').OMePage) => void>();
 const lookups = new Map<number, (reply: Extract<ToWorker, { t: 'receipt' }>) => void>();
 const waiting = new Map<number, { resolve(): void; reject(err: Error): void }>();
 let nextRid = 1;
 setRoomCatalog({});
 port.on('message', (m: ToWorker) => {
   if (m.t === 'catalog') { setRoomCatalog(m.stations); return; }
+  if (m.t === 'omePage') {
+    pages.get(m.rid)?.(m.value);
+    pages.delete(m.rid);
+    return;
+  }
   if (m.t === 'receipt') {
     lookups.get(m.rid)?.(m);
     lookups.delete(m.rid);
@@ -43,6 +49,11 @@ let handed: Promise<void> = Promise.resolve();
 const pipeline = new SavePipeline(init.universe);
 const storage: RoomStorage = {
   indexesSave: true,
+  ome: (actor, _world, cmd) => new Promise((resolve, reject) => {
+    const rid = nextRid++;
+    pages.set(rid, value => value ? resolve(value) : reject(Error('O-Me unavailable')));
+    post({ t: 'omeQuery', rid, actor, cmd });
+  }),
   receipt: (sender, request) => new Promise((resolve, reject) => {
     const rid = nextRid++;
     lookups.set(rid, m => m.value === undefined ? reject(Error('Receipt lookup failed')) : resolve(m.value));

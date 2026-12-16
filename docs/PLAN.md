@@ -477,11 +477,9 @@ cards, including finished features and the remaining work on each system.
   persistent 35–95% lock chance based on value. Owners, keys and assigned drivers use the
   [access rules](VEHICLE-667-AUDIT.md). Players practice two separate skills. The chop shop sells
   a reusable tool. See the [skill audit](VEHICLE-668-AUDIT.md) for tuning and interruption checks.
-- **O-Me: a cash-transfer app** (the user's ask, 2026-12-04): a phone app for sending money to other
-  players, in the style of the peer-to-payment apps but our own name (O-Me) and look. Pay a player
-  from your bank balance, request money from one, a feed of payments with a short note each.
-  Update #669 adds [server settlement](PAYMENT-669-AUDIT.md) for online characters in one room.
-  Branch 08 adds the phone interface, confirmation, requests, notes and private history.
+- **O-Me payments** shipped in #670 on top of the [server ledger](PAYMENT-669-AUDIT.md) from #669.
+  Players in the same room can send bank funds or request money, confirm the character and amount,
+  approve or decline requests, add notes and page through private receipts. See the [O-Me audit](PAYMENT-670-AUDIT.md).
 - **A speedway, after the east expansion** (the user's ask, 2026-12-05: "add a speed way once we finish the map
   expansion"). A motorsport complex out in the new rural east: a stock-car oval (banked turns, pit road,
   grandstands) combined with infield and outer road courses for open-wheel and GT-style racing, sharing

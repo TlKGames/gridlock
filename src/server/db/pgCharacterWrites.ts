@@ -39,13 +39,19 @@ export async function writeCharactersIn(q: Query, instance: string, writes: Char
         (write.at !== undefined && rowOf(row).lastPlayed > write.at)) throw Error('Payment participant unavailable or stale');
   }
   for (const p of payments) {
-    const inserted = await q(`INSERT INTO payments (id,sender,request,recipient,amount,world_code,debit_version,credit_version)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (sender,request) DO NOTHING`,
-      [p.id, p.sender, p.request, p.recipient, p.amount, code, p.debitVersion, p.creditVersion]);
+    const inserted = await q(`INSERT INTO payments (id,sender,request,recipient,amount,world_code,debit_version,credit_version,note)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (sender,request) DO NOTHING`,
+      [p.id, p.sender, p.request, p.recipient, p.amount, code, p.debitVersion, p.creditVersion, p.note ?? '']);
     if (!inserted.rowCount && !(await q(`SELECT 1 FROM payments WHERE id=$1 AND sender=$2 AND request=$3 AND recipient=$4
-      AND amount=$5 AND world_code=$6 AND debit_version=$7 AND credit_version=$8`,
-      [p.id, p.sender, p.request, p.recipient, p.amount, code, p.debitVersion, p.creditVersion])).rowCount) {
+      AND amount=$5 AND world_code=$6 AND debit_version=$7 AND credit_version=$8 AND note=$9`,
+      [p.id, p.sender, p.request, p.recipient, p.amount, code, p.debitVersion, p.creditVersion, p.note ?? ''])).rowCount) {
       throw Error('Payment request already used');
+    }
+    if (inserted.rowCount && p.askId) {
+      const accepted = await q(`UPDATE payment_requests SET payment=$1 WHERE id=$2 AND world_code=$3
+        AND payer=$4 AND requester=$5 AND amount=$6 AND note=$7 AND NOT declined AND payment IS NULL`,
+        [p.id, p.askId, code, p.sender, p.recipient, p.amount, p.note ?? '']);
+      if (!accepted.rowCount) throw Error('Request unavailable');
     }
     for (const id of [p.sender, p.recipient]) {
       const next = required.get(id)!;

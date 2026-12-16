@@ -4,6 +4,7 @@
 import { randomUUID } from 'node:crypto';
 import type { CharacterSave } from '../../shared/packs';
 import type { CharacterEdit } from './accountTypes';
+import { postgresOMe } from './ome';
 import { migrate } from './migrate';
 import * as A from './pgAccounts';
 import { writeCharactersIn } from './pgCharacterWrites';
@@ -21,7 +22,8 @@ export class PgStore implements Store {
   private beat?: NodeJS.Timeout;
   private sweep?: NodeJS.Timeout;
 
-  constructor(readonly db: Pool) {}
+  readonly ome: Store['ome'];
+  constructor(readonly db: Pool) { this.ome = postgresOMe(db.query); }
 
   /** Keeps this server's leases alive, and health current; hourly, frees codes unsaved games left. */
   start(): void {
@@ -50,8 +52,8 @@ export class PgStore implements Store {
   createWorld(code: string, universe: string, host: string | null): Promise<boolean> { return W.createWorld(this.db, code, universe, host); }
   loadSaves(code: string): Promise<SaveSlot[]> { return W.loadSaves(this.db, code); }
   async receipt(sender: string, request: string) {
-    const r = (await this.db.query('SELECT id, recipient, amount FROM payments WHERE sender = $1 AND request = $2', [sender, request])).rows[0];
-    return r ? { sender, request, id: String(r.id), recipient: String(r.recipient), amount: Number(r.amount) } : null;
+    const r = (await this.db.query('SELECT id, recipient, amount, note FROM payments WHERE sender = $1 AND request = $2', [sender, request])).rows[0];
+    return r ? { sender, request, id: String(r.id), recipient: String(r.recipient), amount: Number(r.amount), ...(r.note ? { note: String(r.note) } : {}) } : null;
   }
   saveWorld(save: WorldSave): Promise<void> { return W.saveWorld(this.db, this.instance, save); }
   deleteWorld(code: string, name: string, settle: Settle): Promise<string | null> { return W.deleteWorld(this.db, this.instance, code, name, settle); }

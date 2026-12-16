@@ -61,6 +61,8 @@ export class MemoryAccounts implements AccountStore {
       .map((h) => fromRow(h.row, this.fateOf(h.row.id, universe)));
   }
 
+  displayName(id: string): string { return this.rows.get(id)?.row.name || 'Former player'; }
+
   async ownedCharacter(account: string, id: string): Promise<CharacterSave | null> {
     const h = this.rows.get(id);
     return h && h.account === account && !h.deleted ? fromRow(h.row, this.fateOf(id, h.row.universe)) : null;

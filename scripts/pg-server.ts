@@ -73,7 +73,7 @@ try {
   const code = (first.got.find((m) => m.t === 'welcome') as { room?: string } | undefined)?.room ?? '';
   check(!!code, `a game is started (${code})`);
   const second = await hello(5296, code, { key: peer.key, charId: peer.charId });
-  const payment = JSON.stringify({ t: 'pay', request: 'restart-test', recipient: peer.charId, amount: 80 });
+  const payment = JSON.stringify({ t: 'pay', request: 'restart-test', recipient: peer.charId, amount: 80, note: 'private test' });
   const paid = async (client: typeof first) => {
     client.ws.send(payment);
     for (let k = 0; k < 300; k++) {
@@ -85,6 +85,12 @@ try {
   };
   const original = await paid(first);
   check(!!original, 'the server acknowledged a same-room payment');
+  first.ws.send(JSON.stringify({ t: 'ome', op: 'history' }));
+  const history = () => first.got.find(m => m.t === 'ome' && m.op === 'history');
+  for (let k = 0; k < 100 && !history(); k++) await sleep(100);
+  const entries = history()?.entries as { id: string; note: string }[] | undefined;
+  check(entries?.length === 1 && entries[0].id === original && entries[0].note === 'private test',
+    'the phone retrieves the saved receipt through the room worker');
   second.ws.close();
   first.ws.close();
   let saved: { part: string; length: number; raw: number }[] = [];

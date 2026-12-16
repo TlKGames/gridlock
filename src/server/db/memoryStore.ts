@@ -1,6 +1,7 @@
 // The store in memory (store.ts): what the checks run on (nothing outlives the process). Every call
 // does its work before it returns, so a check can save a room and read it straight back (the sync
 // helpers at the end).
+import { MemoryOMe } from './ome';
 import { participants, samePayment } from './paymentBatch';
 import type { Payment } from './types';
 import { randomUUID } from 'node:crypto';
@@ -65,9 +66,11 @@ export class MemoryStore implements Store {
   }
   private versions = new Map<string, number>();
   private receipts = new Map<string, Payment>();
+  private book = new MemoryOMe(this.receipts, id => this.accounts.displayName(id));
+  readonly ome = this.book.query;
   async receipt(sender: string, request: string) {
     const p = this.receipts.get(sideKey(sender, request));
-    return p ? { id: p.id, sender, request, recipient: p.recipient, amount: p.amount } : null;
+    return p ? { id: p.id, sender, request, recipient: p.recipient, amount: p.amount, ...(p.note ? { note: p.note } : {}) } : null;
   }
   async writeCharacter(w: CharacterWrite): Promise<void> {
     if (this.mine(w.id) && (w.paymentVersion ?? 0) === (this.versions.get(w.id) ?? 0)) this.accounts.writeSync(w);
@@ -158,8 +161,10 @@ export class MemoryStore implements Store {
   saveSync(s: WorldSave): void {
     const payments = s.payments ?? [];
     const required = participants(payments, s.characters);
+    const applyReceipts: (() => void)[] = [];
     for (const p of payments) {
       const previous = this.receipts.get(sideKey(p.sender, p.request));
+      if (!previous) applyReceipts.push(this.book.prepare(s.code, p));
       if (previous && !samePayment(p, previous)) throw Error('Payment request already used');
       for (const id of [p.sender, p.recipient]) {
         if (this.held.get(id) !== this.instance || (this.versions.get(id) ?? 0) !== required.get(id)! - (previous ? 0 : 1)) {
@@ -184,6 +189,7 @@ export class MemoryStore implements Store {
     for (const c of s.characters) w.members.add(sideKey(c.universe, c.id));
     for (const apply of changes) if (apply) apply();
     for (const [id, version] of required) this.versions.set(id, version);
+    for (const apply of applyReceipts) apply();
     for (const p of payments) this.receipts.set(sideKey(p.sender, p.request), { ...p });
     const applied = new Set(s.handovers);
     for (const h of this.staged) if (h.claimedBy === s.code && applied.has(h.parcel.id)) h.applied = true;

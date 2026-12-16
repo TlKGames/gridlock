@@ -85,10 +85,11 @@ export interface InspectionTarget { kind: 'entity' | 'building'; id: number }
 export interface Inspection { title: string; rows: [string, string][] }
 
 export interface PaymentReceipt {
-  id: string; request: string; sender: string; recipient: string; amount: number;
+  id: string; request: string; sender: string; recipient: string; amount: number; note?: string;
 }
 export type C2S =
-  | { t: 'pay'; request: string; recipient: string; amount: number }
+  | import('./ome').OMeCommand
+  | { t: 'pay'; request: string; recipient: string; amount: number; note?: string }
   | { t: 'inspect'; kind?: InspectionTarget['kind']; id: number }
   /** `char`: the player's character from their browser; without it `name` plays an unsaved guest. */
   /** `universe`: the one this page runs (a new room is made in it; a room in another is refused). */
@@ -448,6 +449,7 @@ export interface SalvageSave {
 export interface SalvageMark { x: number; y: number; label: string }
 
 export type S2C =
+  | import('./ome').OMeReply
   | { t: 'payment'; request: string; status: 'pending' | 'rejected'; reason: string }
   | { t: 'payment'; request: string; status: 'paid'; receipt: PaymentReceipt }
   | { t: 'perf'; room: RoomPerformance }

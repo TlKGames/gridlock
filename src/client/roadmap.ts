@@ -153,10 +153,6 @@ export const ROADMAP: RoadmapItem[] = [
       { change: 305, line: 'Airliners land, park at the gates and take off on a timetable.' },
     ] },
   // You and your phone
-  { id: 'send-cash', group: 'You and your phone', title: 'Send cash', state: 'In progress',
-    summary: 'O-Me, a phone app to send cash to other players and ask them for it.',
-    details: 'Pay another player straight from your bank, or send them a request for money. A feed keeps your payments, each with a short note.',
-    progress: [{ change: 669, line: 'The server saves both balances and a unique receipt together.' }] },
   { id: 'swiftbox-to-your-door', group: 'You and your phone', title: 'Swiftbox to your door', state: 'Planned',
     summary: 'Order at shop counters too, and have the robot bring it to your door.',
     details: 'Order at a shop\'s counter as well as on the phone, and a Swifty brings it to your home\'s front door instead of to wherever you happen to be standing.',

@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 670, date: '2026-12-16', title: 'O-Me payments on your phone', items: [
+    'Open O-Me to send bank money or request it from another player in your room. Review their name, character ID and amount before confirming.',
+    'Open Requests to approve or decline. Add an optional note and browse private receipts in Payment history.',
+  ] },
   { id: 669, date: '2026-12-16', title: 'Bank transfer receipts', items: [
     'The server now saves both bank balances and a receipt together. Retrying the same payment returns its original receipt.',
     'The O-Me phone app is still in development. There is no send button in this update.',

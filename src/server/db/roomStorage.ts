@@ -37,6 +37,7 @@ export function textSink<T>(keep: (texts: SaveTexts, extras: T) => Promise<void>
 }
 
 export interface RoomStorage {
+  ome?: Store['ome'];
   receipt?: Store['receipt'];
   /** The live save worker derives ownership from the frozen parts. */
   indexesSave?: boolean;
@@ -60,7 +61,7 @@ export interface RoomEnv {
 /** A room in this thread keeping things in `store` itself (in order: writeQueue.ts). */
 export function directStorage(store: Store, code: string): RoomStorage {
   const k = keeper(store, code, UNIVERSE.id, (texts: SaveTexts) => ({ body: { json: joinParts(texts) } }));
-  return { receipt: store.receipt.bind(store), saveSink: () => textSink(k.saveWorld), character: k.character, fate: k.fate, startedOver: k.startedOver };
+  return { ome: store.ome, receipt: store.receipt.bind(store), saveSink: () => textSink(k.saveWorld), character: k.character, fate: k.fate, startedOver: k.startedOver };
 }
 
 /** What keeps a room's things in the store, on the main thread: its saves in order, each character's

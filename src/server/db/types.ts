@@ -66,6 +66,7 @@ export interface JoinPass {
 
 /** Revisions after applying this receipt to the two character snapshots. */
 export interface Payment extends PaymentReceipt {
+  askId?: string;
   debitVersion: number; creditVersion: number;
 }
 /** A character's progress from a room. */

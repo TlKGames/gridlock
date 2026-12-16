@@ -14,6 +14,7 @@ import type { NavCmd } from '../game/input';
 import { CrewApp, type CrewSend, PLAYER } from './phoneCrew';
 import { SellowApp, type SellowSend } from './phoneSellow';
 import { OrdersApp, orderShop, type OrderSend } from './phoneOrders';
+import { OMeApp } from './phoneOMe';
 import { StreetApp } from './phoneStreet';
 import { localLoops } from './raceRows';
 import { BailApp } from './phoneBail';
@@ -22,7 +23,7 @@ import { gridStep } from './phoneNav';
 import { faceOf } from '../render/faceThumbs';
 import type { SnotifyApp } from './snotify';
 
-type Screen = 'grow' | 'chapters' | 'topics' | 'journal' | 'note' | 'resident' | 'home' | 'contacts' | 'messages' | 'read' | 'voicemail' | 'bank' | 'cars' | 'bag' | 'sellow' | 'keypad' | 'snotify' | 'ring' | 'talk' | 'player' | 'insure' | 'orders' | 'bail' | 'street';
+type Screen = 'grow' | 'chapters' | 'topics' | 'journal' | 'note' | 'resident' | 'home' | 'contacts' | 'messages' | 'read' | 'voicemail' | 'bank' | 'cars' | 'bag' | 'sellow' | 'keypad' | 'snotify' | 'ring' | 'talk' | 'player' | 'insure' | 'orders' | 'bail' | 'street' | 'ome';
 export interface Text { from: string; body: string; read: boolean; at: string }
 type Parts = [string, string, number][];
 interface Voicemail { from: string; parts: Parts; heard: boolean; at: string }
@@ -40,6 +41,7 @@ const APPS: { id: Screen; label: string; glyph: string }[] = [
   { id: 'grow', label: 'Grow', glyph: '♧' },
   { id: 'voicemail', label: 'Voicemail', glyph: '◉' },
   { id: 'bank', label: 'Bank', glyph: '$' },
+  { id: 'ome', label: 'O-Me', glyph: '↗' },
   { id: 'cars', label: 'Cars', glyph: '⛟' },
   { id: 'insure', label: 'Insurance', glyph: '⛨' },
   { id: 'bag', label: 'Bag', glyph: '▤' },
@@ -94,7 +96,7 @@ export class Phone {
   private clock = '';
   private keys = (e: KeyboardEvent) => this.onKey(e);
   /** Sends answer / decline / dial to the server; `ring` plays the ringtone. */
-  send: (m: import('../../shared/grow').GrowRequest | Extract<C2S, { t: 'chapters' }> | SocialRequest | { t: 'call'; accept: boolean } | { t: 'dial'; gang: string } | { t: 'cheat'; number: string } | Parameters<SellowSend>[0]
+  send: (m: Extract<C2S, { t: 'ome' | 'pay' }> | import('../../shared/grow').GrowRequest | Extract<C2S, { t: 'chapters' }> | SocialRequest | { t: 'call'; accept: boolean } | { t: 'dial'; gang: string } | { t: 'cheat'; number: string } | Parameters<SellowSend>[0]
     | { t: 'buy'; kind: 'deposit'; id: string; place: number }
     | { t: 'callcar'; model: number } | CoverSend | OrderSend | Parameters<CrewSend>[0]) => void = () => {};
   /** The vehicle types you own (your profile's garage), for the Cars app. */
@@ -104,6 +106,7 @@ export class Phone {
   readonly cover = new CoverApp((m) => this.send(m), () => this.garage(), () => this.coverOf());
   /** The delivery app (hud/phoneOrders.ts). */
   readonly orders = new OrdersApp((m) => this.send(m));
+  private readonly ome = new OMeApp(m => this.send(m), () => this.you?.bank ?? 0);
   private readonly street = new StreetApp();
   /** The Bail app (hud/phoneBail.ts): pays from your bank. */
   private readonly bail = new BailApp(() => this.you?.bank ?? 0);
@@ -120,7 +123,7 @@ export class Phone {
   /** The app on screen that runs itself (nav and draw). */
   private market() {
     const s = this.screen;
-    return s === 'street' ? this.street : s === 'sellow' ? this.sellow : s === 'player' ? this.crew : s === 'insure' ? this.cover : s === 'orders' ? this.orders : s === 'bail' ? this.bail : null;
+    return s === 'ome' ? this.ome : s === 'street' ? this.street : s === 'sellow' ? this.sellow : s === 'player' ? this.crew : s === 'insure' ? this.cover : s === 'orders' ? this.orders : s === 'bail' ? this.bail : null;
   }
   /** The music app (hud/snotify.ts), set by the game. */
   snotify: SnotifyApp | null = null;
@@ -212,6 +215,11 @@ export class Phone {
 
   /** Server messages for the phone. */
   onMessage(m: S2C): boolean {
+    if (m.t === 'ome' || m.t === 'payment') {
+      this.ome.receive(m);
+      if (this.isOpen && this.screen === 'ome') { this.draw(); this.screenEl.scrollTop = 0; }
+      return true;
+    }
     if (m.t === 'grow') {
       if (this.isOpen && this.screen === 'grow') {
         const action = this.grow?.page === m.page ? this.grow.rows[this.sel]?.action : undefined;
@@ -319,6 +327,7 @@ export class Phone {
     if (clock !== this.clock) { this.clock = clock; this.clockEl.textContent = clock; }
     if (this.ringing && (this.ringT -= dt) <= 0) { this.ringT = 3; this.ring(); }
     if (this.screen === 'talk' && this.isOpen && performance.now() > this.talk.until) this.close();
+    if (this.isOpen && this.screen === 'ome' && this.ome.tick()) this.draw();
     if (this.isOpen && this.screen === 'bank') this.draw();
     if (this.isOpen && this.screen === 'snotify' && this.snotify?.tick()) this.draw();
     if (this.isOpen && this.screen === 'insure' && this.cover.tick()) this.draw();
@@ -361,6 +370,7 @@ export class Phone {
     if (s === 'snotify') this.snotify?.reset();
     if (s === 'insure') this.cover.reset();
     if (s === 'orders') this.orders.reset();
+    if (s === 'ome') this.ome.reset();
     if (s === 'street') this.street.reset();
     if (s === 'bail') this.bail.reset();
     if (s === 'sellow') this.sellow.open();
@@ -541,6 +551,11 @@ export class Phone {
       if (e.code === 'Enter') this.answer(); else this.decline();
       return;
     }
+    if (this.screen === 'ome' && e.target instanceof HTMLInputElement && this.root.contains(e.target)) {
+      e.stopPropagation();
+      if (e.code === 'Enter' || e.code === 'Escape') { e.preventDefault(); e.target.blur(); }
+      return;
+    }
     if (this.screen === 'keypad' && !e.repeat && this.keypad.key(e)) { e.preventDefault(); e.stopPropagation(); this.draw(); return; }
     // Naming a playlist: the keys type (Snotify takes them).
     if (this.screen === 'snotify' && this.snotify?.key(e)) { if (e.code === 'Enter' || e.code === 'Escape') this.draw(); return; }
@@ -575,6 +590,7 @@ export class Phone {
         const n = badge[a.id] ?? 0;
         const b = row(i, `<span class="ph-icon">${a.glyph}${n ? `<b class="ph-badge">${n}</b>` : ''}</span><span>${a.label}</span>`, () => this.choose());
         b.classList.add('ph-app');
+        if (a.id === 'ome') b.classList.add('ome-icon');
         grid.appendChild(b);
       });
     } else if (s === 'grow') {
@@ -656,7 +672,7 @@ export class Phone {
       const cars = this.cars();
       if (!cars.length) box.insertAdjacentHTML('beforeend', '<p class="ph-empty">You don\'t own a car. Buy one from a car dealer\'s salesman.</p>');
       cars.forEach((m, i) => box.appendChild(row(i, `<span>${esc(VEHICLES[m].name)}</span><em>Bring it</em>`, () => this.choose())));
-    } else if (s === 'sellow' || s === 'player' || s === 'insure' || s === 'orders' || s === 'bail' || s === 'street') {
+    } else if (s === 'sellow' || s === 'player' || s === 'insure' || s === 'orders' || s === 'bail' || s === 'street' || s === 'ome') {
       this.market()!.draw(box, () => this.draw());
     } else if (s === 'keypad') {
       this.keypad.draw(box, () => this.draw());

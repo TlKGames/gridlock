@@ -18,7 +18,7 @@ export function participants(payments: Payment[], writes: CharacterWrite[]): Map
 }
 
 export function samePayment(p: Payment, other: Payment): boolean {
-  return p.id === other.id && p.sender === other.sender && p.request === other.request &&
+  return p.note === other.note && p.askId === other.askId && p.id === other.id && p.sender === other.sender && p.request === other.request &&
     p.recipient === other.recipient && p.amount === other.amount &&
     p.debitVersion === other.debitVersion && p.creditVersion === other.creditVersion;
 }

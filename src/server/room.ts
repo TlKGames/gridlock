@@ -704,6 +704,10 @@ export class Room {
 
   onMessage(pl: Player, msg: C2S): void {
     switch (msg.t) {
+      case 'ome':
+        void this.payments.app(this.world, this.code, this.storage, pl, msg, () => this.checkpoint())
+          .catch(err => console.warn('[O-Me] response failed', err));
+        break;
       case 'pay':
         void this.payments.send(this.world, this.storage, pl, msg, () => this.checkpoint())
           .catch(err => console.error('[payment] delivery failed', err));
