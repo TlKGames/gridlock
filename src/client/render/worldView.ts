@@ -600,8 +600,9 @@ export class WorldView {
     const g = groundOf(rx, ry);
     // Anything on wheels or legs rides them over the curbs and the hills, on its springs
     // (render/vehicleRide.ts); a train keeps to its rails and a boat floats.
+    const plane = spec.movement === 'plane';
     const jet = isJet(spec);
-    const ride = !onRails(spec) && !boat && !jet
+    const ride = !onRails(spec) && !boat && !jet && !plane
       ? rideOver(this.rides.get(e.id) ?? this.rides.set(e.id, newRide()).get(e.id)!, spec, rx, ry, a,
         Math.hypot(mine ? own!.vx : e.vx, mine ? own!.vy : e.vy), dt, mine ? own!.alt : e.alt)
       : undefined;
@@ -623,6 +624,14 @@ export class WorldView {
     v.root.rotation.y = -a;
     const lifted = flags & VF.liftFront ? 1 : flags & VF.liftRear ? -1 : 0;
     v.root.rotation.z = pitch + (lifted ? lifted * Math.atan2(e.alt, Math.abs(towAxle(spec, lifted === 1 ? -1 : 1))) : 0);
+    if (plane) {
+      const blend = Math.min(1, dt * 6);
+      const airborne = (mine ? own!.alt : e.alt) > 0;
+      const roll = airborne ? Math.atan((d[15] ?? 0) * -1.15) : 0;
+      const nose = airborne ? Math.atan2(d[14] ?? 0, Math.max(18, Math.hypot(e.vx, e.vy))) : 0;
+      v.root.rotation.x = v.bank = (v.bank ?? 0) + (roll - (v.bank ?? 0)) * blend;
+      v.root.rotation.z = v.nose = (v.nose ?? 0) + (nose - (v.nose ?? 0)) * blend;
+    }
     if (v.wheelLift) animateWheelLift(v.wheelLift, spec.length, e.data[14], e.data[15], dt);
     // The wheels roll with it: its speed along its heading.
     if (v.wheels) roll(v.wheels, (mine ? own!.vx : e.vx) * Math.cos(a) + (mine ? own!.vy : e.vy) * Math.sin(a), dt);

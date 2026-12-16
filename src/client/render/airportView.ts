@@ -3,6 +3,7 @@
 // has a bridge on its port side: a rotunda just off the glass and a telescoping tunnel on a wheeled
 // leg, run in short until an airliner's parked on the stand, then swung round and run out to its front
 // door, and back when it's pushed off.
+import { flightDesk } from '../../shared/sim/trainer';
 import * as THREE from 'three';
 import { VEHICLES } from '../../shared/packs';
 import type { Airport, Stand } from '../../shared/world/airportLots';
@@ -24,6 +25,24 @@ const box = new THREE.BoxGeometry(1, 1, 1);
 
 /** The fuel farm's tanks: a drum, a shallow cone of a roof, a ring of rail round the top. */
 export function buildFuelTanks(scene: THREE.Scene, city: City): void {
+  for (const ap of city.airports ?? []) {
+    const d = flightDesk(city,ap);
+    if (!d) continue;
+    const ring = new THREE.Mesh(new THREE.RingGeometry(2.18,2.45,48), new THREE.MeshBasicMaterial({color:0xffb232}));
+    ring.rotation.x = -Math.PI/2;
+    ring.position.set(d.x,.055,d.y);
+    scene.add(ring);
+    const plane = new THREE.Shape();
+    plane.moveTo(0,1.85);
+    for (const [x,y] of [[.18,1.5],[.18,.6],[1.7,0],[1.7,-.35],[.18,-.1],[.15,-1.15],
+      [.65,-1.45],[.65,-1.7],[0,-1.55],[-.65,-1.7],[-.65,-1.45],[-.15,-1.15],
+      [-.18,-.1],[-1.7,-.35],[-1.7,0],[-.18,.6],[-.18,1.5]]) plane.lineTo(x,y);
+    plane.closePath();
+    const icon = new THREE.Mesh(new THREE.ShapeGeometry(plane),new THREE.MeshBasicMaterial({color:0xfff6d6}));
+    icon.rotation.x = -Math.PI/2;
+    icon.position.copy(ring.position);
+    scene.add(icon);
+  }
   const drum = new THREE.CylinderGeometry(1, 1, 1, 28), roof = new THREE.ConeGeometry(1, 1, 28);
   for (const o of city.obstacles) {
     if (o.kind !== 'tank') continue;

@@ -46,6 +46,7 @@ export const MOVEMENTS: Record<Movement, MovementTraits> = {
   boat: { floats: true },
   legs: { legs: true, astride: true, called: true },
   rail: { rails: true, scripted: true },
+  plane: { flies: true },
   jet: { flies: true, scripted: true },
   sled: { skis: true, astride: true, marksSnow: true, handbrakeTurns: true, called: true, parks: true },
 };

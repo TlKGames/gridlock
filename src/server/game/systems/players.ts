@@ -29,6 +29,7 @@ import { swingFacing, swingPace } from '../combat/melee';
 import { holdsMelee } from '../combat/meleeGuard';
 import { equipWeapon } from '../combat/weaponActions';
 import { canTakeUp } from '../combat/driverGun';
+import { beginLesson, endLesson } from './airliners';
 import type { Ped, Player, Vehicle } from '../entities';
 import { freeSeat, giveWeapon, seatPed, shoreBeside, spawnPed, unseatPed } from '../factory';
 import type { World } from '../world';
@@ -96,7 +97,7 @@ export function processPlayers(w: World, dt: number, pendingTicks = 0): void {
         const [seq, mx, my, throttle, steer, aim, btn] = pl.last;
         const stance = btn & (BTN.crouch | BTN.manualAim);
         const cooking = p.cook ? BTN.fire : 0;
-        const stale: InputMsg = v && flies(v.spec)
+        const stale: InputMsg = v && flies(v.spec) && v.spec.movement !== 'plane'
           ? [seq, mx, my, throttle, steer, aim, btn & ~EDGE_BUTTONS & ~BTN.fire, -1]
           : [seq, 0, 0, p.cook ? throttle : 0, 0, aim, stance | cooking, -1];
         applyInput(w, pl, p, stale, dt);
@@ -239,7 +240,7 @@ function nearestVehicle(w: World, p: Ped): Vehicle | null {
     // A seatless vehicle (a wagon standing without its team) can't be got into.
     // A train is boarded at a station (systems/trains.ts), not like a car.
     // Only at your own height: a helicopter in the air is out of reach, and from a roof, the street's are.
-    if (v.towedBy || v.recoveryDriver || v.feeder || v.wrecked || v.burning >= 0 || v.spec.seats === 0 || onRails(v.spec) || Math.abs(v.body.alt - p.body.alt) > 1) return;
+    if (v.spec.movement === 'plane' || v.towedBy || v.recoveryDriver || v.feeder || v.wrecked || v.burning >= 0 || v.spec.seats === 0 || onRails(v.spec) || Math.abs(v.body.alt - p.body.alt) > 1) return;
     const d = dist(p.body.x, p.body.y, v.body.x, v.body.y) - Math.max(v.spec.length, v.spec.width) / 2;
     if (d < 1.8 && d < bd) { bd = d; best = v; }
   });
@@ -249,6 +250,12 @@ function nearestVehicle(w: World, p: Ped): Vehicle | null {
 function toggleVehicle(w: World, pl: Player, p: Ped): void {
   if (p.vehicle) {
     const v = w.vehicles.get(p.vehicle);
+    if (v?.spec.movement === 'plane') {
+      if (v.body.alt > 0 || Math.hypot(v.body.vx,v.body.vy) >= 1) {
+        w.notify('info', 'Land and brake to a stop to return the trainer.', pl);
+      } else endLesson(w, pl);
+      return;
+    }
     if (v?.body.flight !== undefined) return; // Wait for the wheels to touch down before stepping out.
     if (v?.feeder) { busLeave(w, pl, p, v); return; }
     if (v && onRails(v.spec)) { trainLeave(w, pl, p, v); return; }
@@ -277,6 +284,7 @@ function toggleVehicle(w: World, pl: Player, p: Ped): void {
     }
     return;
   }
+  if (beginLesson(w, pl, p)) return;
   if (busEnter(w, pl, p)) return;
   const v = nearestVehicle(w, p);
   // No car to hand: at a station, take the train.

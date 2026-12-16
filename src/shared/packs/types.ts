@@ -23,7 +23,7 @@ export type Paint = 'body' | 'glass' | 'dark' | 'chrome' | 'trim' | 'headlight' 
 /** `legs`: a ridden animal (a horse, a team pulling a wagon): no wheels, the rider sits astride.
  *  `jet`: an airliner, flown by its airport's timetable (no wheels drawn: its model has its gear).
  *  `sled`: a snowmobile: skis steer, a track drives (no wheels drawn), ridden astride (sim/sled.ts). */
-export type Movement = 'wheels' | 'bike' | 'tracks' | 'rotor' | 'boat' | 'legs' | 'rail' | 'jet' | 'sled';
+export type Movement = 'wheels' | 'bike' | 'tracks' | 'rotor' | 'boat' | 'legs' | 'rail' | 'jet' | 'plane' | 'sled';
 
 export interface CrimeSpec {
   /** Heat added when a lawful unit sees it (civilian witnesses report half). */

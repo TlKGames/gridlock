@@ -225,9 +225,9 @@ export function buildSnapshot(w: World, pl: Player, shared?: SnapshotRows): S2C 
   for (const v of w.vehicles.values()) {
     const body = v.body;
     // Ground traffic never needs the aircraft movement lookup.
-    // An airliner's seen from as far as anything's drawn (it comes and goes past that, over the
+    // Fixed-wing aircraft are seen from as far as anything's drawn (it comes and goes past that, over the
     // map's edge: systems/airliners.ts), so it never pops in.
-    if (isJet(v.spec)) {
+    if (isJet(v.spec) || v.spec.movement === 'plane') {
       if ((body.x - center.x) ** 2 + (body.y - center.y) ** 2 > JET_SIGHT * JET_SIGHT) continue;
     } else {
       const radius2 = body.alt > 3 && flies(v.spec) ? R2 * 1.7 : SIGHT * SIGHT;
@@ -255,7 +255,8 @@ export function buildSnapshot(w: World, pl: Player, shared?: SnapshotRows): S2C 
           old[12] === driverId && old[13] === look) row = old;
       else {
         row = [v.id, EK.Veh, v.type, x, y, angle, v.color, flags, alt, turret, dmg, trailer, driverId, look];
-        if (v.body.flight !== undefined) row.push(a2(v.body.flight));
+        if (v.spec.movement === 'plane') row.push(a2(v.body.vz ?? 0), a2(v.body.av));
+        else if (v.body.flight !== undefined) row.push(a2(v.body.flight));
         else if (v.forkReach) row.push(a2(v.forkReach), a2(v.forkHeight ?? 0));
         else if (tack && v.tack) row.push(tackCode(v.tack));
       }
@@ -387,6 +388,7 @@ function youState(w: World, pl: Player, p: Ped | undefined, stalls: YouState['st
     ...(v?.feeder ? { fellowPassengers: otherBusPassengers(v, pl.pid) } : {}),
     ...(v?.spec.movement === 'rail' ? { fellowPassengers: fellowPassengers(w, v) } : {}),
     // A snowmobile's jump and the depth it last rode on, exact for your prediction (sim/sled.ts).
+    ...(v?.spec.movement === 'plane' ? { climbRate: v.body.vz ?? 0 } : {}),
     ...(v && v.body.flight !== undefined ? { flight: v.body.flight } : {}),
     ...(v && onSkis(v.spec) ? { sl: [a2(v.body.vz ?? 0), v.body.bed ?? -1] as [number, number] } : {}),
     vt: v ? v.type : -1, vhp: v ? Math.max(0, Math.round((v.hp / v.spec.hp) * 100) / 100) : 0,

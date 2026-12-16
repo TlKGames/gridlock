@@ -42,6 +42,7 @@ export class Hud {
   private note: HTMLElement;
   private chat: HTMLElement;
   private chatInput: HTMLInputElement | null = null;
+  private flight: HTMLElement;
   private prompt: HTMLElement;
   private big: HTMLElement;
   private score: HTMLElement;
@@ -89,6 +90,8 @@ export class Hud {
     this.chat = el('div', 'hud-chat', this.root);
     this.prompt = el('div', 'hud-prompt', this.root);
     this.prompt.hidden = true;
+    this.flight = el('div','hud-flight',this.root);
+    this.flight.hidden = true;
     const outcomes = el('div', 'hud-outcomes', this.root);
     this.big = el('div', 'hud-big', outcomes);
     this.big.hidden = true;
@@ -241,6 +244,13 @@ export class Hud {
   actionKey: () => string = () => 'E';
 
   /** The action prompt ("Talk · Name"), led by the action key; null hides it. */
+  setFlight(text: string): void {
+    this.put('flight',text,v => {
+      this.flight.hidden = !v;
+      this.flight.textContent = v;
+    });
+  }
+
   setPrompt(text: string | null): void {
     const key = text ? this.actionKey() : '';
     // (Redrawn when the key changes too: picking up a controller, or rebinding.)

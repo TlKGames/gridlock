@@ -10,7 +10,9 @@ import type { AirTraffic } from '../../../shared/packs/types';
 import type { Airport } from '../../../shared/world/airportLots';
 import { LAND0, LAND_X1, LAND_Y1 } from '../../../shared/world/cityTypes';
 import { LEVEL_BAND } from '../../../shared/world/levels';
-import { removeVehicle, spawnVehicle } from '../factory';
+import { atDesk, flightDesk, onStrip, TRAINING_TIME } from '../../../shared/sim/trainer';
+import type { Player, Ped } from '../entities';
+import { removeVehicle, spawnVehicle, seatPed, unseatPed } from '../factory';
 import type { World } from '../world';
 import {
   airportFrame, approachPath, departurePath, type Frame, glideAlt, type Landing, landing, parkCentre, Path, type Pt,
@@ -39,7 +41,8 @@ interface Flight {
   mark: number;
   finished?: boolean;
 }
-interface Field { ap: Airport; fr: Frame; spec: AirTraffic; fleet: { type: number; weight: number }[]; flights: Flight[]; next: number; crew: GroundCrew }
+interface Lesson { vid: number; pilot: number; start: number; warned?: boolean }
+interface Field { lesson?: Lesson; ap: Airport; fr: Frame; spec: AirTraffic; fleet: { type: number; weight: number }[]; flights: Flight[]; next: number; crew: GroundCrew }
 
 const fields = new WeakMap<World, Field[]>();
 
@@ -50,7 +53,7 @@ function setup(w: World): Field[] {
   for (const ap of w.city.airports ?? []) {
     const spec = ZONES[ap.zone]?.airport?.traffic;
     const fleet = (spec?.fleet ?? []).map((f) => ({ type: vehicleIndex(f.id), weight: f.weight })).filter((f) => f.type >= 0);
-    if (!spec || !fleet.length || !ap.stands.length) continue;
+    if (ap.ends.length !== 2 || !spec || !fleet.length || !ap.stands.length) continue;
     const fr = airportFrame(ap);
     const field: Field = { ap, fr, spec, fleet, flights: [], next: w.gameDay * 1440 + w.gameMinutes + spec.every * w.rng.next(), crew: new GroundCrew(w, ap, fr, spec) };
     // A couple already on stand when the town wakes up.
@@ -110,10 +113,11 @@ function reach(p: Pt, dir: Pt): number {
 /** On the runway or about to be: something landing, rolling out, lined up or taking off (or, with
  *  `margin`, within that many m of the holding point: an arrival's not started in on top of it). */
 const runwayBusy = (f: Field, me?: Flight, margin = 0) =>
-  f.flights.some((x) => x !== me && (x.phase === 'approach' || x.phase === 'takeoff' || (x.phase === 'taxiOut' && x.s > x.mark - margin)));
+  !!f.lesson || f.flights.some((x) => x !== me && (x.phase === 'approach' || x.phase === 'takeoff' || (x.phase === 'taxiOut' && x.s > x.mark - margin)));
 
 export function updateAirliners(w: World, dt: number): void {
   for (const f of setup(w)) {
+    if (f.lesson) updateLesson(w, f, f.lesson);
     // The timetable: the next one in, once there's a stand for it and the runway's clear.
     const hour = (w.gameMinutes % 1440) / 60, [h0, h1] = f.spec.hours;
     const minute = w.gameDay * 1440 + w.gameMinutes;
@@ -250,4 +254,68 @@ function place(v: import('../entities').Vehicle, fl: Flight, f: Field): void {
 /** Every airliner's vehicle id and phase (for checks). */
 export function airlinerStates(w: World): { vid: number; phase: string; stand: number; alt: number; until: number; ready: boolean }[] {
   return (fields.get(w) ?? []).flatMap((f) => f.flights.map((fl) => ({ vid: fl.vid, phase: fl.phase, stand: fl.stand, alt: fl.alt, until: fl.until, ready: f.crew.ready(fl.stand) })));
+}
+
+// A practice loan owns one local runway slot. Existing flights keep priority.
+// Hold subsequent departures at their usual line and leave arrivals queued.
+export function beginLesson(w: World, pl: Player, p: Ped): boolean {
+  if (p.vehicle || p.dead || p.down || p.body.alt > .2 || p.move) return false;
+  const ap = atDesk(w.city,p.body.x,p.body.y);
+  if (!ap) return false;
+  const f = setup(w).find(field => field.ap === ap), type = vehicleIndex('trainer');
+  if (!f || type < 0) return false;
+  const blocked = () => {
+    for (const v of w.vehicles.values()) {
+      if (v.body.alt < 12 && onStrip(ap,v.body.x,v.body.y,v.spec.length/2)) return true;
+    }
+    for (const ped of w.peds.values()) {
+      if (!ped.vehicle && !ped.dead && ped.body.alt < 6 && onStrip(ap,ped.body.x,ped.body.y,1)) return true;
+    }
+    return false;
+  };
+  if (runwayBusy(f,undefined,40) || blocked()) {
+    w.notify('info','Runway occupied. Try again when traffic clears.',pl);
+    return true;
+  }
+  const e = ap.ends[dayEnd(w)];
+  const v = spawnVehicle(w,type,e.x+e.fx*22,e.y+e.fy*22,Math.atan2(e.fy,e.fx),0,{publicService:true});
+  v.persistent = true;
+  seatPed(w,p,v,0);
+  f.lesson = { vid:v.id, pilot:pl.id, start:w.time };
+  w.notify('info', 'Runway ' + e.num + ' clear. Five-minute practice flight. Accelerate to 52 mph and hold climb.',pl);
+  return true;
+}
+
+function releaseLesson(w: World, f: Field, message?: string) {
+  const l = f.lesson!;
+  delete f.lesson;
+  const pl = w.players.get(l.pilot), v = w.vehicles.get(l.vid);
+  const ped = pl && w.peds.get(pl.pid);
+  if (ped && ped.vehicle === l.vid) {
+    unseatPed(w,ped,false);
+    const desk = flightDesk(w.city,f.ap)!;
+    Object.assign(ped.body,desk,{alt:0,vx:0,vy:0,av:0});
+  }
+  if (v) removeVehicle(w,v);
+  if (pl && message) w.notify('info',message,pl);
+}
+
+export function endLesson(w: World, pl: Player, leaving = false) {
+  const f = fields.get(w)?.find(field => field.lesson?.pilot === pl.id);
+  if (f) releaseLesson(w,f,leaving ? undefined : 'Trainer returned. Practice flight complete.');
+}
+
+function updateLesson(w: World, f: Field, l: Lesson) {
+  const v = w.vehicles.get(l.vid), pl = w.players.get(l.pilot);
+  const p = pl && w.peds.get(pl.pid);
+  if (!v || !p || p.dead || p.vehicle !== l.vid || v.seats[0] !== p.id) {
+    releaseLesson(w,f);
+  } else if (v.body.crashed || v.wrecked || v.burning >= 0 || v.hp <= 0) {
+    releaseLesson(w,f,'Trainer crashed. Back at flight school for another try.');
+  } else if (w.time-l.start >= TRAINING_TIME || (pl.starved ?? 0) > 150) {
+    releaseLesson(w,f,'Practice flight ended. The runway is clear again.');
+  } else if (!l.warned && w.time-l.start > TRAINING_TIME-30) {
+    l.warned = true;
+    w.notify('info','30 seconds until the trainer returns to flight school.',pl);
+  }
 }

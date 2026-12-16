@@ -1,4 +1,5 @@
 // Deterministic movement steps shared by the server simulation and client prediction.
+import { stepTrainer } from './trainer';
 import { takeoff } from './launch';
 import { GRAVITY } from '../world/practiceRamp';
 import { approach, clamp, wrapAngle } from '../math';
@@ -52,6 +53,7 @@ const ROLL = 9.8 * 0.6;
 export interface Body {
   /** Vertical velocity in world space, defined only in free flight. alt is clearance. */
   flight?: number;
+  crashed?: boolean; // trainer awaiting server recovery
   /** Downward speed on this step's touchdown, consumed once by the server. */
   landing?: number;
   x: number; y: number; angle: number;
@@ -85,6 +87,7 @@ export const newBody = (x: number, y: number, angle = 0): Body => ({ x, y, angle
 
 export function copyBody(dst: Body, src: Body): Body {
   dst.x = src.x; dst.y = src.y; dst.angle = src.angle; dst.vx = src.vx; dst.vy = src.vy; dst.av = src.av; dst.alt = src.alt;
+  dst.crashed = src.crashed;
   dst.flight = src.flight; dst.landing = src.landing;
   dst.skid = src.skid; dst.vz = src.vz; dst.bed = src.bed;
   return dst;
@@ -149,6 +152,10 @@ const BANK_TURN = 0.3, BANK_HOLD = 0.6;
  * is (its engine and parts: sim/wear.ts). `snow`: the surface code under it (sim/snow.ts).
  */
 export function stepVehicle(b: Body, spec: VehicleSpec, c: Controls, dt: number, world: StaticWorld, driven: boolean, onRoad?: (x: number, y: number) => boolean, wear?: Wear, snow = 0, strike?: FenceStrike): number {
+  if (spec.movement === 'plane') {
+    if (strike) strike.runs.length = 0;
+    return stepTrainer(b, spec, c, dt, world, driven);
+  }
   if (b.landing !== undefined) b.landing = undefined;
   if (b.flight !== undefined) {
     if (strike) strike.runs.length = 0;

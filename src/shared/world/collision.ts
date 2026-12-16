@@ -99,12 +99,14 @@ export class StaticWorld {
   readonly terrain: Terrain | undefined;
 
   /** Bayhaven launch geometry shared by simulation and prediction. */
+  readonly airports: readonly import('./airportLots').Airport[];
   readonly launchMap?: CityMap;
   readonly dock?: LoadingDock;
   readonly ramp?: PracticeRamp;
   private readonly circuits: CircuitSite[];
 
   constructor(city: City, private readonly compact = false) {
+    this.airports = city.airports ?? [];
     this.overhead = new HeadClearance(city);
     this.terrain = city.terrain;
     this.circuits = city.circuits ?? [];

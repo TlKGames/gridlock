@@ -110,6 +110,7 @@ import { OnFire } from '../hud/onFire';
 import { makeAimAssist } from './aimAssist';
 import { Steering } from './steering';
 import { Input } from './input';
+import { atDesk, trainerPhase } from '../../shared/sim/trainer';
 import { keyName } from './controls';
 import { padButtonName } from './gamepad';
 import { TouchControls, vehicleNear } from './touch';
@@ -717,6 +718,14 @@ export class Game {
         if (this.you?.down) break;
         if (this.downNear) break; // held, it's getting them up (input.ts sends it held)
         if (this.builder.active) { this.builder.place(); break; }
+        if (this.you) {
+          const o = this.ownState(1);
+          if ((this.you.mode === Mode.Driver && VEHICLES[this.you.vt]?.movement === 'plane') ||
+              (this.you.mode === Mode.Foot && o && atDesk(this.map.city,o.x,o.y))) {
+            this.input.pressEnter();
+            break;
+          }
+        }
         if (this.builder.pickUp && !this.interact.current) { this.conn.send({ t: 'place', op: 'take', id: this.builder.pickUp.id }); break; }
         // Seated: E makes it rain (or talks) if there's someone to, else gets you up. By a free seat it
         // sits you down rather than throwing bills from where you stand (client/game/seats.ts).
@@ -1514,8 +1523,22 @@ export class Game {
     const aim = this.viewMode === 'top' && this.input.mouseActive ? this.cam.screenToWorld(this.input.crosshair().x, this.input.crosshair().y) : null;
     const build = this.builder.prompt(own, aim, this.interiors.openIndex,this.profile.build ?? [], you.mode === Mode.Foot && !spot && !chat && !seat);
     this.downNear = downedInReach(you, own, this.players, this.myId, (p) => this.store.all.get(p.pid) ?? p, this.store.all.values());
+    const trainer = you.mode === Mode.Driver && VEHICLES[you.vt]?.movement === 'plane';
+    const airspeed = Math.hypot(own.vx,own.vy);
+    let flight = '';
+    if (trainer && !this.pane.isOpen && !this.bigMap.isOpen && !this.phone.capturing) {
+      const key = (id: 'climb' | 'descend') => this.input.pad.active
+        ? padButtonName(this.input.pad.buttonFor(id)) : keyName(this.input.bindings.keys(id)[0] ?? '');
+      const phase = trainerPhase(own.alt,airspeed,you.climbRate ?? 0);
+      const hint = own.alt > 0 ? `${key('climb')} climb · ${key('descend')} descend · Land straight at 40–65 mph`
+        : `Hold ${key('climb')} at 52 mph to lift off · Brake to stop`;
+      flight = `${phase}   ·   ${Math.round(airspeed*2.23694)} mph   ·   ${Math.round(own.alt*3.28084)} ft\n${hint}`;
+    }
+    this.hud.setFlight(flight);
     const prompt = this.pane.isOpen || righting.body(you.pid) !== null ? null // (helping a robot up: game/righting.ts)
       : this.downNear ? revivePrompt(this.downNear, you)
+      : trainer ? (own.alt <= 0 && airspeed < 1 ? 'Return trainer' : null)
+      : you.mode === Mode.Foot && atDesk(this.map.city,own.x,own.y) ? 'Start practice flight'
       : this.builder.active ? build
       : this.seats.verb === 'stand' ? chat ?? seat
       : this.seats.verb === 'sit' && !spot && (!chat || this.faceTalk.rain) ? seat
@@ -1526,7 +1549,7 @@ export class Game {
     // held to respawn (systems/revive.ts).
     const riding = you.mode === Mode.Driver || you.mode === Mode.Passenger;
     this.touchLabel = you.down ? 'Hold to respawn'
-      : this.pane.isOpen || this.bigMap.isOpen || this.phone.capturing ? null : riding ? 'Get out'
+      : this.pane.isOpen || this.bigMap.isOpen || this.phone.capturing ? null : trainer ? prompt : riding ? 'Get out'
       : you.mode !== Mode.Foot ? null : prompt?.split(', ')[0] ?? (vehicleNear(this.store, own.x, own.y) ? 'Get in' : null);
     this.touch.update();
     this.interact.tick(own.x, own.y);

@@ -3,6 +3,7 @@
 // taken (the fish market: ZoneSpec.premises' icon), and the railway's stations. The names come
 // from the packs (ServiceSpec.mapLabel, MapIcon, RailSpec); the engine owns only the generic icon
 // per verb.
+import { flightDesk } from '../../shared/sim/trainer';
 import { RESERVES, RINK, SERVICES, STUDIOS, ZONES } from '../../shared/packs';
 import { rinks } from '../../shared/world/rinks';
 import type { MapGroup, MapIcon, ServiceVerb } from '../../shared/packs/types';
@@ -129,7 +130,7 @@ export function placePins(city: City, atms: Atm[], rooms: CardVenue[]): PlacePin
   for (const a of city.airports ?? []) {
     const t = city.lots.find((l) => l.airport === 'terminal' && l.block === a.block);
     const at = t ? t.door ?? { x: (t.rect.x0 + t.rect.x1) / 2, y: (t.rect.y0 + t.rect.y1) / 2 } : { x: (a.site.x0 + a.site.x1) / 2, y: (a.site.y0 + a.site.y1) / 2 };
-    out.push({ key: 'airport', x: at.x, y: at.y, ...AIRPORT_ICON, label: a.name });
+    out.push({ key: 'airport', x: at.x, y: at.y, ...AIRPORT_ICON, label: a.name + (flightDesk(city,a) ? ' · Flight school' : '') });
   }
   const rail = city.railway;
   for (const st of rail?.stations ?? []) {

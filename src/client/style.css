@@ -512,6 +512,7 @@ body:not(.touch) #hud:has(> .inspection-panel:not([hidden])) .hud-chat { --chat-
 .hud-chat .line { font-size: 14px; text-shadow: 0 1px 2px #000; animation: fadeout 12s forwards; }
 .hud-chat input { pointer-events: auto; background: var(--panel); border: 1px solid var(--line); color: var(--ink); padding: 7px 9px; font-size: 14px; border-radius: 3px; outline: none; }
 
+.hud-flight { position: absolute; top: 13%; left: 50%; transform: translateX(-50%); width: max-content; max-width: 88%; padding: 6px 12px; background: var(--panel); border-bottom: 2px solid #ffb232; font-size: clamp(12px, 1.5vw, 16px); line-height: 1.45; text-align: center; white-space: pre-line; font-variant-numeric: tabular-nums; }
 .hud-prompt { position: absolute; left: 50%; top: 62%; transform: translateX(-50%); background: var(--panel); padding: 7px 14px; border-radius: 3px; font-size: 16px; white-space: nowrap; }
 .hud-prompt kbd { display: inline-block; min-width: 22px; padding: 1px 6px; margin-right: 8px; border: 1px solid var(--dim); border-radius: 3px; font-family: inherit; text-align: center; }
 

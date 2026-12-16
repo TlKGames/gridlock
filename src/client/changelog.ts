@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 694, date: '2026-12-16', title: 'Flight school', items: [
+    'Walk to the gold circle with a plane outside Bayhaven International for a free five-minute practice flight. Wait for the runway to clear.',
+    'Use W and S for speed, A and D to turn. Hold Space at 52 mph to lift off. Release the controls to cruise.',
+    'Line up with the runway at 40–65 mph and hold Shift to descend. Brake to a stop and use the action key to return. Crash and you’ll be back at flight school.',
+  ] },
   { id: 693, date: '2026-12-16', title: 'Bigger jumps around Bayhaven', items: [
     'Try a street bike, car or box truck on the Saltmarsh ramp. For the biggest jump, take the Earthshaker.',
     'Get airborne over a river bridge at speed, hit a full curb at an angle or drive along the raised loading dock at Swiftbox and off the striped end.',

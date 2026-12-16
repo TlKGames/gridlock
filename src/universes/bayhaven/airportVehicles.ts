@@ -85,3 +85,30 @@ export const AIRPORT_VEHICLES: VehicleSpec[] = [
   { ...crew, roles: [], id: 'baggage_tractor', name: 'Baggage Tractor', length: 3, width: 1.5, height: 2, mass: 1800, maxSpeed: 9, accel: 4, colors: [12], eye: { x: -0.34, y: 0, z: 1.60 }, model: baggage() },
   { ...crew, roles: [], id: 'fuel_bowser', name: 'Fuel Truck', length: 9, width: 2.5, height: 3.2, mass: 14000, maxSpeed: 14, accel: 3, seats: 2, colors: [7], eye: { x: 3.25, y: -0.56, z: 2.15 }, model: bowser() },
 ];
+
+// High-wing, single-seat club trainer. Gear and struts belong to the aircraft
+// model. The swept wing tips extend beyond the fuselage collision box.
+export const TRAINER: VehicleSpec = {
+  id: 'trainer', name: 'Skylark Trainer', movement: 'plane', length: 8.2, width: 2.2, height: 2.8,
+  mass: 810, maxSpeed: 56, accel: 6, brake: 9, reverse: 0, grip: 10, turnRate: .62, turnIn: .15,
+  hp: 320, seats: 1, price: 0, colors: [6], roles: [], eye: { x: .95, y: 0, z: 1.66 },
+  engine: 'engine_car',
+  model: [
+    p([[-.49,.48],[-.07,.24],[.36,.24],[.47,.35],[.43,.5],[.17,.52],[-.38,.55]],-.29,.29,'white'),
+    p([[-.46,.48],[.42,.29],[.45,.34],[-.4,.52]],-.30,.30,'#d43e25'),
+    p([[-.18,.5],[-.065,.71],[.105,.71],[.22,.5]],-.28,.28,'glass'),
+    ...pair(.04,.055,.28,.295,.49,.72,'white'),
+    b(-.1,.11,-2.42,2.42,.71,.75,'white'),
+    ...pair(-.1,.11,2.14,2.43,.7,.76,'#d43e25'),
+    ...pair(-.47,-.35,.12,.93,.51,.55,'white'),
+    p([[-.49,.52],[-.47,.99],[-.418,.99],[-.32,.52]],-.04,.04,'#d43e25'),
+    b(-.48,-.415,-.045,.045,.8,.85,'white'),
+    ...pair(-.04,-.015,.32,.36,.08,.33,'dark'),
+    ...pair(-.075,.02,.33,.43,0,.135,'tire'),
+    b(.34,.362,-.025,.025,.05,.28,'dark'),
+    b(.31,.395,-.04,.04,0,.13,'tire'),
+    b(.45,.49,-.065,.065,.35,.45,'dark'),
+    b(.47,.485,-.026,.026,.075,.735,'black'),
+    b(.48,.5,-.045,.045,.36,.44,'#e2502f'),
+  ],
+};

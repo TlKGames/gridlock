@@ -314,6 +314,7 @@ export const CHECKS = [
   { script: 'census', weight: 2, covers: ['src/server/game/{census,serviceRoster}.ts'] },
   { script: 'airport-roster', weight: 2, covers: ['src/server/game/{airportRoster,census,inspection,serviceRoster,systems/population}.ts', 'src/shared/world/{airportLots,terminalLayout}.ts', 'src/universes/bayhaven/professions.ts'] },
   { script: 'ramp-jobs', covers: ['src/server/{room,game/world,game/vehicleAccess,game/systems/{airliners,groundCrew,airlinerRoutes,rampJobs,players,snapshot}}.ts', 'src/shared/{packs/types,protocol}.ts', 'src/universes/bayhaven/airport.ts', 'src/client/{game/jobs,hud/missionHud}.ts'] },
+  { script: 'trainer-flight', covers: ['src/shared/sim/{physics,trainer,kinds}.ts','src/server/game/systems/{airliners,players,snapshot}.ts','src/client/game/predict.ts','src/universes/bayhaven/airportVehicles.ts'] },
   { script: 'airliners', weight: 2, covers: ['src/server/game/systems/airliners.ts', 'src/shared/world/**'] },
   { script: 'ranch-business', weight: 3, covers: ['src/server/game/**/ranch*.ts'] },
   { script: 'sellow-frontage', covers: ['src/client/render/listingPhotos.ts', 'src/client/hud/phoneSellow.ts', 'src/server/game/sellow.ts'] },

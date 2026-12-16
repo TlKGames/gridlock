@@ -58,7 +58,7 @@ import { cancelOrder, orderRover, vacateOrders } from './game/systems/roverOrder
 import { callCar, ensureOwned, updateDeliveries } from './game/systems/carDelivery';
 import { updateBuses } from './game/systems/buses';
 import { updateTrains } from './game/systems/trains';
-import { updateAirliners } from './game/systems/airliners';
+import { endLesson, updateAirliners } from './game/systems/airliners';
 import { CardTables } from './game/systems/cardTables';
 import { BarGames } from './game/systems/barGames';
 import { Jukeboxes } from './game/systems/jukebox';
@@ -736,6 +736,7 @@ export class Room {
 
   leave(pl: Player): void | Promise<void> {
     const w = this.world;
+    endLesson(w, pl, true);
     this.tables.leave(pl); // cashed out first, so it's saved
     this.barGames.leave(pl);
     this.arcade.leave(pl);

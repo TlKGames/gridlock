@@ -26,10 +26,10 @@ export interface RoadmapItem {
 
 export const ROADMAP: RoadmapItem[] = [
   // Getting around
-  { id: 'fly-your-own-plane', group: 'Getting around', title: 'Fly your own plane', state: 'Planned',
+  { id: 'fly-your-own-plane', group: 'Getting around', title: 'Fly your own plane', state: 'In progress',
     summary: 'Buy a small plane, keep it in a hangar at the airport and fly it.',
     details: 'Small planes go on sale, kept in a hangar of your own at Bayhaven International. Take off from the runway, fly out over the city and bring it back down, or crash trying.',
-    progress: [{ change: 280, line: 'Bayhaven International opened, with its runway and hangars.' }] },
+    progress: [{ change: 694, line: 'Practice takeoffs, turns and landings in a borrowed trainer. Buying a plane and keeping it in a hangar are still to come.' }, { change: 280, line: 'Bayhaven International opened, with its runway and hangars.' }] },
   // Seasons and holidays
   { id: 'nicky-claus', group: 'Seasons and holidays', title: 'Nicky Claus over the city', state: 'Planned',
     summary: 'Nicky Claus over the city in December.',

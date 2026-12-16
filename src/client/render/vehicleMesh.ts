@@ -74,7 +74,7 @@ function boxWheels(spec: VehicleSpec, axleOverride?: number[]): THREE.BufferGeom
 }
 
 function wheels(spec: VehicleSpec, axleOverride: number[] | undefined, hubs: number[]): THREE.BufferGeometry[] {
-  if (spec.movement === 'rotor' || spec.movement === 'boat' || isJet(spec) || onLegs(spec) || onSkis(spec)) return [];
+  if (spec.movement === 'plane' || spec.movement === 'rotor' || spec.movement === 'boat' || isJet(spec) || onLegs(spec) || onSkis(spec)) return [];
   const out: THREE.BufferGeometry[] = [];
   const radius = spec.movement === 'bike' ? 0.32 : spec.movement === 'tracks' ? 0 : Math.min(0.48, spec.height * 0.24);
   if (radius === 0) return out;
@@ -380,6 +380,7 @@ export const sirenMats = {
 const animMat = new THREE.MeshLambertMaterial({ vertexColors: true });
 
 export interface VehicleView {
+  bank?: number; nose?: number;
   root: THREE.Group;
   wheelLift?: {arm: THREE.Mesh; cradle: THREE.Group};
   turret: THREE.Group | null;
