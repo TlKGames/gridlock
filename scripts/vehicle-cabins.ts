@@ -12,7 +12,7 @@ import { HATS, HEIGHTS } from '../src/shared/packs/wardrobe';
 import { dressOf, PED_EYE_Y, piecesOf } from '../src/client/render/pedDress';
 
 type Vec = [number, number, number];
-interface Node { children?: number[]; mesh?: number; translation?: Vec; extras?: { model?: string; eye?: Vec; seat_eyes?: Record<number, Vec>; anim?: string } }
+interface Node { children?: number[]; mesh?: number; translation?: Vec; extras?: { model?: string; eye?: Vec; seat_eyes?: Record<number, Vec>; anim?: string; hubs?: number[] } }
 interface Primitive { material: number; extensions: { KHR_draco_mesh_compression: { bufferView: number; attributes: { POSITION: number } } } }
 const file = readFileSync(new URL('../src/client/models/vehicles.glb', import.meta.url));
 const jsonSize = file.readUInt32LE(12);
@@ -60,6 +60,22 @@ function blocks(t: Triangle, limit: number): boolean {
   if (!ray.intersectTriangle(t.a, t.b, t.c, true, point)) return false;
   const distance = ray.origin.distanceTo(point);
   return distance >= 0.05 && distance < limit;
+}
+
+// A lug can clear the ground at rest but dig in as the wheel turns.
+// Its furthest corner must stay inside the hub's rolling radius.
+const wheel = roots.get('monster')!.children!.map(i => kit.nodes[i]).find(n => n.extras?.anim === 'wheels')!;
+const hubs = wheel.extras!.hubs!;
+assert.equal(hubs.length, 12);
+const tread = kit.meshes[wheel.mesh!].primitives.find(p => kit.materials[p.material].name === 'tyre')!;
+const vertices = triangles(tread, [0, 0, 0]).flatMap(t => [t.a, t.b, t.c]);
+for (let i = 0; i < hubs.length; i += 3) {
+  const [x, y, z] = hubs.slice(i, i + 3);
+  assert.equal(y, 0.84);
+  const points = vertices.filter(p => p.x * x > 0 && p.z * z > 0);
+  const radius = Math.max(...points.map(p => Math.hypot(p.x - x, p.y - y)));
+  assert(Math.abs(radius - y) < 0.001, 'Earthshaker tread must meet the road through a revolution');
+  assert(Math.abs(Math.min(...points.map(p => p.y))) < 0.005, 'Earthshaker tire contact at rest');
 }
 
 let seats = 0, pairs = 0, dashboards = 0;

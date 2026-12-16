@@ -15,15 +15,21 @@ class Shell(car.Car):
         return []
 
 
+LUG_HEIGHT = 0.06
+LUG_HALF_WIDTH = 0.07
+
+
 def lugs(x, y, r, w, col, side, n=18):
     """Chunky tread blocks around a tire, alternating left and right of center (a paddle pattern)."""
+    # The outer corners, not the center of the flat face, reach the rolling radius.
+    top = math.sqrt(r * r - LUG_HALF_WIDTH ** 2)
     out = []
     for k in range(n):
         a = 2 * math.pi * k / n
         c, s = math.cos(a), math.sin(a)
         y0 = y - w / 2 + 0.04 if k % 2 else y - 0.03
         y1 = y + 0.03 if k % 2 else y + w / 2 - 0.04
-        lug = kit.box("lug", -0.07, 0.07, y0, y1, r - 0.05, r + 0.06, col, M.get("tyre"))
+        lug = kit.box("lug", -LUG_HALF_WIDTH, LUG_HALF_WIDTH, y0, y1, r - LUG_HEIGHT - 0.05, top, col, M.get("tyre"))
         # Built on top of the tire relative to the hub, then turned by a round the hub (x, r).
         lug.location = (x, 0, r)
         lug.rotation_euler = (0, -a, 0)
@@ -52,7 +58,7 @@ def build(vid, st, dims, col):
     for xf in wh["x"]:
         x = xf * L
         for sd in (1, -1):
-            out += parts.wheel("tyre", x, sd * track, r, tw, col, rim=wh.get("rim", "rim"), spokes=0, n=20, side=sd)
+            out += parts.wheel("tyre", x, sd * track, r, tw, col, rim=wh.get("rim", "rim"), spokes=0, n=20, side=sd, tread=r - LUG_HEIGHT)
             out += parts.spins(lugs(x, sd * track, r, tw, col, sd), (x, sd * track, r))
         # A solid axle with its differential.
         inner = track - tw / 2

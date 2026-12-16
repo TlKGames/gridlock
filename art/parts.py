@@ -22,12 +22,14 @@ def spins(obs, hub):
     return obs
 
 
-def wheel(name, x, y, r, w, col, rim="rim", spokes=5, n=12, side=1):
+def wheel(name, x, y, r, w, col, rim="rim", spokes=5, n=12, side=1, tread=None):
     """Tire with a dished rim facing outward (side +1 = left/+y, -1 = right). Kept lean: wheels are
     a third of a car's triangles and barely seen from the street camera."""
     out = []
     s = side
-    prof = [(-w / 2, r * 0.72), (-w / 2 + 0.025, r), (w / 2 - 0.025, r), (w / 2, r * 0.72)]
+    # Leave room for separate tread blocks without moving the axle or shrinking the rim.
+    outer = r if tread is None else tread
+    prof = [(-w / 2, r * 0.72), (-w / 2 + 0.025, outer), (w / 2 - 0.025, outer), (w / 2, r * 0.72)]
     t = kit.lathe(name + "_tyre", prof, col, M.get("tyre"), n=n, axis='Y', at=(x, y, r), caps=False)
     out.append(t)
     face = y + s * (w / 2 - 0.012)
