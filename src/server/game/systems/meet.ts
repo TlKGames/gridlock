@@ -57,7 +57,7 @@ export function moodOf(o: Ped, key: string): Mood {
 export function stateOf(w: World, o: Ped): string {
   // A resident's census life says it (a postal worker's 'guard' behavior just keeps them at a post).
   const r = o.resident;
-  if (o.outside) return o.commute?.lot === -1 ? 'Heading home' : o.arrivedAt !== undefined ? 'On shift' : 'Heading to work';
+  if (o.outside) return (o.commute?.lot ?? 0) < 0 ? 'Heading home' : o.arrivedAt !== undefined ? 'On shift' : 'Heading to work';
   if (!r) return BEHAVIOUR_STATE[o.spec.behaviour] ?? '';
   const job = activeJob(r, w.gameMinutes);
   if (job) return onShift(job, w.gameMinutes, false) ? 'On shift' : 'Off work';

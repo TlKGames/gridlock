@@ -322,6 +322,7 @@ export class Room {
       if (RULES.outsideTowns.length) {
         const outside = this.outside = new OutsideWorkers(w, this.census);
         this.housing.afterLocalHiring = vacancies => outside.hire(vacancies);
+        this.housing.regionalBuyer = listing => outside.buyer(listing);
       }
       this.housing.onChange = ownership => ownership ? this.checkpoint() : this.saveSoon();
       this.rentals = new Rentals(w, this.census, this.housing, (key, amount) => this.deals.credit(key, amount),

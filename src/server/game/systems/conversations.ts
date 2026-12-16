@@ -33,7 +33,8 @@ function answer(w: World, c: Census, o: Ped, topic: Topic): string {
   const range = (x: number, y: number) => (x - p.x) ** 2 + (y - p.y) ** 2;
   let detail: string;
   switch (topic) {
-    case 'Work': detail = o.outside ? "I'm from " + o.outside.origin + '. I come in through ' + o.outside.entry +
+    case 'Work': detail = o.outside ? "I'm from " + o.outside.origin + '. I come in ' +
+      (o.outside.mode ? 'by ' + o.outside.mode + ' via ' + o.outside.gateway : 'through ' + o.outside.entry) +
       '. ' + work(c, o.outside) : r ? work(c, r) : "I'm just passing through."; break;
     case 'Family': {
       const kin = r && relatives(c, r).filter(k => !k.r.deceased && k.r.identity).slice(0, 3);
@@ -99,7 +100,7 @@ export class Conversations {
       ids.set(pl, id);
       this.visitors.set(o, ids);
     }
-    const i = book.findIndex(e => e.id === id);
+    const i = book.findIndex(e => e.id === id || this.c.settledOutside?.[e.id] === id);
     const previous = i < 0 ? undefined : book.splice(i, 1)[0];
     const w = this.w, pos = location(o), date = dateOf(w.calendarDay, w.gameMinutes, w.calendar);
     const [name, title, feeling] = cardOf(w, o, pl.ownerKey);

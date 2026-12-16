@@ -229,6 +229,7 @@ export const CHECKS = [
   { script: 'family-life', covers: LIFE },
   { script: 'shop-staff', covers: ['src/server/game/shopStaff.ts', 'src/shared/shopHours.ts', 'src/server/game/systems/business.ts', ...LIFE] },
   { script: 'outside-workers', weight: 2, covers: [...LIFE, 'src/server/game/{outsideWorkers,firmBook,firms,housing,inspection,systems/conversations,systems/meet}.ts', 'src/universes/bayhaven/rules.ts'] },
+  { script: 'regional-commute', weight: 2, covers: [...LIFE, ...PARKING, 'src/server/game/{outsideWorkers,regionalCommute,housing,systems/buses,systems/trains}.ts', 'src/universes/bayhaven/rules.ts'] },
   { script: 'npc-commute', weight: 2, covers: [...LIFE, ...PARKING] },
   { script: 'train-chase', covers: ['src/client/game/{carEye,chaseOrbit,viewMode,vehicleChase}.ts', 'src/client/render/{seatView,railFade}.ts', 'src/server/game/systems/trains.ts'] },
   { script: 'boat-bridge-view', covers: ['src/client/render/{water,bridgeFade,overheadFade,worldView,seatView}.ts', 'src/client/game/{game,vehicleChase}.ts'] },

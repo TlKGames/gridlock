@@ -925,8 +925,12 @@ cards, including finished features and the remaining work on each system.
   commuters from different towns cities that aren't on our map". To build after the failing-check
   fixes, and after census homes scale with floor area (both touch census.ts).
   - [#680](OUTSIDE-680-AUDIT.md) adds a separate roster for two towns, local hiring priority,
-    firm wages, station walks, NPC inspection and hometown conversations. Regional vehicles,
-    transit and settlement remain open for Branch 19.
+    firm wages, station walks, NPC inspection and hometown conversations.
+  - [#681](REGIONAL-681-AUDIT.md) adds shift-based arrivals by car, train and feeder bus,
+    return trips and permanent local housing purchases. Bayhaven uses existing roads and
+    transit stops as entry points. Separate town maps and interstates remain future work.
+  - Original design goals follow. Vehicle choice by income and complete outside families
+    remain possible extensions.
   - An outside census: a few named towns per universe beyond the map edge, each with households
     and residents, the same records as the city census but with no lot.
   - They fill the jobs the city's own residents leave open in firms, shops and services: hired,

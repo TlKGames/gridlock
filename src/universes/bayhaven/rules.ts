@@ -76,6 +76,7 @@ export const RULES: Partial<Rules> = {
   startWeapons: [{ weapon: 'pistol', ammo: 60 }],
   citySeed: 1337,
   homeMoveOutPerHour: 0.25,
+  regionalCommute: { car: 'sedan', settleDays: 7 },
   outsideTowns: [
     { name: 'Cedar Vale', entry: 'first', workers: 3 },
     { name: 'Port Alder', entry: 'last', workers: 3 },

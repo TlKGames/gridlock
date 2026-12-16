@@ -10,6 +10,8 @@ import { inspectEntity } from '../src/server/game/inspection';
 import { updateAi } from '../src/server/game/ai/brain';
 import { updateNpcPeds } from '../src/server/game/systems/movement';
 
+// Exercise the station walk independently of Branch 19's upstream rides.
+RULES.regionalCommute = null;
 const room = new Room('TOWN', RULES.citySeed);
 room.stop();
 const c = room.census, w = room.world, outside = room['outside']!, crew = c.outside!;

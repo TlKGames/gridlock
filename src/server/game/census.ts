@@ -143,6 +143,9 @@ export function shiftsClash(a: Job, b: Job): boolean {
 }
 
 export interface Census {
+  outsideMoveDay?: number;
+  /** Regional applicant ID to permanent local ID. A move must never run twice. */
+  settledOutside?: Record<number, number>;
   /** Separate from residents and households. No local home or vehicle entitlement. */
   outside?: import('./outsideWorkers').OutsideWorker[];
   householdParkingSeeded?: boolean;

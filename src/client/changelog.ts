@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 681, date: '2026-12-16', title: 'Rush hour', items: [
+    'Commuters drive, take the L or ride a feeder bus and transfer to the train. Inspect a worker to see their route.',
+    'After a week on the job, a commuter can buy an affordable vacant home in Bayhaven and keep their job.',
+  ] },
   { id: 680, date: '2026-12-16', title: 'Commuters from nearby towns', items: [
     'Workers from Cedar Vale and Port Alder take business openings left after local hiring.',
     'Look for them walking between the end stations and nearby workplaces. Ask about work to learn their hometown, route and hours.',

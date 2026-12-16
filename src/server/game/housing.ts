@@ -117,8 +117,9 @@ export function affordable(h: Household, members: Resident[]): boolean {
 export interface Street { refresh(r: Resident): void; live(r: Resident): unknown; rehome(r: Resident, newcomer: boolean): void }
 
 export class HousingMarket {
-  /** Listings or player homes changed: tell the players, save. */
   afterLocalHiring?: (vacancies: number[]) => boolean;
+  regionalBuyer?: (listing: Household) => import('./outsideWorkers').OutsideWorker | undefined;
+  /** Listings or player homes changed: tell the players, save. */
   onChange: (ownership?: boolean) => void = () => {};
   /** A player no longer lives in a home (sold it, moved out, evicted): what they kept there goes to
    *  their safe deposit box (game/movingOut.ts). */
@@ -314,6 +315,27 @@ export class HousingMarket {
       delete r.surname;
       this.settle([r], false);
       return true;
+    }
+    // A commuter already has a job. Only consume an empty, affordable sale
+    // after local movers have had their chance, without taking another vacancy.
+    if (h.sale && this.regionalBuyer && this.market(h) &&
+        !householdResidents(this.census, h.id).some(r => !r.deceased && !r.moved)) {
+      const worker = this.regionalBuyer(h);
+      if (worker?.job && worker.identity && !this.census.settledOutside?.[worker.id]) {
+        const fresh = this.takeOver(h), id = arrivals.nextId();
+        fresh.surname = worker.identity.name.split(' ').at(-1);
+        fresh.means = professionOf(worker)?.means ?? 0;
+        const date = dateOf(this.w.calendarDay, 0, this.w.calendar);
+        const resident = appendResident(this.census, {
+          id, household: fresh.id, role: 'head', age: worker.age, identity: worker.identity,
+          job: { ...worker.job }, profession: worker.profession, archetype: worker.archetype,
+          arrived: formatDate(date, this.w.calendar) + ' ' + date.year,
+          history: ['Moved here from ' + worker.origin + '.'],
+        });
+        (this.census.settledOutside ??= {})[worker.id] = id;
+        this.settle([resident], true);
+        return true;
+      }
     }
     // Try the job offers before consuming a listing, a household ID or any vacancies.
     const slots = jobs();

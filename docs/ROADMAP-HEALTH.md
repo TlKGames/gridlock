@@ -2,19 +2,19 @@
 
 **December 16, 2026 · TlKGames/gridlock · [original audit at c0e149c](https://github.com/TlKGames/gridlock/tree/c0e149cd4efeef6c593be208032dbe3e909a7614) · Branch review through #680**
 
-## What players see on Branch 18 at #680
+## What players see on Branch 19 at #681
 
-The [in-game roadmap](../src/client/roadmap.ts) has **28 planned cards** and **two in progress**. [Outside hires](OUTSIDE-680-AUDIT.md) began filling business vacancies in #680. Airport work now includes [paid ramp shifts](RAMP-678-AUDIT.md) in #678 and [airport staff](AIRPORT-679-AUDIT.md) in #679. The court card moves to What’s New with ordinary fines in #675, hearings in #676 and good behavior and parole in #677. Overdue fine enforcement remains a separate follow-up. Gas station extras moved to What’s New with kiosks in #673 and fuel gauges and pump reactions in #674. Swiftbox moved to What’s New with doorstep deliveries in #671 and shop counters in #672. Send cash moved to What’s New with server settlement in #669 and O-Me in #670. Locked cars moved to What’s New with access rules in #667 and both skills in #668. Street races moved to What’s New with five selectable Bayhaven routes in #666. The separate Speedway follow-up from #639 moves to What’s New. Pit tuning arrived in #663. Update #664 adds class selection, rating checks and temporary loaners. See the [Speedway design](SPEEDWAY.md) and [class checks](../scripts/race-classes.ts). The original backlog below counts Speedway only once.
+The [in-game roadmap](../src/client/roadmap.ts) has **28 planned cards** and **one in progress**. [Rush hour](REGIONAL-681-AUDIT.md) moves regional commuting to What’s New in #681. [Outside hires](OUTSIDE-680-AUDIT.md) began filling business vacancies in #680. Airport work now includes [paid ramp shifts](RAMP-678-AUDIT.md) in #678 and [airport staff](AIRPORT-679-AUDIT.md) in #679. The court card moves to What’s New with ordinary fines in #675, hearings in #676 and good behavior and parole in #677. Overdue fine enforcement remains a separate follow-up. Gas station extras moved to What’s New with kiosks in #673 and fuel gauges and pump reactions in #674. Swiftbox moved to What’s New with doorstep deliveries in #671 and shop counters in #672. Send cash moved to What’s New with server settlement in #669 and O-Me in #670. Locked cars moved to What’s New with access rules in #667 and both skills in #668. Street races moved to What’s New with five selectable Bayhaven routes in #666. The separate Speedway follow-up from #639 moves to What’s New. Pit tuning arrived in #663. Update #664 adds class selection, rating checks and temporary loaners. See the [Speedway design](SPEEDWAY.md) and [class checks](../scripts/race-classes.ts). The original backlog below counts Speedway only once.
 
 ## Original backlog
 
-Of the 56 cards on the [original roadmap](https://github.com/TlKGames/gridlock/blob/c0e149cd4efeef6c593be208032dbe3e909a7614/src/client/roadmap.ts), **26 meet their original goals and 30 still need work**. The original list tracked upcoming work, so these counts measure only that backlog. Each card counts once regardless of size. They cannot tell us the percentage of the whole game built or how many weeks remain.
+Of the 56 cards on the [original roadmap](https://github.com/TlKGames/gridlock/blob/c0e149cd4efeef6c593be208032dbe3e909a7614/src/client/roadmap.ts), **27 meet their original goals and 29 still need work**. The original list tracked upcoming work, so these counts measure only that backlog. Each card counts once regardless of size. They cannot tell us the percentage of the whole game built or how many weeks remain.
 
 | Stage | Cards | Evidence required | In-game location |
 |---|---:|---|---|
-| Shipped | 26 | The original player experience works, even if follow-ups remain | What’s New |
+| Shipped | 27 | The original player experience works, even if follow-ups remain | What’s New |
 | Close | 0 | One specific behavior remains to finish or verify | In progress |
-| Partial | 2 | A promised part works, with substantial gameplay still missing | In progress |
+| Partial | 1 | A promised part works, with substantial gameplay still missing | In progress |
 | Foundation | 16 | A relevant asset, setting or related system exists | Planned |
 | Planned | 12 | No dedicated implementation found on main | Planned |
 
@@ -93,10 +93,10 @@ Branch counts below describe each release at the time. Use the live totals above
 | Crime and the law | 3 | 0 | 0 | 2 | 1 | 6 |
 | Work and money | 3 | 0 | 1 | 3 | 1 | 8 |
 | You and your phone | 3 | 0 | 0 | 0 | 1 | 4 |
-| The people of Bayhaven | 2 | 0 | 1 | 0 | 1 | 4 |
+| The people of Bayhaven | 3 | 0 | 0 | 0 | 1 | 4 |
 | Story | 2 | 0 | 0 | 1 | 1 | 4 |
 | Game modes | 0 | 0 | 0 | 2 | 2 | 4 |
-| Total | 26 | 0 | 2 | 16 | 12 | 56 |
+| Total | 27 | 0 | 1 | 16 | 12 | 56 |
 
 ### Menus
 
@@ -183,7 +183,7 @@ Branch counts below describe each release at the time. Use the live totals above
 |---|---|---|---|
 | Talking with people | Shipped | 327, 371, 385, 390, 588 · Seven topics, a private log, employee calls and texts, and nearby replies work. | Additional deals belong to their respective systems. |
 | Residents' health | Planned | No lasting resident condition model matching the card found. | Persist conditions and reflect them in routines, presentation and dialogue. |
-| Commuters from out of town | Partial | 680 · [Outside workers](OUTSIDE-680-AUDIT.md) fill open firm positions after local hiring, walk from named stations and return after work. | Add regional car, bus and train trips and permanent local settlement in Branch 19. |
+| Commuters from out of town | Shipped | 680, 681 · [Outside hires](OUTSIDE-680-AUDIT.md) fill vacancies after local hiring. [Rush hour](REGIONAL-681-AUDIT.md) adds car, bus and train travel and purchases of vacant homes. | Intercity maps remain separate work. |
 | People moving in and out | Shipped | 307, 331, 587 · New households need work and affordable housing. Prolonged hardship can drive departures. Inspections show vacancies and arrival dates. | Watch population drift in longer live games. Out-of-town commuters have a separate card. |
 
 ### Story

@@ -152,10 +152,6 @@ export const ROADMAP: RoadmapItem[] = [
     summary: 'Residents with conditions of their own, from a bad back to depression.',
     details: 'Some people in town live with conditions of the body or the mind, or with an addiction, and it shows only where you\'d notice: a limp, an eye patch, a change in how they talk or where they go. You learn about it by talking to them, in plain and respectful words.',
     progress: [] },
-  { id: 'commuters', group: 'The people of Bayhaven', title: 'Commuters from out of town', state: 'In progress',
-    summary: 'People from towns beyond the map come in to fill the city\'s open jobs.',
-    details: 'When the city can\'t fill its jobs, people from nearby towns drive in, or come by train or bus, for their shifts and head home after, so the roads into town get a real rush hour. Ask one and they tell you which town they\'re from. Some buy a home in the city and become locals.',
-    progress: [{ change: 680, line: 'Outside hires walk from named stations to local businesses and back. Ask about work to learn where they live.' }] },
   // Story
   { id: 'garages-and-back-yards', group: 'Story', title: 'Garages and back yards', state: 'Planned',
     summary: 'Attached garages, back yard fences and gates, and cul-de-sacs.',

@@ -65,8 +65,8 @@ function personRows(w: World, census: Census, p: Ped, viewer?: string): Inspecti
   const visitor = p.outside;
   if (visitor?.job) {
     const r = visitor, job = visitor.job;
-    return [['Activity', p.commute?.lot === -1 ? 'Returning home' : p.arrivedAt === job.lot ? 'At work' : 'Walking to work'],
-      ['Job', jobLine(w, census, r, job)], ['Home', r.origin], ['Entry', r.entry],
+    return [['Activity', (p.commute?.lot ?? 0) < 0 ? 'Returning home' : p.arrivedAt === job.lot ? 'At work' : r.mode ? 'Heading to work' : 'Walking to work'],
+      ['Job', jobLine(w, census, r, job)], ['Home', r.origin], ['Entry', r.gateway ?? r.entry], ...(r.mode ? [['Travel', r.mode === 'bus' ? 'Bus and train' : r.mode] as [string, string]] : []),
       ['Age', String(r.age)], ['Gender', r.identity?.gender === 'female' ? 'Female' : 'Male']];
   }
   const r = p.resident, house = r && census.households[r.household - 1];
