@@ -10,6 +10,9 @@ import type { Door } from '../../shared/world/doors';
 import { DoorWorld } from '../../shared/world/doorState';
 import { groundOf } from '../../shared/world/levels';
 import { INTERIOR_PLANS } from '../../shared/packs';
+import { atEyeLevel } from './eyeLevel';
+import type { Interiors } from './interiors';
+import { streetOpening } from './hideable';
 import { leaf, lookOf, paintOf } from './doorStyle';
 
 /** Doors drawn this near you (m, on your floor); how far one swings (rad); how fast it opens and
@@ -19,7 +22,7 @@ const WALL = '#e8e4da';
 
 /** `t` how far open (0..1) and `v` how fast it's going; `side` the way it last swung. `inside`: for a
  *  door in the building's outer wall (the street door), the way in (±1 along n), else 0. */
-interface Drawn { d: Door; root: THREE.Group; leaves: THREE.Group[]; t: number; v: number; shake: number; side: number; inside: number }
+interface Drawn { d: Door; root: THREE.Group; leaves: THREE.Group[]; t: number; v: number; shake: number; side: number; inside: number; cut: boolean }
 
 export interface DoorSounds { play(voice: string, x: number | null, y: number | null): void }
 
@@ -38,7 +41,7 @@ export class DoorLeaves {
   private seen = new Set<number>();
   private lastRattle = -9;
 
-  constructor(private scene: THREE.Scene, private city: City, private doors: DoorWorld, private sound: DoorSounds) {}
+  constructor(private scene: THREE.Scene, private city: City, private doors: DoorWorld, private sound: DoorSounds, private interiors: Pick<Interiors, 'preview'>) {}
 
   private build(d: Door): Drawn {
     const i = this.city.interiors[d.k], look = lookOf(d, i);
@@ -64,7 +67,7 @@ export class DoorLeaves {
     }
     this.scene.add(root);
     const inside = outerWall(d, i.room);
-    const out: Drawn = { d, root, leaves, t: this.doors.swing[d.id] ? 1 : 0, v: 0, shake: 0, side: 1, inside };
+    const out: Drawn = { d, root, leaves, t: this.doors.swing[d.id] ? 1 : 0, v: 0, shake: 0, side: 1, inside, cut: false };
     out.side = this.way(out) || inside || 1;
     this.pose(out);
     return out;
@@ -92,9 +95,11 @@ export class DoorLeaves {
       if (!o) { o = this.build(d); this.drawn.set(d.id, o); }
       o.root.visible = true;
       this.step(o, dt);
+      if (d.street) this.opening(o, atEyeLevel() && o.t !== 0);
     });
     for (const [id, o] of this.drawn) {
       if (this.seen.has(id)) continue;
+      if (o.cut) this.opening(o, false);
       o.root.visible = false;
       // Off out of sight it just takes up the state it's in.
       o.t = this.doors.swing[id] ? 1 : 0; o.v = 0;
@@ -111,6 +116,14 @@ export class DoorLeaves {
         this.sound.play('door_rattle', this.doors.list[r].x, this.doors.list[r].y);
       }
     }
+  }
+
+  /** Keep the facade open through the closing swing, until the leaf seats in the frame. */
+  private opening(o: Drawn, on: boolean): void {
+    if (o.cut === on) return;
+    o.cut = on;
+    const k = o.d.k;
+    if (streetOpening(this.city.interiors[k].building, o.d, on)) this.interiors.preview(k, on);
   }
 
   /** Whether you're facing a shut door (the action key opens it, or rattles it, before talking to a
@@ -139,8 +152,7 @@ export class DoorLeaves {
   }
 
   /** The way an open door swings (0 shut): the way the walker pushed it (world/doorState.ts), but a
-   *  door in the outer wall always opens into the building. The street side is a solid wall with the
-   *  door painted on (render/buildingStreetFloor.ts), so a leaf swung out would come through it. */
+   *  door in the outer wall always opens into the building. */
   private way(o: Drawn): number {
     const s = this.doors.swing[o.d.id];
     return s && o.inside ? o.inside : s;

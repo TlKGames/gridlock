@@ -22,11 +22,11 @@ export function buildingMaterial(): { mat: THREE.MeshLambertMaterial; uniforms: 
     // Interpolating the per-building seed can change the window hash within a single pane.
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
-        attribute vec3 aWall; attribute vec3 aRoof; attribute vec4 aWin; attribute vec4 aWallBases; attribute float aDoor;
+        attribute vec3 aWall; attribute vec3 aRoof; attribute vec4 aWin; attribute vec4 aWallBases; attribute vec4 aDoor;
         varying vec3 vWall; varying vec3 vRoof; flat varying vec3 vWin; varying vec3 vGW; varying vec3 vGN;
-        varying float vAcross; flat varying vec4 vFace; flat varying float vDoor; flat varying float vSeed;`)
+        varying float vAcross; flat varying vec4 vFace; flat varying vec4 vEntry; flat varying float vSeed;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vWall = aWall; vRoof = aRoof; vDoor = aDoor; vSeed = aWin.y;
+        vWall = aWall; vRoof = aRoof; vEntry = aDoor; vSeed = aWin.y;
         bool side = abs(normal.x) > 0.5;
         int face = side ? (normal.x > 0.0 ? 1 : 3) : (normal.z > 0.0 ? 2 : 0);
         vWin = vec3(aWin.x, aWin.y + float(face) * 13.0, aWin.z);
@@ -41,7 +41,7 @@ export function buildingMaterial(): { mat: THREE.MeshLambertMaterial; uniforms: 
         ${SEASON_GLSL}
         uniform float uNight;
         varying vec3 vWall; varying vec3 vRoof; flat varying vec3 vWin; varying vec3 vGW; varying vec3 vGN;
-        varying float vAcross; flat varying vec4 vFace; flat varying float vDoor; flat varying float vSeed;
+        varying float vAcross; flat varying vec4 vFace; flat varying vec4 vEntry; flat varying float vSeed;
         float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float vnoise(vec2 p) {
           vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -56,6 +56,9 @@ export function buildingMaterial(): { mat: THREE.MeshLambertMaterial; uniforms: 
           // How fine a wall's texture can be here before it shimmers (derivatives outside any branch).
           float aaU = 1.0 - smoothstep(0.012, 0.035, fwidth(abs(vGN.x) > 0.5 ? vGW.z : vGW.x));
           float aaV = 1.0 - smoothstep(0.012, 0.035, fwidth(vGW.y));
+          float vDoor = vEntry.x;
+          // Only the live door's own front face, between its hinges and below its lintel.
+          if (vFace.w > 0.5 && vEntry.z > 0.0 && vGW.y < vEntry.w && abs(vAcross - vEntry.y) < vEntry.z) discard;
           vec3 col;
           if (roof) {
             col = vRoof * 1.7;

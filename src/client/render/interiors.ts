@@ -1,5 +1,5 @@
 // Ground-floor cutaways. The interior perimeter shares the exterior footprint:
-// show its floor plan only while the building shell is hidden.
+// the street can also see a room through its open entrance.
 import { markBuilding } from './buildingPicking';
 import * as THREE from 'three';
 import type { City } from '../../shared/world/cityTypes';
@@ -237,6 +237,14 @@ export class Interiors {
     return group;
   }
 
+  // An observer can see through several doors without entering any of those rooms.
+  // Leave the active room, building cutaway, floor and interactions alone.
+  private previews = new Set<number>();
+  preview(k: number, on: boolean): void {
+    if (on) this.previews.add(k); else this.previews.delete(k);
+    if (k !== this.open) shown(this.rooms.get(k) ?? this.build(this.city.interiors[k], k), on);
+  }
+
   /** Whether you're at or in a walk-in room: a place opens as you come near; a plain building only
    *  at its door or inside (walking past a row of them shouldn't open each one). */
   private at(i: Interior, x: number, y: number): boolean {
@@ -287,7 +295,7 @@ export class Interiors {
     this.within = !!inside && (f > 0 || inset(inside, x, y) > (was ? IN_KEEP : IN_CUT));
     this.f = f;
     if (want !== this.open) {
-      if (this.open >= 0) shown(this.rooms.get(this.open)!, false);
+      if (this.open >= 0) shown(this.rooms.get(this.open)!, this.previews.has(this.open));
       this.tables?.show(this.open, false);
       if (want >= 0) shown(this.rooms.get(want) ?? this.build(inside!, want), true);
       this.tables?.show(want, true);

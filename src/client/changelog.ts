@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 653, date: '2026-12-15', title: 'Street doors open from both sides', items: [
+    'Fixed a closed door that stayed visible from the sidewalk after someone opened it. You can now see other players walk through the doorway.',
+    'Fixed entrances where part of a wall blocked the view through an open door.',
+  ] },
   { id: 652, date: '2026-12-15', title: 'Finished ceilings and clearer rooftop views', items: [
     'Added ceilings and light fixtures to 25 rooms, including City Hall, the courthouse and the post office. Clubs keep their dim lighting.',
     'Fixed an indoor ceiling that could block the sky after climbing onto a roof in first person or chase view.',
