@@ -203,6 +203,7 @@ export const CHECKS = [
   { script: 'head-on-queue', covers: [...PARKING, 'src/server/game/ai/driving.ts'] },
   { script: 'delivery-siren', covers: ['src/server/game/ai/{brain,driving}.ts', 'src/server/game/systems/{stationFleet,deliveryRounds}.ts'] },
   { script: 'semi', covers: ['src/shared/sim/{physics,trailer}.ts', 'src/server/game/systems/trailers.ts'] },
+  { script: 'dealer-rigs', covers: [...TOWING, 'src/client/render/vehicleThumbs.ts', 'src/client/hud/dealerShop.ts', 'src/server/game/systems/economy.ts'] },
   { script: 'semi-recovery', weight: 4, covers: TOWING },
   // Trailers: honest backing, off-tracking, walls (shared/sim/trailer.ts), and the horse trailers.
   { script: 'trailer-backing', covers: ['src/shared/sim/{trailer,trailerBody}.ts', 'src/server/game/systems/trailers.ts', 'src/universes/bayhaven/{vehicles,horseTrailers}.ts'] },

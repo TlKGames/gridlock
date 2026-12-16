@@ -314,7 +314,17 @@ export class Economy {
     const legacy = previous && !oldRecord && !previous.seats.some(Boolean) ? previous : undefined;
     const swap = onPad ?? (replaceable ? oldRecord : legacy);
 
-    if (!parkingFits(w, spec, pose, requested, swap, true)) return 'The delivery space is blocked.';
+    if (!parkingFits(w, spec, pose, requested, swap, true)) {
+      // A dealer pad faces the showroom. The cab may fit while the trailer
+      // overlaps a street fixture. Try nearby positions along the same curb.
+      if (requested || !spec.trailer || place.verb !== 'dealer') return 'The delivery space is blocked.';
+      const dx = -Math.sin(pad.angle), dy = Math.cos(pad.angle);
+      const offset = [1, -1, 2, -2, 3, -3].find(n => parkingFits(w, spec,
+        { x: pad.x + n * dx, y: pad.y + n * dy, angle: pad.angle }, undefined, swap, true));
+      if (offset === undefined) return 'The delivery space is blocked.';
+      pose.x = pad.x + offset * dx;
+      pose.y = pad.y + offset * dy;
+    }
     if (swap && swap.vin !== requested?.vin) {
       const record = registry.find(swap.vin);
       if (record) {
