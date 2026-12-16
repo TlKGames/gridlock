@@ -3,6 +3,9 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 657, date: '2026-12-15', title: 'A gentler lightning setting', items: [
+    'Choose Softened under Accessibility → Lightning flashes for a single glow that rises and fades smoothly during storms. Full keeps the original double flash.',
+  ] },
   { id: 656, date: '2026-12-15', title: 'Clear roads after the snow melts', items: [
     'Cleared lanes stay clear and keep their painted colors even when snow remains along the curb.',
     'The last bit of snow now melts away at the same rate on wet and dry roads.',

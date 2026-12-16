@@ -1,5 +1,5 @@
 // Accessibility, kept on this device across games: how much the camera shakes (blasts, hits taken:
-// render/camera.ts, render/eyeKick.ts) and how bright a storm's lightning flashes (render/weather.ts).
+// render/camera.ts, render/eyeKick.ts) and how a storm's lightning flashes (render/weather.ts).
 // Both settings menus list them (game/settingsRegistry.ts).
 
 const SHAKE_KEY = 'gridlock.shake', FLASH_KEY = 'gridlock.flashes';
@@ -39,8 +39,6 @@ export function softLightning(): boolean {
   return softFlashes;
 }
 export function setSoftLightning(on: boolean): void { softFlashes = on; write(FLASH_KEY, on ? 'soft' : null); }
-/** What a lightning flash's brightness is multiplied by. */
-export const flashScale = (): number => (softLightning() ? 0.25 : 1);
 
 let damageFlash: Shake | null = null;
 export function damageFlashes(): Shake {
