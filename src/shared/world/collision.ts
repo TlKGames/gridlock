@@ -128,7 +128,7 @@ export class StaticWorld {
         for (const p of fl.props) if (solidProp(p.kind, p.on)) this.addBox({ ...p.rect, h: p.h });
       }
     });
-    for (const g of city.garageBlock?.homes ?? []) {
+    for (const court of city.garageBlocks ?? []) for (const g of court.homes) {
       this.addBox({ ...g.shell, z0: GARAGE_CLEARANCE, h: 3.15, garage: true });
     }
     for (const o of city.obstacles) {
@@ -188,7 +188,7 @@ export class StaticWorld {
         for (let j = j0; j <= j1; j++) for (let i = i0; i <= Math.min(i1, RX - 1); i++) this.roofCells[j * RX + i].push(id);
       }
     });
-    for (const g of city.garageBlock?.homes ?? []) {
+    for (const court of city.garageBlocks ?? []) for (const g of court.homes) {
       const r = g.shell;
       const id = this.roofs.push({ ...r, h: 3.15, bi: city.interiors[g.room].building }) - 1;
       const [i0, j0, i1, j1] = StaticWorld.cellRange(r.x0, r.y0, r.x1, r.y1);

@@ -336,11 +336,11 @@ export class Game {
 
   /** `built`: the city the front end already built behind its menus (render/cityScene.ts), taken
    *  over if it's this game's. */
-  static async city(seed: number, built?: CityScene): Promise<CityScene> {
+  static async city(seed: number, built?: CityScene, suburbanLayout: 1 | 2 = 2): Promise<CityScene> {
     setAwakened(false);
     const canvas = document.getElementById('view') as HTMLCanvasElement;
-    if (built && built.seed !== seed) { built.ground.far?.stopWorker(); built.stage.dispose(); built = undefined; }
-    return built ?? buildCityScene(seed, canvas);
+    if (built && (built.seed !== seed || (built.city.suburbanLayout ?? 2) !== suburbanLayout)) { built.ground.far?.stopWorker(); built.stage.dispose(); built = undefined; }
+    return built ?? buildCityScene(seed, canvas, suburbanLayout);
   }
 
   constructor(private conn: Connection, private myId: number, private code: string, private onLeave: () => void, cs: CityScene) {
@@ -411,7 +411,7 @@ export class Game {
     this.hedges = meshes.hedges;
     this.hedges.attach(this.fx.alpha, statics.hedges);
     this.predict.hedges = this.hedges;
-    this.court = meshes.court;
+    this.courts = meshes.courts;
     this.fences = meshes.fences;
     this.fences.attach(statics.fences, this.fx.alpha);
     this.predict.onFence = hit => this.fences.predict(hit);
@@ -684,7 +684,7 @@ export class Game {
   private props: StreetProps;
   private municipal: MunicipalSignsView;
   private furniture: StreetPropsView;
-  private court?: import('../render/garageCourt').GarageCourt;
+  private courts: import('../render/garageCourt').GarageCourt[];
   private fences: import('../render/fenceView').FenceView;
   private hedges: HedgeView;
   private fixtures: FixturesView;
@@ -1325,7 +1325,7 @@ export class Game {
     this.furniture.update(dt, this.stage.camera.position);
     burstHydrants(this.furniture, this.fx, this.sound, dt, vr, disp);
     (this.kidCries ??= new KidCries(this.store, this.sound)).update(disp);
-    if (disp) this.court?.update(disp.x, disp.y);
+    if (disp) for (const court of this.courts) court.update(disp.x, disp.y);
     this.fences.update(dt);
     this.hedges.update(dt, this.store, vr);
     worksSteam(this.map.city, this.fx, disp, dt);

@@ -139,8 +139,8 @@ export class World {
   earnToBank: (pl: Player, amount: number) => void = (pl, amount) => { pl.bank += amount; };
   private nextId = 1;
 
-  constructor(readonly seed: number) {
-    this.city = generateCity(seed);
+  constructor(readonly seed: number, suburbanLayout: 1 | 2 = 2) {
+    this.city = generateCity(seed, { suburbanLayout });
     this.fuel = new FuelStations(this.city);
     this.stables = new Stables(this);
     this.registry = new VehicleRegistry(this);

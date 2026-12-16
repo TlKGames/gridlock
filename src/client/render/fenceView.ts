@@ -33,7 +33,15 @@ export class FenceView {
         return [x, y];
       };
       const angle = f.alongX ? Math.PI / 2 : 0;
-      if (chain) {
+      if (f.id.startsWith('yard/')) {
+        const [x, y] = at(.5);
+        // Three timber rails and capped posts fall as a unit, just like a chain-link bay.
+        for (const z of [.15, .48, .81]) boxes.add(x, z, y, dx, .27, dy, o.color);
+        for (const t of [.06, .94]) {
+          const [px, py] = at(t);
+          boxes.add(px, 0, py, .19, f.h, .19, '#694a35');
+        }
+      } else if (chain) {
         for (const t of [.25, .75]) kit.add('chain_bay', ...at(t), angle, len / 6, f.h / 2.75);
         for (const t of [.01, .99]) kit.add('chain_post', ...at(t), angle, 1, f.h / 2.75);
       } else {
@@ -93,12 +101,13 @@ export class FenceView {
       return;
     }
     this.falling.set(f, 0);
+    const wood = f.id.startsWith('yard/');
     for (let i = 0; i < 16; i++) {
       const x = f.x0 + Math.random() * (f.x1 - f.x0), y = f.y0 + Math.random() * (f.y1 - f.y0);
       const g = groundAt(x, y), a = Math.random() * 2 * Math.PI;
       this.particles?.spawn({ x, y, z: g + Math.random() * f.h, vx: Math.cos(a) * 3 + (f.alongX ? 0 : dir * 3),
         vy: Math.sin(a) * 3 + (f.alongX ? dir * 3 : 0), vz: 2 + Math.random() * 3, size: .16, stretch: 3,
-        rot: a, max: 3, r: .46, g: .49, b: .51, a: 1, drag: 1, fall: 9, spin: 8, land: g + .03, keep: true });
+        rot: a, max: 3, r: wood ? .57 : .46, g: wood ? .34 : .49, b: wood ? .18 : .51, a: 1, drag: 1, fall: 9, spin: 8, land: g + .03, keep: true });
     }
   }
 

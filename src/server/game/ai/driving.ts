@@ -1,3 +1,4 @@
+import { courtAt } from '../../../shared/world/garageBlock';
 import { manoeuvre } from './wreckerManoeuvre';
 import { wheelLiftLength } from './wheelLift';
 import { followTowPass, towPass } from './towPass';
@@ -1239,7 +1240,7 @@ interface TowCorner {
 }
 const towCorners = new WeakMap<DriveState, TowCorner>();
 
-interface DriveGoal { stopAt: number; ram: boolean; speed?: number; frontage?: Segment; avoidNode?: number; pickup?: Vehicle; load?: Vehicle; returning?: boolean }
+interface DriveGoal { local?: boolean; stopAt: number; ram: boolean; speed?: number; frontage?: Segment; avoidNode?: number; pickup?: Vehicle; load?: Vehicle; returning?: boolean }
 
 /** Routed driving toward a point, switching to a straight line when close. */
 export function driveTo(w: World, v: Vehicle, p: Ped, tx: number, ty: number, dt: number, opts: DriveGoal): number {
@@ -1512,6 +1513,42 @@ function towTrafficStop(w: World, v: Vehicle, d: DriveState, dt: number, goal: D
 
 /** driveTo for whatever holds the route state (an AI driver, or a riderless horse called home). */
 export function routeTo(w: World, v: Vehicle, d: DriveState, tx: number, ty: number, dt: number, opts: DriveGoal): number {
+  // Approach a dead end via its one through street. Report distance to the real
+  // call, never the temporary waypoint, so crews cannot unload at the mouth.
+  const b = v.body;
+  if (w.city.suburbanLayout === 2 && w.city.garageBlocks && !flies(v.spec) && (v.spec.siren || v.recoveryDriver || opts.pickup || opts.load)) {
+    const from = courtAt(w.map, b.x, b.y), to = courtAt(w.map, tx, ty);
+    const court = from ?? to;
+    if (court) {
+      const m = court.mouth, road = w.city.segs[m.segment];
+      const local = { ...opts, local: true, speed: Math.min(opts.speed ?? 6, 6), frontage: undefined };
+      const left = Math.hypot(tx - b.x, ty - b.y);
+      if (!from && (Math.abs(b.x - m.x) > 9 || Math.abs(b.y - road.y0) > road.width / 2 + 4)) {
+        streetRoute(w, v, d, m.x, m.y, dt, { ...opts, frontage: road, stopAt: 0 });
+        return left;
+      }
+      d.route.length = 0;
+      d.routeT = 0;
+      if (from && from !== to) {
+        const outY = Math.max(road.y0, b.y - 5);
+        streetRoute(w, v, d, m.x + 1.7, outY, dt, { ...local, stopAt: 0, speed: 4 });
+        return left;
+      }
+      if (b.y < m.y + 1 && ty > m.y + 6) {
+        streetRoute(w, v, d, m.x, m.y + 5, dt, { ...local, stopAt: 0, speed: 4 });
+        return left;
+      }
+      if (Math.abs(tx - m.x) > 4 && Math.abs(ty - b.y) > 7) {
+        streetRoute(w, v, d, m.x, ty, dt, { ...local, stopAt: 0 });
+        return left;
+      }
+      return streetRoute(w, v, d, tx, ty, dt, local);
+    }
+  }
+  return streetRoute(w, v, d, tx, ty, dt, opts);
+}
+
+function streetRoute(w: World, v: Vehicle, d: DriveState, tx: number, ty: number, dt: number, opts: DriveGoal): number {
   const b = v.body;
   // Positions compared over the ground (world/levels.ts).
   const P = groundOf(b.x, b.y), T = groundOf(tx, ty);
@@ -1568,20 +1605,20 @@ export function routeTo(w: World, v: Vehicle, d: DriveState, tx: number, ty: num
   const committed = corner && w.time - corner.progressAt < 5 &&
     (corner.entry.ex-P.x)*corner.entry.hx + (corner.entry.ey-P.y)*corner.entry.hy < v.spec.length/2 - 1;
   if (v.recoveryDriver) w.traceStep?.(v.spec.id, 'Signal and junction clearance');
-  const trafficStop = !committed && v.recoveryDriver && towTrafficStop(w, v, d, dt, opts, tx, ty);
+  const trafficStop = !opts.local && !committed && v.recoveryDriver && towTrafficStop(w, v, d, dt, opts, tx, ty);
   if (v.recoveryDriver) w.traceStep?.(v.spec.id, 'Flatbed lane alignment');
   if (v.recoveryDriver && !opts.load && straightenFlatbed(w,v,!!trafficStop && v.ctl.handbrake,dt,d)) return dist;
   if (trafficStop && v.ctl.handbrake) return dist;
   const trafficThrottle = v.ctl.throttle;
   if (v.recoveryDriver) w.traceStep?.(v.spec.id, 'Turn onto pickup street');
-  if (!diversion && !committed && v.recoveryDriver && opts.pickup && tx === opts.pickup.body.x && ty === opts.pickup.body.y &&
+  if (!opts.local && !diversion && !committed && v.recoveryDriver && opts.pickup && tx === opts.pickup.body.x && ty === opts.pickup.body.y &&
       dist < 80 && turnToPickup(w, v, d, opts.pickup, dt)) {
     if (trafficStop && !v.ctl.handbrake) v.ctl.throttle = Math.min(v.ctl.throttle, trafficThrottle);
     return dist;
   }
   if (trafficStop) return dist;
   if (v.recoveryDriver) w.traceStep?.(v.spec.id, 'Escape blocked road');
-  if (!committed && v.recoveryDriver && dist > opts.stopAt + 3 && clearTowRoad(w, v, towCar, tx, ty, dt, blockedOnRoad)) {
+  if (!opts.local && !committed && v.recoveryDriver && dist > opts.stopAt + 3 && clearTowRoad(w, v, towCar, tx, ty, dt, blockedOnRoad)) {
     d.why = v.ctl.handbrake ? 'tow recovery waiting for space' : 'tow recovery';
     d.route.length = 0;
     d.routeT = 0;
@@ -1624,6 +1661,14 @@ export function routeTo(w: World, v: Vehicle, d: DriveState, tx: number, ty: num
       driveTow(w, v, d, pass.x, pass.y, pass.hold ? 0 : Math.min(4, hazards.cap), dt);
     } else driveTow(w, v, d, gx, gy, Math.min(speed, traffic.cap), dt, !!curve);
   };
+  if (opts.local) {
+    // Local lanes have no traffic lights or graph edges. Keep normal obstruction
+    // and pedestrian clearance, without snapping back to a parallel through road.
+    const target = Math.min(fast, Math.sqrt(8 * Math.max(0, dist - opts.stopAt)), clear.cap);
+    if (tow) driveTow(w, v, d, tx, ty, target, dt, dist < 14);
+    else if (!unstick(w, v, d, target, dt)) steerTo(v, tx, ty, target, false, undefined, dist < 14);
+    return dist;
+  }
   if (tow && !corner && d.route.length >= 2) {
     const node = w.city.nodes[d.route[0]];
     const incoming = w.map.nearestSegment(P.x, P.y).seg;

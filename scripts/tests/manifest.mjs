@@ -251,6 +251,7 @@ export const CHECKS = [
   { script: 'seen-in-cars', covers: ['src/server/game/systems/{occupants,snapshot}.ts', 'src/client/net/entities.ts'] },
   { script: 'seen-in-cars', via: 'redrock', covers: ['src/server/game/systems/{occupants,snapshot}.ts', 'src/client/net/entities.ts'] },
   { script: 'driveway-fixtures', engine: false, covers: ['src/shared/world/{breakables,curbFurniture,driveway,municipalSigns,pavement}.ts', 'src/client/render/{cityMeshes,streetProps,signalHeads,holidayStreet}.ts', 'src/universes/bayhaven/streetProps.ts'] },
+  { script: 'suburban-layouts', weight: 3, covers: [...PARKING, ...INDOORS, ...TOWING, 'src/shared/world/{garageBlock,city,driveway,hedges}.ts', 'src/client/render/{garageCourt,courtPaint,fenceView}.ts'] },
   { script: 'garage-block', weight: 2, covers: [...PARKING, ...INDOORS, 'src/shared/world/{garageBlock,city,driveway,hedges}.ts', 'src/client/render/{garageCourt,courtPaint}.ts'] },
   { script: 'garage-parking', covers: [...PARKING, 'src/server/game/systems/{valet,economy}.ts', 'src/server/game/rentals.ts'] },
   { script: 'family-names', covers: ['src/server/game/familyNames.ts', 'src/shared/packs/characters.ts'] },

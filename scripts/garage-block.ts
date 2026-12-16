@@ -22,7 +22,9 @@ saveRoom('YARD', { seed, version: SAVE_VERSION, universe: 'bayhaven', gameMinute
     model: sedan.id, hp: sedan.hp, color: 0, parked: at, at, angle: pad.angle, taken: false, reported: false, disguised: false }] });
 const room = new Room('YARD', seed);
 room.stop();
-const w = room.world, city = w.city, court = city.garageBlock!;
+const w = room.world, city = w.city, court = city.garageBlocks![0];
+assert.equal(city.suburbanLayout, 1);
+assert.equal(city.garageBlocks!.length, 1);
 assert.equal(court.homes.length, 2);
 assert.deepEqual(city.properties, old.properties);
 assert.deepEqual(city.parking.slice(0, old.parking.length), old.parking);
@@ -111,6 +113,7 @@ assert(w.gameDay > day);
 await room.persist();
 const reopened = new Room('YARD', seed);
 reopened.stop();
+assert.equal(reopened.world.city.suburbanLayout, 1);
 assert.equal(reopened.econ.owners.get(2), owner);
 assert.equal(reopened.world.registry.atSlot('parking:' + g.bay)?.vin, vin);
 console.log('Larchmont vehicle and pedestrian access, legacy IDs, front order and overnight VIN passed');

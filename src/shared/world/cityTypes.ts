@@ -139,6 +139,7 @@ export interface Lot {
 }
 
 export interface Block {
+  court?: import('./garageBlock').GarageBlock;
   id: number;
   rect: Rect;           // curb outline (sidewalk outer edge)
   zone: number;
@@ -208,7 +209,8 @@ export interface Place {
 }
 
 export interface City {
-  garageBlock?: import('./garageBlock').GarageBlock;
+  suburbanLayout?: 1 | 2;
+  garageBlocks?: import('./garageBlock').GarageBlock[];
   seed: number;
   xs: RoadLine[];       // vertical roads (pos = x)
   ys: RoadLine[];       // horizontal roads (pos = y)

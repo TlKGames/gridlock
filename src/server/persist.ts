@@ -51,6 +51,7 @@ export interface RoomSave {
   version: typeof SAVE_VERSION;
   universe: string;
   seed: number;
+  suburbanLayout?: 1 | 2;
   mode?: string;
   /** The host's server settings (shared/roomSettings.ts). */
   settings?: Partial<import('../shared/roomSettings').RoomSettings>;

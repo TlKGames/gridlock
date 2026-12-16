@@ -2,13 +2,13 @@
 import { installUniverse } from '../../shared/packs';
 import { loadUniverse } from '../../universes';
 
-async function makePainter(seed: number, universe: string) {
+async function makePainter(seed: number, universe: string, suburbanLayout?: 1 | 2) {
   installUniverse(await loadUniverse(universe));
   const [{ CityMap, generateCity }, { installTerrain }, { installWays }, { paintChunk }] = await Promise.all([
     import('../../shared/world/city'), import('../../shared/world/terrain'),
     import('../../shared/world/ways'), import('./groundPaint'),
   ]);
-  const city = generateCity(seed);
+  const city = generateCity(seed, { suburbanLayout });
   installTerrain(city.terrain);
   installWays(city.ways);
   const map = new CityMap(city);
@@ -21,9 +21,9 @@ async function makePainter(seed: number, universe: string) {
 }
 
 let painter: ReturnType<typeof makePainter> | undefined;
-self.onmessage = async ({ data }: MessageEvent<{ seed: number; universe: string; i: number; j: number }>) => {
+self.onmessage = async ({ data }: MessageEvent<{ seed: number; suburbanLayout?: 1 | 2; universe: string; i: number; j: number }>) => {
   try {
-    painter ??= makePainter(data.seed, data.universe);
+    painter ??= makePainter(data.seed, data.universe, data.suburbanLayout);
     const pixels = (await painter)(data.i, data.j);
     self.postMessage(pixels, { transfer: [pixels.buffer] });
   } catch {

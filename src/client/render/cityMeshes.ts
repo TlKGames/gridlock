@@ -122,7 +122,7 @@ export class CityMeshes {
   /** Yard hedges, each length flattened on its own (render/hedgeView.ts). */
   hedges!: HedgeView;
   fences!: FenceView;
-  court?: GarageCourt;
+  courts: GarageCourt[] = [];
   /** Fixtures (render/fixtures.ts): update() turns their wheels. */
   fixtures!: FixturesView;
   /** The town squares' monuments, on their own so December's tree can stand in (render/holidayView.ts). */
@@ -180,7 +180,7 @@ export class CityMeshes {
         for (const mass of ms) mass.wall = color;
       }
       if (homes.draw(b, lot, bi, ms[0].base, owner)) continue; // a trailer home (houseModels.ts)
-      const rear = lot?.courtYard && city.garageBlock?.homes.find(g => g.lot === lot.id)?.rear;
+      const rear = lot?.courtYard && city.blocks[lot.block].court?.homes.find(g => g.lot === lot.id)?.rear;
       masses.push(...ms.map((m) => ({ ...m, lot: b.lot, owner, rear: rear && m.base === 0 ? rear.y - m.r.y0 : 0, front: lot?.front ?? -1, wallBases: wallBases(m, ms), door: doorAlong(m, lot) })));
       // A turned building (a hand-made map): a house gets its pitched roof (and often a stovepipe),
       // turned with it; no other rooftop detail or graffiti spots yet.
@@ -216,7 +216,7 @@ export class CityMeshes {
     // Sheds' roller-door hoods, guard posts and services; compounds' chain-link (industrialKit.ts).
     const fenced = industrialKit(scene, city, masses);
     this.fences = new FenceView(scene, city);
-    if (city.garageBlock) this.court = new GarageCourt(scene, city.garageBlock);
+    this.courts = (city.garageBlocks ?? []).map(c => new GarageCourt(scene, c));
     // Generated buildings, and pieces drawn over what collides (rural/ruralView.ts; the models with
     // ?ruralModels), whose boxes aren't drawn.
     const generated = ruralView(scene, city, open);

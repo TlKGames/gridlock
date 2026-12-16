@@ -474,7 +474,7 @@ export type S2C =
     wt?: number; mt?: number; buf?: number; lag?: number }
   | { t: 'inspect'; kind?: InspectionTarget['kind']; id: number; info: Inspection | null }
   /** Room calendar day and month length, so the loading screen can show its season before the first snapshot. */
-  | { t: 'welcome'; id: number; room: string; seed: number; maxPlayers: number; dpm: number; cd?: number }
+  | { t: 'welcome'; suburbanLayout?: 1 | 2; id: number; room: string; seed: number; maxPlayers: number; dpm: number; cd?: number }
   /** `universe`: the room is in that universe (the page switches to it and asks again). */
   | { t: 'reject'; reason: string; universe?: string }
   /** Whether the game's listed and whether you host it; with what it goes by now (its name, or its

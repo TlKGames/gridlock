@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 691, date: '2026-12-16', title: 'Neighborhood garages', items: [
+    'New Bayhaven games have more homes with garages on quiet dead-end streets. Look for the striped bays behind houses in Eastfield and Willow Heights.',
+    'Take the garden gate to the back door, hop the fence or break through the timber rails with a hard hit. Existing saves keep their original layout.',
+  ] },
   { id: 690, date: '2026-12-16', title: 'Garages in Larchmont', items: [
     'In northwest Larchmont, turn south into the short lane behind the Bungalow #2 and Family Home #12. Both garages face the cul-de-sac.',
     'Park between the stripes, walk through the garden gate and enter through the kitchen. Couriers still use the front steps.',
