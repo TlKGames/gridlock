@@ -69,6 +69,7 @@ export class Feelings {
   hurt(victim: Ped, attacker: Ped): void {
     const r = victim.resident, pl = attacker.player;
     if (!r || !pl || r.deceased) return;
+    if (victim.duty === 'nightCorner') this.w.nightWork?.hurt(victim, attacker);
     const before = r.feelings?.[pl.ownerKey] ?? 0;
     if (feel(r, pl.ownerKey, -35) <= HATE && before > HATE) remember(r, `attacked by ${pl.name}`, this.w.gameDay);
   }

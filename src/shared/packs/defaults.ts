@@ -96,6 +96,8 @@ export const DEFAULT_RULES = {
   homeVacancy: 0.04,
   homeSaleQuietPerHour: 0.004,
   homeMoveOutPerHour: 1,
+  nightWork: null as { zones: string[]; perDistrict: number; start: number; end: number;
+    price: number; recovery: number; sting: number; affiliated: number; arch: string } | null,
   residentHealth: null as import('./health').HealthRules | null,
   regionalCommute: null as null | { car: string; settleDays: number },
   /** Towns beyond the map, their entry end of the line and worker limit. */

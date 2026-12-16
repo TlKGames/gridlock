@@ -18,7 +18,7 @@ const HIDE_PAST = 30;
 
 /** A point on the sidewalk ring of a block, plus the outward-facing angle at that point (never along
  *  a back alley, which has no sidewalk: world/alleys.ts). */
-export function sidewalkPoint(w: World, b: Block): Spot {
+export function sidewalkPoint(w: World, b: Block, rng = w.rng): Spot {
   // Out on the street side of anything solid (a yard's hedge along the lot line can run outside
   // the ring), if a few tries find it.
   const walledOff = (s: Spot) => {
@@ -26,17 +26,17 @@ export function sidewalkPoint(w: World, b: Block): Spot {
     const rx = seg.axis === 'h' ? seg.x0 + t : seg.x0, ry = seg.axis === 'h' ? seg.y0 : seg.y0 + t;
     return w.statics.resolveCircle({ x: s.x, y: s.y }, 0.4) || !!w.statics.raycast(s.x, s.y, rx, ry, 1);
   };
-  let spot = ringPoint(w, b);
-  for (let k = 0; k < 3 && walledOff(spot); k++) spot = ringPoint(w, b);
+  let spot = ringPoint(w, b, rng);
+  for (let k = 0; k < 3 && walledOff(spot); k++) spot = ringPoint(w, b, rng);
   return spot;
 }
 
-function ringPoint(w: World, b: Block): Spot {
+function ringPoint(w: World, b: Block, rng: World['rng']): Spot {
   const r = b.rect, i = 1.5;
   const alleys = alleySides(w.city, b);
-  let side = Math.floor(w.rng.next() * 4);
+  let side = Math.floor(rng.next() * 4);
   for (let k = 0; k < 4 && alleys.has(side as Dir); k++) side = (side + 1) % 4;
-  const t = w.rng.next();
+  const t = rng.next();
   switch (side) {
     case 0: return { x: r.x0 + i + (r.x1 - r.x0 - 2 * i) * t, y: r.y0 + i, angle: -Math.PI / 2 };
     case 1: return { x: r.x1 - i, y: r.y0 + i + (r.y1 - r.y0 - 2 * i) * t, angle: 0 };

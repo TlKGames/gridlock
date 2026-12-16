@@ -33,6 +33,7 @@ type Snapshot<T> = Record<keyof T, unknown>;
 function residentNow(r: Resident): Resident {
   return {
     id: r.id, household: r.household, identity: r.identity && { ...r.identity }, age: r.age, role: r.role,
+    nightPost: r.nightPost, nightDone: r.nightDone,
     conditions: r.conditions?.map(([id, severity]) => [id, severity] as [string, number]),
     surname: r.surname, profession: r.profession, commuteVin: r.commuteVin, pickupVin: r.pickupVin,
     occupiedLot: r.occupiedLot, ward: r.ward, walk: undefined, archetype: r.archetype,

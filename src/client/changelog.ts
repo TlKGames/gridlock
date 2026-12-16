@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 685, date: '2026-12-16', title: 'Night shifts in Bayhaven', items: [
+    'Adult residents work certain corners from 9 PM to 5 AM. Some have ties to a local crew. Watch for vice stings.',
+    'Pull up alone in a car and honk for a price. Honk again to accept, then park somewhere quiet. The encounter stays off-screen.',
+  ] },
   { id: 684, date: '2026-12-16', title: 'New crews in Bayhaven', items: [
     'Look for Los Reyes in San Isidro, the Sixty Block Kings in the projects and the Vescari family downtown and at the docks. Your contacts and respect carry over.',
     'Watch for wheel, crown and diamond tags. All three crews are rivals of the Bayhaven Heritage Society, whose dented mailbox marks its turf.',

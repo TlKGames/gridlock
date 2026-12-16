@@ -185,7 +185,7 @@ export class ResidentPool {
     const candidates: Resident[] = [];
     // (A camp's people are brought out by campLife.ts.)
     const free = (resident: Resident, r: Readonly<Resident>) =>
-      r.occupiedLot === undefined && !r.deceased && outAlone(r) && !homeless(r) &&
+      r.occupiedLot === undefined && !r.deceased && (r.nightPost === undefined || !this.w.nightWork?.reserved(resident)) && outAlone(r) && !homeless(r) &&
       !this.walking.has(resident) && !this.w.peds.has(this.active.get(r.id) ?? 0) && !staffAt(r, minutes);
     const minutes = this.w.gameMinutes;
     for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
@@ -469,6 +469,7 @@ export class ResidentPool {
   }
 
   private updateHousehold(r: Resident, parking: HouseholdParking): void {
+    if (r.nightPost !== undefined && this.w.nightWork?.reserved(r)) return;
     if (!r.job || r.job.role || !this.w.registry.owned('house:' + r.household)?.size) return;
     // (Kept in at the hospital, ai/gurney.ts: they're let out by updateOccupant, not walked off.)
     if (r.deceased || r.walk || r.ward !== undefined || this.w.peds.has(this.active.get(r.id) ?? 0)) return;
@@ -597,6 +598,7 @@ export class ResidentPool {
   }
 
   private updateOccupant(r: Resident): void {
+    if (r.nightPost !== undefined && this.w.nightWork?.reserved(r)) return;
     if (this.w.peds.has(this.active.get(r.id) ?? 0)) return;
     const old = r.occupiedLot;
     if (old === undefined || r.deceased) { this.occupants.delete(r); return; }

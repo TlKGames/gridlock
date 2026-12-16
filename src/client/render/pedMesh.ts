@@ -116,6 +116,7 @@ export interface PedView {
   /** What's worn on the back or chest against the body (pedGear.ts): bigger on a small figure, as a
    *  child's schoolbag is. */
   bag?: number;
+  lookArch?: number;
   lookKey?: string;         // what the look was built from (players rebuild when it changes)
   /** The held weapon's muzzle in the gun's own space (setPedWeapon), where shots leave it. */
   muzzle?: THREE.Vector3 | null;

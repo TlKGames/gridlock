@@ -29,6 +29,7 @@ export class World {
   traceStep?: (subject: string | number, operation: string) => void;
   /** Optional replay observer, before each pair's collision impulse and damage. */
   traceContact?: (a: Vehicle, b: Vehicle) => void;
+  nightWork?: import('./systems/nightWork').NightWork;
   services?: import('./serviceRoster').ServiceRoster;
   /** What places are worth (sellestimate.ts): crimes count against their districts. */
   estimates?: import('./sellestimate').Sellestimate;

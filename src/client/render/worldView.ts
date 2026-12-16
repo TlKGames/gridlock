@@ -314,11 +314,12 @@ export class WorldView {
     // A player's tag (color, saved look) can arrive after their ped first shows: rebuild then.
     const traits = tag ? 0 : flags & (PF.patch | PF.leftHandAbsent);
     const want = tag ? `${tag.color}:${tag.look ? JSON.stringify(tag.look) : ''}` : traits ? String(traits) : '';
-    if (v && v.lookKey !== want) { v.dispose(); this.peds.delete(e.id); this.dropTag(e.id); v = undefined; }
+    if (v && (v.lookKey !== want || v.lookArch !== d[2])) { v.dispose(); this.peds.delete(e.id); this.dropTag(e.id); v = undefined; }
     if (tag && this.tagged.has(e.id) && this.tagged.get(e.id) !== !!tag.down) this.dropTag(e.id);
     if (!v) {
       v = makePed(d[10] || e.id, d[2], tag?.color ?? null, tag?.look, traits ? { traits } : undefined);
       v.lookKey = want;
+      v.lookArch = d[2];
       this.peds.set(e.id, v);
       this.scene.add(v.root);
     }

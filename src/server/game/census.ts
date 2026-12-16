@@ -63,6 +63,9 @@ export interface Household {
 export type HouseRole = 'head' | 'partner' | 'child' | 'parent' | 'roommate';
 
 export interface Resident {
+  /** Stable corner and last completed shift, keyed by the evening it started. */
+  nightPost?: number;
+  nightDone?: number;
   conditions?: import('./residentHealth').Condition[];
   id: number;
   household: number;

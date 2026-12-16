@@ -27,6 +27,7 @@ import { HouseholdParking, parkable } from '../householdParking';
 import { assignEmployers } from '../firms';
 import { ServiceRoster, emergencyBehaviour, staffDuty } from '../serviceRoster';
 import { shopCounters } from '../shopStaff';
+import { NightWork } from './nightWork';
 import { ResidentPool } from '../residentPool';
 import { roomToWalk } from '../walkers';
 import type { Census, Resident } from '../census';
@@ -124,6 +125,7 @@ export class Population {
       noteFirms(w.city, census.firms ?? []);
       if (WORLD.householdParking) this.parking = new HouseholdParking(w, census);
       this.residents = new ResidentPool(w, census, this.parking, counters);
+      if (RULES.nightWork) w.nightWork = new NightWork(w, census, this.residents, RULES.nightWork);
       if (restoring) this.residents.beginRestore();
       if (w.services) w.services.pool = this.residents;
       if (w.city.camps?.length) this.camps = new CampLife(w, census, this.residents);
@@ -235,6 +237,7 @@ export class Population {
     // The room combines up to three steps under load. Keep the limits then too.
     const sliced = dt <= 3 / TICK_HZ + 1e-6;
     const until = sliced ? aiNow() + 5 : Infinity;
+    this.w.nightWork?.update();
     this.w.registry.advanceParking();
     this.timer -= dt;
     if (this.timer > 0) {

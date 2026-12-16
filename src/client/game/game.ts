@@ -952,6 +952,15 @@ export class Game {
         break;
       }
       case 'console': if (m.words) this.console.setWords(m.words); this.console.print(m.lines); break;
+      case 'nightFade': {
+        const cover = document.createElement('div');
+        cover.style.cssText = 'position:fixed;inset:0;pointer-events:none;background:black;z-index:9999';
+        document.body.append(cover);
+        const fade = cover.animate([{ opacity: 0 }, { opacity: 1, offset: 0.3 },
+          { opacity: 1, offset: 0.7 }, { opacity: 0 }], 1400);
+        fade.onfinish = fade.oncancel = () => cover.remove();
+        break;
+      }
       case 'msg':
         if (m.kind === 'chat') this.hud.chatLine(m.text);
         else if (m.kind === 'money') { this.hud.notify(m.text, 'money'); this.sound.play('cash'); this.popCash(m.text); }

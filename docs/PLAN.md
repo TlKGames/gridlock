@@ -899,8 +899,9 @@ cards, including finished features and the remaining work on each system.
        marshalers, fuelers, pilots and cabin crew remain follow-ups.
     5. *Small planes.* Buy one, keep it in a hangar, and fly it: take-off, landing and crashes.
     6. *Player work.* Paid baggage and fuel runs on the apron landed in [#678](RAMP-678-AUDIT.md). Charter and cargo flights remain open.
-- **Street sex workers** (asked 2026-12-04). Street sex workers in the classic
+- **Street sex workers** (asked 2026-12-04, [Branch 23 audit](NIGHT-685-AUDIT.md)). Street sex workers in the classic
   crime-sandbox style, kept non-explicit.
+  Branch 23 uses existing sidewalks. Dedicated motel strips and robbery-specific reactions remain follow-ups.
   - **Who.** Adult census residents on night shifts, working known corners and motel strips in the
     rough districts, dressed by profession. Some work for a pimp tied to the turf's gang.
   - **Picking one up.** Pull up in a car and they get in; park somewhere quiet and the scene stays

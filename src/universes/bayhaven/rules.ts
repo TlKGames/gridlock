@@ -77,6 +77,8 @@ export const RULES: Partial<Rules> = {
   startWeapons: [{ weapon: 'pistol', ammo: 60 }],
   citySeed: 1337,
   homeMoveOutPerHour: 0.25,
+  nightWork: { zones: ['projects', 'barrio', 'commercial', 'docks'], perDistrict: 2,
+    start: 21 * 60, end: 5 * 60, price: 60, recovery: 20, sting: 0.12, affiliated: 0.6, arch: 'streetwalker' },
   residentHealth: { conditions: CONDITIONS, campMental: 2, campAddiction: 4, lossChance: .08, evictionChance: .15 },
   regionalCommute: { car: 'sedan', settleDays: 7 },
   outsideTowns: [

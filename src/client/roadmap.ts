@@ -104,10 +104,6 @@ export const ROADMAP: RoadmapItem[] = [
     progress: [
       { change: 331, line: 'Residents have camps under the L to come back to at night.' },
     ] },
-  { id: 'street-workers', group: 'Crime and the law', title: 'Street workers', state: 'Planned',
-    summary: 'Sex workers on night corners and motel strips in the rough parts of town.',
-    details: 'After dark, street workers keep to known corners in the rough districts, some working for a pimp tied to the local gang. Anything that happens stays off-screen. Watch out for vice stings, and for the pimps.',
-    progress: [] },
   // Work and money
   { id: 'fishing', group: 'Work and money', title: 'Fishing', state: 'Planned',
     summary: 'Fish from the shore, a pier or your own boat, and sell the catch.',
