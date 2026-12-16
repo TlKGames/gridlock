@@ -1,7 +1,8 @@
 // Client entity store: snapshot buffers and interpolation at a delayed render time.
 import { blendPose, rowPose, type CombatPose, PED_ALT } from '../../shared/sim/combatPose';
 import { lerp, lerpAngle } from '../../shared/math';
-import { EK, INTERP_DELAY_MS, SNAP_EVERY, TICK_HZ } from '../../shared/protocol';
+import { GRAVITY } from '../../shared/world/practiceRamp';
+import { EK, VF, INTERP_DELAY_MS, SNAP_EVERY, TICK_HZ } from '../../shared/protocol';
 
 export interface Sample { t: number; d: number[] }
 
@@ -270,6 +271,12 @@ export function interpolate(e: ViewEntity, rt: number): void {
   e.y = lerp(a.d[L.y], b.d[L.y], t);
   if (L.a >= 0) e.angle = lerpAngle(a.d[L.a], b.d[L.a], t);
   if (L.alt !== undefined) e.alt = lerp(a.d[L.alt] ?? 0, b.d[L.alt] ?? 0, t);
+  // The first grounded packet can be a tick later than impact. On the flat
+  // runout, finish the descent at the contact time instead of floating to it.
+  if (e.kind === EK.Veh && (a.d[7] & VF.flight) && a.d[14] < 0 && b.d[8] === 0) {
+    const seconds = span * t / 1000;
+    e.alt = Math.max(0, Math.min(e.alt, a.d[8] + (a.d[14] - GRAVITY * seconds / 2) * seconds));
+  }
   if (L.turret !== undefined) e.turret = lerpAngle(a.d[L.turret], b.d[L.turret], t);
   if (L.trailer !== undefined) e.trailer = lerpAngle(a.d[L.trailer] ?? a.d[L.a], b.d[L.trailer] ?? b.d[L.a], t);
   if (span > 0 && Math.abs(b.d[L.x] - a.d[L.x]) > 1000) {

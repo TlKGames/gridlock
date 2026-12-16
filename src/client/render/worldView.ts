@@ -35,6 +35,7 @@ import { showCargoDoors } from './cargoDoors';
 import { animateWork, plowSpray } from './workParts';
 import { snowOffRoad, snowUnder, surfaceUnder } from './roadSnowMap';
 import { roll } from './wheelSpin';
+import { JumpShadow } from './practiceRamp';
 import { newRide, type Ride, rideOver } from './vehicleRide';
 import { decodeDamage } from './vehicleDamage';
 import { NpcPicker } from './npcPicker';
@@ -97,6 +98,7 @@ function setVesselOrder(root: THREE.Object3D, order: number): void {
 export class WorldView {
   private boarding = new BusBoarding();
   private peds = new Map<number, PedView>();
+  private jumpShadows = new Map<number, JumpShadow>();
   private vehs = new Map<number, VehicleView>();
   /** Each vehicle's body on its springs (vehicleRide.ts). */
   private rides = new Map<number, Ride>();
@@ -266,6 +268,8 @@ export class WorldView {
   }
 
   private dropVehicle(id: number, v: VehicleView): void {
+    this.jumpShadows.get(id)?.release();
+    this.jumpShadows.delete(id);
     v.root.removeFromParent();
     if (v.dents) {
       const { body, shiny, lampOn, lampOff } = v.dents;
@@ -598,7 +602,7 @@ export class WorldView {
     const jet = isJet(spec);
     const ride = !onRails(spec) && !boat && !jet
       ? rideOver(this.rides.get(e.id) ?? this.rides.set(e.id, newRide()).get(e.id)!, spec, rx, ry, a,
-        Math.hypot(mine ? own!.vx : e.vx, mine ? own!.vy : e.vy), dt)
+        Math.hypot(mine ? own!.vx : e.vx, mine ? own!.vy : e.vy), dt, mine ? own!.alt : e.alt)
       : undefined;
     // Down in deep snow on its wheels or legs, on the ground (render/roadSnowMap.ts).
     const sink = ride && (mine ? own!.alt : e.alt) < 0.3 ? Math.min(0.12, snowUnder(rx, ry) * 0.5) : 0;
@@ -634,6 +638,20 @@ export class WorldView {
     const seen = own?.vid === e.id || atEyeLevel() || (x > sr.x0 - edge && x < sr.x1 + edge && y > sr.y0 - edge && y < sr.y1 + edge);
     v.root.visible = seen && e.id !== this.hiddenVehicle && this.shows(g.f) &&
       !(cutaway && cutaway === this.bridgeFade && this.bridgeFade.hidesTraffic(x, y));
+    if (spec.id === 'sedan') {
+      const gap = mine ? own!.alt : e.alt;
+      let shadow = this.jumpShadows.get(e.id);
+      if (gap > 0 && seen && !lifted && this.shows(g.f)) {
+        if (!shadow) {
+          this.jumpShadows.set(e.id, shadow = new JumpShadow());
+          this.scene.add(shadow);
+        }
+        shadow.place(x, y, a, spec.length, spec.width, gap);
+      } else if (shadow) {
+        shadow.release();
+        this.jumpShadows.delete(e.id);
+      }
+    }
     v.root.matrixWorldAutoUpdate = seen;
     if (mat.dents) showDamage(v, spec, e.id, dents);
     if (v.traffic && v.root.visible) {

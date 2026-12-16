@@ -14,7 +14,7 @@ import { RINK } from '../../../shared/packs';
 import { tunedSpec } from '../../../shared/sim/tuning';
 import { surfaceUnder } from './roadSnow';
 import { holdOnRoof } from '../../../shared/sim/roofWalk';
-import { killPed, wallCrash, wreckVehicle } from '../combat/damage';
+import { killPed, landingDamage, wallCrash, wreckVehicle } from '../combat/damage';
 import { tickWeapon, tryFire } from '../combat/fire';
 import { swingFacing, swingPace } from '../combat/melee';
 import type { Ped, Vehicle } from '../entities';
@@ -123,7 +123,7 @@ export function updateVehicles(w: World, dt: number): void {
         delete v.recoveryPose;
       } else if (!driven && !load && v.spec.movement === 'wheels' && !v.spec.gaits &&
           vx === 0 && vy === 0 && v.body.av === 0 && !v.body.skid &&
-          parkedLevel(w, v)) {
+          v.body.flight === undefined && parkedLevel(w, v)) {
         // No force or turn at rest. Still resolve freshly placed obstacles,
         // then run contacts, occupants, fires, water and all timers as usual.
         v.surface = 0;
@@ -131,6 +131,7 @@ export function updateVehicles(w: World, dt: number): void {
       } else {
         const { x, y, angle } = v.body;
         wallCrash(w, v, stepVehicle(v.body, tunedSpec(v.spec, v.mods), v.ctl, dt, w.statics, driven, undefined, wearOf(v.hp / v.spec.hp, v.id, v.parts), surfaceUnder(w, v, driven), w.fences.strike), vx, vy);
+        landingDamage(w, v);
         w.fences.commit(v);
         recordDrive(v, w.time, x, y, angle, vx, vy, dt);
       }

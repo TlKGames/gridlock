@@ -14,7 +14,7 @@ import { BTN, EDGE_BUTTONS, type InputMsg, Mode, type S2C } from '../../../share
 import { footPace, stepVehicle, wearOf } from '../../../shared/sim/physics';
 import { driveSpec, nitroOn } from '../../../shared/sim/tuning';
 import { surfaceUnder } from './roadSnow';
-import { damagePed, killPed, wallCrash } from '../combat/damage';
+import { damagePed, killPed, landingDamage, wallCrash } from '../combat/damage';
 import { climbStairs } from './lifts';
 import { callMount, canGallop } from './mounts';
 import { callCar } from './carDelivery';
@@ -182,6 +182,7 @@ function applyPlayerInput(w: World, pl: Player, p: Ped, inp: InputMsg, dt: numbe
       if (v.mods && nitroOn(v.spec, v.mods, nos, throttle)) v.mods.nitro = Math.max(0, (v.mods.nitro ?? 0) - dt);
       const { x, y, angle } = v.body;
       wallCrash(w, v, stepVehicle(v.body, spec, v.ctl, dt, w.statics, true, assist, wearOf(v.hp / v.spec.hp, v.id, v.parts), surfaceUnder(w, v, true), w.fences.strike), vx, vy);
+      landingDamage(w, v);
       w.fences.commit(v);
       recordDrive(v, w.time, x, y, angle, vx, vy, dt);
       if (v.spec.turret) v.turret = turnTurret(v.turret, aim, dt, v.spec.turret);
@@ -248,6 +249,7 @@ function nearestVehicle(w: World, p: Ped): Vehicle | null {
 function toggleVehicle(w: World, pl: Player, p: Ped): void {
   if (p.vehicle) {
     const v = w.vehicles.get(p.vehicle);
+    if (v?.body.flight !== undefined) return; // Wait for the wheels to touch down before stepping out.
     if (v?.feeder) { busLeave(w, pl, p, v); return; }
     if (v && onRails(v.spec)) { trainLeave(w, pl, p, v); return; }
     // A helicopter has to be set down (on the street or a roof: out onto it, factory.ts placeBeside).

@@ -1190,7 +1190,9 @@ export class Game {
     // In your car, your eyes ride its body on its springs: up a curb, a knock (render/vehicleRide.ts).
     const ride = eyes && own?.vid ? this.view.rideOf(own.vid) : undefined;
     if (eyes && ride && own) {
-      eyes.floor = ride.z + own.alt;
+      // rideOf is from the previous render. Sample this frame's ramp
+      // height during flight so the camera never adds a stale downslope.
+      eyes.floor = (own.alt > 0 && riding?.id === 'sedan' ? heightAt(own.x, own.y) : ride.z) + own.alt;
       if (eyes.back === undefined) eyes.pitch = (eyes.pitch ?? 0) - ride.p;
     }
     // Aiming at eye level up against a wall or a car: hug it, lean out past its edge (game/coverView.ts).

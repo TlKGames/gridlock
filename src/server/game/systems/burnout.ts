@@ -13,7 +13,7 @@ export function updateBurnouts(w: World, dt: number): void {
   for (const v of w.vehicles.values()) {
     if (v.wrecked) { v.burnT = 0; continue; }
     const b = v.body;
-    const cooking = !!v.seats[0] && v.ctl.handbrake && v.ctl.throttle > 0.5 && !onRims(v.parts) &&
+    const cooking = b.flight === undefined && !!v.seats[0] && v.ctl.handbrake && v.ctl.throttle > 0.5 && !onRims(v.parts) &&
       burningOut(v.spec, v.ctl, Math.abs(b.vx * Math.cos(b.angle) + b.vy * Math.sin(b.angle)));
     v.burnT = cooking ? (v.burnT ?? 0) + dt : Math.max(0, (v.burnT ?? 0) - dt * 2);
     // (Rubber tires: a metal-bodied car's. A cart or a horse has none to pop.)

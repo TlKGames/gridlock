@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 692, date: '2026-12-16', title: 'The Saltmarsh jump', items: [
+    'Take a Regent Sedan to the striped ramp in the middle of Saltmarsh Motor Speedway. Line up east or west, get a running start and cross the crest above 32 mph.',
+    'Once you leave the ramp, the sedan keeps its speed and spin until the tires touch down. Watch the shadow below you. A hard landing can damage the car.',
+  ] },
   { id: 691, date: '2026-12-16', title: 'Neighborhood garages', items: [
     'New Bayhaven games have more homes with garages on quiet dead-end streets. Look for the striped bays behind houses in Eastfield and Willow Heights.',
     'Take the garden gate to the back door, hop the fence or break through the timber rails with a hard hit. Existing saves keep their original layout.',

@@ -120,6 +120,7 @@ export function pedFlags(p: Ped): number {
 
 function vehFlags(w: World, v: Vehicle): number {
   let f = 0;
+  if (v.body.flight !== undefined) f |= VF.flight;
   if (v.liftedEnd && !v.spec.hitchAs) f |= v.liftedEnd === 1 ? VF.liftFront : VF.liftRear;
   if (v.siren) f |= VF.siren;
   if (v.tune && !v.wrecked) f |= VF.tune;
@@ -135,7 +136,7 @@ function vehFlags(w: World, v: Vehicle): number {
   const fwd = v.body.vx * Math.cos(v.body.angle) + v.body.vy * Math.sin(v.body.angle);
   if (fwd < -0.5) f |= VF.reverse;
   if (v.rearT > 0) f |= VF.rearing;
-  if (v.seats[0] && burningOut(v.spec, v.ctl, Math.abs(fwd))) f |= VF.burnout;
+  if (v.body.flight === undefined && v.seats[0] && burningOut(v.spec, v.ctl, Math.abs(fwd))) f |= VF.burnout;
   if (isLame(v)) f |= VF.lame;
   // A saddle horse's tack shows as it is (row[13], tackCode) where the pack has tack; else as before.
   if (v.owner && v.spec.comesWhenCalled && !TACK.length) f |= VF.tack;
@@ -248,13 +249,14 @@ export function buildSnapshot(w: World, pl: Player, shared?: SnapshotRows): S2C 
       // Reuse immutable, unchanged wire rows (mostly parked vehicles).
       // Compare every field. Optional tails always take the full path.
       let row: number[];
-      if (!v.forkReach && !tack && old?.length === 14 && old[1] === EK.Veh && old[2] === v.type &&
+      if (v.body.flight === undefined && !v.forkReach && !tack && old?.length === 14 && old[1] === EK.Veh && old[2] === v.type &&
           old[3] === x && old[4] === y && old[5] === angle && old[6] === v.color && old[7] === flags &&
           old[8] === alt && old[9] === turret && old[10] === dmg && old[11] === trailer &&
           old[12] === driverId && old[13] === look) row = old;
       else {
         row = [v.id, EK.Veh, v.type, x, y, angle, v.color, flags, alt, turret, dmg, trailer, driverId, look];
-        if (v.forkReach) row.push(a2(v.forkReach), a2(v.forkHeight ?? 0));
+        if (v.body.flight !== undefined) row.push(a2(v.body.flight));
+        else if (v.forkReach) row.push(a2(v.forkReach), a2(v.forkHeight ?? 0));
         else if (tack && v.tack) row.push(tackCode(v.tack));
       }
       e.push(row);
@@ -385,6 +387,7 @@ function youState(w: World, pl: Player, p: Ped | undefined, stalls: YouState['st
     ...(v?.feeder ? { fellowPassengers: otherBusPassengers(v, pl.pid) } : {}),
     ...(v?.spec.movement === 'rail' ? { fellowPassengers: fellowPassengers(w, v) } : {}),
     // A snowmobile's jump and the depth it last rode on, exact for your prediction (sim/sled.ts).
+    ...(v && v.body.flight !== undefined ? { flight: v.body.flight } : {}),
     ...(v && onSkis(v.spec) ? { sl: [a2(v.body.vz ?? 0), v.body.bed ?? -1] as [number, number] } : {}),
     vt: v ? v.type : -1, vhp: v ? Math.max(0, Math.round((v.hp / v.spec.hp) * 100) / 100) : 0,
     // Its parts (the driver's prediction drives on them; the mechanic's menu prices them).

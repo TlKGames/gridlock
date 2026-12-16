@@ -34,7 +34,16 @@ const AXLE = 0.34, TRACK = 0.4;
  * One frame: the wheels' ground under a vehicle at (x, y) heading `a` (its map coordinates), moving
  * at `speed` (m/s); the body springs toward it. A bike (narrow) has its wheels in line: no roll.
  */
-export function rideOver(r: Ride, spec: VehicleSpec, x: number, y: number, a: number, speed: number, dt: number): Ride {
+export function rideOver(r: Ride, spec: VehicleSpec, x: number, y: number, a: number, speed: number, dt: number, clearance = 0): Ride {
+  // In free flight the tires cannot follow the downslope. The networked
+  // clearance is added to this base exactly once by the model and camera.
+  if (clearance > 0 && spec.id === 'sedan') {
+    r.z = r.tz = heightAt(x, y);
+    r.p *= Math.exp(-4 * dt); r.r *= Math.exp(-4 * dt);
+    r.tp = r.p; r.tr = r.r; r.vz = r.vp = r.vr = 0;
+    r.at = performance.now(); r.set = true;
+    return r;
+  }
   const fx = Math.max(0.5, spec.length * AXLE), sy = spec.width >= 1.2 ? spec.width * TRACK : 0;
   const c = Math.cos(a), s = Math.sin(a);
   // A wheel `f` forward and `w` to the right (the model's +z is the driver's right: map (-s, c)).

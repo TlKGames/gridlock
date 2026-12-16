@@ -248,6 +248,14 @@ export function damageVehicle(w: World, v: Vehicle, amount: number, attackerId: 
   }
 }
 
+export function landingDamage(w: World, v: Vehicle): void {
+  const speed = v.body.landing;
+  if (speed === undefined) return;
+  v.body.landing = undefined;
+  // Vertical impact only. Never credit the car's forward speed as a wall hit.
+  if (speed > RULES.wallSafe) damageVehicle(w, v, (speed - RULES.wallSafe) * RULES.wallDamage, 0);
+}
+
 /** Running into a wall: `impact` is the speed into it (from stepVehicle), (vx, vy) the velocity
  *  just before, so the side you were heading with takes the dent. Gentle bumps do nothing. */
 export function wallCrash(w: World, v: Vehicle, impact: number, vx: number, vy: number): void {

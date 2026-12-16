@@ -12,6 +12,7 @@ import { RESERVES, SERVICES } from '../packs';
 import type { CircuitSpec } from '../packs/types';
 import { type Block, type Building, Dir, type Lot, type Obstacle } from './cityTypes';
 import { type CourseLine, courseLines, ovalLift, ovalLine, type Pt, STEP } from './circuitTrack';
+import { type PracticeRamp, rampHeight } from './practiceRamp';
 import { MAP_H } from './worldSpec';
 
 interface Builder {
@@ -27,6 +28,7 @@ export interface CircuitSite {
   lot: number;
   cx: number; cy: number; flip: 1 | -1;
   courses: CourseLine[];
+  ramp?: PracticeRamp;
 }
 
 /** The circuit's spec (its service's). */
@@ -53,6 +55,8 @@ export function circuitLift(sites: CircuitSite[], x: number, y: number): number 
   for (const site of sites) {
     const o = circuitSpec(site).oval, [u, w] = toCircuit(site, x, y);
     if (Math.abs(u) > o.straight / 2 + o.radius + 20 || Math.abs(w) > o.radius + 20) continue;
+    const ramp = site.ramp && rampHeight(site.ramp, x, y);
+    if (ramp) return ramp;
     const h = ovalLift(o, o.bank, u, w);
     if (h) return h;
   }
@@ -98,6 +102,7 @@ export function circuitBlock(b: Builder, block: Block, area: Rect, reserve: numb
   lot.building = building;
   b.out.buildings.push(building);
   site.lot = lot.id;
+  if (spec.reserve === 'speedway') site.ramp = { x: cx, y: cy + site.flip * 44 };
   sites.push(site);
   b.later(() => {
     // The closed buildings, each on a lot of its own (city.ts adds their buildings last), the

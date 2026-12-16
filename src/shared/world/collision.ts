@@ -25,6 +25,7 @@ import { wayCollision } from './ways';
 import { type Box2, circleVsObb2, clearOf, type Hit, obbVsAabb, obbVsCircle, obbVsObb2, rayAabb, rayCircle, type RayHit, rayObb2 } from './shapes';
 import { inObb } from './mapTypes';
 import { cliff, grade, groundZ, type Terrain, terrainHit } from './terrain';
+import { type PracticeRamp, rampHeight } from './practiceRamp';
 import { type CircuitSite, circuitSpec, toCircuit } from './circuit';
 import { ovalBank } from './circuitTrack';
 import { HeadClearance } from './headClearance';
@@ -95,12 +96,14 @@ export class StaticWorld {
   readonly terrain: Terrain | undefined;
 
   /** Racing circuits, for their banking (world/circuit.ts). */
+  readonly ramp?: PracticeRamp;
   private readonly circuits: CircuitSite[];
 
   constructor(city: City, private readonly compact = false) {
     this.overhead = new HeadClearance(city);
     this.terrain = city.terrain;
     this.circuits = city.circuits ?? [];
+    this.ramp = this.circuits.find(c => c.ramp)?.ramp;
     this.shore = waterfront(city);
     // The landings, and a harbor's decks (world/harbour.ts): dry, no water for a boat.
     this.docks = [...moorings(city).filter((m) => !m.berth).map(dockRect), ...harbourDecks(city)];
@@ -223,8 +226,12 @@ export class StaticWorld {
   }
 
   /** The ground's height at a point, and its rise per meter heading along (dx, dy). */
-  groundAt(x: number, y: number): number { return groundZ(this.terrain, x, y); }
-  gradeAt(x: number, y: number, dx: number, dy: number): number { return grade(this.terrain, x, y, dx, dy); }
+  groundAt(x: number, y: number): number { return groundZ(this.terrain, x, y) + (this.ramp ? rampHeight(this.ramp, x, y) : 0); }
+  gradeAt(x: number, y: number, dx: number, dy: number): number {
+    const slope = grade(this.terrain, x, y, dx, dy), r = this.ramp;
+    if (!r || !rampHeight(r, x, y)) return slope;
+    return slope + rampHeight(r, x + dx / 2, y + dy / 2) - rampHeight(r, x - dx / 2, y - dy / 2);
+  }
   /** How banked the track is here (0-1): a speedway's turns (world/circuitTrack.ts); 0 anywhere else. */
   bankAt(x: number, y: number): number {
     for (const c of this.circuits) {

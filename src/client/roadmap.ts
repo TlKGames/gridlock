@@ -26,11 +26,12 @@ export interface RoadmapItem {
 
 export const ROADMAP: RoadmapItem[] = [
   // Getting around
-  { id: 'cars-that-take-off', group: 'Getting around', title: 'Cars that take off', state: 'Planned',
+  { id: 'cars-that-take-off', group: 'Getting around', title: 'Cars that take off', state: 'In progress',
     summary: 'Hit a ramp, a curb or a bridge hump fast and your car leaves the ground.',
     details: 'Cars, trucks and bikes can get airborne off ramps, loading docks, a curb taken at an angle or the hump of a bridge. In the air they hold their heading and spin, and a hard landing hurts the car as much as the drop deserves. Everyone sees you fly, with your shadow on the ground below, and the monster truck gets big launches of its own.',
     progress: [
-      { change: 476, line: 'Snowmobiles can jump snowbanks. Cars still stay on the road.' },
+      { change: 692, line: 'The Regent Sedan can jump the Saltmarsh practice ramp. Hard landings damage the car.' },
+      { change: 476, line: 'Snowmobiles can jump snowbanks.' },
     ] },
   { id: 'fly-your-own-plane', group: 'Getting around', title: 'Fly your own plane', state: 'Planned',
     summary: 'Buy a small plane, keep it in a hangar at the airport and fly it.',

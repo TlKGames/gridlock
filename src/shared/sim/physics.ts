@@ -1,4 +1,5 @@
 // Deterministic movement steps shared by the server simulation and client prediction.
+import { DECK, GRAVITY, RISE, RUN } from '../world/practiceRamp';
 import { approach, clamp, wrapAngle } from '../math';
 import { CROUCH_PACE } from './combatStance';
 import type { VehicleSpec } from '../packs';
@@ -48,6 +49,10 @@ const HELI_PAD = 0.8;
 const ROLL = 9.8 * 0.6;
 
 export interface Body {
+  /** Vertical velocity in world space, defined only in free flight. alt is clearance. */
+  flight?: number;
+  /** Downward speed on this step's touchdown, consumed once by the server. */
+  landing?: number;
   x: number; y: number; angle: number;
   vx: number; vy: number; av: number;
   alt: number;
@@ -79,6 +84,7 @@ export const newBody = (x: number, y: number, angle = 0): Body => ({ x, y, angle
 
 export function copyBody(dst: Body, src: Body): Body {
   dst.x = src.x; dst.y = src.y; dst.angle = src.angle; dst.vx = src.vx; dst.vy = src.vy; dst.av = src.av; dst.alt = src.alt;
+  dst.flight = src.flight; dst.landing = src.landing;
   dst.skid = src.skid; dst.vz = src.vz; dst.bed = src.bed;
   return dst;
 }
@@ -142,6 +148,44 @@ const BANK_TURN = 0.3, BANK_HOLD = 0.6;
  * is (its engine and parts: sim/wear.ts). `snow`: the surface code under it (sim/snow.ts).
  */
 export function stepVehicle(b: Body, spec: VehicleSpec, c: Controls, dt: number, world: StaticWorld, driven: boolean, onRoad?: (x: number, y: number) => boolean, wear?: Wear, snow = 0, strike?: FenceStrike): number {
+  if (b.landing !== undefined) b.landing = undefined;
+  if (b.flight !== undefined) {
+    if (strike) strike.runs.length = 0;
+    const z = world.groundAt(b.x, b.y) + b.alt;
+    b.x += b.vx * dt; b.y += b.vy * dt;
+    b.angle += b.av * dt;
+    fall(b, world, z, dt);
+    return collideStatic(b, spec, world, b.alt);
+  }
+  const ramp = world.ramp;
+  const x = b.x, y = b.y;
+  const impact = stepSurface(b, spec, c, dt, world, driven, onRoad, wear, snow, strike);
+  if (ramp && spec.id === 'sedan' && !impact && Math.abs(b.vx) >= 14 &&
+      (x - ramp.x) * (b.x - ramp.x) <= 0 && x !== ramp.x) {
+    // Cross the crest on the flat-width deck. Integrate only the part of the
+    // tick after the axle center crosses, independent of tick alignment.
+    const t = (ramp.x - x) / (b.x - x);
+    const at = y + (b.y - y) * t;
+    if (Math.abs(at - ramp.y) <= DECK - spec.width / 2) {
+      b.flight = Math.abs(b.vx) * RISE / RUN;
+      fall(b, world, world.groundAt(ramp.x, at), dt * (1 - t));
+    }
+  }
+  return impact;
+}
+
+function fall(b: Body, world: StaticWorld, z: number, dt: number): void {
+  const up = b.flight!;
+  b.alt = z + (up - GRAVITY * dt / 2) * dt - world.groundAt(b.x, b.y);
+  b.flight = up - GRAVITY * dt;
+  if (b.alt <= 0 && b.flight <= 0) {
+    b.landing = Math.sqrt(Math.max(0, b.flight ** 2 + 2 * GRAVITY * b.alt));
+    b.alt = 0;
+    b.flight = undefined;
+  }
+}
+
+function stepSurface(b: Body, spec: VehicleSpec, c: Controls, dt: number, world: StaticWorld, driven: boolean, onRoad?: (x: number, y: number) => boolean, wear?: Wear, snow = 0, strike?: FenceStrike): number {
   if (strike) strike.runs.length = 0;
   let pull = 0;
   // A snowmobile (sim/sled.ts): in the air off a berm it just flies; on the ground snow is its

@@ -3,6 +3,7 @@
 // (its yellow line along the inside, white along the outside), the catch fence along the top of the
 // outer wall, the canopies over the grandstands' seats and the scoring pylon with its board. The
 // walls, tiers, tire barriers and the pylon's base are obstacles (drawn as boxes with the rest).
+import { practiceRamp } from './practiceRamp';
 import * as THREE from 'three';
 import type { City } from '../../shared/world/cityTypes';
 import { type CircuitSite, circuitSpec, toWorld } from '../../shared/world/circuit';
@@ -11,6 +12,7 @@ import { groundAt } from '../../shared/world/terrain';
 
 export function speedwayView(scene: THREE.Scene, city: City): void {
   for (const site of city.circuits ?? []) {
+    if (site.ramp) scene.add(practiceRamp(site.ramp));
     banking(scene, site);
     catchFence(scene, site);
     canopies(scene, site);
