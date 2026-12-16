@@ -24,6 +24,13 @@ def attach(browser, index, url, room, args, trace):
     page.on("pageerror", lambda e: print("PAGEERROR", index, str(e)[:200], flush=True))
     page.on("dialog", lambda d: (print("DIALOG", index, d.message), d.dismiss()))
     cdp = page.context.new_cdp_session(page)
+    # Record the renderer exit even when the page can no longer answer evaluate().
+    def crashed(event):
+        with (args.out / "crashes.jsonl").open("a") as log:
+            print(json.dumps(dict(client=index, time=time.time(), **event)), file=log)
+    targets = browser.new_browser_cdp_session()
+    targets.on("Target.targetCrashed", crashed)
+    targets.send("Target.setDiscoverTargets", {"discover": True})
     cdp.send("Network.enable")
 
     def received(event):
@@ -119,8 +126,9 @@ def run(pw, args, url):
         meta = dict(start=start, period=args.period * 1000, modes=args.modes, width=args.width,
                     sha=subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip())
         meta["bundles"] = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
-                           for p in (ROOT / "dist/assets").glob("cityScene-*.js")}
+                           for p in (ROOT / "dist/assets").glob("*.js") if p.name.startswith(("cityScene-", "game-"))}
         meta["route"] = args.route
+        meta["checkpoints"] = args.checkpoints
         for page in pages:
             page.evaluate("meta => {Object.assign(probe,meta)}", meta)
         temp = args.out / "meta.tmp"
@@ -131,6 +139,19 @@ def run(pw, args, url):
         processes = [s.send("SystemInfo.getProcessInfo")["processInfo"] for s in roles]
         (args.out / "processes.json").write_text(json.dumps(processes))
         until = start/1000 + args.period * len(args.modes)
+        if args.checkpoints:
+            # Branch 25 opened the host map at 44 s and closed it at 74 s.
+            for step in range(6):
+                at = start/1000 + step*30 + 14
+                pages[0].wait_for_timeout(max(0, at-time.time()) * 1000)
+                if step in (1, 2):
+                    pages[0].keyboard.press("m")
+                for i, page in enumerate(pages):
+                    opened = page.evaluate("window.__game.bigMap.isOpen")
+                    print("CHECKPOINT", step, i, time.time(), opened, flush=True)
+                    page.screenshot(path=args.out / f"stop-{step}-{i}.jpg", timeout=12000)
+                    if opened != (i == 0 and step == 1):
+                        raise RuntimeError("Unexpected map state")
         while time.time() < until:
             pages[0].wait_for_timeout(500)
         if args.trace:
@@ -181,11 +202,15 @@ def main():
     parser.add_argument("--canvas", action="store_true")
     parser.add_argument("--trace", action="store_true")
     parser.add_argument("--route", action="store_true")
+    parser.add_argument("--checkpoints", action="store_true",
+                        help="Toggle the host map and capture the first six Branch 25 checkpoints")
     parser.add_argument("--visible", action="store_true")
     parser.add_argument("--period", type=int, default=45)
     parser.add_argument("--modes", nargs="+", choices=["normal", "single", "pause-draw"],
                         default=["normal", "single", "pause-draw", "normal"])
     args = parser.parse_args()
+    if args.checkpoints and (not args.route or args.period != 180 or args.modes != ["normal"]):
+        parser.error("Use --checkpoints with --route --period 180 --modes normal")
     if args.period < 10 or args.width < 320:
         parser.error("Use at least ten seconds and 320 pixels")
     args.out = args.out.resolve()

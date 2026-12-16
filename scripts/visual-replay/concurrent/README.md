@@ -33,3 +33,21 @@ On Linux, memory.jsonl records wall time, host memory available in KiB, cumulati
 Use `--canvas --modes normal --period 40` for the album export reproduction. Run against two clean builds in separate output folders. The hook wraps a small set of canvas methods and timers before navigation. It captures synchronous calls of at least 50 ms, dimensions, start times, durations and call sites. No record means the call did not cross the threshold or did not occur. It does not mean zero duration. Inspect the stack before assigning a source to a 320 × 320 export. The slow list includes time before both clients are ready. The first page cannot observe events before its own listener attaches. Inspect local paths in stack traces before sharing.
 
 For a cache and rendering regression check, run Vite from the repo root and pass its local origin to `python scripts/visual-replay/concurrent/check_covers.py http://127.0.0.1:5173`. This check resolves 24 distinct album requests, verifies first-context options, JPEG dimensions and nonblank decoded pixels, and confirms caching. It measures neither hardware performance nor art fidelity.
+
+## Branch 25 crash window
+
+Run these commands **in order** after building. Use a fresh output folder. The two game clients render concurrently. Start the memory-heavy server checks only after the browsers have exited.
+
+```sh
+DEBUG=pw:browser python scripts/visual-replay/concurrent/run.py ../crash-window --canvas --route --checkpoints --period 180 --modes normal
+python scripts/visual-replay/concurrent/analyze.py ../crash-window
+node scripts/test-all.mjs --jobs 1 calendar-workers calendar-persistence durable-transfers
+```
+
+On the 9.7 GiB no-swap audit host, starting those three checks at +81 seconds in parallel coincided with two renderer kills. A single lane overlapping the browsers also lost a renderer near the end. Adding a browser trace while just calendar workers ran reproduced another kill. The test runner chooses concurrency at launch and cannot account for future browser growth.
+
+The checkpoint option restores the original observer offset, opens and closes the host map at +44 and +74 seconds, and captures both clients at +14 seconds into each stop. The fourth stop samples the previous failure time at +104 seconds. A mismatched map state or failed screenshot fails the probe. Chromium target crash events, if delivered, are written immediately to crashes.jsonl with status and error code. A terminated browser may lose the debugging connection before an event arrives. Check stderr and host memory counters as well. Headless mode disables the GPU watchdog as in the original replay.
+
+## Starter HUD
+
+While Vite is running, use `python scripts/visual-replay/concurrent/check_starter.py http://127.0.0.1:5173`. The test verifies the current starter resolves without WebGL, decodes to the expected dimensions, has both transparent and opaque pixels, and reuses its URL. Pass `--refresh` to rebuild starterIcon.json from the regular renderer after a deliberate art change. Run the check again without that option. A different model, dimensions or fitted parts bypass the baked image.

@@ -27,7 +27,7 @@ export function stageRoute(room, setWeather) {
     let n = 0
     for (const p of w.players.values()) {
       const ped = w.peds.get(p.pid)
-      if (ped) Object.assign(ped.body, {x:x - 1.4*n++, y, vx:0, vy:0, alt:0})
+      if (ped) Object.assign(ped.body, {x:x + (config.checkpoints ? 1.4 : -1.4)*n++, y, vx:0, vy:0, alt:0})
     }
     setWeather(w, ['clear','rain','fog','clear','rain','clear'][phase])
     for (let i = 0; i < (phase === 1 ? 4 : phase === 3 ? 1 : 0); i++) {
