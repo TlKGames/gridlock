@@ -70,6 +70,8 @@ export class World {
   readonly snow: SnowState;
 
   readonly peds = new Map<number, Ped>();
+  readonly rampJobs = new Map<number, import('./systems/rampJobs').RampJob>();
+  onRampPaid: (pl: Player) => void = () => {};
   readonly vehicles = new Map<number, Vehicle>();
   readonly projectiles = new Map<number, Projectile>();
   readonly pickups = new Map<number, Pickup>();

@@ -3,8 +3,8 @@
 // farm keeps a fuel truck in each bay. When an airliner's on stand the baggage tractor goes to its hold,
 // a fuel truck comes out from the farm to its wing, fills it and goes back, and its passengers come out
 // of the terminal's front doors into town; at the end the tug hooks onto its nose and pushes it back.
-// Crew vehicles are ordinary ones, driven here along short routes: take one and it's yours, and the
-// stand gets another once nobody's about.
+// A parked flight can offer its tractor and bowser to players. One controller at a
+// time drives each vehicle. When the loan ends the same rig resumes crew service.
 import { PEDS, VEHICLES, ZONES, vehicleIndex } from '../../../shared/packs';
 import type { AirTraffic } from '../../../shared/packs/types';
 import type { Airport, Stand } from '../../../shared/world/airportLots';
@@ -12,6 +12,7 @@ import type { Spot } from '../../../shared/world/interiors';
 import { setTask } from '../ai/tasks';
 import { spawnPed, spawnVehicle } from '../factory';
 import type { World } from '../world';
+import { handBack, type RampJob, workRamp } from './rampJobs';
 import { type Frame, Path, type Pt } from './airlinerRoutes';
 
 /** Crew vehicles' speed (m/s) and how fast they turn to face their spot once there (rad/s). */
@@ -23,12 +24,12 @@ const FUELLING = 40, EACH_OFF = 2.2;
 /** Nobody within this (m) of a crew vehicle's spot: a lost one's replaced there unseen. */
 const UNSEEN = 160;
 
-interface Car { type: number; vid: number; home: Spot; route: Path | null; s: number; face: number }
+interface Car { job?: RampJob; expedited?: boolean; type: number; vid: number; home: Spot; route: Path | null; s: number; face: number }
 interface StandCrew {
   tug: Car; bags: Car; stand: Stand;
   /** The airliner on stand: its middle, heading and length (null: none). */
   plane: { c: Pt; h: number; len: number } | null;
-  parkedAt: number; bagsOut: boolean; bowser: Car | null; fuelDone: number; off: number; nextOff: number;
+  closing: boolean; parkedAt: number; bagsOut: boolean; bowser: Car | null; fuelDone: number; off: number; nextOff: number;
 }
 
 /** Where things go around an airliner on stand, from its middle (m forward, m to its right): the
@@ -44,6 +45,7 @@ const at = (p: Pt, h: number, fwd: number, side: number): Pt => {
 export class GroundCrew {
   private stands: StandCrew[];
   private bowsers: Car[];
+  private bowserType: number;
   private exits: Spot[] = [];
   private mix: number[] = [];
 
@@ -52,11 +54,12 @@ export class GroundCrew {
     this.stands = ap.stands.map((stand) => {
       const back = stand.angle + Math.PI, nose = { x: stand.x, y: stand.y };
       return {
-        stand, plane: null, parkedAt: 0, bagsOut: false, bowser: null, fuelDone: 0, off: 0, nextOff: 0,
+        stand, plane: null, closing: false, parkedAt: 0, bagsOut: false, bowser: null, fuelDone: 0, off: 0, nextOff: 0,
         tug: car(spec.tug, { ...at(nose, stand.angle, 0, 15), angle: back }),
         bags: car(spec.baggage, { ...at(nose, stand.angle, -5, 9), angle: back }),
       };
     });
+    this.bowserType = vehicleIndex(spec.bowser);
     this.bowsers = ap.fuel.map((b) => car(spec.bowser, { x: b.x, y: b.y, angle: b.angle }));
     const room = w.city.interiors.find((i) => i.place.lot === ap.terminal && i.terminal);
     this.exits = room?.terminal?.arrivals ?? [];
@@ -74,23 +77,71 @@ export class GroundCrew {
   }
 
   /** An airliner's parked on stand `k`. */
-  park(k: number, c: Pt, h: number, len: number): void {
+  park(k: number, c: Pt, h: number, len: number, flight: number, until: number): void {
     const s = this.stands[k];
+    if (s.plane) this.release(k);
+    s.closing = false;
     s.plane = { c, h, len }; s.parkedAt = this.w.time; s.bagsOut = false; s.bowser = null; s.fuelDone = 0;
     s.off = Math.round(this.spec.visitors[0] + this.w.rng.next() * (this.spec.visitors[1] - this.spec.visitors[0]));
     s.nextOff = this.w.time + OFF_AT;
+    if (this.spec.rampPay) {
+      if (this.offer(s, s.bags, 'bags', flight, until, at(c, h, HOLD[0], HOLD[1]))) s.bagsOut = true;
+      const truck = this.freeBowser();
+      if (truck && this.offer(s, truck, 'fuel', flight, until, at(c, h, WING[0], WING[1]))) s.bowser = truck;
+    }
+  }
+
+  private offer(s: StandCrew, car: Car, kind: RampJob['kind'], flight: number, until: number, target: Pt): boolean {
+    const w = this.w, vehicle = w.vehicles.get(car.vid);
+    if (!vehicle || car.route || car.job || vehicle.seats.some(Boolean) || vehicle.wrecked ||
+        vehicle.burning >= 0 || !this.near(car, car.home)) return false;
+    // Leave a recovery window before pushback, even on the shortest turn.
+    const due = Math.min(until - (kind === 'fuel' ? 75 : 40), w.time + (kind === 'fuel' ? 95 : 65));
+    const claimBy = Math.min(w.time + 30, due - 15);
+    if (claimBy <= w.time) return false;
+    car.job = { flight, stand: s.stand.n, kind, vehicle, target, pay: this.spec.rampPay![kind], claimBy, due };
+    w.rampJobs.set(car.vid, car.job);
+    return true;
+  }
+
+  private service(s: StandCrew, car: Car): void {
+    const job = car.job!;
+    const state = workRamp(this.w, job);
+    if (state === 'working') return;
+    const delivered = state === 'delivered';
+    car.job = undefined;
+    handBack(this.w, job, delivered);
+    const v = this.w.vehicles.get(car.vid);
+    if (!v || v.wrecked || v.burning >= 0 || v.towedBy || v.recoveryDriver || v.seats.some(Boolean)) {
+      if (job.kind === 'fuel') s.bowser = null;
+      else s.bagsOut = false;
+      return;
+    }
+    if (job.kind === 'bags') {
+      if (!delivered) this.send(car, [job.target], s.plane!.h);
+      return;
+    }
+    // A late handoff must still leave time to return to the farm. Unclaimed
+    // flights keep the normal forty-second fill.
+    car.expedited = !!job.driver;
+    if (delivered) s.fuelDone = this.w.time;
+    else this.dispatchFuel(s, car);
   }
 
   /** Its time's nearly up: the baggage tractor comes away. */
   finish(k: number): void {
     const s = this.stands[k];
+    if (s.closing) return;
+    s.closing = true;
     if (s.bags.vid && s.plane) this.send(s.bags, [s.bags.home], s.bags.home.angle);
   }
 
   /** Everyone's clear of it: the baggage tractor and the bowser back on their spots. */
   ready(k: number): boolean {
     const s = this.stands[k];
-    return !s.bags.route && (!s.bowser || (!s.bowser.route && s.fuelDone > 0)) && this.w.time > s.parkedAt + FUEL_AT + 1;
+    const b = s.bowser;
+    return !s.bags.job && !s.bags.route && (!b || (!b.job && !b.route && this.near(b, b.home))) &&
+      this.w.time > s.parkedAt + FUEL_AT + 1;
   }
 
   /** The tug to the nose; true once it's hooked on (or there's no tug to wait for). */
@@ -114,6 +165,11 @@ export class GroundCrew {
   /** Pushed back: the tug unhooks and goes back to its spot; the stand's free. */
   release(k: number): void {
     const s = this.stands[k];
+    for (const car of [s.bags, s.bowser]) {
+      if (!car) continue;
+      if (car.job) { handBack(this.w, car.job, false); car.job = undefined; }
+      if (!this.near(car, car.home)) this.send(car, [car.home], car.home.angle);
+    }
     s.plane = null; s.bowser = null;
     if (s.tug.vid) this.send(s.tug, [s.tug.home], s.tug.home.angle);
   }
@@ -123,10 +179,13 @@ export class GroundCrew {
     for (const s of this.stands) {
       const p = s.plane;
       if (!p) continue;
-      if (w.time > s.parkedAt + BAGS_AT && !s.bagsOut) { s.bagsOut = true; this.send(s.bags, [at(p.c, p.h, HOLD[0], HOLD[1])], p.h); }
-      if (w.time > s.parkedAt + FUEL_AT && !s.bowser) this.fuel(s);
+      if (s.bags.job) this.service(s, s.bags);
+      if (s.bowser?.job) this.service(s, s.bowser);
+      if (w.time > s.parkedAt + BAGS_AT && !s.bagsOut && !s.closing) { s.bagsOut = true; this.send(s.bags, [at(p.c, p.h, HOLD[0], HOLD[1])], p.h); }
+      if (w.time > s.parkedAt + FUEL_AT && !s.bowser && !s.closing) this.fuel(s);
+      if (s.bowser && !s.bowser.vid) { s.bowser = null; s.fuelDone = 0; }
       const b = s.bowser;
-      if (b && !b.route && !s.fuelDone && this.near(b, at(p.c, p.h, WING[0], WING[1]))) s.fuelDone = w.time + FUELLING;
+      if (b && !b.job && !b.route && !s.fuelDone && this.near(b, at(p.c, p.h, WING[0], WING[1]))) s.fuelDone = w.time + (b.expedited ? 8 : FUELLING);
       if (b && s.fuelDone && w.time > s.fuelDone && !b.route && !this.near(b, b.home)) {
         // Back out round the wingtip the way it came, to its bay.
         this.send(b, [at(p.c, p.h, WING[0], TIP), this.behind(p, TIP), this.bayRoad(b.home), b.home], b.home.angle);
@@ -137,11 +196,20 @@ export class GroundCrew {
   }
 
   /** A free bowser out from the farm, round the wingtip and in ahead of the wing. */
+  private freeBowser(): Car | undefined {
+    return this.bowsers.find(b => b.vid && !b.route && !b.job && this.near(b, b.home) && !this.stands.some(o => o.bowser === b));
+  }
+
   private fuel(s: StandCrew): void {
-    const p = s.plane!;
-    const free = this.bowsers.find((b) => b.vid && !b.route && this.near(b, b.home) && !this.stands.some((o) => o.bowser === b));
+    const free = this.freeBowser();
     if (!free) return;
     s.bowser = free;
+    free.expedited = false;
+    this.dispatchFuel(s, free);
+  }
+
+  private dispatchFuel(s: StandCrew, free: Car): void {
+    const p = s.plane!;
     this.send(free, [this.bayRoad(free.home), this.behind(p, TIP), at(p.c, p.h, WING[0], TIP), at(p.c, p.h, WING[0], WING[1])], p.h);
   }
 
@@ -185,16 +253,17 @@ export class GroundCrew {
 
   private drive(c: Car, dt: number): void {
     const w = this.w;
+    if (c.job) return;
     let v = c.vid ? w.vehicles.get(c.vid) : undefined;
     // Taken, wrecked or gone: not ours any more. A new one on its spot once nobody's looking.
-    if (v && (v.wrecked || v.seats.some(Boolean))) { v.persistent = false; v = undefined; }
+    if (v && (v.wrecked || v.burning >= 0 || v.towedBy || v.recoveryDriver || v.seats.some(Boolean))) { v.persistent = false; v = undefined; }
     if (!v) {
       c.vid = 0; c.route = null;
       if (this.unseen(c.home)) this.place(c);
       return;
     }
     if (!c.route) return;
-    const left = c.route.length - c.s, speed = Math.min(SPEED, 1 + left * 0.8);
+    const left = c.route.length - c.s, speed = Math.min(this.spec.rampPay && c.type === this.bowserType ? 12 : SPEED, 1 + left * 0.8);
     c.s = Math.min(c.route.length, c.s + speed * dt);
     const q = c.route.point(c.s), done = c.s >= c.route.length;
     const a = done ? turnToward(v.body.angle, c.face, TURN * dt) : q.heading;

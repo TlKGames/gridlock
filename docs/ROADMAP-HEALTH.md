@@ -1,10 +1,10 @@
 # Gridlock roadmap health
 
-**December 16, 2026 · TlKGames/gridlock · [original audit at c0e149c](https://github.com/TlKGames/gridlock/tree/c0e149cd4efeef6c593be208032dbe3e909a7614) · Branch review through #677**
+**December 16, 2026 · TlKGames/gridlock · [original audit at c0e149c](https://github.com/TlKGames/gridlock/tree/c0e149cd4efeef6c593be208032dbe3e909a7614) · Branch review through #678**
 
-## What players see on Branch 15 at #677
+## What players see on Branch 16 at #678
 
-The [in-game roadmap](../src/client/roadmap.ts) has **30 planned cards** and **none in progress**. The court card moves to What’s New with ordinary fines in #675, hearings in #676 and good behavior and parole in #677. Overdue fine enforcement remains a separate follow-up. Gas station extras moved to What’s New with kiosks in #673 and fuel gauges and pump reactions in #674. Swiftbox moved to What’s New with doorstep deliveries in #671 and shop counters in #672. Send cash moved to What’s New with server settlement in #669 and O-Me in #670. Locked cars moved to What’s New with access rules in #667 and both skills in #668. Street races moved to What’s New with five selectable Bayhaven routes in #666. The separate Speedway follow-up from #639 moves to What’s New. Pit tuning arrived in #663. Update #664 adds class selection, rating checks and temporary loaners. See the [Speedway design](SPEEDWAY.md) and [class checks](../scripts/race-classes.ts). The original backlog below counts Speedway only once.
+The [in-game roadmap](../src/client/roadmap.ts) has **29 planned cards** and **one in progress**. Airport work now includes [paid ramp shifts](RAMP-678-AUDIT.md) in #678. The court card moves to What’s New with ordinary fines in #675, hearings in #676 and good behavior and parole in #677. Overdue fine enforcement remains a separate follow-up. Gas station extras moved to What’s New with kiosks in #673 and fuel gauges and pump reactions in #674. Swiftbox moved to What’s New with doorstep deliveries in #671 and shop counters in #672. Send cash moved to What’s New with server settlement in #669 and O-Me in #670. Locked cars moved to What’s New with access rules in #667 and both skills in #668. Street races moved to What’s New with five selectable Bayhaven routes in #666. The separate Speedway follow-up from #639 moves to What’s New. Pit tuning arrived in #663. Update #664 adds class selection, rating checks and temporary loaners. See the [Speedway design](SPEEDWAY.md) and [class checks](../scripts/race-classes.ts). The original backlog below counts Speedway only once.
 
 ## Original backlog
 
@@ -14,8 +14,8 @@ Of the 56 cards on the [original roadmap](https://github.com/TlKGames/gridlock/b
 |---|---:|---|---|
 | Shipped | 26 | The original player experience works, even if follow-ups remain | What’s New |
 | Close | 0 | One specific behavior remains to finish or verify | In progress |
-| Partial | 0 | A promised part works, with substantial gameplay still missing | In progress |
-| Foundation | 18 | A relevant asset, setting or related system exists | Planned |
+| Partial | 1 | A promised part works, with substantial gameplay still missing | In progress |
+| Foundation | 17 | A relevant asset, setting or related system exists | Planned |
 | Planned | 12 | No dedicated implementation found on main | Planned |
 
 ## What to tackle next
@@ -91,12 +91,12 @@ Branch counts below describe each release at the time. Use the live totals above
 | Seasons and holidays | 3 | 0 | 0 | 2 | 3 | 8 |
 | The city | 5 | 0 | 0 | 4 | 1 | 10 |
 | Crime and the law | 3 | 0 | 0 | 2 | 1 | 6 |
-| Work and money | 3 | 0 | 0 | 4 | 1 | 8 |
+| Work and money | 3 | 0 | 1 | 3 | 1 | 8 |
 | You and your phone | 3 | 0 | 0 | 0 | 1 | 4 |
 | The people of Bayhaven | 2 | 0 | 0 | 1 | 1 | 4 |
 | Story | 2 | 0 | 0 | 1 | 1 | 4 |
 | Game modes | 0 | 0 | 0 | 2 | 2 | 4 |
-| Total | 26 | 0 | 0 | 18 | 12 | 56 |
+| Total | 26 | 0 | 1 | 17 | 12 | 56 |
 
 ### Menus
 
@@ -166,7 +166,7 @@ Branch counts below describe each release at the time. Use the live totals above
 | Character name changes | Shipped | 506 · Character edits retain identity. Act 1 mission 1.6 uses the remembered name. | Original card covered. Keep alias, late-save, rejoin and reset checks. |
 | The Swiftbox warehouse | Foundation | 116 · Trucks, parcels and a depot exist. | Build a shared editable line with jams, targets and unlocks. |
 | Ships | Planned | Port scenery exists. No scheduled playable voyage found. | Run a dock-to-dock voyage with player transfers, crew work and passenger return. |
-| Work at the airport | Foundation | 291, 305 · `groundCrew.ts` automates baggage, fuel and pushback. | Turn those tasks into paid player shifts, staff the terminal roles and add charter work. |
+| Work at the airport | Partial | 291, 305, 678 · [Paid baggage and fuel jobs](RAMP-678-AUDIT.md) with AI handoff. | Add airport staffing in Branch 17 and charter and cargo flights in Branch 34. |
 
 ### You and your phone
 

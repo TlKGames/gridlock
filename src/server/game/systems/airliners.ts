@@ -52,7 +52,7 @@ function setup(w: World): Field[] {
     const fleet = (spec?.fleet ?? []).map((f) => ({ type: vehicleIndex(f.id), weight: f.weight })).filter((f) => f.type >= 0);
     if (!spec || !fleet.length || !ap.stands.length) continue;
     const fr = airportFrame(ap);
-    const field: Field = { ap, fr, spec, fleet, flights: [], next: w.gameMinutes + spec.every * w.rng.next(), crew: new GroundCrew(w, ap, fr, spec) };
+    const field: Field = { ap, fr, spec, fleet, flights: [], next: w.gameDay * 1440 + w.gameMinutes + spec.every * w.rng.next(), crew: new GroundCrew(w, ap, fr, spec) };
     // A couple already on stand when the town wakes up.
     for (let k = 0; k < Math.min(2, ap.stands.length); k++) {
       const free = freeStands(field);
@@ -96,7 +96,7 @@ function park(w: World, f: Field, fl: Flight): void {
   const t = f.spec.turnaround, st = f.ap.stands[fl.stand];
   fl.phase = 'parked'; fl.v = 0;
   fl.until = w.time + t[0] + w.rng.next() * (t[1] - t[0]);
-  f.crew.park(fl.stand, parkCentre(st, fl.len), st.angle, fl.len);
+  f.crew.park(fl.stand, parkCentre(st, fl.len), st.angle, fl.len, fl.vid, fl.until);
 }
 
 /** How far (m) out along `dir` from `p` to PAST_EDGE beyond the land, staying on the street map's
@@ -116,11 +116,12 @@ export function updateAirliners(w: World, dt: number): void {
   for (const f of setup(w)) {
     // The timetable: the next one in, once there's a stand for it and the runway's clear.
     const hour = (w.gameMinutes % 1440) / 60, [h0, h1] = f.spec.hours;
-    if (w.gameMinutes >= f.next) {
-      if (hour < h0 || hour > h1) f.next = w.gameMinutes + 30;
+    const minute = w.gameDay * 1440 + w.gameMinutes;
+    if (minute >= f.next) {
+      if (hour < h0 || hour > h1) f.next = minute + 30;
       else if (!runwayBusy(f, undefined, 40) && freeStands(f).length) {
         arrive(w, f);
-        f.next = w.gameMinutes + f.spec.every * (0.75 + w.rng.next() * 0.5);
+        f.next = minute + f.spec.every * (0.75 + w.rng.next() * 0.5);
       }
     }
     for (const fl of f.flights) step(w, f, fl, dt);
@@ -143,7 +144,11 @@ function arrive(w: World, f: Field): void {
 
 function step(w: World, f: Field, fl: Flight, dt: number): void {
   const v = w.vehicles.get(fl.vid);
-  if (!v) { fl.finished = true; return; }
+  if (!v) {
+    if (fl.phase === 'parked' || fl.phase === 'hook' || fl.phase === 'pushback') f.crew.release(fl.stand);
+    fl.finished = true;
+    return;
+  }
   const left = fl.path.length - fl.s;
   switch (fl.phase) {
     case 'approach': {
@@ -243,6 +248,6 @@ function place(v: import('../entities').Vehicle, fl: Flight, f: Field): void {
 }
 
 /** Every airliner's vehicle id and phase (for checks). */
-export function airlinerStates(w: World): { vid: number; phase: string; stand: number; alt: number }[] {
-  return (fields.get(w) ?? []).flatMap((f) => f.flights.map((fl) => ({ vid: fl.vid, phase: fl.phase, stand: fl.stand, alt: fl.alt })));
+export function airlinerStates(w: World): { vid: number; phase: string; stand: number; alt: number; until: number; ready: boolean }[] {
+  return (fields.get(w) ?? []).flatMap((f) => f.flights.map((fl) => ({ vid: fl.vid, phase: fl.phase, stand: fl.stand, alt: fl.alt, until: fl.until, ready: f.crew.ready(fl.stand) })));
 }

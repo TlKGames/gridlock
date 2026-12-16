@@ -18,6 +18,7 @@ import { armsOut, leansOut } from '../../../shared/sim/leanOut';
 import { burningOut } from '../../../shared/sim/physics';
 import { ROOF_MIN } from '../../../shared/sim/roofWalk';
 import { objectiveKind, objectivePoint } from '../missions/kinds';
+import { rampView } from './rampJobs';
 import { MarkKind, type MarkPoint } from '../../../shared/marks';
 import { packedDamage } from '../combat/damage';
 import { fuelLevel } from './fuel';
@@ -356,6 +357,7 @@ function rigMotion(v: Vehicle | undefined, seat: number): number[] {
 function youState(w: World, pl: Player, p: Ped | undefined, stalls: YouState['stalls']): YouState {
   const v = p?.vehicle ? w.vehicles.get(p.vehicle) : undefined;
   const b = v && p!.seat === 0 ? v.body : p?.body;
+  const ramp = rampView(w, pl);
   return {
     towTruck: recoveryMarker(w,'regular'), heavyTowTruck: recoveryMarker(w,'heavy'), yardTractor: recoveryMarker(w,'tractor'),
     pid: pl.pid, vid: v?.id ?? 0, wa: actionWire(p), cv: p?.coverState ?? 0,
@@ -397,8 +399,8 @@ function youState(w: World, pl: Player, p: Ped | undefined, stalls: YouState['st
     st: v?.spec.stamina ? (v.blown ? 0 : Math.max(0.01, Math.round((v.stamina / v.spec.stamina.gallop) * 100) / 100)) : -1,
     respawn: Math.max(0, a2(pl.respawnT)),
     rs: GANGS.map((g) => Math.round(pl.respect[g] ?? 0)),
-    mt: objectiveOf(w, pl),
-    ...markOf(w, pl),
+    mt: ramp ? [ramp.x, ramp.y] : objectiveOf(w, pl),
+    ...(ramp ? { ramp, mk: ramp.active ? MarkKind.Drop : MarkKind.Vehicle } : markOf(w, pl)),
     ...cc(w, pl),
   };
 }

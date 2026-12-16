@@ -483,6 +483,7 @@ export class Room {
       w.notify('kill', `${pl.name} got ${jail.days} day${jail.days === 1 ? '' : 's'}`);
       w.notify('warn', `${jail.days} day${jail.days === 1 ? '' : 's'} inside. ${outLine(jail.until)}. Your things are held at the desk.`, pl);
     };
+    w.onRampPaid = pl => { this.sendSave(pl); this.checkpoint(); };
     w.onCars = (pl) => { this.sendProfile(pl); this.sendSave(pl); this.checkpoint(); };
     w.onSalvage = () => this.checkpoint();
     w.onGear = (pl) => this.items.gave(pl);

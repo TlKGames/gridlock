@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 678, date: '2026-12-16', title: 'Work the airport ramp', items: [
+    'Walk onto the apron at Bayhaven International when an airliner parks. Enter a marked baggage tractor or fuel truck within 30 seconds to claim a run.',
+    'Stop at the marked hold for three seconds to earn $75 or at the wing for six seconds to earn $150. The crew takes the vehicle back after service.',
+    'Get out early or run out of time and the ground crew finishes the job without a payout.',
+  ] },
   { id: 677, date: '2026-12-16', title: 'Early release and parole', items: [
     'Check your charge sheet for good behavior credit. Stay connected in custody and avoid fights, contraband and breakout attempts. Repeat sentences make early release harder to earn.',
     'On parole, check your HUD for the date and visit the parole officer at the County Courthouse counter before 5 PM. Check again for your next appointment.',

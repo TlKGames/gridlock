@@ -347,6 +347,7 @@ export interface YouState {
    *  they're your own (hud/rinkHut.ts). */
   skr?: 1;
   rs: number[];           // respect per gang (GANGS order)
+  ramp?: { kind: 'bags' | 'fuel'; stand: number; pay: number; active: boolean; x: number; y: number; seconds: number; hold: number };
   mt: number[] | null;     // current mission objective position [x, y], or [x, y, floor] upstairs
   mk?: number;             // what it is (shared/marks.ts MarkKind); absent: Go
   mb?: number[];           // its footprint [width, depth, angle] (a parking bay)

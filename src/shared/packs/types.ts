@@ -807,6 +807,7 @@ export interface AirTraffic {
   /** The ground crew's vehicles: each stand's pushback tug and baggage tractor; the fuel farm's
    *  bowsers. */
   tug: string; baggage: string; bowser: string;
+  rampPay?: { bags: number; fuel: number };
   /** How many off each arrival come out of the terminal's front doors into town. */
   visitors: [number, number];
 }

@@ -27,6 +27,7 @@ export const AIRPORT_ZONE: ZoneSpec = {
       fleet: [{ id: 'airliner_gannet', weight: 5 }, { id: 'airliner_coastal', weight: 3 }, { id: 'airliner_evergreen', weight: 2 }],
       every: 150, hours: [5.5, 23.5], turnaround: [150, 240], glide: 7, climb: 11,
       tug: 'pushback_tug', baggage: 'baggage_tractor', bowser: 'fuel_bowser',
+      rampPay: { bags: 75, fuel: 150 },
       visitors: [3, 6],
     },
   },

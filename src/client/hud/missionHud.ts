@@ -1,7 +1,7 @@
 // Job panel (giver, objective, timer, progress), job result banner, gang respect bars, and the
 // room's mode / round results.
 import { FACTIONS, GANGS, type GameMode, MODES } from '../../shared/packs';
-import type { MissionInfo, PlayerInfo } from '../../shared/protocol';
+import type { MissionInfo, PlayerInfo, YouState } from '../../shared/protocol';
 
 const el = (tag: string, cls: string, parent: HTMLElement) => {
   const e = document.createElement(tag);
@@ -20,6 +20,7 @@ function tagTime(seconds: number, digits: number): string {
 
 export class MissionHud {
   private panel: HTMLElement;
+  private rampKey = '';
   private title: HTMLElement;
   private objective: HTMLElement;
   private meta: HTMLElement;
@@ -82,6 +83,7 @@ export class MissionHud {
     if (m && !m.guide && this.failed && m.title === this.failed.title && m.who === this.failed.who && m.giver === this.failed.giver) {
       this.clearBanner();
     }
+    this.rampKey = '';
     const previous = this.mission;
     const started = m && !previous;
     // A story mission (server game/story) names who it's for; a pass or fail of one says "mission".
@@ -124,9 +126,32 @@ export class MissionHud {
     this.bannerTimer = window.setTimeout(() => this.clearBanner(), ms);
   }
 
+  /** Use the job panel without changing the phone or story mission state. */
+  private ramp(r: YouState['ramp']): void {
+    if (this.mission && !this.mission.guide) return;
+    if (!r) {
+      if (this.rampKey) this.setMission(this.mission);
+      return;
+    }
+    const key = [r.kind, r.stand, r.active, r.seconds, r.hold, r.pay].join('/');
+    if (this.rampKey === key) return;
+    this.rampKey = key;
+    const bags = r.kind === 'bags';
+    this.panel.hidden = false;
+    this.title.textContent = 'Stand ' + r.stand + ' · ' + (bags ? 'Baggage' : 'Fuel');
+    this.title.style.color = '#ffd21f';
+    this.objective.textContent = !r.active ? (bags ? 'Enter the marked tractor' : 'Enter the marked fuel truck')
+      : r.hold ? (bags ? 'Loading' : 'Refueling') + ' · Stay stopped'
+      : bags ? 'Stop at the rear hold' : 'Stop by the wing';
+    this.meta.textContent = '$' + r.pay + ' · ' + (r.hold ? r.hold + 's left' : clock(Math.max(0, r.seconds)) + (r.active ? ' to deliver' : ' to claim'));
+    this.meta.classList.toggle('urgent', r.seconds <= 10);
+    this.need.hidden = true;
+  }
+
   /** Per-frame: timer, progress, respect, mode score. */
-  update(serverNow: number, respect: number[], me: PlayerInfo | undefined, players: PlayerInfo[] = []): void {
-    if (this.mission) {
+  update(serverNow: number, respect: number[], me: PlayerInfo | undefined, players: PlayerInfo[] = [], ramp?: YouState['ramp']): void {
+    this.ramp(ramp);
+    if (this.mission && !this.rampKey) {
       const m = this.mission, rest = m.ends ? (m.ends - serverNow) / 1000 : NaN;
       // A story clock runs on past 0: how late you are.
       const late = !!m.who && rest < 0;

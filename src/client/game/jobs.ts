@@ -92,7 +92,7 @@ export class Jobs {
     // A payphone rings out loud; a job post's bell only swings (no sound for it yet).
     if (this.boothView.newRing && RULES.jobPost === 'payphone') for (const b of this.ringingBooths()) sound.play('phone_ring', b.x, b.y);
     this.marker.update(dt, you, glow, floor, night, snap);
-    if (you) this.hud.update(serverNow, you.rs, mine, this.players);
+    if (you) this.hud.update(serverNow, you.rs, mine, this.players, you.ramp);
   }
 
   /** Where the objective is drawn: its marking on the ground, else its point. */

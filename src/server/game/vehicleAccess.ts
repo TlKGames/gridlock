@@ -1,5 +1,6 @@
 // Seat permissions for a known VIN. Probing an unloaded registration must never
 // materialize it, release its bay, consume a key or alter a theft report.
+import { canClaim } from './systems/rampJobs';
 import type { Ped, Player, Vehicle } from './entities';
 import { initialLock, type CarSkill } from './vehicleLocks';
 import { holdsKey } from './items/gear';
@@ -84,6 +85,11 @@ export function vehicleAccess(w: World, p: Ped, target: Target, seat = 0): Acces
   if (r?.impoundBay !== undefined && !owner) return deny('Only the registered owner can collect this vehicle.');
   const grant = w.registry.grants.assignments.get(r ?? target);
   const driver = v?.seats[0] ? w.peds.get(v.seats[0]) : undefined;
+  const job = v && w.rampJobs.get(v.id);
+  if (job) {
+    if (seat === 0 && p.player && (job.driver === p.player || canClaim(w, job, p.player))) return permit('service');
+    return deny('This vehicle is assigned to the ramp crew.');
+  }
   if (seat > 0) {
     if (!v || seat >= v.seats.length || v.seats[seat] || !driver?.player || v.raceLoaner || grant?.role === 'valet') {
       return deny('Passenger seat unavailable.');
