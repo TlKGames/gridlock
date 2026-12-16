@@ -1,26 +1,20 @@
 // Continuous procedural stance. Body translation matches authoritative upper-body proxies.
-// Two-link legs keep their ankle targets planted; outfits retain their own segment scale.
+// Two-link legs keep their soles clear; outfits retain their own segment scale.
 import * as THREE from 'three';
 import { WORLD } from '../../shared/world/worldSpec';
-import { stanceDrop } from '../../shared/sim/combatStance';
+import { lowestPoint } from './footContact';
 import { poseDrop, type CombatPose } from '../../shared/sim/combatPose';
 import { KNEE } from './pedDress';
 import type { PedView } from './pedMesh';
 
 /** Compatibility helper for pose fixtures and non-leaning characters. */
 export function crouchPose(v: PedView, crouched: boolean | number, speed: number): void {
-  const drop = stanceDrop(crouched);
-  if (!drop) return;
-  v.body.position.y -= drop;
-  const length = KNEE * (WORLD.pedScale ?? 1.55), bend = Math.acos(Math.max(0, 1 - drop / (2 * length)));
-  const step = Math.sin(v.phase) * Math.min(1, speed) * 0.08 * Number(crouched);
-  v.legL.rotation.z = bend + step; v.legR.rotation.z = bend - step;
-  v.shinL.rotation.z = -2 * bend - step; v.shinR.rotation.z = -2 * bend + step;
+  applyCombatPose(v, { crouch: Number(crouched), side: 0, hug: 0 }, speed);
 }
 
 const down = new THREE.Vector3(0, -1, 0), end = new THREE.Vector3(), axis = new THREE.Vector3();
 const bend = new THREE.Vector3(), knee = new THREE.Vector3(), lower = new THREE.Vector3();
-const q = new THREE.Quaternion();
+const q = new THREE.Quaternion(), lift = new THREE.Quaternion(), forwardBend = new THREE.Vector3(0, 0, 1);
 export function applyCombatPose(v: PedView, pose: CombatPose, speed: number): void {
   const drop = poseDrop(pose);
   if (drop < 1e-7 && Math.abs(pose.side) < 1e-7) return;
@@ -29,7 +23,9 @@ export function applyCombatPose(v: PedView, pose: CombatPose, speed: number): vo
   const length = KNEE * (WORLD.pedScale ?? 1.55);
   for (const [leg, shin, sign] of [[v.legL, v.shinL, 1], [v.legR, v.shinR, -1]] as const) {
     const stride = Math.sin(v.phase) * Math.min(1, speed / 3) * 0.12 * sign * k;
-    end.set(stride, -2 * length + drop / v.body.scale.y, -0.6 * pose.side / v.body.scale.z);
+    const reach = Math.max(0.6 * length, 2 * length - drop / v.body.scale.y);
+    end.set(Math.min(reach * .5, stride + drop * .15), -reach, -0.6 * pose.side / v.body.scale.z);
+    // Keep a forward knee direction even when cover lowers the hip almost to the floor.
     const distance = Math.max(0.05, Math.min(length * 2 - 1e-6, end.length()));
     axis.copy(end).normalize(); end.copy(axis).multiplyScalar(distance);
     // Knees bend toward the facing direction, projected perpendicular to the hip-ankle line.
@@ -38,5 +34,15 @@ export function applyCombatPose(v: PedView, pose: CombatPose, speed: number): vo
     leg.quaternion.setFromUnitVectors(down, lower.copy(knee).normalize());
     lower.copy(end).sub(knee).normalize(); q.setFromUnitVectors(down, lower);
     shin.quaternion.copy(leg.quaternion).invert().multiply(q);
+    // The shoe turns with the shin. Raise the knee by the actual penetration,
+    // keeping the lower leg orientation and the server's torso height fixed.
+    const y = lowestPoint(v.body, leg, shin);
+    if (y < 0) {
+      const radius = Math.hypot(knee.x, knee.y);
+      const angle = Math.asin(Math.min(1, (knee.y - y / v.body.scale.y) / radius));
+      lift.setFromAxisAngle(forwardBend, angle - Math.atan2(knee.y, knee.x));
+      leg.quaternion.premultiply(lift);
+      shin.quaternion.copy(leg.quaternion).invert().multiply(q);
+    }
   }
 }

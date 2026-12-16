@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 // Pure geometry, stance and authoritative feedback contracts. No renderer or live server needed.
 export {};
 import assert from 'node:assert/strict';
@@ -86,8 +87,8 @@ check('crouch is held, overrides sprint and is canceled by jump or unavailable s
   assert.equal(footPace(10, true, false), 14.5);
 });
 check('crouch pose lowers the upper body and bends both knees', () => {
-  const joint = () => ({ rotation: { z: 0 } });
-  const v = { phase: 0, body: { position: { y: 0 } }, legL: joint(), legR: joint(), shinL: joint(), shinR: joint() };
+  const joint = () => new THREE.Mesh();
+  const v = { phase: 0, body: new THREE.Group(), legL: joint(), legR: joint(), shinL: joint(), shinR: joint() };
   crouchPose(v as never, true, 0);
   assert.equal(v.body.position.y, -CROUCH_DROP);
   assert.ok(v.legL.rotation.z > 0 && v.shinL.rotation.z < 0);

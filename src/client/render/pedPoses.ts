@@ -11,6 +11,7 @@ import { FLOOR_H, LEVEL_BAND } from '../../shared/world/levels';
 import { SEAT_H, seatHeightAt } from '../../shared/world/seats';
 import { heightAt } from '../../shared/world/ways';
 import { FLOOR, LAP, type Move, POLE } from './danceMoves';
+import { clearFloor } from './footContact';
 import type { PedView } from './pedMesh';
 
 /** Seconds a move lasts, and the last part of it spent flowing into the next. */
@@ -42,9 +43,9 @@ function write(v: PedView, a: Float32Array, b: Float32Array, f: number, wrap = 0
 const beat = () => performance.now() / 1000;
 
 /** Runs a set of moves: this one, flowing into the next near its end. */
-function perform(v: PedView, dt: number, moves: Move[], s: number): void {
+function perform(v: PedView, dt: number, moves: Move[], s: number, b = beat()): void {
   v.danceT = (v.danceT ?? v.phase * 37) + dt;
-  const n = moves.length, t = v.danceT, m = Math.floor(t / SEG) % n, u = (t % SEG) / SEG, b = beat();
+  const n = moves.length, t = v.danceT, m = Math.floor(t / SEG) % n, u = (t % SEG) / SEG;
   read(v, base); // standing, as animatePed left her
   moves[m](v, b, u, s);
   const into = (u * SEG - (SEG - BLEND)) / BLEND;
@@ -62,7 +63,7 @@ function perform(v: PedView, dt: number, moves: Move[], s: number): void {
 }
 
 /** Dancing on the spot. */
-export function dancing(v: PedView, dt: number): void { perform(v, dt, FLOOR, 1); }
+export function dancing(v: PedView, dt: number, seconds = beat()): void { perform(v, dt, FLOOR, 1, seconds); clearFloor(v); }
 
 /** Giving a lap dance, facing her customer. */
 export function lapDancing(v: PedView, dt: number): void { perform(v, dt, LAP, 1); }
