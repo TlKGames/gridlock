@@ -73,7 +73,6 @@ import { starLimit } from '../render/starMap';
 import { updateSeason } from '../render/seasonLook';
 import { SeasonalParticles } from '../render/seasonalParticles';
 import { RoadSnowMap } from '../render/roadSnowMap';
-import { SNOW_STEP_IN } from '../../shared/sim/snow';
 import { Effects } from '../render/effects';
 import type { Ground } from '../render/ground';
 import { ListingPhotos } from '../render/listingPhotos';
@@ -1245,7 +1244,7 @@ export class Game {
     // server says, street by street (render/roadSnowMap.ts).
     const snow = this.predict.snow;
     this.roadSnow.update(snow, this.stage.sun);
-    updateSeason(dt, season.yearT, season.cold, this.weather.sky.snow, this.weather.sky.storm, snow.live ? snow.ground * SNOW_STEP_IN : null, rain);
+    updateSeason(dt, season.yearT, season.cold, this.weather.sky.snow, this.weather.sky.storm, snow.receivedGroundIn, rain);
     this.foliageFx.update(dt, this.cam.x, this.cam.y);
     const night = this.stage.lighting.night;
     // Lamps, lit signs and headlights come on in the dark: at night, or under a black sky by day.

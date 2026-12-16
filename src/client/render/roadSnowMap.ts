@@ -193,7 +193,9 @@ export class RoadSnowMap {
       this.ground = g;
       roadSnow.uRsInfo.value.z = g / GROUND_CAP;
     }
-    roadSnow.uRsInfo.value.w = snow.live ? 1 : 0;
+    // Keep cleared lanes on the street shader during the last seconds of the cover fade,
+    // even when no rain remains to keep the physics field live.
+    roadSnow.uRsInfo.value.w = snow.live || snow.receivedGroundIn !== null ? 1 : 0;
     const seg = snow.seg;
     for (let i = 0; i < seg.length; i++) {
       const v = snow.live ? seg[i] : 0, was = this.seen[i];

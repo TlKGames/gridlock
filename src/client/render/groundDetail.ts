@@ -26,7 +26,7 @@ export interface GroundOverview {
 export const groundWet = { value: 0 };
 export const groundSheen = { value: new THREE.Color() };
 
-export function withGroundDetail<M extends THREE.Material>(mat: M, overview?: GroundOverview, immediate = false): M {
+export function withGroundDetail<M extends THREE.Material>(mat: M, overview?: GroundOverview, immediate = false, ramp = false): M {
   const start = immediate ? -1 : overview?.time.value ?? 0;
   mat.onBeforeCompile = (sh) => {
     if (overview) {
@@ -34,6 +34,8 @@ export function withGroundDetail<M extends THREE.Material>(mat: M, overview?: Gr
       sh.uniforms.uGroundBounds = { value: overview.bounds };
       sh.uniforms.uGroundTime = overview.time;
       sh.uniforms.uGroundStart = { value: start };
+      // A bridge approach is already raised in the atlas. Only blend the new paint there.
+      sh.uniforms.uHeightStart = { value: ramp ? -1 : start };
     }
     sh.uniforms.uWet = groundWet;
     sh.uniforms.uSheen = groundSheen;
@@ -42,9 +44,9 @@ export function withGroundDetail<M extends THREE.Material>(mat: M, overview?: Gr
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
         varying vec3 vGroundW;
-        ${overview ? 'uniform float uGroundTime, uGroundStart;' : ''}`)
+        ${overview ? 'uniform float uGroundTime, uHeightStart;' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        ${overview ? `transformed.y = mix(-${KERB_H.toFixed(3)}, transformed.y, smoothstep(0.0, 0.35, uGroundTime - uGroundStart));` : ''}`)
+        ${overview ? `transformed.y = mix(-${KERB_H.toFixed(3)}, transformed.y, smoothstep(0.0, 0.35, uGroundTime - uHeightStart));` : ''}`)
       .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
         vGroundW = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
     sh.fragmentShader = sh.fragmentShader
