@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 674, date: '2026-12-16', title: 'Fuel up at Gas & Go', items: [
+    'Check the fuel gauge on your dash or the percentage under your vehicle name. Cars, trucks and motorcycles keep their fuel when you switch drivers or store them.',
+    'Stop beside a pump to fill up for free. If it’s busy, try the next one. Your last 10% stays in reserve so you can always drive home.',
+    'A hard crash or repeated hits can blow up a pump. Stay clear of the flames. The pump returns to service after 30 seconds.',
+  ] },
   { id: 673, date: '2026-12-16', title: 'Every Gas & Go has a counter', items: [
     'Walk in from the pumps at any Bayhaven Gas & Go, including the small kiosk on Delancey. The counter stays open 24 hours.',
     'Buy coffee to carry or choose Deliver for Swiftbox. Use the ATM outside without opening the shop.',

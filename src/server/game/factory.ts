@@ -114,7 +114,7 @@ export function unseatPed(w: World, p: Ped, place = true): void {
 function leaveSeat(w: World, p: Ped, v: Vehicle | undefined, place: boolean): void {
   if (v) {
     const curbExit = p.seat === 0 && !!v.parkingTarget;
-    if (p.seat === 0) { v.parkingTarget = undefined; v.departureBay = undefined; }
+    if (p.seat === 0) { v.pump = undefined; v.parkingTarget = undefined; v.departureBay = undefined; }
     if (v.seats[p.seat] === p.id) v.seats[p.seat] = 0;
     if (place) placeBeside(w, p, v, p.seat % 2 === 0 && !curbExit ? -1 : 1, v.spec.saddles?.[p.seat]?.x ?? 0);
     // Out facing the way the vehicle was.

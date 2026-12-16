@@ -18,7 +18,7 @@ const FALLBACK: DashFaceSpec = { dials: ['speed', 'revs'], revMax: 8, redline: 6
 
 /** What the cluster shows: speed (m/s), the car, its flags (protocol VF), the station on air, the
  *  turn signal (-1 left, 1 right, 0 off) and the high beams. */
-export interface DashInput { speed: number; spec: VehicleSpec; flags: number; radio: string | null; signal?: number; high?: boolean }
+export interface DashInput { fuel?: number; speed: number; spec: VehicleSpec; flags: number; radio: string | null; signal?: number; high?: boolean }
 
 export class DashFace {
   private canvas = document.createElement('canvas');
@@ -89,13 +89,27 @@ export class DashFace {
     const legend = f.screen === 'radio' ? d.radio : f.screen;
     if (legend) {
       c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = f.dim; c.font = `13px ${font}`;
-      c.fillText(legend.toUpperCase(), W / 2, f.digital ? H / 2 + 50 : n === 3 ? 136 : 128);
+      const limit = d.fuel !== undefined && n === 2 ? 90 : W;
+      c.fillText(legend.toUpperCase(), W / 2, f.digital ? H / 2 + 50 : n === 3 ? 136 : 128, limit);
     }
     // Tell-tales in the gap at the foot of each dial (or under the readout, when it's digital).
     const slots = (xs.length ? xs : [W / 2]).flatMap((x) => [[x - 13, H / 2 + 44], [x + 13, H / 2 + 44]] as [number, number][]);
     telltales(c, flags, xs.length ? slots : [[W / 2 - 60, H / 2 + 50], [W / 2 + 60, H / 2 + 50]], d.high);
     // The turn signal's arrow, blinking about 85 times a minute.
     if (d.signal && this.clock % 0.7 < 0.38) signalArrow(c, d.signal, W, H);
+    if (d.fuel !== undefined) {
+      // Keep the gauge above the steering wheel, beside the speed readout.
+      const low = d.fuel <= 20, x = n === 3 ? 172 : n === 2 ? 202 : 104;
+      c.textBaseline = 'middle'; c.textAlign = 'center'; c.font = 'bold 15px sans-serif';
+      c.fillStyle = f.ink;
+      c.fillText('F', x, 43); c.fillText('E', x, 144);
+      c.fillStyle = low ? f.needle : f.ink;
+      for (let i = 0; i < 20; i++) {
+        c.globalAlpha = i * 5 < d.fuel ? 1 : 0.18;
+        c.fillRect(x - 6, 131 - i * 4, 12, 3);
+      }
+      c.globalAlpha = 1;
+    }
     this.texture.needsUpdate = true;
   }
 }

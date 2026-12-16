@@ -12,6 +12,14 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', parent?: HT
   return e;
 };
 
+const pumpLabels = { filling: 'Filling', busy: 'Busy', offline: 'Offline', full: 'Full' };
+
+function fuelGauge(you: YouState): string {
+  if (you.fuel === undefined) return '';
+  const label = you.pump ? pumpLabels[you.pump] : you.fuel <= 10 ? 'Reserve' : 'Fuel';
+  return `<div class="hud-fuel${you.fuel <= 20 ? ' low' : ''}"><span>${label}</span><div class="bar"><div style="width:${you.fuel}%"></div></div>${you.fuel}%</div>`;
+}
+
 export class Hud {
   readonly root: HTMLElement;
   readonly radar: HTMLCanvasElement;
@@ -150,7 +158,7 @@ export class Hud {
     const bottle = nos ? `<div class="bar veh"><div style="width:${Math.round(((you.vmods?.nitro ?? 0) / nos.seconds) * 20) * 5}%;background:#4fb3ff"></div></div>` : '';
     const count = you.fellowPassengers;
     const riders = count === undefined ? '' : ` · ${count} other passenger${count === 1 ? '' : 's'}`;
-    this.put('veh', vt ? `${vt.name}${riders}<div class="bar veh"><div style="width:${Math.round(you.vhp * 100)}%"></div></div>${wind}${bottle}` : '', (v) => { this.veh.innerHTML = v; });
+    this.put('veh', vt ? `${vt.name}${riders}<div class="bar veh"><div style="width:${Math.round(you.vhp * 100)}%"></div></div>${wind}${bottle}${fuelGauge(you)}` : '', (v) => { this.veh.innerHTML = v; });
     // Down (systems/revive.ts): the time left for someone (or a paramedic) to get you up, and the way
     // out: the action held to respawn, its ring filling while it's held.
     const down = you.mode === Mode.Dead ? you.down ?? 0 : 0, gu = down ? you.gu ?? 0 : 0;

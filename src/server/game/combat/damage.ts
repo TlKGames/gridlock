@@ -253,6 +253,8 @@ export function damageVehicle(w: World, v: Vehicle, amount: number, attackerId: 
 export function wallCrash(w: World, v: Vehicle, impact: number, vx: number, vy: number): void {
   if (impact <= RULES.wallSafe) return;
   const sp = Math.hypot(vx, vy) || 1;
+  if (impact > 12 && v.body.alt < 0.5)
+    w.fuel.impact(w.time, v.body.x + vx / sp * v.spec.length / 2, v.body.y + vy / sp * v.spec.length / 2, v.seats[0] || 0, true);
   const excess = impact - RULES.wallSafe;
   // A fast, square hit crushes more than a scrape. Keep light contacts near
   // the pack's base damage and cap the bonus at 50% for severe impacts.

@@ -1374,6 +1374,7 @@ export class Room {
     g.run('Stalkers', () => updateStalkers(w, DT));
     w.traceStep?.('room', 'Vehicle movement');
     g.run('Vehicle movement', () => updateVehicles(w, DT));
+    g.run('Fuel', () => w.fuel.tick(w, DT));
     g.run('Burnouts', () => updateBurnouts(w, DT));
     g.run('Overheating', () => updateOverheat(w, DT));
     g.run('Cargo doors', () => updateCargoDoors(w));

@@ -1,4 +1,6 @@
 // World: all runtime state of one room's simulation, plus small shared helpers.
+import { FuelStations } from './systems/fuel';
+import { FX, HIT } from '../../shared/protocol';
 import { calendarFor, type CalendarSpec } from '../../shared/calendar';
 import { dist2 } from '../../shared/math';
 import { Rng } from '../../shared/rng';
@@ -33,6 +35,7 @@ export class World {
   /** The children's home's choir out caroling (kids/choir.ts): what each player hears of them. */
   choir?: import('./kids/choir').Choir;
   readonly stables: Stables;
+  readonly fuel: FuelStations;
   readonly registry: VehicleRegistry;
   readonly city: City;
   readonly map: CityMap;
@@ -133,6 +136,7 @@ export class World {
 
   constructor(readonly seed: number) {
     this.city = generateCity(seed);
+    this.fuel = new FuelStations(this.city);
     this.stables = new Stables(this);
     this.registry = new VehicleRegistry(this);
     this.map = new CityMap(this.city);
@@ -191,6 +195,8 @@ export class World {
   }
 
   emit(...e: number[]): void {
+    if (e[0] === FX.Shot && e[6] === HIT.wall && e[8] >= 0 && e[8] <= 1.8)
+      this.fuel.impact(this.time, e[3], e[4], e[7]);
     this.fx.push(e);
   }
 

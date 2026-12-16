@@ -1238,6 +1238,7 @@ export class Game {
     const live = this.view.cabinLive, rain = live.rain = this.weather.sky.rain;
     // The rest the cabin you're in shows live (render/cabinView.ts). Out where the sky's dark (the
     // zone's star limit: out of town), the high beams go on with the lights.
+    live.fuel = this.you?.fuel;
     live.snow = this.weather.sky.snow; live.night = this.stage.lighting.night;
     live.handbrake = this.input.held('handbrake'); live.dark = this.stage.stars.limit >= 4.25;
     this.wet += (rain - this.wet) * Math.min(1, dt * (rain > this.wet ? 0.05 : 0.02));

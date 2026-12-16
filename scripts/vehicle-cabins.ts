@@ -124,10 +124,10 @@ for (const spec of VEHICLES) {
       ray.direction.set(1, Math.tan(pitch * Math.PI / 180), Math.tan(yaw * Math.PI / 180)).normalize();
       assert.ok(!solid.some(t => blocks(t, Infinity)), spec.id + ' obstructs the forward view');
     }
-    // The speedometer, center readout and tachometer must each be visible from the seat.
+    // The fuel gauge, speedometer, center readout and tachometer must each be visible from the seat.
     const lo = gauges.reduce((a, v) => a.min(v), gauges[0].clone());
     const hi = gauges.reduce((a, v) => a.max(v), gauges[0].clone());
-    for (const across of [0.23, 0.5, 0.77]) {
+    for (const across of [0.20, 0.23, 0.34, 0.395, 0.5, 0.605, 0.66, 0.77, 0.80]) {
       const dial = new Vector3((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z + across * (hi.z - lo.z));
       ray.direction.subVectors(dial, ray.origin).normalize();
       assert.ok(!solid.some(t => blocks(t, ray.origin.distanceTo(dial) - 0.003)), spec.id + ' hides the instruments');

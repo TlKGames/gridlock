@@ -1053,6 +1053,7 @@ story work such as travel, voice production and new chapters.
        for owned and rented homes. Update #672 adds [counter checkout](SWIFTBOX-672-AUDIT.md)
        for items sold both by the shop and by Swiftbox. Takeaway purchases remain available.
        Update #673 opens [compact Gas & Go kiosks](KIOSK-673-AUDIT.md) for both kinds of checkout.
+       Update #674 adds [vehicle fuel, automatic refills and pump recovery](FUEL-674-AUDIT.md).
        Sounds still to do: waiting on the user's OK to fetch three CC0 recordings.
     Nouns (personalities, lines, cargo, the look) in Bayhaven's pack; verbs (sidewalk driving,
     delivery jobs, self-awareness spreading, the kill count's attitude, the respawn) in the engine.

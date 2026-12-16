@@ -27,7 +27,7 @@ export const isCabinTag = (t: unknown): t is CabinTag => (TAGS as readonly unkno
 /** What the game tells the cabin you're in each frame: the station on air (null: the radio's off),
  *  the rain and the snow falling (0..1), the night (0..1), the handbrake held, and whether the road's
  *  dark (out of town: the high beams on, with the lights). */
-export interface CabinLive { radio: string | null; rain: number; snow: number; night: number; handbrake: boolean; dark: boolean }
+export interface CabinLive { fuel?: number; radio: string | null; rain: number; snow: number; night: number; handbrake: boolean; dark: boolean }
 
 /** A part seen only from the seat, waiting to be made the first time you sit in its car. */
 interface Pending { tag: CabinTag; geo: THREE.BufferGeometry; offset: THREE.Vector3; mat: THREE.Material; axis?: THREE.Vector3; ratio?: number }
@@ -143,7 +143,7 @@ export function showCabin(v: VehicleView, spec: VehicleSpec, inside: boolean, ne
   const f = ASSETS.dashFaces[spec.dash ?? ''] ?? ASSETS.dashFaces.standard;
   const lit = c.backlit?.material as THREE.MeshStandardMaterial | undefined;
   if (lit) { lit.emissive.set(f?.ink ?? '#e9eef2'); lit.emissiveIntensity = live.night * 1.4; }
-  face.draw({ speed, spec, flags, radio: live.radio, signal: c.signal, high: !!(flags & VF.lights) && live.dark }, dt);
+  face.draw({ fuel: live.fuel, speed, spec, flags, radio: live.radio, signal: c.signal, high: !!(flags & VF.lights) && live.dark }, dt);
   radioFace.draw(spec, live.radio);
   mirrors.want(v.root, c.mirrors);
 }

@@ -200,6 +200,8 @@ export interface Ped {
 }
 
 export interface Vehicle {
+  fuel?: number;
+  pump?: import('../../shared/protocol').YouState['pump'];
   towedBy?: number;
   liftedEnd?: 1 | -1; // End held by the wheel lift, positive for the front axle.
   forkReach?: number; // Deployed axle cradle, meters behind the cab center.

@@ -22,6 +22,7 @@ import type { ParkSpot } from '../../shared/world/cityTypes';
 
 type Spot = { x: number; y: number };
 export interface Registration {
+  fuel?: number; // percentage by VIN, omitted for a full tank and on pre-fuel saves
   lock?: import('./vehicleLocks').DoorLock;
   vin: string; model: string; color: number; hp: number; angle: number; at: Spot;
   owner: string; parked: Spot; taken: boolean; reported: boolean; disguised: boolean;
@@ -269,6 +270,8 @@ export class VehicleRegistry {
     if (v.spec.trailer && v.spec.hitch) r.trailerAngle = v.trailer;
     else delete r.trailerAngle;
     r.color = v.color; r.hp = v.hp; r.angle = v.body.angle;
+    if (v.fuel !== undefined && v.fuel < 100) r.fuel = v.fuel;
+    else if (r.fuel !== undefined) delete r.fuel;
     // Its parts and bodywork, while there's anything wrong with them.
     if (allFresh(v.parts)) delete r.parts; else r.parts = packParts(v.parts);
     if (v.dents.some(Boolean)) r.dents = v.dents.map((d) => Math.round(d)); else delete r.dents;
@@ -541,6 +544,7 @@ export class VehicleRegistry {
     if (grant) v.authorizedDriver = grant.driver;
     if (reservedAtTrack(this.w, r)) v.raceReserved = true;
     v.hp = r.hp;
+    if (r.fuel !== undefined) v.fuel = r.fuel;
     if (r.parts) v.parts = unpackParts(r.parts);
     if (r.dents?.length === 4) v.dents = r.dents.map(Number);
     if (r.tack) v.tack = { ...r.tack };

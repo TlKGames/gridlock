@@ -20,6 +20,7 @@ import { ROOF_MIN } from '../../../shared/sim/roofWalk';
 import { objectiveKind, objectivePoint } from '../missions/kinds';
 import { MarkKind, type MarkPoint } from '../../../shared/marks';
 import { packedDamage } from '../combat/damage';
+import { fuelLevel } from './fuel';
 import { EK, FULL_SNAP_EVERY, FX, Mode, PF, type PlayerInfo, type S2C, VF, WORN_PACK, type YouState } from '../../../shared/protocol';
 import type { Ped, Player, Vehicle } from '../entities';
 import type { World } from '../world';
@@ -385,6 +386,7 @@ function youState(w: World, pl: Player, p: Ped | undefined, stalls: YouState['st
     ...(v && onSkis(v.spec) ? { sl: [a2(v.body.vz ?? 0), v.body.bed ?? -1] as [number, number] } : {}),
     vt: v ? v.type : -1, vhp: v ? Math.max(0, Math.round((v.hp / v.spec.hp) * 100) / 100) : 0,
     // Its parts (the driver's prediction drives on them; the mechanic's menu prices them).
+    ...(v && w.fuel.eligible(v) ? { fuel: Math.round(fuelLevel(v.fuel)), pump: v.seats[0] ? v.pump : undefined } : {}),
     ...(v && !allFresh(v.parts) ? { vparts: packParts(v.parts) } : {}),
     // What the garage's done to it (the garage's menu shows what it has).
     ...(v && !plain(v.mods) ? { vmods: v.mods } : {}),

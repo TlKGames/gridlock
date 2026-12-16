@@ -44,6 +44,7 @@ function storedCars(old: Partial<RoomSave>): Registration[] {
     owner: r.owner, taken: false, reported: false, disguised: false, stored: true,
     ...(r.freight ? { freight: { ...r.freight, owner: r.owner, taken: false, reported: false, disguised: false } } : {}),
     ...(r.trailerAngle !== undefined ? { trailerAngle: r.trailerAngle } : {}),
+    ...(r.fuel !== undefined ? { fuel: r.fuel } : {}),
     ...(r.parts ? { parts: [...r.parts] } : {}), ...(r.dents ? { dents: [...r.dents] } : {}),
     ...(r.tack ? { tack: structuredClone(r.tack) } : {}),
     ...(r.car ? { car: r.car } : {}), // which of the player's cars (its saved parts: systems/carMods.ts)

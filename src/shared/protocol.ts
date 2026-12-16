@@ -319,6 +319,8 @@ export interface YouState {
   /** Your delivery app order's robot on its way to you (server systems/roverOrders.ts): where it is. */
   oc?: [number, number];
   fellowPassengers?: number; // other passengers on this transit service
+  fuel?: number;           // whole percent, only for occupied motor vehicles on fuel maps
+  pump?: 'full' | 'filling' | 'busy' | 'offline';
   vhp: number;             // vehicle health fraction
   vparts?: number[];       // its parts (sim/parts.ts packParts); absent: all as new
   /** What the garage's done to it (shared/garage.ts), while you drive it: absent, as it came. */

@@ -26,6 +26,7 @@ try {
   assert.equal(room.econ.buy(pl, 'vehicle', first, dealer.id), null);
   const car = w.vehicles.get(pl.garageCar)!;
   const title = registry.get(car)!;
+  car.fuel = 41.75;
   seatPed(w, ped, car, 0);
   const index = w.city.parking.findIndex((s, i) => s.lot !== undefined && s.lot !== impound(w.city)?.lot &&
     w.city.lots[s.lot].use === 'parking' && registry.availableParking(car.spec, i)?.spaces.length === 1);
@@ -37,13 +38,18 @@ try {
   removeVehicle(w, car, true);
   assert.equal(registry.availableParking(car.spec, index), undefined);
   const old = structuredClone(title);
+  assert.equal(old.fuel, 41.75);
+  delete old.fuel; // VIN saved before the fuel gauge
   delete old.slot;
   const migrated = new World(w.seed);
   migrated.registry.load([old]);
   assert.equal(migrated.registry.atSlot('parking:' + index)?.vin, title.vin);
+  const { fuelLevel } = await import('../src/server/game/systems/fuel');
+  assert.equal(fuelLevel(migrated.registry.show(migrated.registry.find(title.vin)!).fuel), 100);
 
   Object.assign(ped.body, { x: dealer.x, y: dealer.y });
   assert.equal(room.econ.buy(pl, 'vehicle', second, dealer.id), null);
+  w.vehicles.get(pl.garageCar)!.fuel = 18.5;
   const other = registry.get(w.vehicles.get(pl.garageCar)!)!;
   Object.assign(ped.body, { x: home.x, y: home.y });
   assert.equal(room.econ.buy(pl, 'property', '', home.id), null);
@@ -82,12 +88,15 @@ try {
   const restored = reopened.world.registry;
   assert.deepEqual(restored.find(title.vin)?.at, { x: pad.x, y: pad.y });
   assert(restored.find(other.vin)?.stored);
+  assert.equal(restored.find(title.vin)?.fuel, 41.75);
+  assert.equal(restored.find(other.vin)?.fuel, 18.5);
   const back = reopened.join('Driver', { send() {}, close() {} });
   reopened.stop();
   if (typeof back === 'string') throw new Error(back);
   Object.assign(reopened.world.peds.get(back.pid)!.body, { x: home.x, y: home.y });
   assert.equal(reopened.econ.buy(back, 'garage', String(vehicleIndex(second)), home.id), null);
   assert(restored.find(title.vin)?.stored);
+  assert.equal(restored.liveVehicle(other.vin)?.fuel, 18.5);
   assert.equal(restored.liveVehicle(other.vin)?.spec, VEHICLES[vehicleIndex(second)]);
   console.log('Manual parking, garage swaps, blocked pads, impound recall and reconnect passed.');
 } finally {
