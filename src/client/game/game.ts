@@ -563,7 +563,7 @@ export class Game {
     this.holiday = cs.holiday;
     this.rinks = cs.rinks;
     this.interiors = cs.interiors;
-    this.doorLeaves = new DoorLeaves(this.stage.scene, city, this.statics.doors, this.sound);
+    this.doorLeaves = new DoorLeaves(this.stage.scene, city, this.statics.doors, this.sound, this.interiors);
     // What's put down in rooms, and build mode (render/placedView.ts, game/build.ts).
     this.placed = new PlacedView(this.stage.scene);
     this.builder = new Builder(city, this.placed, {

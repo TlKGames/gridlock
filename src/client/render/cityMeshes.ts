@@ -271,7 +271,7 @@ export class CityMeshes {
       const n = group.length;
       const geo = base.clone();
       const wall = new Float32Array(n * 3), roof = new Float32Array(n * 3), win = new Float32Array(n * 4);
-      const bases = new Float32Array(n * 4), door = new Float32Array(n);
+      const bases = new Float32Array(n * 4), door = new Float32Array(n * 4);
       const mesh = new THREE.InstancedMesh(geo, mat, n);
       group.forEach((ms, i) => {
         const r = ms.r, o = ms.o;
@@ -287,9 +287,10 @@ export class CityMeshes {
         c.set(ms.roof); roof.set([c.r, c.g, c.b], i * 3);
         win.set([ms.win, rng.next() * 100, ms.kind, ms.front], i * 4);
         bases.set(ms.wallBases, i * 4);
-        door[i] = ms.door;
+        // x is the painted door. The remaining components describe a live opening.
+        door[i * 4] = ms.door;
       });
-      geo.setAttribute('aDoor', new THREE.InstancedBufferAttribute(door, 1));
+      geo.setAttribute('aDoor', new THREE.InstancedBufferAttribute(door, 4));
       geo.setAttribute('aWall', new THREE.InstancedBufferAttribute(wall, 3));
       geo.setAttribute('aRoof', new THREE.InstancedBufferAttribute(roof, 3));
       geo.setAttribute('aWin', new THREE.InstancedBufferAttribute(win, 4));
