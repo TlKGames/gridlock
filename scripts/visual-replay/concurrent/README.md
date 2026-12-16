@@ -51,3 +51,11 @@ The checkpoint option restores the original observer offset, opens and closes th
 ## Starter HUD
 
 While Vite is running, use `python scripts/visual-replay/concurrent/check_starter.py http://127.0.0.1:5173`. The test verifies the current starter resolves without WebGL, decodes to the expected dimensions, has both transparent and opaque pixels, and reuses its URL. Pass `--refresh` to rebuild starterIcon.json from the regular renderer after a deliberate art change. Run the check again without that option. A different model, dimensions or fitted parts bypass the baked image.
+
+## Map and pointer lock controls
+
+Run the checkpoint replay twice in fresh folders. Use `--control-key` on both runs and add `--map-client 1` to the second. By default the host (0) opens the map. The other client receives F8, unbound in the fresh Chromium profile, at both toggles. Use fresh default controls. A different binding could trigger another action.
+
+Check metrics.jsonl for the selected client and stop, current lock state, cumulative pointer movement, lock changes and errors, DOM counts, browser task timings and heap sizes. Each row is a checkpoint, not a continuous high-water mark. Compare renderer RSS in memory.jsonl using processes.json. Interval sampling can miss peaks. The JavaScript heap, browser-managed objects, backing storage and process RSS cover overlapping memory. Do not sum them.
+
+Run `python scripts/visual-replay/concurrent/check_pointer.py http://127.0.0.1:5173` with local Vite. The fixture makes the first lock request fail, checks an idle overlay cycle, then uses an actual Chromium click and lock transitions to verify mouse-look restoration and top view. It does not benchmark sustained play with a physical mouse.

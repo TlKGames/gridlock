@@ -42,6 +42,13 @@ def attach(browser, index, url, room, args, trace):
     page.add_init_script("localStorage.setItem('gridlock.quality','medium')")
     if args.canvas:
         page.add_init_script(path=HERE / "canvas.js")
+    if args.checkpoints:
+        page.add_init_script("""(() => {
+            const counts = window.pointerCounts = {moves:0, changes:0, errors:0}
+            document.addEventListener("pointermove", () => counts.moves++, true)
+            document.addEventListener("pointerlockchange", () => counts.changes++)
+            document.addEventListener("pointerlockerror", () => counts.errors++)
+        })()""")
     page.goto(f"{url}/?play=Tester{index}{room}")
     page.wait_for_function("window.__game?.you && document.getElementById('loading').hidden", timeout=180000)
     code = page.evaluate("location.hash")
@@ -129,6 +136,8 @@ def run(pw, args, url):
                            for p in (ROOT / "dist/assets").glob("*.js") if p.name.startswith(("cityScene-", "game-"))}
         meta["route"] = args.route
         meta["checkpoints"] = args.checkpoints
+        meta["mapClient"] = args.map_client
+        meta["controlKey"] = args.control_key
         for page in pages:
             page.evaluate("meta => {Object.assign(probe,meta)}", meta)
         temp = args.out / "meta.tmp"
@@ -140,17 +149,29 @@ def run(pw, args, url):
         (args.out / "processes.json").write_text(json.dumps(processes))
         until = start/1000 + args.period * len(args.modes)
         if args.checkpoints:
+            sessions = [page.context.new_cdp_session(page) for page in pages]
+            for session in sessions:
+                session.send("Performance.enable")
             # Branch 25 opened the host map at 44 s and closed it at 74 s.
             for step in range(6):
                 at = start/1000 + step*30 + 14
                 pages[0].wait_for_timeout(max(0, at-time.time()) * 1000)
                 if step in (1, 2):
-                    pages[0].keyboard.press("m")
+                    pages[args.map_client].keyboard.press("m")
+                    if args.control_key:
+                        pages[1 - args.map_client].keyboard.press("F8")
                 for i, page in enumerate(pages):
                     opened = page.evaluate("window.__game.bigMap.isOpen")
                     print("CHECKPOINT", step, i, time.time(), opened, flush=True)
+                    with (args.out / "metrics.jsonl").open("a") as out:
+                        metrics = sessions[i].send("Performance.getMetrics")["metrics"]
+                        print(json.dumps(dict(client=i, step=step, time=time.time(),
+                              metrics={m["name"]:m["value"] for m in metrics},
+                              pointer=page.evaluate("({...pointerCounts, locked:!!document.pointerLockElement})"),
+                              nodes=sessions[i].send("Memory.getDOMCounters"),
+                              heap=sessions[i].send("Runtime.getHeapUsage"))), file=out)
                     page.screenshot(path=args.out / f"stop-{step}-{i}.jpg", timeout=12000)
-                    if opened != (i == 0 and step == 1):
+                    if opened != (i == args.map_client and step == 1):
                         raise RuntimeError("Unexpected map state")
         while time.time() < until:
             pages[0].wait_for_timeout(500)
@@ -202,8 +223,12 @@ def main():
     parser.add_argument("--canvas", action="store_true")
     parser.add_argument("--trace", action="store_true")
     parser.add_argument("--route", action="store_true")
+    parser.add_argument("--control-key", action="store_true",
+                        help="Send F8 to the other client when toggling the map to control for input")
+    parser.add_argument("--map-client", type=int, choices=[0, 1], default=0,
+                        help="Client opening the map at checkpoints (0 host, 1 observer)")
     parser.add_argument("--checkpoints", action="store_true",
-                        help="Toggle the host map and capture the first six Branch 25 checkpoints")
+                        help="Toggle the selected map and capture the first six Branch 25 checkpoints")
     parser.add_argument("--visible", action="store_true")
     parser.add_argument("--period", type=int, default=45)
     parser.add_argument("--modes", nargs="+", choices=["normal", "single", "pause-draw"],

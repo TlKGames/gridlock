@@ -2,6 +2,37 @@
 
 Base [661](https://github.com/TlKGames/gridlock/commit/e81847a4fc796293c8a4870d80acc4cc0c35b1cf). Two independent Chromium instances, Medium, 640 × 360, SwiftShader, loopback and an in-memory room. This targeted run covers the crash and update gaps from Branch 25. It does not repeat the full 45-minute soak or measure hardware FPS.
 
+## Latest pass on renderer memory and map closure
+
+**The problem followed the client opening the map.** On [7042d2f](https://github.com/TlKGames/gridlock/commit/7042d2fa0b1724ab46914e8e98d4be06bce03af4), switching the map from host to observer moved the large RSS increase and the multi-second gaps to the observer. The non-map host stayed below 197 ms between callbacks during that replay. The underlying renderer exits in the earlier stress runs remain consistent with memory exhaustion.
+
+### What changed
+
+The automatic pointer lock at join can fail without a user gesture. After an idle client opened the map, closing it requested capture again, even when that client had never owned a lock. In the headless replay that request succeeded. Chromium then delivered pointer movement despite the absence of mouse input. In one single-client diagnostic, renderer RSS climbed from 1,095 MiB at map close to 1,932 MiB 30 seconds later. A neutral F8 press without the map and a separate map test with lock denied both stayed below 1,130 MiB with no measured gap over 500 ms.
+
+[Input.syncPointer](../src/client/game/input.ts) now remembers whether the map or phone actually released the game's lock. If so, normal mouse look resumes when the overlay closes in first person or chase view. Otherwise the existing canvas click can request capture. No mouse sensitivity, graphics queue, population or network setting changed. This avoids the unsolicited capture observed in the replay. It does not bound memory for every case of intentional pointer lock.
+
+### Three-minute replay results
+
+[Per-client measurements](POINTER-RETEST-661.csv) include six stops, two clients, guest churn, map open and close at +44 and +74 seconds, and 12 screenshot checks per completed run. The table uses the renderer process in the probe's half-second memory samples. The earlier section used a separately timed sampler, which gives slightly different peaks. Gap comparisons below cover only the joint phase. The CSV also includes join time separately.
+
+| Client opening map | Renderer peak MiB | Longest update gap | Intervals ≥ 1 s |
+| --- | ---: | ---: | ---: |
+| Host before | 2,436 | 2,518 ms | 3 |
+| Host after | 1,112 | 212 ms | 0 |
+| Observer before | 2,146 | 2,303 ms | 5 |
+| Observer after, with calendar workers | 1,153 | 357 ms | 0 |
+
+Both updated runs used the same production bundle, game-tuvjQ1Hb.js, with no network or quality setting changes. The other client received F8 when the map toggled. Both runs finished without a target crash, new OOM kill or WebGL context loss. The observer repeat overlapped calendar workers from +81 s for 36 seconds. The largest joint gap on either client was 361 ms, with 356 ms between the corresponding server sends. Neither client acquired pointer lock during the idle replay. Both still rendered with SwiftShader, so these are delivery intervals, not desktop FPS.
+
+**Limits.** Join time still had a 1,124 ms gap in the first repeat and a 1,545 ms gap in the second. These occurred before the map opened, overlapping game frames for 1,098 and 1,494 ms respectively. The original three simultaneous background suites were not rerun together. Running a second full Chromium trace while both clients were active led to two more OOM kills during diagnosis, so the two final repeats used checkpoint metrics without full tracing. The swapped baseline had the host traced, and the updated observer repeat included workers. This limits precise effect-size comparisons.
+
+### Verification
+
+A blank canvas without game code also received 1,142 pointer events in about 32 seconds after capture, with zero nonzero movement deltas. The browser can generate this traffic without the game. That short control did not reproduce the full game's memory peak. The result is specific to this headless environment and does not demonstrate a hardware driver leak.
+
+The [browser test](../scripts/visual-replay/concurrent/check_pointer.py) passed for initial denial, overlay closure without capture, explicit click, restoring an existing lock and switching to top view. Production build, typecheck, test:audit, 17 replay tests, four analyzer tests, 11 targeted suites and calendar workers passed. The [probe guide](../scripts/visual-replay/concurrent/README.md) documents the new controls. The earlier investigation follows for comparison.
+
 ## Follow-up on HUD, ground and renderer exits
 
 Base for this pass was [1612d66](https://github.com/TlKGames/gridlock/commit/1612d66e039a9b414e0e73bb36a829f62eff0375), with the jukebox change already present. See the [per-client retest data](CONCURRENT-RENDERING-RETEST-661.csv). The earlier measurements below remain as the initial investigation.
