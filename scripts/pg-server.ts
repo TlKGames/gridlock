@@ -66,9 +66,26 @@ try {
     'duplicate ownership rolls back the entire new generation');
   await saveWorld(db, 'probe', { ...sample, ownership: [] });
   check(!(await ledger()).rows.length, 'selling the last car clears the ownership index');
+  pat = await netHi('http://127.0.0.1:5296', 'Postgres Pat');
+  const peer = await netHi('http://127.0.0.1:5296', 'Postgres Kim');
+  await db.query('UPDATE characters SET bank = CASE WHEN id=$1 THEN 100 ELSE 0 END WHERE id IN ($1,$2)', [pat.charId, peer.charId]);
   const first = await hello(5296, '', { create: true });
   const code = (first.got.find((m) => m.t === 'welcome') as { room?: string } | undefined)?.room ?? '';
   check(!!code, `a game is started (${code})`);
+  const second = await hello(5296, code, { key: peer.key, charId: peer.charId });
+  const payment = JSON.stringify({ t: 'pay', request: 'restart-test', recipient: peer.charId, amount: 80 });
+  const paid = async (client: typeof first) => {
+    client.ws.send(payment);
+    for (let k = 0; k < 300; k++) {
+      const reply = client.got.find(m => m.t === 'payment' && m.status === 'paid');
+      if (reply) return (reply.receipt as { id: string }).id;
+      await sleep(100);
+    }
+    throw Error('No payment receipt');
+  };
+  const original = await paid(first);
+  check(!!original, 'the server acknowledged a same-room payment');
+  second.ws.close();
   first.ws.close();
   let saved: { part: string; length: number; raw: number }[] = [];
   for (let k = 0; k < 120 && !saved.length; k++) {
@@ -105,6 +122,12 @@ try {
   await db.query(`UPDATE worlds SET held_until = now() - interval '1 second' WHERE code = $1`, [code]);
   const back = await hello(5297, code, { resume: true });
   check(back.got.some((m) => m.t === 'welcome'), 'then Continue opens it on the new server, from its save');
+  const replay = await paid(back);
+  const banks = (await db.query('SELECT id, bank FROM characters WHERE id IN ($1,$2)', [pat.charId, peer.charId])).rows;
+  const receipts = await db.query('SELECT id FROM payments WHERE sender=$1', [pat.charId]);
+  check(original === replay && receipts.rowCount === 1 && receipts.rows[0].id === original &&
+    banks.find(c => c.id === pat?.charId)?.bank === 20 && banks.find(c => c.id === peer.charId)?.bank === 80,
+    'after process replacement, replay returns the original receipt with the recipient offline and no second debit');
   back.ws.close();
   const health = await fetch('http://127.0.0.1:5297/api/health').then((r) => r.json() as Promise<{ ok: boolean; store: string }>);
   check(health.ok && health.store === 'postgres', 'the health check reads the database');

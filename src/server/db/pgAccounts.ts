@@ -13,7 +13,7 @@ const nameClash = (err: unknown) => (err as { code?: string; constraint?: string
 const ms = (v: unknown) => (v instanceof Date ? v.getTime() : Number(v) || 0);
 
 export const SELECT = `SELECT id, universe, account_id, name, look, voice, created_at, last_played_at, played_seconds, days_played, cash, bank, xp, deaths,
-  rules, fate, progress, garage, gear, deleted_at FROM characters`;
+  rules, fate, progress, garage, gear, deleted_at, held_by, payment_version FROM characters`;
 
 export function rowOf(r: Record<string, unknown>): CharacterRow {
   return {

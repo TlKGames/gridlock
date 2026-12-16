@@ -49,6 +49,10 @@ export class PgStore implements Store {
   codeTaken(code: string): Promise<boolean> { return W.codeTaken(this.db, code); }
   createWorld(code: string, universe: string, host: string | null): Promise<boolean> { return W.createWorld(this.db, code, universe, host); }
   loadSaves(code: string): Promise<SaveSlot[]> { return W.loadSaves(this.db, code); }
+  async receipt(sender: string, request: string) {
+    const r = (await this.db.query('SELECT id, recipient, amount FROM payments WHERE sender = $1 AND request = $2', [sender, request])).rows[0];
+    return r ? { sender, request, id: String(r.id), recipient: String(r.recipient), amount: Number(r.amount) } : null;
+  }
   saveWorld(save: WorldSave): Promise<void> { return W.saveWorld(this.db, this.instance, save); }
   deleteWorld(code: string, name: string, settle: Settle): Promise<string | null> { return W.deleteWorld(this.db, this.instance, code, name, settle); }
   aboutGames(character: string, codes: string[]): Promise<{ hosted: string[]; gone: string[] }> { return W.aboutGames(this.db, character, codes); }

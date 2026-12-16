@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 669, date: '2026-12-16', title: 'Bank transfer receipts', items: [
+    'The server now saves both bank balances and a receipt together. Retrying the same payment returns its original receipt.',
+    'The O-Me phone app is still in development. There is no send button in this update.',
+  ] },
   { id: 668, date: '2026-12-16', title: 'Locked cars and driving skills', items: [
     'Pricier cars are more likely to be locked. Inspect a vehicle to check access and both skill levels. Owners and matching keys skip the timers.',
     'Use the vehicle button beside a stopped car. Stay close through lockpicking and, for parked cars, hot-wiring. Press again to cancel.',

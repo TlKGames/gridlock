@@ -68,7 +68,7 @@ export async function saveWorld(db: Pool, instance: string, s: WorldSave): Promi
     await q(`UPDATE worlds SET generation = $2, saved_at = now(), save_version = $3, mode = COALESCE($4, mode), cheated = cheated OR $5 WHERE code = $1`,
       [s.code, generation, s.version, s.mode ?? null, !!s.cheated]);
     // The characters whose progress changed, with the world that holds the rest of what they did.
-    await writeCharactersIn(q, instance, s.characters);
+    await writeCharactersIn(q, instance, s.characters, s.payments, s.code);
     if (s.handovers.length) {
       await q(`UPDATE handovers SET applied_generation = $2 WHERE id = ANY($3) AND claimed_by_world = $1 AND applied_generation IS NULL`,
         [s.code, generation, s.handovers]);

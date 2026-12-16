@@ -6,7 +6,8 @@
 import { toRow, withProgress, fromRow, type CharacterRow } from './characterRows';
 import { rowOf, SELECT } from './pgAccounts';
 import type { Query } from './pool';
-import type { CharacterWrite } from './types';
+import { participants } from './paymentBatch';
+import type { Payment, CharacterWrite } from './types';
 
 /** The same JSON value (objects' keys in any order: jsonb gives them back in its own). */
 export function sameJson(a: unknown, b: unknown): boolean {
@@ -25,11 +26,36 @@ const docOf = (prev: CharacterRow, row: CharacterRow, k: (typeof DOCS)[number]) 
 
 /** `writes` onto their characters (inside a world save's transaction, or on their own); `instance`:
  *  this server. A write older than what's kept is skipped, as is a character not this server's. */
-export async function writeCharactersIn(q: Query, instance: string, writes: CharacterWrite[]): Promise<void> {
+export async function writeCharactersIn(q: Query, instance: string, writes: CharacterWrite[], payments: Payment[] = [], code?: string): Promise<void> {
+  const required = participants(payments, writes);
   if (!writes.length) return;
   const ids = [...new Set(writes.map((w) => w.id))].sort();
   const rows = (await q(`${SELECT} WHERE id = ANY($1) AND account_id IS NOT NULL AND deleted_at IS NULL
     AND (held_by IS NULL OR held_by = $2) ORDER BY id FOR NO KEY UPDATE`, [ids, instance])).rows;
+  const versions = new Map(rows.map(r => [String(r.id), Number(r.payment_version)]));
+  for (const [id] of required) {
+    const row = rows.find(r => r.id === id), write = writes.find(w => w.id === id)!;
+    if (!row || row.held_by !== instance || row.universe !== write.universe ||
+        (write.at !== undefined && rowOf(row).lastPlayed > write.at)) throw Error('Payment participant unavailable or stale');
+  }
+  for (const p of payments) {
+    const inserted = await q(`INSERT INTO payments (id,sender,request,recipient,amount,world_code,debit_version,credit_version)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (sender,request) DO NOTHING`,
+      [p.id, p.sender, p.request, p.recipient, p.amount, code, p.debitVersion, p.creditVersion]);
+    if (!inserted.rowCount && !(await q(`SELECT 1 FROM payments WHERE id=$1 AND sender=$2 AND request=$3 AND recipient=$4
+      AND amount=$5 AND world_code=$6 AND debit_version=$7 AND credit_version=$8`,
+      [p.id, p.sender, p.request, p.recipient, p.amount, code, p.debitVersion, p.creditVersion])).rowCount) {
+      throw Error('Payment request already used');
+    }
+    for (const id of [p.sender, p.recipient]) {
+      const next = required.get(id)!;
+      const expected = inserted.rowCount ? next - 1 : next;
+      if (versions.get(id) !== expected) throw Error('Payment version changed');
+      versions.set(id, next);
+    }
+  }
+  if (required.size) await q('UPDATE characters SET payment_version = changes.version FROM unnest($1::text[], $2::bigint[]) AS changes(id, version) WHERE characters.id = changes.id',
+    [[...required.keys()], [...required.values()]]);
   const kept = new Map(rows.map((r) => [r.id as string, rowOf(r)]));
   const out: { prev: CharacterRow; row: CharacterRow }[] = [];
   for (const w of writes) {
@@ -39,6 +65,7 @@ export async function writeCharactersIn(q: Query, instance: string, writes: Char
       continue;
     }
     if (w.at !== undefined && prev.lastPlayed > w.at) continue; // older than what's kept
+    if ((w.paymentVersion ?? 0) !== versions.get(w.id)) continue;
     const row = toRow(withProgress(fromRow(prev), w.progress, w.at ?? Date.now(), w.played), prev);
     const at = out.findIndex((o) => o.row.id === w.id);
     if (at >= 0) out[at].row = row; else out.push({ prev: kept.get(w.id)!, row });

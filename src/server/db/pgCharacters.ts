@@ -8,7 +8,7 @@ import type { CharacterFate, GameHoldings, JoinPass, Parcel } from './types';
 export async function joinPass(db: Pool, character: string, universe: string, code: string): Promise<JoinPass> {
   return db.tx(async (q) => {
     await ensureCharacter(q, character, universe);
-    const c = (await q('SELECT fate, start_over_at FROM characters WHERE id = $1 FOR NO KEY UPDATE', [character])).rows[0];
+    const c = (await q('SELECT fate, start_over_at, payment_version FROM characters WHERE id = $1 FOR NO KEY UPDATE', [character])).rows[0];
     await q(`INSERT INTO character_games (character_id, world_code) SELECT $1, $2 WHERE EXISTS (SELECT 1 FROM worlds WHERE code = $2)
       ON CONFLICT (character_id, world_code) DO UPDATE SET last_at = now()`, [character, code]);
     // New goods, and goods this world claimed before and never recorded (it crashed first).
@@ -26,7 +26,7 @@ export async function joinPass(db: Pool, character: string, universe: string, co
       if (refund > 0) await q('UPDATE characters SET bank = bank + $2, row_version = row_version + 1, updated_at = now() WHERE id = $1', [character, refund]);
     }
     const handovers: Parcel[] = rows.map((r) => ({ id: r.id, from: r.from_world, created: r.created_at, refund: r.refund, notes: r.notes, stashes: r.stashes, vehicles: r.vehicles }));
-    return { fate: c.fate as CharacterFate, startOverAt: c.start_over_at, handovers, refund };
+    return { paymentVersion: Number(c.payment_version), fate: c.fate as CharacterFate, startOverAt: c.start_over_at, handovers, refund };
   });
 }
 

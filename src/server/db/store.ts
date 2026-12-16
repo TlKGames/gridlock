@@ -20,6 +20,8 @@ export interface Store extends AccountStore {
   /** Records a brand-new game and who started it; false if the code was taken meanwhile. */
   createWorld(code: string, universe: string, host: string | null): Promise<boolean>;
   loadSaves(code: string): Promise<SaveSlot[]>;
+  /** Lookup is scoped to the authenticated sender. */
+  receipt(sender: string, request: string): Promise<import('../../shared/protocol').PaymentReceipt | null>;
   /** One transaction: the save in (the current one kept as the previous, unless it's damaged), the
    *  characters that changed, the handovers it took in marked recorded. */
   saveWorld(save: WorldSave): Promise<void>;

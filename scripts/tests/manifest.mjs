@@ -136,6 +136,7 @@ export const CHECKS = [
   { script: 'pad-guard', engine: false, covers: ['src/client/game/{padGuard,gamepad,layouts,input}.ts', 'src/client/arcade/screen.ts'] },
   { script: 'controls-clash', engine: false, covers: ['src/client/game/{controls,gamepad,layouts,input}.ts'] },
   { script: 'rooms', covers: SERVER_TOP },
+  { script: 'payment-ledger', covers: ['src/server/db/**', 'src/server/{payments,room,workerRoom,roomWorker,roomSaver,lobbyJoin}.ts', 'src/shared/protocol.ts'] },
   { script: 'store', engine: false, covers: ['src/server/db/**', 'src/server/{deleteGame,handovers,persist,settleSaves,settleWorker,lobbyJoin,worldOpening,startOver,accountRoutes}.{ts,mjs}', 'scripts/{store-accounts,store-review,players}.ts'] },
   { script: 'save-backup', covers: ['src/server/{room,roomSaver,roomRecovery}.ts', 'src/server/db/{roomStorage,memoryStore}.ts', 'scripts/saveStore.ts'] },
   { script: 'character-import', engine: false, covers: ['src/client/lobby/{account,characterStore,serverCharacters}.ts', 'src/server/{accountRoutes,peerWindow}.ts'] },

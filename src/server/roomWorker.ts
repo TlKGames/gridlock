@@ -17,11 +17,17 @@ const post = (m: FromWorker, transfer?: ArrayBuffer[]) => port.postMessage(m, tr
 const queue: ToWorker[] = [];
 let handle: ((m: ToWorker) => void) | null = null;
 /** Saves handed to the main thread, waiting for it to say they're kept. */
+const lookups = new Map<number, (reply: Extract<ToWorker, { t: 'receipt' }>) => void>();
 const waiting = new Map<number, { resolve(): void; reject(err: Error): void }>();
 let nextRid = 1;
 setRoomCatalog({});
 port.on('message', (m: ToWorker) => {
   if (m.t === 'catalog') { setRoomCatalog(m.stations); return; }
+  if (m.t === 'receipt') {
+    lookups.get(m.rid)?.(m);
+    lookups.delete(m.rid);
+    return;
+  }
   if (m.t === 'stored') {
     const w = waiting.get(m.rid);
     waiting.delete(m.rid);
@@ -37,6 +43,11 @@ let handed: Promise<void> = Promise.resolve();
 const pipeline = new SavePipeline(init.universe);
 const storage: RoomStorage = {
   indexesSave: true,
+  receipt: (sender, request) => new Promise((resolve, reject) => {
+    const rid = nextRid++;
+    lookups.set(rid, m => m.value === undefined ? reject(Error('Receipt lookup failed')) : resolve(m.value));
+    post({ t: 'lookup', rid, sender, request });
+  }),
   saveSink() {
     const z = pipeline.open();
     let release!: () => void;

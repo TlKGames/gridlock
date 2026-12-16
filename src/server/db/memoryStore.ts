@@ -1,6 +1,8 @@
 // The store in memory (store.ts): what the checks run on (nothing outlives the process). Every call
 // does its work before it returns, so a check can save a room and read it straight back (the sync
 // helpers at the end).
+import { participants, samePayment } from './paymentBatch';
+import type { Payment } from './types';
 import { randomUUID } from 'node:crypto';
 import type { CharacterSave } from '../../shared/packs';
 import type { Handover } from '../handovers';
@@ -61,7 +63,15 @@ export class MemoryStore implements Store {
     }
     return out;
   }
-  async writeCharacter(w: CharacterWrite): Promise<void> { if (this.mine(w.id)) this.accounts.writeSync(w); }
+  private versions = new Map<string, number>();
+  private receipts = new Map<string, Payment>();
+  async receipt(sender: string, request: string) {
+    const p = this.receipts.get(sideKey(sender, request));
+    return p ? { id: p.id, sender, request, recipient: p.recipient, amount: p.amount } : null;
+  }
+  async writeCharacter(w: CharacterWrite): Promise<void> {
+    if (this.mine(w.id) && (w.paymentVersion ?? 0) === (this.versions.get(w.id) ?? 0)) this.accounts.writeSync(w);
+  }
   /** Whether this server may write the character: nobody's, or this server's (as Postgres checks). */
   private mine(id: string): boolean { const by = this.held.get(id); return !by || by === this.instance; }
 
@@ -146,6 +156,23 @@ export class MemoryStore implements Store {
   savesSync(code: string): SaveSlot[] { return [...this.worlds.get(code)?.saves ?? []]; }
 
   saveSync(s: WorldSave): void {
+    const payments = s.payments ?? [];
+    const required = participants(payments, s.characters);
+    for (const p of payments) {
+      const previous = this.receipts.get(sideKey(p.sender, p.request));
+      if (previous && !samePayment(p, previous)) throw Error('Payment request already used');
+      for (const id of [p.sender, p.recipient]) {
+        if (this.held.get(id) !== this.instance || (this.versions.get(id) ?? 0) !== required.get(id)! - (previous ? 0 : 1)) {
+          throw Error('Payment participant unavailable or stale');
+        }
+      }
+    }
+    const changes = s.characters.map(c => {
+      const version = required.get(c.id) ?? this.versions.get(c.id) ?? 0;
+      const apply = this.mine(c.id) && (c.paymentVersion ?? 0) === version && this.accounts.prepare(c);
+      if (required.has(c.id) && !apply) throw Error('Incomplete payment snapshot');
+      return apply;
+    });
     let w = this.worlds.get(s.code);
     if (!w) this.worlds.set(s.code, w = { record: { code: s.code, universe: s.universe, host: null, saved: false }, saves: [], generation: 0, members: new Set() });
     if (w.lease && w.lease !== this.instance) throw new Error(`${s.code} is held by another server`);
@@ -154,7 +181,10 @@ export class MemoryStore implements Store {
     if (s.holdings) this.kept.set(s.code, s.holdings);
     w.record = { ...w.record, saved: true, saveVersion: s.version };
     w.generation++;
-    for (const c of s.characters) { w.members.add(sideKey(c.universe, c.id)); if (this.mine(c.id)) this.accounts.writeSync(c); }
+    for (const c of s.characters) w.members.add(sideKey(c.universe, c.id));
+    for (const apply of changes) if (apply) apply();
+    for (const [id, version] of required) this.versions.set(id, version);
+    for (const p of payments) this.receipts.set(sideKey(p.sender, p.request), { ...p });
     const applied = new Set(s.handovers);
     for (const h of this.staged) if (h.claimedBy === s.code && applied.has(h.parcel.id)) h.applied = true;
   }
@@ -172,7 +202,7 @@ export class MemoryStore implements Store {
       handovers.push(h.parcel);
     }
     this.accounts.creditSync(character, refund); // (paid as it's marked paid, as Postgres does)
-    return { fate: { ...side.fate }, startOverAt: side.startOverAt, handovers, refund };
+    return { paymentVersion: this.versions.get(character) ?? 0, fate: { ...side.fate }, startOverAt: side.startOverAt, handovers, refund };
   }
 
   startOversSync(code: string): Record<string, number> {

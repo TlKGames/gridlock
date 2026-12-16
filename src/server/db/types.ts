@@ -1,5 +1,6 @@
 // What the store keeps and hands over, shared by the store's backends (memoryStore.ts, the Postgres
 // one), the lobby and the rooms. docs/ACCOUNTS-DB.md.
+import type { PaymentReceipt } from '../../shared/protocol';
 import type { CharacterProgress } from '../../shared/packs';
 import type { Fate, HardRules } from '../../shared/hardcore';
 import type { Handover } from '../handovers';
@@ -53,6 +54,7 @@ export interface Parcel extends Handover {
 /** What a room needs from the store to seat a character, read before the join reaches the room (so
  *  `Room.join` does no I/O). */
 export interface JoinPass {
+  paymentVersion?: number;
   fate: CharacterFate;
   /** When the character last started over (0: never): what they held here from before goes. */
   startOverAt: number;
@@ -62,8 +64,13 @@ export interface JoinPass {
   refund: number;
 }
 
+/** Revisions after applying this receipt to the two character snapshots. */
+export interface Payment extends PaymentReceipt {
+  debitVersion: number; creditVersion: number;
+}
 /** A character's progress from a room. */
 export interface CharacterWrite {
+  paymentVersion?: number;
   id: string; universe: string; progress: CharacterProgress;
   /** Their play time in all (seconds): what they had as they joined, and their time in this game. */
   played?: number;
@@ -85,6 +92,7 @@ export interface WorldSave {
    *  damaged current save is written over, never kept as the fallback. */
   rotate: boolean;
   characters: CharacterWrite[];
+  payments?: Payment[];
   handovers: string[];
   /** What each character holds in this world (server/holdings.ts), kept beside the save to show. */
   holdings?: Holding[];

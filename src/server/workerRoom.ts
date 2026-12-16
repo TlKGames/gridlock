@@ -5,7 +5,7 @@ import { Worker } from 'node:worker_threads';
 import { assetIndex } from './assetIndex';
 import type { Universe } from '../shared/packs';
 import type { RadioListing } from '../shared/radioSchedule';
-import type { C2S } from '../shared/protocol';
+import type { C2S, PaymentReceipt } from '../shared/protocol';
 import type { Conn } from './room';
 import type { JoinResult, RoomHost, Seat } from './roomHost';
 import { keeper, type SaveExtras } from './db/roomStorage';
@@ -15,6 +15,7 @@ import { copied } from './db/saveBody';
 
 /** Main thread → worker. */
 export type ToWorker =
+  | { t: 'receipt'; rid: number; value?: PaymentReceipt | null }
   | { t: 'catalog'; stations: RadioListing['stations'] }
   | { t: 'join'; cid: number; name: string; char: unknown; pass?: JoinPass }
   | { t: 'watch'; cid: number }
@@ -24,6 +25,7 @@ export type ToWorker =
   | { t: 'stored'; rid: number; error?: string };
 /** Worker → main thread. */
 export type FromWorker =
+  | { t: 'lookup'; rid: number; sender: string; request: string }
   | { t: 'ready' }
   | { t: 'consumed'; cid: number }
   | { t: 'joined'; cid: number; error?: string }
@@ -70,7 +72,7 @@ export class WorkerRoom implements RoomHost {
 
   private keep: ReturnType<typeof keeper<Pick<WorldSave, 'body' | 'raw'>>>;
 
-  constructor(init: WorkerRoomInit, store: Store, universe?: Universe) {
+  constructor(init: WorkerRoomInit, private store: Store, universe?: Universe) {
     this.code = init.code;
     this.universe = init.universe;
     this.keep = keeper(store, init.code, init.universe, (b: Pick<WorldSave, 'body' | 'raw'>) => b);
@@ -211,6 +213,11 @@ export class WorkerRoom implements RoomHost {
       case 'info': this.occupied = m.size; this.list = m.names; this.tickMs = m.tickMs; this.emptySince = m.emptySince; this.cheated = m.cheated; break;
       case 'closeFailed': this.closeWaiter?.reject(new Error(m.error)); break;
       case 'closed': this.saved = true; void this.worker.terminate(); break;
+      case 'lookup':
+        void this.store.receipt(m.sender, m.request).then(
+          value => this.post({ t: 'receipt', rid: m.rid, value }),
+          () => this.post({ t: 'receipt', rid: m.rid }));
+        break;
       case 'store': this.keep.saveWorld({ body: { parts: m.parts }, raw: m.raw }, m.extras).then(() => this.post({ t: 'stored', rid: m.rid }),
         (err) => this.post({ t: 'stored', rid: m.rid, error: String((err as Error)?.message ?? err) })); break;
       case 'keep':

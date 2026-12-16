@@ -123,10 +123,15 @@ export class MemoryAccounts implements AccountStore {
   async writeCharacter(w: CharacterWrite): Promise<void> { this.writeSync(w); }
 
   writeSync(w: CharacterWrite): void {
+    this.prepare(w)?.();
+  }
+
+  /** Validate and build both new rows before publishing either side of a payment. */
+  prepare(w: CharacterWrite): (() => void) | undefined {
     const h = this.rows.get(w.id);
-    if (!h || h.deleted) return;
-    if (w.at !== undefined && h.row.lastPlayed > w.at) return; // older than what's kept
-    h.row = toRow(withProgress(fromRow(h.row), w.progress, w.at ?? Date.now(), w.played), h.row);
+    if (!h || h.deleted || h.row.universe !== w.universe || (w.at !== undefined && h.row.lastPlayed > w.at)) return;
+    const row = toRow(withProgress(fromRow(h.row), w.progress, w.at ?? Date.now(), w.played), h.row);
+    return () => { h.row = row; };
   }
 
   /** A deleted game's refund paid into the character's bank (a join: memoryStore joinPassSync). */

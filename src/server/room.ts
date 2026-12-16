@@ -9,6 +9,7 @@ import { sightGrid } from './game/systems/sightLines';
 import { parkingIndex } from './game/ai/parking';
 import { updateAi, type TraceWalk } from './game/ai/brain';
 import type { Player } from './game/entities';
+import { Payments } from './payments';
 import { depositHandover } from './handovers';
 import { removeVehicle, unseatPed } from './game/factory';
 import { Missions } from './game/missions/engine';
@@ -137,6 +138,7 @@ const BACKUP_EVERY_MS = 3_600_000;
 const SOON_S = 20;
 
 export class Room {
+  private payments = new Payments();
   readonly world: World;
   readonly census: Census;
   private pop: Population;
@@ -249,6 +251,7 @@ export class Room {
       if (extras.rotate && this.stored) this.rotatedAt = Date.now();
       this.stored = true;
       this.rotate = true;
+      this.payments.committed(this.world, extras.payments ?? []);
       for (const id of extras.handovers) this.recorded.delete(id);
       for (const c of extras.characters) {
         if (this.dirty.get(c.id) === c) this.dirty.delete(c.id);
@@ -538,6 +541,7 @@ export class Room {
       ...(character ? { character: { id: character.id, identity: character.identity, played: character.played ?? 0 }, look: character.look, hard: { rules: fate!.rules, played: character.played ?? 0, joined: Date.now(), kept: fate!.kept } } : {}),
       close: () => conn.close(),
     };
+    this.payments.joined(pl, pass.paymentVersion);
     if (fate?.keep) this.storage.fate(character!.id, fate.keep);
     // Deleted games' goods (server/handovers.ts): into this world, recorded with its next save (the
     // store hands them in again if it never lands); the refunds into the bank.
@@ -667,7 +671,7 @@ export class Room {
     // it bought things in have committed together. Retain the write on failure.
     const left = pl.character && this.dirty.get(pl.character.id);
     let committed: Promise<void> | undefined;
-    if (left && this.storage.indexesSave && !pl.gone) {
+    if (left && (this.payments.busy(pl) || (this.storage.indexesSave && !pl.gone))) {
       committed = new Promise(resolve => this.departures.set(left, resolve));
       this.checkpoint();
     } else if (left) { this.dirty.delete(left.id); this.storage.character(left); }
@@ -700,6 +704,10 @@ export class Room {
 
   onMessage(pl: Player, msg: C2S): void {
     switch (msg.t) {
+      case 'pay':
+        void this.payments.send(this.world, this.storage, pl, msg, () => this.checkpoint())
+          .catch(err => console.error('[payment] delivery failed', err));
+        break;
       case 'in':
         enqueueInputs(pl, msg.i);
         break;
@@ -900,6 +908,7 @@ export class Room {
       }
       case 'checkOut': {
         // Done for good (server/checkOut.ts): their browser deletes the card, and they're out.
+        if (this.payments.busy(pl)) { this.world.notify('warn', 'Wait for your payment to finish saving.', pl); break; }
         const out = checkOut(pl);
         if (typeof out === 'string') { this.world.notify('warn', out, pl); break; }
         this.keepFate(pl, out.keep);
@@ -1060,7 +1069,7 @@ export class Room {
 
   private storeProfile(pl: Player, notify = true): void {
     const reset = this.profiles[pl.ownerKey]?.reset;
-    this.profiles[pl.ownerKey] = { ...(reset ? { reset } : {}), name: pl.name, cash: this.savedCash(pl), bank: pl.bank, garage: pl.garage, owned: pl.owned, felonies: pl.felonies, crimes: pl.crimes, deaths: pl.deaths, xp: pl.xp, skills: pl.skills, respect: pl.respect, met: [...pl.met], journal: pl.journal, gear: saveGear(pl.jailed?.custody ?? pl.gear), cover: pl.cover,
+    this.profiles[pl.ownerKey] = { ...(reset ? { reset } : {}), name: pl.name, cash: this.savedCash(pl), bank: this.payments.savedBank(pl), garage: pl.garage, owned: pl.owned, felonies: pl.felonies, crimes: pl.crimes, deaths: pl.deaths, xp: pl.xp, skills: pl.skills, respect: pl.respect, met: [...pl.met], journal: pl.journal, gear: saveGear(pl.jailed?.custody ?? pl.gear), cover: pl.cover,
       tack: [...(pl.tackRoom ?? [])], ...(pl.groomKit ? { groom: true } : {}), ...(pl.robots ? { robots: { ...pl.robots } } : {}), ...(pl.mods ? { mods: pl.mods.map((e) => ({ ...e })) } : {}) };
     this.sendSave(pl, notify);
   }
@@ -1116,7 +1125,8 @@ export class Room {
     // Play time: theirs as they joined (the first save is sent as they join) and their time here since.
     const since = this.since.get(pl) ?? this.since.set(pl, Date.now()).get(pl)!;
     const played = (pl.character.played ?? 0) + (Date.now() - since) / 1000;
-    this.dirty.set(pl.character.id, { id: pl.character.id, universe: UNIVERSE.id, progress: p, played, at: Date.now() });
+    this.dirty.set(pl.character.id, { id: pl.character.id, universe: UNIVERSE.id, paymentVersion: this.payments.version(pl),
+      progress: { ...p, bank: this.payments.savedBank(pl) }, played, at: Date.now() });
     if (notify) pl.send({ t: 'save', id: pl.character.id, p } satisfies S2C);
   }
 
@@ -1158,7 +1168,7 @@ export class Room {
     const ownership: Ownership[] = [];
     const index = this.storage.indexesSave ? {} : { holdings: holdingsOf(save, ownership), ownership };
     const rotate = this.rotate && Date.now() - this.rotatedAt >= BACKUP_EVERY_MS;
-    return { version: SAVE_VERSION, rotate, characters: [...this.dirty.values()], handovers: [...this.recorded], mode: this.rounds.mode.id, cheated: this.world.cheated, ...index };
+    return { version: SAVE_VERSION, rotate, payments: this.payments.snapshot(), characters: [...this.dirty.values()], handovers: [...this.recorded], mode: this.rounds.mode.id, cheated: this.world.cheated, ...index };
   }
 
   /** A character's fate changed (server/fate.ts): held on them, and handed to the store. */

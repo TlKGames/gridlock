@@ -73,6 +73,7 @@ export async function characterFor(store: Store, msg: Hello, universe: string,
     // they play with is read only once they're held here: read before, it could miss what the
     // server before wrote as it let them go (the read above only says whose they are).
     if (!await store.holdCharacter(id)) return { error: 'That character is still being saved by the server before this one. Try again in a few seconds.' };
+    await writesDone(characterKey(universe, id));
     char = await store.ownedCharacter(account.id, id);
     if (!char) return { error: 'That character is no longer available.' };
     return { char };

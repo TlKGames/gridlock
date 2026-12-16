@@ -2,17 +2,17 @@
 // them to the main thread (roomWorker.ts: its saves streamed through gzip there first, a piece per
 // tick, never whole on one); a room in
 // this thread (the checks) calls the store directly (directStorage). Rooms never wait on a store
-// except for a save, and never read one: the lobby reads what they need before they open or seat
+// for simulation ticks. Receipts are looked up asynchronously. The lobby reads saves before rooms seat
 // anyone (RoomEnv, JoinPass).
 import { UNIVERSE } from '../../shared/packs';
 import { memoryStore } from './memoryStore';
 import type { Store } from './store';
 import { joinParts } from './saveBody';
 import type { CharacterFate, CharacterWrite, SavePart, SaveSlot, SaveTexts, WorldSave } from './types';
-import { characterKey, queueWrite, worldKey } from './writeQueue';
+import { characterKey, queueTogether, queueWrite, worldKey } from './writeQueue';
 
 /** What a world save carries besides the world: settled in the same transaction. */
-export type SaveExtras = Pick<WorldSave, 'rotate' | 'characters' | 'handovers' | 'mode' | 'cheated' | 'version' | 'holdings' | 'ownership'>;
+export type SaveExtras = Pick<WorldSave, 'rotate' | 'payments' | 'characters' | 'handovers' | 'mode' | 'cheated' | 'version' | 'holdings' | 'ownership'>;
 
 /** A world save handed over a piece at a time (roomSaver.ts), then ended with what it settles. */
 export interface SaveSink<T = SaveExtras> {
@@ -37,6 +37,7 @@ export function textSink<T>(keep: (texts: SaveTexts, extras: T) => Promise<void>
 }
 
 export interface RoomStorage {
+  receipt?: Store['receipt'];
   /** The live save worker derives ownership from the frozen parts. */
   indexesSave?: boolean;
   /** Opens the world's next save: its parts' text written into it a piece at a time, then ended with
@@ -59,7 +60,7 @@ export interface RoomEnv {
 /** A room in this thread keeping things in `store` itself (in order: writeQueue.ts). */
 export function directStorage(store: Store, code: string): RoomStorage {
   const k = keeper(store, code, UNIVERSE.id, (texts: SaveTexts) => ({ body: { json: joinParts(texts) } }));
-  return { saveSink: () => textSink(k.saveWorld), character: k.character, fate: k.fate, startedOver: k.startedOver };
+  return { receipt: store.receipt.bind(store), saveSink: () => textSink(k.saveWorld), character: k.character, fate: k.fate, startedOver: k.startedOver };
 }
 
 /** What keeps a room's things in the store, on the main thread: its saves in order, each character's
@@ -77,7 +78,11 @@ export function keeper<B>(store: Store, code: string, universe: string, body: (b
   };
   const ofCharacter = (id: string, what: string, write: () => Promise<void>) => void inOrder(characterKey(universe, id), what, write).catch(() => {});
   return {
-    saveWorld: (b, extras) => inOrder(worldKey(code), `saving ${code}`, () => store.saveWorld({ code, universe, ...body(b), ...extras })),
+    saveWorld: (b, extras) => {
+      const write = () => store.saveWorld({ code, universe, ...body(b), ...extras });
+      if (store.kind === 'memory') return inOrder(worldKey(code), `saving ${code}`, write);
+      return queueTogether([worldKey(code), ...extras.characters.map(c => characterKey(universe, c.id))], `saving ${code}`, write);
+    },
     character: (w) => ofCharacter(w.id, 'keeping a character', () => store.writeCharacter(w)),
     fate: (id, f) => ofCharacter(id, 'keeping a fate', () => store.setFate(id, universe, f)),
     startedOver: (id, at) => ofCharacter(id, 'keeping a start-over', () => store.markStartedOver(id, universe, at)),

@@ -84,7 +84,11 @@ export type { GearDest, GearGrid, GearItem, GearPlaced, GearView, ItemOffer, Ite
 export interface InspectionTarget { kind: 'entity' | 'building'; id: number }
 export interface Inspection { title: string; rows: [string, string][] }
 
+export interface PaymentReceipt {
+  id: string; request: string; sender: string; recipient: string; amount: number;
+}
 export type C2S =
+  | { t: 'pay'; request: string; recipient: string; amount: number }
   | { t: 'inspect'; kind?: InspectionTarget['kind']; id: number }
   /** `char`: the player's character from their browser; without it `name` plays an unsaved guest. */
   /** `universe`: the one this page runs (a new room is made in it; a room in another is refused). */
@@ -444,6 +448,8 @@ export interface SalvageSave {
 export interface SalvageMark { x: number; y: number; label: string }
 
 export type S2C =
+  | { t: 'payment'; request: string; status: 'pending' | 'rejected'; reason: string }
+  | { t: 'payment'; request: string; status: 'paid'; receipt: PaymentReceipt }
   | { t: 'perf'; room: RoomPerformance }
   /** To a monitor: watching `room`. */
   | { t: 'watching'; room: string; universe: string; players: string[] }
