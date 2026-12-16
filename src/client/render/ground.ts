@@ -80,7 +80,7 @@ export class Ground {
       tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
       this.cacheBytes -= textureBytes(tex);
       this.overview = { tex, bounds: new THREE.Vector4(lo, lo, 1 / w, 1 / h), time: { value: 0 } };
-      const geometry = this.atlas = new GroundAtlas(lo, hiX, hiY);
+      const geometry = this.atlas = new GroundAtlas(lo, hiX, hiY, map);
       const material = withGroundDetail(new THREE.MeshLambertMaterial({ map: tex }));
       this.land = new THREE.Mesh(geometry, material);
       this.land.position.set(lo + w / 2, -KERB_H, lo + h / 2);
@@ -256,7 +256,7 @@ export class Ground {
     // Upload last so a canceled terrain job has no GPU resources to release.
     const tex = yield* this.texture(i, j, px);
     const mat = hills ? terrainMaterial(tex, strataOf(this.map, (i + 0.5) * CHUNK, (j + 0.5) * CHUNK))
-      : withGroundDetail(new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.5 }), this.overview, immediate);
+      : withGroundDetail(new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.5 }), this.overview, immediate, this.atlas?.hasRamp(i, j));
     // A town with curbs: the road a step down from the land (streetGround.ts), in the chunk's paint.
     const street = hills ? null : streetGround(this.map, i * CHUNK, j * CHUNK, CHUNK);
     const mesh = new THREE.Mesh(hills ?? street ?? this.geo, mat);
