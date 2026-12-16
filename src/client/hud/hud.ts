@@ -28,6 +28,7 @@ export class Hud {
   /** Your level and XP (hud/levelBadge.ts). */
   private level: LevelBadge;
   private bank: HTMLElement;
+  private fine: HTMLElement;
   private stars: HTMLElement;
   private weapon: HTMLElement;
   private ammo: HTMLElement;
@@ -64,6 +65,9 @@ export class Hud {
     this.clock = el('div', 'hud-clock', tr);
     this.cash = el('div', 'hud-cash', tr);
     this.bank = el('div', 'hud-bank', tr);
+    this.fine = el('div', 'hud-bank', tr);
+    this.fine.style.color = '#ffbf73';
+    this.fine.hidden = true;
     this.level = new LevelBadge(tr);
     this.stars = el('div', 'hud-stars', tr);
     for (let i = 0; i < 5; i++) el('i', '', this.stars).textContent = '★';
@@ -103,6 +107,11 @@ export class Hud {
     if (this.last.get(key) === value) return;
     this.last.set(key, value);
     apply(value);
+  }
+
+  setFines(due: number): void {
+    this.fine.hidden = !due;
+    this.fine.textContent = due ? `Fines due $${due.toLocaleString('en-US')}` : '';
   }
 
   /** A trade offer waiting for you in the inventory (hud/inventory). */

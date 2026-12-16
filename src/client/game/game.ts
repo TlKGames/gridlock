@@ -139,6 +139,7 @@ import { ChoirSongs } from '../audio/choirSong';
 import { FaceTalk } from './faceTalk';
 import { MeetCard } from '../hud/meetCard';
 import { JailCard } from '../hud/chargeSheet';
+import { finesDue } from '../../shared/fines';
 import { setBailSend, setInside } from '../hud/bailRows';
 import { currentRace, setRace, setRaceSend } from '../hud/raceRows';
 import { RaceHud } from '../hud/raceHud';
@@ -883,7 +884,12 @@ export class Game {
         this.owners = new Map(m.list.filter((o): o is [number, string] => o[1] !== null));
         this.storefronts.setOwners(this.owners);
         break;
-      case 'profile': this.profile = m.p; setTackRoom(m.p.tack, m.p.groom); break;
+      case 'profile':
+        this.profile = m.p;
+        this.hud.setFines(finesDue(m.p.fines));
+        setTackRoom(m.p.tack, m.p.groom);
+        if (this.interact.current?.place.verb === 'court') this.pane.refresh();
+        break;
       case 'jukebox':
         setJukebox(m.table, { now: m.now, queue: m.queue });
         this.tables.refresh();

@@ -74,6 +74,8 @@ import { localEnv, type RoomEnv, type RoomStorage, type SaveExtras } from './db/
 import type { CharacterFate, CharacterWrite, JoinPass } from './db/types';
 import { checkOut } from './checkOut';
 import { gateOf, jailsIn, letOut, lockUp, nearestJail, pickCell, served } from './game/systems/jail';
+import { finesDue } from '../shared/fines';
+import { payFine, restoreFines } from './game/systems/fines';
 import { bailFor, outLine } from '../shared/hardcore';
 import { bailLines, dueRefunds, inmates, loadRefunds, postBail, type Refund } from './game/systems/bail';
 import { updateFires, updateProjectiles } from './game/systems/projectiles';
@@ -403,7 +405,10 @@ export class Room {
     };
     w.onCrate = (pl, pk) => this.missions.onCrate(pl, pk);
     w.onWasted = (pl) => this.missions.onWasted(pl); // down too long: the job's over (systems/revive.ts)
-    w.onFelony = (pl) => this.sendProfile(pl);
+    w.onFelony = (pl) => {
+      this.sendProfile(pl);
+      if (pl.mode === Mode.Busted) { this.sendSave(pl); this.checkpoint(); }
+    };
     // One Life (server/fate.ts): the memorial to their browser, and they're out of the game.
     // Jail Time: the sentence to their browser, and they're out of the game until it's served.
     w.outOfPlay = (pl) => {
@@ -535,6 +540,7 @@ export class Room {
     const color = PLAYER_COLORS.find((c) => !used.has(c)) ?? PLAYER_COLORS[0];
     const pl: Player = {
       id: w.id(), name, ownerKey: key, color, pid: 0, mode: Mode.Foot, queue: [], last: [0, 0, 0, 0, 0, 0, 0, -1], ack: 0,
+      fines: restoreFines(w, roomProf?.fines),
       cash: prof.cash, bank: prof.bank ?? 0, felonies: { ...(prof.felonies ?? {}) }, crimes: { ...(prof.crimes ?? {}) }, pending: {}, felonyCd: {}, deaths: prof.deaths, xp: prof.xp ?? 0, heat: 0, wanted: 0, seenT: 0, lethal: false,
       respawnT: 0, garage: [...prof.garage].filter((v) => v < VEHICLES.length), cover: loadCover(prof.cover, prof.garage), owned: [...this.econ.owners].filter(([, owner]) => owner === key).map(([id]) => id),
       garageCar: 0, ping: 0, send: (m) => conn.send(JSON.stringify(m)), sendRaw: (s) => conn.send(s),
@@ -732,6 +738,17 @@ export class Room {
         break;
       }
       case 'buy': {
+        if (msg.kind === 'fine') {
+          const result = payFine(this.world, pl, msg.id, msg.place);
+          if ('error' in result) this.world.notify('warn', result.error, pl);
+          else {
+            if (result.changed) this.checkpoint();
+            this.sendSave(pl);
+            this.sendProfile(pl);
+            this.world.notify(result.changed ? 'money' : 'info', result.receipt, pl);
+          }
+          break;
+        }
         if (msg.kind === 'market') {
           const error = this.squareMarkets.buy(pl, msg.place, msg.id);
           if (error) pl.send({ t: 'msg', kind: 'warn', text: error } satisfies S2C);
@@ -1021,7 +1038,7 @@ export class Room {
   }
 
   private sendProfile(pl: Player): void {
-    pl.send({ t: 'profile', p: { garage: pl.garage, tack: pl.tackRoom ?? [], groom: !!pl.groomKit, owned: pl.owned, build: this.placements.rooms(pl), felonies: pl.felonies, crimes: pl.crimes, cover: pl.cover, ...this.business.profileOf(pl), places: this.placesOf(pl) } } satisfies S2C);
+    pl.send({ t: 'profile', p: { fines: pl.fines, garage: pl.garage, tack: pl.tackRoom ?? [], groom: !!pl.groomKit, owned: pl.owned, build: this.placements.rooms(pl), felonies: pl.felonies, crimes: pl.crimes, cover: pl.cover, ...this.business.profileOf(pl), places: this.placesOf(pl) } } satisfies S2C);
   }
 
   /** A player's phone-bought homes and firms, pinned on their maps (Profile.places). */
@@ -1085,7 +1102,7 @@ export class Room {
 
   private storeProfile(pl: Player, notify = true): void {
     const reset = this.profiles[pl.ownerKey]?.reset;
-    this.profiles[pl.ownerKey] = { ...(reset ? { reset } : {}), name: pl.name, cash: this.savedCash(pl), bank: this.payments.savedBank(pl), garage: pl.garage, owned: pl.owned, felonies: pl.felonies, crimes: pl.crimes, deaths: pl.deaths, xp: pl.xp, skills: pl.skills, respect: pl.respect, met: [...pl.met], journal: pl.journal, gear: saveGear(pl.jailed?.custody ?? pl.gear), cover: pl.cover,
+    this.profiles[pl.ownerKey] = { ...(reset ? { reset } : {}), name: pl.name, fines: pl.fines, cash: this.savedCash(pl), bank: this.payments.savedBank(pl), garage: pl.garage, owned: pl.owned, felonies: pl.felonies, crimes: pl.crimes, deaths: pl.deaths, xp: pl.xp, skills: pl.skills, respect: pl.respect, met: [...pl.met], journal: pl.journal, gear: saveGear(pl.jailed?.custody ?? pl.gear), cover: pl.cover,
       tack: [...(pl.tackRoom ?? [])], ...(pl.groomKit ? { groom: true } : {}), ...(pl.robots ? { robots: { ...pl.robots } } : {}), ...(pl.mods ? { mods: pl.mods.map((e) => ({ ...e })) } : {}) };
     this.sendSave(pl, notify);
   }
@@ -1137,7 +1154,8 @@ export class Room {
   /** Their progress to their browser's copy, and marked for the store's (the next save writes it). */
   private sendSave(pl: Player, notify = true): void {
     if (!pl.character) return;
-    const p = { ...progressOf(pl), crapsReceipt: this.tables.checkpoint(pl), cash: this.savedCash(pl), last: lastOf(this.world, pl, this.code) };
+    const due = finesDue(pl.fines);
+    const p = { ...progressOf(pl), fineNotice: due ? { room: this.code, due } : null, crapsReceipt: this.tables.checkpoint(pl), cash: this.savedCash(pl), last: lastOf(this.world, pl, this.code) };
     // Play time: theirs as they joined (the first save is sent as they join) and their time here since.
     const since = this.since.get(pl) ?? this.since.set(pl, Date.now()).get(pl)!;
     const played = (pl.character.played ?? 0) + (Date.now() - since) / 1000;

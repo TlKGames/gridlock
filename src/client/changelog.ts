@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 675, date: '2026-12-16', title: 'Settle fines at the courthouse', items: [
+    'In Bayhaven, an ordinary bust costs 20% of your cash, with a $100 minimum. Police take only cash on hand. Your bank balance stays safe.',
+    'Short on cash? Check the HUD for what you owe. Visit the County Courthouse in Lantern Square from 9 AM to 5 PM and choose a case to pay with cash and bank funds.',
+    'Review recent receipts at the clerk’s window. Jail Time and bail still work as before.',
+  ] },
   { id: 674, date: '2026-12-16', title: 'Fuel up at Gas & Go', items: [
     'Check the fuel gauge on your dash or the percentage under your vehicle name. Cars, trucks and motorcycles keep their fuel when you switch drivers or store them.',
     'Stop beside a pump to fill up for free. If it’s busy, try the next one. Your last 10% stays in reserve so you can always drive home.',

@@ -57,7 +57,7 @@ export type InputMsg = [number, number, number, number, number, number, number, 
 /** `collect` / `payoff`: your business's safe, a crew at its door; `meet`: id is a gang, at your club. */
 /** `item` / `goods`: id is an item to buy at a service / a property's counter; `fence`: id is the bag
  *  slot to sell, at a service that fences goods (server game/items). */
-export type BuyKind = 'livestock' | 'stable' | 'market' | 'weapon' | 'ammo' | 'armor' | 'heal' | 'vehicle' | 'property' | 'garage' | 'respray' | 'repair' | 'chop' | 'sell' | 'deposit' | 'withdraw'
+export type BuyKind = 'fine' | 'livestock' | 'stable' | 'market' | 'weapon' | 'ammo' | 'armor' | 'heal' | 'vehicle' | 'property' | 'garage' | 'respray' | 'repair' | 'chop' | 'sell' | 'deposit' | 'withdraw'
   | 'collect' | 'payoff' | 'meet' | 'floor'  // floor: id is the floor to ride to, place the interior index
   | 'mod'                                     // the tuning garage (server systems/carMods.ts): id a part (packs CAR_PARTS)
   | 'tack' | 'fit' | 'unfit' | 'goods'        // horse tack (server systems/tackStore.ts): "id:color", a tack room index, a slot, a goods id
@@ -393,6 +393,7 @@ export interface PlayerInfo {
 }
 
 export interface Profile {
+  fines?: import('./fines').FineCase[];
   garage: number[];        // vehicle type indexes
   /** Spare horse tack (shared/tack.ts Fitted) and whether you've a grooming kit. */
   tack?: { id: string; colour: number }[];

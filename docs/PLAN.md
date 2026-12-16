@@ -910,8 +910,9 @@ cards, including finished features and the remaining work on each system.
   Nouns (corners, look, prices) in the pack; the verbs (pick-up, the off-screen stop, stings) in
   the engine.
 - **Town square and courthouse** (asked 2026-12-04). One or more town squares and a
-  courthouse, with everything that goes with them. Slices 1-3 done (#292, #302, #304, #314); slice 4,
-  court dates, fines, release on good behavior and parole, still to do (details: docs/TOWN-SQUARE.md).
+  courthouse, with everything that goes with them. Slices 1–3 shipped in #292, #302, #304 and #314.
+  [Ordinary fines and clerk payments](FINES-675-AUDIT.md) shipped in #675. Court dates, warrants,
+  early release and parole remain in [the court plan](TOWN-SQUARE.md).
 - **City builder mode** (asked 2026-12-04; DESIGN WITH THE USER, NOT ASSIGNED). A SimCity-style
   game mode on a shared region map of player cities, plus cities in the cloud joined by a shared highway.
   Don't start it until it has a full design and the user says go (details: docs/CITY-BUILDER.md).

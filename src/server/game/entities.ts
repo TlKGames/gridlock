@@ -354,6 +354,7 @@ export interface Fire {
 }
 
 export interface Player {
+  fines?: import('../../shared/fines').FineCase[];
   ownerKey: string;
   id: number;
   name: string;

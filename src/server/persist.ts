@@ -27,6 +27,7 @@ import { type SavedGear, type SavedPlaced, UNIVERSE } from '../shared/packs';
 export const SAVE_VERSION = 21;
 
 export interface SavedProfile {
+  fines?: import('../shared/fines').FineCase[];
   journal?: import('../shared/conversations').Encounter[];
   name?: string; cash: number; bank?: number; garage: number[]; owned: number[]; felonies?: Record<string, number>; crimes?: Record<string, number>; deaths: number; xp?: number; skills?: Record<string, number>; respect?: Record<string, number>; met?: string[]; gear?: SavedGear; cover?: import('../shared/packs/characters').CarCover;
   /** A horse owner's spare tack and grooming kit (server systems/tackStore.ts). */

@@ -18,9 +18,9 @@ Moved verbatim out of docs/PLAN.md section O on 2026-12-06; PLAN.md keeps a shor
   - **Ties.** A bust can bring a court date: plead, pay bail or skip it. This links to Jail Time
     and the county jail.
   Nouns (buildings, monuments, offices) in the pack; the verbs (court dates, bail) in the engine.
-  **Status (2026-12-06): slices 1-3 shipped (#292, #302, #304, #314). Slice 4 (court dates, fines,
-  release on good behavior, parole) is not started and unassigned; it is in the backlog (docs/PLAN.md,
-  section O).**
+  **Status (2026-12-16)** · Slices 1–3 shipped in #292, #302, #304 and #314. Slice 4 started with
+  [ordinary fines and the clerk window](FINES-675-AUDIT.md) in #675. Hearings, warrants, good
+  behavior and parole remain open.
   Slices (planned 2026-12-04):
   1. **The square.** (Done 2026-12-04, #292: world/squares.ts picks the block in its district,
      world/squareLayout.ts lays it out, art/square_pieces.py the memorial, statue, bandstand and
@@ -64,7 +64,7 @@ Moved verbatim out of docs/PLAN.md section O on 2026-12-06; PLAN.md keeps a shor
      Townsfolk spend time on the square (benches, the fountain, lunch) through census
      outings/haunts, more in fine weather; a market of stalls on market days (a game-day
      schedule), stalls and their holders from the census.
-  4. **Court dates** (engine verbs; needs 2. Not started: it is in the backlog, PLAN.md section O. Bail for Jail Time sentences shipped separately as #408, not tied to a court date). A bust books a court date: a game day and hour at the
+  4. **Court dates** (engine verbs; needs 2. Ordinary fines shipped in #675. Hearings are next. Bail for Jail Time sentences shipped separately as #408, not tied to a court date). A bust books a court date: a game day and hour at the
      nearest courthouse, the charge, and a bail figure from the charge and record. At the precinct
      desk: pay bail and walk out until the date, or stay remanded until it. On the day, in the
      courtroom: plead guilty (the lighter sentence) or not guilty (a trial: the weight of the
@@ -79,9 +79,9 @@ Moved verbatim out of docs/PLAN.md section O on 2026-12-06; PLAN.md keeps a shor
      - **Court dates for Jail Time characters only**, as above.
      - **Fines for every other bust, and they must be paid.** The fine comes out on the spot as
        today. What the player can't cover becomes an owed fine, paid at the courthouse clerk's
-       window. Unpaid past its due date, it turns into a warrant: police know you on sight, and
-       the next bust adds the arrears. The owed amount shows on the card and HUD. Bought gear is
-       never taken for it.
+       window. The owed amount shows on the card and HUD. Bought gear is never taken for it.
+       Still planned with the court calendar, overdue fines lead to a warrant. Police recognize
+       the player on sight and the next bust adds the arrears.
      - **Release on good behavior (Jail Time).** Time inside with no fights, contraband or escape
        attempts can earn early release. The more times the character has been inside (their
        record), the less likely it is and the less time it takes off.

@@ -57,6 +57,7 @@ export const DEFAULT_RULES = {
    *  kept in for `ward` game hours (from, to) before they're let out. Players are always got up where
    *  they lie. */
   medics: { gurney: 0.3, ward: [4, 12] as [number, number] },
+  minimumFine: 100,         // ordinary bust in a town with a court clerk
   bustedFine: 0.2,          // fraction of cash paid when arrested
   /** Bail on a Jail Time sentence (shared/hardcore.ts bailFor, server systems/bail.ts): `base`, plus
    *  `perDay` a day of the sentence, plus each charge's (CrimeSpec.bail, else its heat times

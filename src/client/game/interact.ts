@@ -16,12 +16,10 @@ import { atmsOf } from '../../shared/world/atms';
 import { tablePrompt } from '../../shared/world/tables';
 import type { City, Place } from '../../shared/world/cityTypes';
 import type { MenuContent, MenuModal } from '../hud/menuModal';
+import { fineClerk } from '../hud/fineClerk';
 import { CounterOrders } from '../hud/counterOrders';
 import type { OrdersApp } from '../hud/phoneOrders';
 import { type Buy, propertyContent, serviceContent } from '../hud/places';
-
-// Respray and chop shop work like GTA2 garages: just drive in (handled by the server). Gas kiosks
-// and police front desks have nothing to sell (yet); the kiosk's ATM works. (shared/verbs.ts)
 
 /** The garages whose menu opens as you stop your car on their pad (or at the door, without one). */
 const PAD_GARAGES: string[] = ['respray', 'mechanic'];
@@ -92,6 +90,10 @@ export class Interact {
       const verb = SERVICES[s.spec].verb;
       // Served by someone inside (a dealer's salesman): you talk to them (game/faceTalk.ts).
       if (SERVICES[s.spec].clerk) continue;
+      if (verb === 'court') {
+        if (s.counter && you.mode === Mode.Foot && !you.down) consider(s, false);
+        continue;
+      }
       if (verb === 'gas') {
         const kiosk = this.city.lots[s.lot]?.building;
         if (!s.counter || !kiosk || you.mode !== Mode.Foot || you.down || !rectContains(kiosk.rect, x, y)) continue;
@@ -124,6 +126,7 @@ export class Interact {
     const hours = s.property ? spec.counterHours : service?.verb === s.place.verb ? service.counterHours : undefined;
     const status = hours ? ' · ' + (counterClosed(hours, this.minutes()) ?? HOURS_LABEL[hours]) : '';
     const name = s.place.name + (!s.property && s.place.verb === 'gas' ? ' · Kiosk' : '') + (s.desk ? ' · desk' : status);
+    if (!s.property && s.place.verb === 'court') return 'Court clerk' + status;
     if (!s.property) return name;
     const owner = owners.get(s.place.id);
     if (!owner) return `${name} · for sale $${spec.price.toLocaleString('en-US')}`;
@@ -148,6 +151,10 @@ export class Interact {
     }
     this.openSpot = s;
     this.menu.onClose = () => { this.openSpot = null; };
+    if (!s.property && s.place.verb === 'court') {
+      this.menu.open(() => fineClerk(s.place, you(), profile(), this.minutes(), this.menu, buy));
+      return;
+    }
     const checkout = this.orders && !s.desk && s.place.counter
       ? new CounterOrders(this.orders, s.place, s.property, this.menu) : undefined;
     this.menu.open(() => {

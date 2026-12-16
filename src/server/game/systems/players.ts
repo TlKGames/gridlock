@@ -37,6 +37,7 @@ import { checkSeat, holdSeat } from './seating';
 import { downedNear, downTick, helpUp } from './revive';
 import { isRighting, righting } from './righting';
 import { footMove } from './parkour';
+import { issueFine } from './fines';
 import { chargePending, clearHeat, crime } from './wanted';
 import { HOLD_INPUT_TICKS, inputSteps, resetInputBudget, spendIdleInput } from './inputBudget';
 
@@ -316,14 +317,14 @@ function takeWheel(w: World, pl: Player, p: Ped, v: Vehicle, role: Access['role'
 }
 
 export function bust(w: World, pl: Player, p: Ped): void {
+  if (pl.mode === Mode.Busted) return;
   pl.bustT = 0;
   // The stars they were caught at (a Jail Time sentence's length) and this bust's charges (its
   // charge sheet): server/fate.ts.
   if (pl.hard) { pl.hard.caught = pl.wanted; pl.hard.charged = { ...pl.pending }; }
   pl.mode = Mode.Busted;
   pl.respawnT = 4;
-  const fine = Math.floor(pl.cash * RULES.bustedFine);
-  pl.cash -= fine;
+  const fine = issueFine(w, pl);
   if (p.vehicle) unseatPed(w, p, true);
   p.trigger = false;
   p.wi = 0;
@@ -331,7 +332,7 @@ export function bust(w: World, pl: Player, p: Ped): void {
   const charged = Object.values(pl.pending).reduce((a, n) => a + n, 0);
   chargePending(pl);
   // What the police keep (guns you picked up, contraband) is said by the inventory (items/losses.ts).
-  w.notify('warn', `Busted. Fine $${fine}${charged ? `, ${charged} ${charged === 1 ? 'felony' : 'felonies'} on your record` : ''}.`, pl);
+  w.notify('warn', `Busted. ${fine}${charged ? `, ${charged} ${charged === 1 ? 'felony' : 'felonies'} on your record` : ''}.`, pl);
   w.onFelony(pl);
   w.onBusted(pl);
 }
