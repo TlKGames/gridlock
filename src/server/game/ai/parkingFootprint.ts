@@ -1,3 +1,4 @@
+import { GARAGE_CLEARANCE } from '../../../shared/world/garageBlock';
 import { vehicle } from '../../../shared/packs';
 import { fitsFlatbed } from '../../../shared/sim/wheelLift';
 import { impoundAt } from '../../../shared/world/impound';
@@ -50,7 +51,7 @@ function layout(spec: VehicleSpec, curb: boolean) {
 
 export function parkingFootprint(w: World, spec: VehicleSpec, index: number) {
   const spot = w.city.parking[index];
-  if (!spot) return;
+  if (!spot || (spot.garage && (spec.height > GARAGE_CLEARANCE || spec.trailer))) return;
   const curb = spot.lot === undefined;
   const yard = impoundAt(w.city, spot.lot);
   if (yard) {

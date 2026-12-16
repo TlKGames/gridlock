@@ -100,6 +100,7 @@ export interface Building {
 }
 
 export interface Lot {
+  courtYard?: Rect;
   id: number;
   rect: Rect;
   block: number;
@@ -185,7 +186,7 @@ export interface Obstacle {
   obb?: Obb2;
 }
 
-export interface ParkSpot { x: number; y: number; angle: number; zone: number; lot?: number }
+export interface ParkSpot { garage?: boolean; x: number; y: number; angle: number; zone: number; lot?: number }
 
 export interface Place {
   id: number;
@@ -207,6 +208,7 @@ export interface Place {
 }
 
 export interface City {
+  garageBlock?: import('./garageBlock').GarageBlock;
   seed: number;
   xs: RoadLine[];       // vertical roads (pos = x)
   ys: RoadLine[];       // horizontal roads (pos = y)

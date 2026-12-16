@@ -629,7 +629,7 @@ export class Population {
       const saved = w.registry.atSlot(slot);
       if (saved && saved.slot !== slot) continue; // Secondary space of a large vehicle.
       // Nothing to make here, seen or not: decided without looking (and once).
-      if (!saved && (this.spotState.has(si) || this.bare(si))) continue;
+      if (!saved && (s.garage || this.spotState.has(si) || this.bare(si))) continue;
       // Past the preload ring, only what a player can see down the street; never behind a fast
       // driver (streamIn.ts).
       if ((far && !watch.seen(s.x, s.y)) || watch.behind(s.x, s.y)) continue;

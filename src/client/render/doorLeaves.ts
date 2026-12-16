@@ -95,7 +95,7 @@ export class DoorLeaves {
       if (!o) { o = this.build(d); this.drawn.set(d.id, o); }
       o.root.visible = true;
       this.step(o, dt);
-      if (d.street) this.opening(o, atEyeLevel() && o.t !== 0);
+      if (d.street || d.rear) this.opening(o, atEyeLevel() && o.t !== 0);
     });
     for (const [id, o] of this.drawn) {
       if (this.seen.has(id)) continue;
@@ -123,7 +123,10 @@ export class DoorLeaves {
     if (o.cut === on) return;
     o.cut = on;
     const k = o.d.k;
-    if (streetOpening(this.city.interiors[k].building, o.d, on)) this.interiors.preview(k, on);
+    if (o.d.rear || streetOpening(this.city.interiors[k].building, o.d, on)) {
+      const other = !on && [...this.drawn.values()].some(p => p.d.k === k && p.cut);
+      this.interiors.preview(k, on || other);
+    }
   }
 
   /** Whether you're facing a shut door (the action key opens it, or rattles it, before talking to a

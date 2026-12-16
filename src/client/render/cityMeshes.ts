@@ -31,6 +31,7 @@ import { buildShrubs } from './shrubView';
 import { buildFarmCrops } from './farmCrops';
 import { modelContainers } from './containerModels';
 import { docksModel } from './models';
+import { GarageCourt } from './garageCourt';
 import { FenceView } from './fenceView';
 import { industrialKit } from './industrialKit';
 import { ruralView } from './rural/ruralView';
@@ -95,7 +96,7 @@ function wallBases(m: Mass, group: Mass[]): number[] {
   return bases;
 }
 
-type CityMass = Mass & { lot: number; owner: number; front: number; wallBases: number[]; door: number };
+type CityMass = Mass & { rear?: number; lot: number; owner: number; front: number; wallBases: number[]; door: number };
 
 /** Where the street door is along a mass's front wall (m from its start, the shader's `vAcross`):
  *  the lot's own door if it's on this mass, else the middle; -1 for none (an upper mass, a turned
@@ -121,6 +122,7 @@ export class CityMeshes {
   /** Yard hedges, each length flattened on its own (render/hedgeView.ts). */
   hedges!: HedgeView;
   fences!: FenceView;
+  court?: GarageCourt;
   /** Fixtures (render/fixtures.ts): update() turns their wheels. */
   fixtures!: FixturesView;
   /** The town squares' monuments, on their own so December's tree can stand in (render/holidayView.ts). */
@@ -178,7 +180,8 @@ export class CityMeshes {
         for (const mass of ms) mass.wall = color;
       }
       if (homes.draw(b, lot, bi, ms[0].base, owner)) continue; // a trailer home (houseModels.ts)
-      masses.push(...ms.map((m) => ({ ...m, lot: b.lot, owner, front: lot?.front ?? -1, wallBases: wallBases(m, ms), door: doorAlong(m, lot) })));
+      const rear = lot?.courtYard && city.garageBlock?.homes.find(g => g.lot === lot.id)?.rear;
+      masses.push(...ms.map((m) => ({ ...m, lot: b.lot, owner, rear: rear && m.base === 0 ? rear.y - m.r.y0 : 0, front: lot?.front ?? -1, wallBases: wallBases(m, ms), door: doorAlong(m, lot) })));
       // A turned building (a hand-made map): a house gets its pitched roof (and often a stovepipe),
       // turned with it; no other rooftop detail or graffiti spots yet.
       if (b.obb) {
@@ -213,6 +216,7 @@ export class CityMeshes {
     // Sheds' roller-door hoods, guard posts and services; compounds' chain-link (industrialKit.ts).
     const fenced = industrialKit(scene, city, masses);
     this.fences = new FenceView(scene, city);
+    if (city.garageBlock) this.court = new GarageCourt(scene, city.garageBlock);
     // Generated buildings, and pieces drawn over what collides (rural/ruralView.ts; the models with
     // ?ruralModels), whose boxes aren't drawn.
     const generated = ruralView(scene, city, open);
@@ -293,7 +297,7 @@ export class CityMeshes {
       const n = group.length;
       const geo = base.clone();
       const wall = new Float32Array(n * 3), roof = new Float32Array(n * 3), win = new Float32Array(n * 4);
-      const bases = new Float32Array(n * 4), door = new Float32Array(n * 4);
+      const rear = new Float32Array(n), bases = new Float32Array(n * 4), door = new Float32Array(n * 4);
       const mesh = new THREE.InstancedMesh(geo, mat, n);
       group.forEach((ms, i) => {
         const r = ms.r, o = ms.o;
@@ -311,7 +315,9 @@ export class CityMeshes {
         bases.set(ms.wallBases, i * 4);
         // x is the painted door. The remaining components describe a live opening.
         door[i * 4] = ms.door;
+        rear[i] = ms.rear ?? 0;
       });
+      geo.setAttribute('aRear', new THREE.InstancedBufferAttribute(rear, 1));
       geo.setAttribute('aDoor', new THREE.InstancedBufferAttribute(door, 4));
       geo.setAttribute('aWall', new THREE.InstancedBufferAttribute(wall, 3));
       geo.setAttribute('aRoof', new THREE.InstancedBufferAttribute(roof, 3));

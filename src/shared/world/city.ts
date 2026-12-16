@@ -1,3 +1,4 @@
+import { addGarageBlock, inCourt } from './garageBlock';
 import { lotLayout, DRIVE_WIDTH } from './parkingLayout';
 // City assembly plus spatial lookups used by physics, AI and rendering.
 import { dockRect, moorings } from './moorings';
@@ -56,7 +57,7 @@ export function curbSpots(segs: Segment[], nodes: RoadNode[]): ParkSpot[] {
   return out;
 }
 
-export function generateCity(seed: number, options: { harbourInfill?: boolean; compactKiosks?: boolean } = {}): City {
+export function generateCity(seed: number, options: { garageBlock?: boolean; harbourInfill?: boolean; compactKiosks?: boolean } = {}): City {
   // A hand-made map (world/authored.ts): built from the universe's data, not generated.
   if (WORLD.map) return buildAuthoredCity(WORLD.map, seed);
   const rng = new Rng(seed);
@@ -185,6 +186,7 @@ export function generateCity(seed: number, options: { harbourInfill?: boolean; c
   }
   // Keep the original obstacle order even when the market frontage changes.
   city.obstacles.splice(stallIndex, 0, ...stallObstacles(city));
+  if (options.garageBlock !== false) addGarageBlock(city);
   return city;
 }
 
@@ -287,6 +289,7 @@ export class CityMap {
 
   /** True when (x,y) lies on a road surface (not sidewalk/lot). */
   onRoad(x: number, y: number): boolean {
+    if (this.city.garageBlock && inCourt(this.city.garageBlock, x, y)) return true;
     // A hand-made map: on one of its roads (world/authored.ts).
     if (this.city.authored) return this.roadUnder(x, y, false) !== null;
     return !this.isWater(x, y) && this.blockAt(x, y) === null;

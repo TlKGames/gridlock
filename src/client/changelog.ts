@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 690, date: '2026-12-16', title: 'Garages in Larchmont', items: [
+    'In northwest Larchmont, turn south into the short lane behind the Bungalow #2 and Family Home #12. Both garages face the cul-de-sac.',
+    'Park between the stripes, walk through the garden gate and enter through the kitchen. Couriers still use the front steps.',
+  ] },
   { id: 689, date: '2026-12-16', title: 'Breakaway fences', items: [
     'Hit the chain-link at Dorsey Salvage squarely at just over 20 mph to knock a section down. Expect a dent and some lost speed.',
     'Anyone can drive or walk through the gap. Repairs wait until the area clears. The airport and Fort Calder keep their solid perimeters.',

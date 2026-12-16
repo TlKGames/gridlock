@@ -141,8 +141,8 @@ function frame(lot: Lot) {
 
 /** A walk-in ground floor, with its stories above it when the building has them, or stairs to the
  *  roof (world/storeys.ts). */
-export function buildInterior(place: Place, property: boolean, building: number, lot: Lot, layout: InteriorLayout, seed: number): Interior | null {
-  const i = buildRoom(place, property, building, lot, layout, seed);
+export function buildInterior(place: Place, property: boolean, building: number, lot: Lot, layout: InteriorLayout, seed: number, rearA?: number): Interior | null {
+  const i = buildRoom(place, property, building, lot, layout, seed, rearA);
   // (Not over locked cells: a stairwell up would open one. Not in a generated building, a farm's: its
   // generator draws no floors above.)
   if (i && !i.stairs && !i.floors.length && !i.cells && !i.terminal && !lot.building!.gen) {
@@ -152,7 +152,7 @@ export function buildInterior(place: Place, property: boolean, building: number,
   return i;
 }
 
-function buildRoom(place: Place, property: boolean, building: number, lot: Lot, layout: InteriorLayout, seed: number): Interior | null {
+function buildRoom(place: Place, property: boolean, building: number, lot: Lot, layout: InteriorLayout, seed: number, rearA?: number): Interior | null {
   const F = frame(lot);
   const plan = INTERIOR_PLANS[layout], generic = GENERIC.has(layout);
   const minWidth = layout === 'kiosk' ? KIOSK_MIN_WIDTH - 1e-6 : generic ? 6 : 7;
@@ -171,13 +171,17 @@ function buildRoom(place: Place, property: boolean, building: number, lot: Lot, 
     wall(doorA + GAP / 2, a1, 0, T);
     wall(a0, a0 + T, 0, Dr);
     wall(a1 - T, a1, 0, Dr);
-    wall(a0, a1, Dr - T, Dr);
+    if (rearA === undefined) wall(a0, a1, Dr - T, Dr);
+    else {
+      wall(a0, rearA - GAP / 2, Dr - T, Dr);
+      wall(rearA + GAP / 2, a1, Dr - T, Dr);
+    }
   }
   const ia0 = a0 + T, ia1 = a1 - T, iD = Dr - T; // inside faces
   const front = F.inward + Math.PI; // facing the street
   if (generic) {
     const spots = furnish(layout as GenericLayout, {
-      W: F.W, doorA, ia0, ia1, iD, inward: F.inward, front,
+      W: F.W, doorA, rearA, ia0, ia1, iD, inward: F.inward, front,
       wall: (s0, s1, e0, e1, wh) => wall(s0, s1, e0, e1, wh ?? WALL_H), prop,
       at: (a, d, face) => ({ ...F.point(a, d), angle: face }),
     });

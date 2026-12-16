@@ -22,7 +22,7 @@ export function behind(lot: Lot, b: R, m: number): R {
 /** What's behind the house: a pool (its water), a patio, or neither. Fixed per lot. */
 export function yardBack(lot: Lot): { pool?: R; patio?: R } {
   const b = lot.building?.rect;
-  if (!b) return {};
+  if (!b || lot.courtYard) return {};
   const rng = new Rng(lot.id * 131 + 5);
   const back = behind(lot, b, 1);
   const w = back.x1 - back.x0, h = back.y1 - back.y0;

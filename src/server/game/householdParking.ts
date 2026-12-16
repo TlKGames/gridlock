@@ -68,7 +68,7 @@ export class HouseholdParking {
       else delete r.pickupVin;
     }
     w.city.parking.forEach((s, i) => {
-      if (w.registry.dealerAt(s.x, s.y)) return;
+      if (s.garage || w.registry.dealerAt(s.x, s.y)) return;
       if (impoundAt(w.city, s.lot)) return;
       const key = cell(Math.floor(s.x / RANGE), Math.floor(s.y / RANGE));
       const list = this.buckets.get(key) ?? [];

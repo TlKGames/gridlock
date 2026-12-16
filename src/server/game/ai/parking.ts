@@ -73,7 +73,7 @@ export function* parkingSteps(w: World, x: number, y: number, accepts: (spot: Pa
     parkingIndex(w).query(x, y, radius, ({ id }) => {
       const spot = spots[id];
       const distance = (spot.x - x) ** 2 + (spot.y - y) ** 2;
-      if (distance <= radius2 && distance > inner) near.push({ id, distance });
+      if (!spot.garage && distance <= radius2 && distance > inner) near.push({ id, distance });
     });
     near.sort((a, b) => a.distance - b.distance || a.id - b.id);
     for (const { id } of near) {
@@ -87,7 +87,7 @@ export function* parkingSteps(w: World, x: number, y: number, accepts: (spot: Pa
   for (let id = 0; id < spots.length; id++) {
     const spot = spots[id];
     const distance = (spot.x - x) ** 2 + (spot.y - y) ** 2;
-    if (distance > radius2 && distance < best) {
+    if (!spot.garage && distance > radius2 && distance < best) {
       if (accepts(spot, id)) { found = id; best = distance; }
       if (++checks % 8 === 0) yield;
     }

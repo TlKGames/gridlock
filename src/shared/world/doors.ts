@@ -23,6 +23,7 @@ export interface Door {
   leaves: 1 | 2;
   /** The building's street door. */
   street: boolean;
+  rear?: boolean;
   /** Staff only: shut to anyone without a key (players); it rattles. */
   locked: boolean;
   /** A roof housing's door: not in a wall gap (you're taken through it, world/roofDoors.ts). */
@@ -78,7 +79,8 @@ function staffOnly(i: Interior, x: number, y: number, nx: number, ny: number): b
 /** Every door in the city, in a fixed order (their ids). */
 export function doorsOf(city: City): Door[] {
   const out: Door[] = [];
-  city.interiors.forEach((i, k) => {
+  const pilot = city.garageBlock?.homes;
+  const addRoom = (i: Interior, k: number, rear?: { x: number; y: number }) => {
     const rooms: { f: number; walls: Box[] }[] = [{ f: 0, walls: i.walls }, ...i.floors.map((fl) => ({ f: fl.f, walls: fl.walls }))];
     for (const { f, walls } of rooms) {
       const found = gaps(walls, f === 0 ? i.vault?.door : undefined);
@@ -92,11 +94,14 @@ export function doorsOf(city: City): Door[] {
         out.push({
           id: out.length, k, f, x: m.x, y: m.y, ux, uy, half, thick: g.c1 - g.c0,
           h: (isStreet ? STREET_TOP : INNER_TOP) - 0.04, z: f * FLOOR_H, leaves: half * 2 > PAIR ? 2 : 1,
+          ...(rear && f === 0 && Math.hypot(m.x - rear.x, m.y - rear.y) < .4 ? { rear: true } : {}),
           street: isStreet, locked: f === 0 && !isStreet && staffOnly(i, m.x, m.y, -uy, ux),
         });
       }
     }
-  });
+  };
+  const original = pilot?.[0]?.room ?? city.interiors.length;
+  for (let k = 0; k < original; k++) addRoom(city.interiors[k], k);
   // Roof housings' doors (on the street map, up at the roof's height): a leaf in the housing's face.
   for (const d of roofDoors(city)) {
     const top = stairwellOn(city.interiors[d.k], city.interiors[d.k].floors.length);
@@ -105,6 +110,12 @@ export function doorsOf(city: City): Door[] {
       id: out.length, k: d.k, f: 0, x: d.door.x, y: d.door.y, ux: -d.out.y, uy: d.out.x, half: 0.45, thick: 0.3,
       h: 2.05, z: d.h, leaves: 1, street: false, locked: false, roof: true,
     });
+  }
+  // Append the pilot's openings after all original doors, including roof doors.
+  for (let k = original; k < city.interiors.length; k++) addRoom(city.interiors[k], k, pilot?.find(g => g.room === k)?.rear);
+  for (const home of pilot ?? []) {
+    out.push({ id: out.length, k: home.room, f: 0, ...home.gate, ux: 0, uy: 1, half: .65,
+      thick: .16, h: 1.15, z: 0, leaves: 1, street: false, locked: false });
   }
   return out;
 }

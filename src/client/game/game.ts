@@ -411,6 +411,7 @@ export class Game {
     this.hedges = meshes.hedges;
     this.hedges.attach(this.fx.alpha, statics.hedges);
     this.predict.hedges = this.hedges;
+    this.court = meshes.court;
     this.fences = meshes.fences;
     this.fences.attach(statics.fences, this.fx.alpha);
     this.predict.onFence = hit => this.fences.predict(hit);
@@ -683,6 +684,7 @@ export class Game {
   private props: StreetProps;
   private municipal: MunicipalSignsView;
   private furniture: StreetPropsView;
+  private court?: import('../render/garageCourt').GarageCourt;
   private fences: import('../render/fenceView').FenceView;
   private hedges: HedgeView;
   private fixtures: FixturesView;
@@ -1323,6 +1325,7 @@ export class Game {
     this.furniture.update(dt, this.stage.camera.position);
     burstHydrants(this.furniture, this.fx, this.sound, dt, vr, disp);
     (this.kidCries ??= new KidCries(this.store, this.sound)).update(disp);
+    if (disp) this.court?.update(disp.x, disp.y);
     this.fences.update(dt);
     this.hedges.update(dt, this.store, vr);
     worksSteam(this.map.city, this.fx, disp, dt);

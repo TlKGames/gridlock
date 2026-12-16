@@ -119,10 +119,11 @@ export const ROADMAP: RoadmapItem[] = [
       { change: 305, line: 'Airliners land, park at the gates and take off on a timetable.' },
     ] },
   // Story
-  { id: 'garages-and-back-yards', group: 'Story', title: 'Garages and back yards', state: 'Planned',
+  { id: 'garages-and-back-yards', group: 'Story', title: 'Garages and back yards', state: 'In progress',
     summary: 'Attached garages, back yard fences and gates, and cul-de-sacs.',
     details: 'Some suburban houses get an attached garage you can walk or drive into. Back yards get fences and gates you can hop, houses get back doors, and some streets end in a cul-de-sac.',
     progress: [
+      { change: 690, line: 'Two Larchmont homes have attached garages, gated yards and rear doors on a shared cul-de-sac. More blocks are planned.' },
       { change: 185, line: 'Suburban homes have driveways, hedges and back yard pools.' },
     ] },
   // Game modes

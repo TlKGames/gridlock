@@ -354,7 +354,7 @@ export function moveOnGround(b: Body, dt: number, world: StaticWorld): void {
 
 export function collideStatic(b: Body, spec: VehicleSpec, world: StaticWorld, z: number, strike?: FenceStrike): number {
   const hl = spec.length / 2, hw = spec.width / 2;
-  const hit = world.resolveObb(b, hl, hw, z, strike);
+  const hit = world.resolveObb(b, hl, hw, z, strike, spec.height);
   if (!hit) return 0;
   if (spec.movement === 'wheels' || spec.movement === 'bike' || onSkis(spec))
     return rebound(b, hit.nx, hit.ny, spec.length, false);

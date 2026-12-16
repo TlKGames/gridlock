@@ -31,14 +31,14 @@ const CELL = 16;
  *  zone leaves its yards open (ZoneSpec.lot.yard). */
 export function yardHedges(lot: Lot): R[] {
   if (ZONES[lot.zone]?.lot.yard?.hedges === false) return [];
-  const r = lot.rect, t = 0.6, out: R[] = [];
+  const r = lot.courtYard ?? lot.rect, t = 0.6, out: R[] = [];
   const n: R = { x0: r.x0, x1: r.x1, y0: r.y0, y1: r.y0 + t }, s: R = { x0: r.x0, x1: r.x1, y0: r.y1 - t, y1: r.y1 };
   const w: R = { x0: r.x0, x1: r.x0 + t, y0: r.y0 + t, y1: r.y1 - t }, e: R = { x0: r.x1 - t, x1: r.x1, y0: r.y0 + t, y1: r.y1 - t };
   // The front's edge stays open; the sides run on to the front corners.
   if (lot.front !== 0) out.push(n);
   if (lot.front !== 2) out.push(s);
-  if (lot.front !== 3) out.push(lot.front === 0 ? { ...w, y0: r.y0 } : lot.front === 2 ? { ...w, y1: r.y1 } : w);
-  if (lot.front !== 1) out.push(lot.front === 0 ? { ...e, y0: r.y0 } : lot.front === 2 ? { ...e, y1: r.y1 } : e);
+  if (!lot.courtYard && lot.front !== 3) out.push(lot.front === 0 ? { ...w, y0: r.y0 } : lot.front === 2 ? { ...w, y1: r.y1 } : w);
+  if (!lot.courtYard && lot.front !== 1) out.push(lot.front === 0 ? { ...e, y0: r.y0 } : lot.front === 2 ? { ...e, y1: r.y1 } : e);
   return out;
 }
 

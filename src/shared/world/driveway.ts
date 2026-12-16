@@ -52,7 +52,7 @@ export function fleetGates(map: CityMap): Apron[] {
 }
 
 /** Every opening off a street: the parking lots' driveways and the van lots' gates. */
-export const openings = (map: CityMap): Apron[] => [...driveways(map).values(), ...fleetGates(map)];
+export const openings = (map: CityMap): Apron[] => [...driveways(map).values(), ...fleetGates(map), ...(map.city.garageBlock ? [map.city.garageBlock.mouth] : [])];
 
 export function insideApron(a: Apron, x: number, y: number) {
   const dx = x-a.x, dy = y-a.y, depth = dx*a.fx + dy*a.fy;

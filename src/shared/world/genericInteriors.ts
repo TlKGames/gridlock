@@ -11,7 +11,7 @@ export const GENERIC = new Set<string>(['home', 'flats', 'office', 'workshop', '
 
 /** What the shell hands the furnisher: the room's inside faces, the door, and how to place things. */
 export interface Kit {
-  W: number; doorA: number; ia0: number; ia1: number; iD: number;
+  W: number; rearA?: number; doorA: number; ia0: number; ia1: number; iD: number;
   /** A partition (room height, or `wh`). */
   wall(a0: number, a1: number, d0: number, d1: number, wh?: number): void;
   /** `more.on`: drawn standing this high (an upper tier's bars), not on the floor; `more.color` its own. */
@@ -73,7 +73,7 @@ export function furnish(layout: GenericLayout, k: Kit): { counter: Spot; clerk: 
     // The way through to the back, in line with the front door, but never where the wall between
     // the kitchen and the bedroom meets it.
     const inLine = Math.max(k.ia0 + 1, Math.min(k.ia1 - 1, k.doorA)), off = GAP / 2 + T / 2 + 0.4;
-    const through = wide >= 8.5 && Math.abs(inLine - mid) < off ? mid + (inLine < mid ? -off : off) : inLine;
+    const through = k.rearA ?? (wide >= 8.5 && Math.abs(inLine - mid) < off ? mid + (inLine < mid ? -off : off) : inLine);
     if (k.iD - split >= 2.6) across(split, [through]);
     // The front room: a sofa on the wall away from the door, a coffee table, the television.
     const sofa = doorLeft ? [k.ia1 - 0.9, k.ia1 - 0.05] : [k.ia0 + 0.05, k.ia0 + 0.9];
@@ -87,12 +87,12 @@ export function furnish(layout: GenericLayout, k: Kit): { counter: Spot; clerk: 
     const kitchenLeft = through < mid;
     if (wide >= 8.5) along(mid, split + T / 2, k.iD, (split + k.iD) / 2);
     const [k0, k1] = wide >= 8.5 ? (kitchenLeft ? [k.ia0, mid - T] : [mid + T, k.ia1]) : [k.ia0, k.ia1];
-    prop('counter', k0 + 0.05, k1 - 0.05, k.iD - 0.65, k.iD, 0.95);
+    prop('counter', k.rearA === undefined ? k0 + 0.05 : k.rearA + 1.1, k1 - 0.05, k.iD - 0.65, k.iD, 0.95);
     if (wide >= 8.5) {
       const [b0, b1] = kitchenLeft ? [mid + T, k.ia1] : [k.ia0, mid - T];
       const c = (b0 + b1) / 2;
       prop('bed', c - 0.75, c + 0.75, k.iD - 2.1, k.iD - 0.05, 0.55);
-      const kc = (k0 + k1) / 2;
+      const kc = k.rearA === undefined ? (k0 + k1) / 2 : k1 - 1.1;
       prop('table', kc - 0.5, kc + 0.5, split + 1.2, split + 2.0, 0.75);
       chairsAtEnds(prop, kc - 0.5, kc + 0.5, split + 1.6);
     }

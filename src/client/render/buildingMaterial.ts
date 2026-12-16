@@ -22,7 +22,7 @@ export function buildingMaterial(): { mat: THREE.MeshLambertMaterial; uniforms: 
     // Interpolating the per-building seed can change the window hash within a single pane.
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
-        attribute vec3 aWall; attribute vec3 aRoof; attribute vec4 aWin; attribute vec4 aWallBases; attribute vec4 aDoor;
+        attribute vec3 aWall; attribute vec3 aRoof; attribute vec4 aWin; attribute vec4 aWallBases; attribute vec4 aDoor; attribute float aRear;
         varying vec3 vWall; varying vec3 vRoof; flat varying vec3 vWin; varying vec3 vGW; varying vec3 vGN;
         varying float vAcross; flat varying vec4 vFace; flat varying vec4 vEntry; flat varying float vSeed;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -33,6 +33,9 @@ export function buildingMaterial(): { mat: THREE.MeshLambertMaterial; uniforms: 
         float width = side ? instanceMatrix[2].z : instanceMatrix[0].x;
         vAcross = ((side ? position.z : position.x) + 0.5) * width;
         vFace = vec4(width, instanceMatrix[3].y + instanceMatrix[1].y, aWallBases[face], float(face) == aWin.w ? 1.0 : 0.0);
+        // Garage homes have independent front and kitchen doors. Only cut the opposite wall.
+        if (aRear > 0.0 && side && abs(float(face) - aWin.w) == 2.0)
+          vEntry = vec4(-1.0, aRear, -0.8, 2.11);
         vec4 gw = modelMatrix * instanceMatrix * vec4(position, 1.0);
         vGW = gw.xyz;
         vGN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);`);
@@ -58,7 +61,7 @@ export function buildingMaterial(): { mat: THREE.MeshLambertMaterial; uniforms: 
           float aaV = 1.0 - smoothstep(0.012, 0.035, fwidth(vGW.y));
           float vDoor = vEntry.x;
           // Only the live door's own front face, between its hinges and below its lintel.
-          if (vFace.w > 0.5 && vEntry.z > 0.0 && vGW.y < vEntry.w && abs(vAcross - vEntry.y) < vEntry.z) discard;
+          if ((vFace.w > 0.5 || vEntry.z < 0.0) && vGW.y < vEntry.w && abs(vAcross - vEntry.y) < abs(vEntry.z)) discard;
           vec3 col;
           if (roof) {
             col = vRoof * 1.7;

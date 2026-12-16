@@ -10,6 +10,7 @@ import { FIXTURES } from '../packs';
 import { campSolid } from './campProps';
 import { fixtureRect, ringSides } from './fixtures';
 import { solidProp } from './interiors';
+import { GARAGE_CLEARANCE } from './garageBlock';
 import { doorsOf } from './doors';
 import { DoorWorld } from './doorState';
 import { PlacedBoxes } from './placedBoxes';
@@ -127,6 +128,9 @@ export class StaticWorld {
         for (const p of fl.props) if (solidProp(p.kind, p.on)) this.addBox({ ...p.rect, h: p.h });
       }
     });
+    for (const g of city.garageBlock?.homes ?? []) {
+      this.addBox({ ...g.shell, z0: GARAGE_CLEARANCE, h: 3.15, garage: true });
+    }
     for (const o of city.obstacles) {
       if (o.fenceKey && o.kind === 'fence' && !o.obb) {
         for (const run of fenceRuns(o)) {
@@ -184,6 +188,12 @@ export class StaticWorld {
         for (let j = j0; j <= j1; j++) for (let i = i0; i <= Math.min(i1, RX - 1); i++) this.roofCells[j * RX + i].push(id);
       }
     });
+    for (const g of city.garageBlock?.homes ?? []) {
+      const r = g.shell;
+      const id = this.roofs.push({ ...r, h: 3.15, bi: city.interiors[g.room].building }) - 1;
+      const [i0, j0, i1, j1] = StaticWorld.cellRange(r.x0, r.y0, r.x1, r.y1);
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) this.roofCells[j * RX + i].push(id);
+    }
     // Perches: what's low and broad enough to climb up onto and stand on (a crate, a pump island, a
     // rock, a fountain's rim: sim/parkour.ts), as roofs no building owns.
     for (const o of city.obstacles) {
@@ -397,20 +407,20 @@ export class StaticWorld {
    * Separates an oriented box (center, angle, half extents) from static geometry.
    * Mutates o; returns the deepest contact normal (pointing away from the obstacle).
    */
-  resolveObb(o: { x: number; y: number; angle: number }, hl: number, hw: number, z = 0, strike?: FenceStrike): Hit | null {
+  resolveObb(o: { x: number; y: number; angle: number }, hl: number, hw: number, z = 0, strike?: FenceStrike, height = 0): Hit | null {
     const c = Math.cos(o.angle), s = Math.sin(o.angle);
     const ex = Math.abs(c) * hl + Math.abs(s) * hw, ey = Math.abs(s) * hl + Math.abs(c) * hw;
     if (this.vacant(o.x - ex, o.y - ey, o.x + ex, o.y + ey)) return null;
-    return this.separateBox(o, hl, hw, z, c, s, ex, ey, strike);
+    return this.separateBox(o, hl, hw, z, c, s, ex, ey, strike, height);
   }
 
   private separateBox(o: { x: number; y: number }, hl: number, hw: number, z: number,
-      c: number, s: number, ex: number, ey: number, strike?: FenceStrike): Hit | null {
+      c: number, s: number, ex: number, ey: number, strike: FenceStrike | undefined, height: number): Hit | null {
     let worst: Hit | null = null;
     for (let pass = 0; pass < 2; pass++) {
       this.near(o.x - ex - 1, o.y - ey - 1, o.x + ex + 1, o.y + ey + 1, (b) => {
         // Bounds first (a turned building's rect is its bounds, so the early out holds for it too).
-        if (clearOf(b, z) || o.x + ex < b.x0 || o.x - ex > b.x1 || o.y + ey < b.y0 || o.y - ey > b.y1) return;
+        if ((b.garage && height > 0 ? z >= b.h || z + height <= GARAGE_CLEARANCE : clearOf(b, z)) || o.x + ex < b.x0 || o.x - ex > b.x1 || o.y + ey < b.y0 || o.y - ey > b.y1) return;
         const h = b.o ? obbVsObb2(o.x, o.y, c, s, hl, hw, b.o) : obbVsAabb(o.x, o.y, c, s, hl, hw, b);
         if (!h || (b.fence && strike?.touch(b.fence))) return;
         o.x += h.nx * h.depth; o.y += h.ny * h.depth;

@@ -1,4 +1,5 @@
 import { paintCanvas, type PaintCanvas, type PaintContext } from './paintCanvas';
+import { paintCourt } from './courtPaint';
 import { openings } from '../../shared/world/driveway';
 // Paints a square chunk of the city ground (roads, markings, sidewalks, lots, water) to a canvas.
 import { Rng } from '../../shared/rng';
@@ -153,6 +154,7 @@ function* paintArea(map: CityMap, canvas: PaintCanvas, X0: number, Y0: number, w
     else if (z.busy) boardwalk(ctx, br); // a town's plank walks; elsewhere bare ground
 
     for (const li of b.lots) paintLot(ctx, city.lots[li], z.ground);
+    if (city.garageBlock?.block === b.id) paintCourt(ctx, city.garageBlock);
     for (const li of b.lots) contactShadow(ctx, city.lots[li].building?.rect);
     if (overview) yield;
   }
