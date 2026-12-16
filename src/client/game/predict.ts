@@ -1,4 +1,5 @@
 // Client-side prediction of the local avatar (on foot or driving) with server reconciliation.
+import { FenceStrike, type FenceRun } from '../../shared/world/fenceRuns';
 import { type CarMods, PEDS, PLAYER_ARCHETYPE, RINK, VEHICLES } from '../../shared/packs';
 import { crouchFor, stepCrouch, stanceDrop, HEAD_GAP } from '../../shared/sim/combatStance';
 import { pedTop, hitBox, wallHit } from '../../shared/sim/aimRay';
@@ -9,7 +10,7 @@ import { stepSkate } from '../../shared/sim/skate';
 import { rinkAt } from '../../shared/world/rinks';
 import { driveSpec } from '../../shared/sim/tuning';
 import { BTN, INPUT_HISTORY, type InputMsg, Mode, VF, type YouState } from '../../shared/protocol';
-import { type Body, type Controls, copyBody, DT, emptyControls, footPace, newBody, PED_RADIUS, stepFoot, stepTrailer, stepVehicle, trailerBraking, type TrailerMotion, wearOf } from '../../shared/sim/physics';
+import { type Body, type Controls, copyBody, DT, emptyControls, fenceDrag, footPace, newBody, PED_RADIUS, stepFoot, stepTrailer, stepVehicle, trailerBraking, type TrailerMotion, wearOf } from '../../shared/sim/physics';
 import { unpackParts } from '../../shared/sim/parts';
 import { RoadSnow } from '../../shared/sim/snow';
 import { blockBy, bump, movingVehicleContact, type Obb, vehicleContact } from '../../shared/sim/dynamic';
@@ -23,7 +24,7 @@ import type { StaticWorld } from '../../shared/world/collision';
 
 /** An input not yet acknowledged, and whether jump was still held from before it (a replay starts
  *  from there). */
-interface Pending { seq: number; inp: InputMsg; held: boolean; obstacles: Obb[] }
+interface Pending { fence?: FenceRun; seq: number; inp: InputMsg; held: boolean; obstacles: Obb[] }
 
 /** How quickly a hit car loses the speed your hit gave it (s), for drawing it ahead of the snapshots. */
 const KICK_FADE = 0.6;
@@ -36,6 +37,8 @@ export function impactTravel(age: number, lag: number, decay = KICK_FADE): numbe
 }
 
 export class Predictor {
+  private readonly fenceStrike = new FenceStrike();
+  onFence?: (strike: FenceStrike) => void;
   readonly body: Body = newBody(0, 0);
   readonly prev: Body = newBody(0, 0);
   private pending: Pending[] = [];
@@ -110,7 +113,8 @@ export class Predictor {
     this.snow = new RoadSnow(map.city.segs.length);
   }
 
-  private step(inp: InputMsg): void {
+  private step(pending: Pending): void {
+    const inp = pending.inp;
     const [, mx, my, throttle, steer, , btn] = inp;
     const locked = this.mode !== Mode.Foot || !!this.move || this.stanceLock;
     this.canStand = this.world.headroomAt(this.body.x, this.body.y, this.body.alt) >= pedTop(false) + HEAD_GAP;
@@ -140,7 +144,14 @@ export class Predictor {
       // Deep end-of-tick SAT intersections can otherwise eject the driver's
       // car sideways or through the car it just struck.
       const startX = b.x, startY = b.y;
-      stepVehicle(b, spec, c, DT, this.world, true, btn & BTN.assist ? this.onRoad : undefined, this.wear, surface);
+      stepVehicle(b, spec, c, DT, this.world, true, btn & BTN.assist ? this.onRoad : undefined, this.wear, surface, this.live ? this.fenceStrike : undefined);
+      if (this.live && this.fenceStrike.runs.length) {
+        pending.fence = this.fenceStrike.runs[0];
+        this.onFence?.(this.fenceStrike);
+      } else if (pending.fence?.down) {
+        // Replay sees the opening already. Preserve the original loss without another burst.
+        fenceDrag(b);
+      }
       // Other vehicles: the same bump the server gives you (shared/sim/dynamic.ts), against a
       // stand-in for the other car (the server moves the real one; we'll see that in a snapshot).
       for (const o of this.obstacles) {
@@ -260,10 +271,11 @@ export class Predictor {
     this.prevPose = { ...this.pose };
     // vehicleObstacles returns a fresh, immutable set for each input. Reuse
     // that set during replay so a passing car cannot hit us retroactively.
-    this.pending.push({ seq: inp[0], inp, held: this.held, obstacles: this.obstacles });
+    const pending = { seq: inp[0], inp, held: this.held, obstacles: this.obstacles };
+    this.pending.push(pending);
     if (this.pending.length > INPUT_HISTORY) this.pending.shift();
     this.live = true;
-    this.step(inp);
+    this.step(pending);
     this.live = false;
   }
 
@@ -335,7 +347,7 @@ export class Predictor {
     const current = this.obstacles;
     for (const p of this.pending) {
       this.obstacles = p.obstacles;
-      this.step(p.inp);
+      this.step(p);
     }
     this.obstacles = current;
     if (changed) {

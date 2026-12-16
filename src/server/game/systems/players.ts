@@ -181,7 +181,8 @@ function applyPlayerInput(w: World, pl: Player, p: Ped, inp: InputMsg, dt: numbe
       const nos = (btn & BTN.sprint) !== 0, spec = driveSpec(v.spec, v.mods, nos, throttle);
       if (v.mods && nitroOn(v.spec, v.mods, nos, throttle)) v.mods.nitro = Math.max(0, (v.mods.nitro ?? 0) - dt);
       const { x, y, angle } = v.body;
-      wallCrash(w, v, stepVehicle(v.body, spec, v.ctl, dt, w.statics, true, assist, wearOf(v.hp / v.spec.hp, v.id, v.parts), surfaceUnder(w, v, true)), vx, vy);
+      wallCrash(w, v, stepVehicle(v.body, spec, v.ctl, dt, w.statics, true, assist, wearOf(v.hp / v.spec.hp, v.id, v.parts), surfaceUnder(w, v, true), w.fences.strike), vx, vy);
+      w.fences.commit(v);
       recordDrive(v, w.time, x, y, angle, vx, vy, dt);
       if (v.spec.turret) v.turret = turnTurret(v.turret, aim, dt, v.spec.turret);
       p.body.x = v.body.x; p.body.y = v.body.y;

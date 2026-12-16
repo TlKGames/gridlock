@@ -566,6 +566,7 @@ export type S2C =
   /** Street props knocked flat (world/breakables.ts index, and the way it fell in centiradians);
    *  the whole list, sent when it changes and on joining. */
   | { t: 'props'; down: [number, number][] }
+  | { t: 'fences'; down: [string, number][] }
   /** Yard hedges flattened (world/hedges.ts index, and how far in twentieths: 20 flat); the whole
    *  list, sent when it changes and on joining. */
   | { t: 'hedges'; flat: [number, number][] }

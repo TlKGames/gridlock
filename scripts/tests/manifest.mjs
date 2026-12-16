@@ -275,6 +275,7 @@ export const CHECKS = [
   { script: 'garage-performance', weight: 1, covers: ['src/shared/sim/{tuning,physics,kinds}.ts', 'src/shared/garage.ts', 'src/universes/*/garage.ts', 'src/server/game/systems/{carMods,players}.ts', 'src/client/game/predict.ts'] },
   { script: 'garage-looks', weight: 1, covers: ['src/shared/garage.ts', 'src/shared/sim/tuning.ts', 'src/universes/*/garage.ts', 'src/server/game/combat/{damage,parts,fire}.ts', 'src/server/game/ai/dragOut.ts', 'src/server/game/systems/contacts.ts'] },
   // All of world generation: a change there re-rolls the city and with it the hedges tried.
+  { script: 'fence-runs', weight: 2, covers: ['src/shared/world/**', 'src/shared/sim/physics.ts', 'src/server/game/systems/fences.ts', 'src/server/game/systems/movement.ts', 'src/server/game/systems/players.ts', 'src/server/game/ai/footNavigation.ts', 'src/client/render/fenceView.ts'] },
   { script: 'hedges', weight: 2, covers: ['src/shared/world/**', 'src/server/game/systems/hedges.ts', 'src/server/game/ai/footNavigation.ts', 'src/shared/sim/physics.ts', 'src/universes/*/hedge.ts'] },
   { script: 'snow-state', engine: false, covers: ['src/shared/sim/snow.ts', 'src/client/game/game.ts', 'src/client/render/{ground,groundAtlas,groundDetail,roadSnowLook,roadSnowMap,seasonLook}.ts'] },
   { script: 'snow-driving', weight: 2, covers: ['src/shared/sim/{snow,physics}.ts', 'src/server/game/systems/{roadSnow,roadUse}.ts', 'src/server/game/ai/driving.ts', 'src/shared/world/weather.ts'] },

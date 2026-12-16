@@ -275,6 +275,7 @@ export class Room {
     this.rotate = recovered.rotate;
     this.recoveryNotice = recovered.notice;
     const w = (this.world = new World(seed));
+    w.fences.restore(save?.fences);
     // Build the city-wide parking lookup before the first live tow / traffic tick.
     parkingIndex(w);
     sightGrid(w);
@@ -696,6 +697,7 @@ export class Room {
     pl.send({ t: 'gates', open: this.vaults.open() } satisfies S2C);
     pl.send({ t: 'inside', list: JSON.parse(this.insideSig) } satisfies S2C); // who's doing time (systems/bail.ts)
     pl.send({ t: 'doors', open: this.doorways.open() } satisfies S2C);
+    pl.send(w.fences.message());
     this.furniture.sendTo(pl);
     this.hedges.sendTo(pl);
     this.placements.sendTo(pl);
@@ -1536,7 +1538,7 @@ export class Room {
     // Always capture fresh progress for the database. Browser copies already
     // have their own cadence and immediate event notifications.
     for (const pl of this.world.players.values()) this.storeProfile(pl, false);
-    return { vehicles:this.world.registry.save(), census: this.census, version: SAVE_VERSION, universe: UNIVERSE.id, seed: this.world.seed, mode: this.rounds.mode.id, settings: this.world.settings, ...(this.world.cheated ? { cheated: true } : {}), gameMinutes: this.world.gameMinutes, gameDay: this.world.gameDay, calendarShift: this.world.calendarShift, salvage: this.world.salvage && { ...this.world.salvage }, groundSnow: this.world.snow.ground || undefined, owners: [...this.econ.owners.entries()].map(([id, key]) => { const p = this.world.city.properties[id]; return [id, key, PROPERTIES[p.spec]?.price ?? 0, p.name] as [number, string, number, string]; }), safes: [...this.business.safes.entries()], stashes: this.items.stashes.save(), placed: this.placements.save(), grow: this.grow.save(), zoos: this.zoos.save(), estimates: this.estimates.save(), deals: this.deals.save(), owned: this.owned.save(), crews: this.crews.save(), jukeboxes: this.jukeboxes.saved(), arcade: this.arcade.saved(), profiles: this.profiles, bails: this.bails, races: this.races.saved() };
+    return { fences: this.world.fences.save(), vehicles:this.world.registry.save(), census: this.census, version: SAVE_VERSION, universe: UNIVERSE.id, seed: this.world.seed, mode: this.rounds.mode.id, settings: this.world.settings, ...(this.world.cheated ? { cheated: true } : {}), gameMinutes: this.world.gameMinutes, gameDay: this.world.gameDay, calendarShift: this.world.calendarShift, salvage: this.world.salvage && { ...this.world.salvage }, groundSnow: this.world.snow.ground || undefined, owners: [...this.econ.owners.entries()].map(([id, key]) => { const p = this.world.city.properties[id]; return [id, key, PROPERTIES[p.spec]?.price ?? 0, p.name] as [number, string, number, string]; }), safes: [...this.business.safes.entries()], stashes: this.items.stashes.save(), placed: this.placements.save(), grow: this.grow.save(), zoos: this.zoos.save(), estimates: this.estimates.save(), deals: this.deals.save(), owned: this.owned.save(), crews: this.crews.save(), jukeboxes: this.jukeboxes.saved(), arcade: this.arcade.saved(), profiles: this.profiles, bails: this.bails, races: this.races.saved() };
   }
 
   start(): void {
@@ -1701,6 +1703,7 @@ export class Room {
     g.run('Collisions', () => resolveContacts(w));
     mark?.('Collisions');
     w.traceStep?.('room', 'Furniture');
+    w.fences.update();
     g.run('Furniture', () => this.furniture.update(DT));
     mark?.('Furniture');
     g.run('Hedges', () => this.hedges.update(DT));

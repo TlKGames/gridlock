@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 689, date: '2026-12-16', title: 'Breakaway fences', items: [
+    'Hit the chain-link at Dorsey Salvage squarely at just over 20 mph to knock a section down. Expect a dent and some lost speed.',
+    'Anyone can drive or walk through the gap. Repairs wait until the area clears. The airport and Fort Calder keep their solid perimeters.',
+  ] },
   { id: 688, date: '2026-12-16', title: 'House Money', items: [
     'Los Reyes can offer a casino job at the Golden Anchor. Take it solo or have your crew answer the call before you finish at the cashier cage.',
     'The first crewmate to answer takes the vault. Get everyone inside, then regroup at the marked payphone to split the payout.',

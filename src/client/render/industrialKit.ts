@@ -183,7 +183,7 @@ function walls(kit: Kit, m: ShedMass, rng: Rng, gas: GasRun): void {
  *  barbed wire leaning out of the compound (away from its block's middle). */
 function fences(kit: Kit, city: City): void {
   for (const o of city.obstacles) {
-    if (o.kind !== 'fence' || o.obb) continue;
+    if (o.kind !== 'fence' || o.obb || o.fenceKey) continue;
     const r = o.rect, alongX = r.x1 - r.x0 >= r.y1 - r.y0;
     const len = alongX ? r.x1 - r.x0 : r.y1 - r.y0, cx = (r.x0 + r.x1) / 2, cy = (r.y0 + r.y1) / 2;
     const block = city.blocks.find((b) => cx >= b.rect.x0 && cx <= b.rect.x1 && cy >= b.rect.y0 && cy <= b.rect.y1);

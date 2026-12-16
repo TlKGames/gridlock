@@ -31,6 +31,7 @@ import { buildShrubs } from './shrubView';
 import { buildFarmCrops } from './farmCrops';
 import { modelContainers } from './containerModels';
 import { docksModel } from './models';
+import { FenceView } from './fenceView';
 import { industrialKit } from './industrialKit';
 import { ruralView } from './rural/ruralView';
 import { walledView } from './walledView';
@@ -119,6 +120,7 @@ export class CityMeshes {
   furniture!: StreetPropsView;
   /** Yard hedges, each length flattened on its own (render/hedgeView.ts). */
   hedges!: HedgeView;
+  fences!: FenceView;
   /** Fixtures (render/fixtures.ts): update() turns their wheels. */
   fixtures!: FixturesView;
   /** The town squares' monuments, on their own so December's tree can stand in (render/holidayView.ts). */
@@ -210,6 +212,7 @@ export class CityMeshes {
     const boxes = modelContainers(scene, city.obstacles.filter((o) => o.kind === 'container'), docksModel('container'));
     // Sheds' roller-door hoods, guard posts and services; compounds' chain-link (industrialKit.ts).
     const fenced = industrialKit(scene, city, masses);
+    this.fences = new FenceView(scene, city);
     // Generated buildings, and pieces drawn over what collides (rural/ruralView.ts; the models with
     // ?ruralModels), whose boxes aren't drawn.
     const generated = ruralView(scene, city, open);
@@ -222,7 +225,7 @@ export class CityMeshes {
     for (const o of city.obstacles) {
       if (generated.has(o.rect)) continue;
       if (o.kind === 'walled' && walled) continue;
-      if (o.kind === 'fence' && fenced && !o.obb) continue;
+      if (o.kind === 'fence' && (fenced || o.fenceKey) && !o.obb) continue;
       if (o.kind === 'pump' || o.kind === 'pole') continue; // gas stations draw their own (gasStations.ts)
       if (o.kind === 'fountain' || o.kind === 'rink' || o.kind === 'zoo' || o.kind === 'ranch' || o.kind === 'works' || o.kind === 'harbour' || o.kind === 'portico' || o.kind === 'tank') continue; // parkView.ts, zooView.ts (zoos, ranches, works), harbourView.ts, civicView.ts, airportView.ts
       if (o.kind === 'depot' && depots) continue; // worksView.ts

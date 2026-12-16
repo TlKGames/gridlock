@@ -130,7 +130,8 @@ export function updateVehicles(w: World, dt: number): void {
         wallCrash(w, v, collideStatic(v.body, v.spec, w.statics, 0), vx, vy);
       } else {
         const { x, y, angle } = v.body;
-        wallCrash(w, v, stepVehicle(v.body, tunedSpec(v.spec, v.mods), v.ctl, dt, w.statics, driven, undefined, wearOf(v.hp / v.spec.hp, v.id, v.parts), surfaceUnder(w, v, driven)), vx, vy);
+        wallCrash(w, v, stepVehicle(v.body, tunedSpec(v.spec, v.mods), v.ctl, dt, w.statics, driven, undefined, wearOf(v.hp / v.spec.hp, v.id, v.parts), surfaceUnder(w, v, driven), w.fences.strike), vx, vy);
+        w.fences.commit(v);
         recordDrive(v, w.time, x, y, angle, vx, vy, dt);
       }
       if (load && previous) {

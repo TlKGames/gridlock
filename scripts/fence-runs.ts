@@ -1,0 +1,136 @@
+import { Predictor } from '../src/client/game/predict';
+import { buildSnapshot } from '../src/server/game/systems/snapshot';
+import { StaticWorld } from '../src/shared/world/collision';
+import assert from 'node:assert/strict';
+import type { S2C } from '../src/shared/protocol';
+import { Room } from '../src/server/room';
+import { RULES, vehicleIndex, pedIndex, VEHICLES } from '../src/shared/packs';
+import { spawnPed, spawnVehicle, removeVehicle, removePed, seatPed } from '../src/server/game/factory';
+import { updateVehicles, stepPedBody } from '../src/server/game/systems/movement';
+import { processPlayers } from '../src/server/game/systems/players';
+import { footDirection } from '../src/server/game/ai/footNavigation';
+import { DT, stepVehicle } from '../src/shared/sim/physics';
+import { fenceRuns, FenceStrike } from '../src/shared/world/fenceRuns';
+
+const room = new Room('FENC', RULES.citySeed);
+room.stop();
+const w = room.world, runs = w.statics.fences;
+function join(name: string) {
+  const messages: S2C[] = [];
+  const pl = room.join(name, { send: s => messages.push(JSON.parse(s)), close() {} });
+  room.stop();
+  if (typeof pl === 'string') throw Error(pl);
+  return { pl, body: w.peds.get(pl.pid)!.body, latest: () => messages.filter(m => m.t === 'fences').at(-1) };
+}
+const first = join('Driver');
+assert.deepEqual(first.latest(), { t: 'fences', down: [] });
+const protectedWalls = w.city.obstacles.filter(o => o.kind === 'fence' && !o.fenceKey);
+assert(protectedWalls.length && protectedWalls.every(o => !fenceRuns(o).length));
+const strike = new FenceStrike();
+strike.vx = strike.vy = 30;
+for (const { rect: r } of protectedWalls) {
+  const pos = { x: (r.x0 + r.x1) / 2, y: (r.y0 + r.y1) / 2, angle: 0 };
+  assert(w.statics.resolveObb(pos, 2, 1, 0, strike));
+}
+assert.equal(strike.runs.length, 0);
+const f = [...runs.values()].find(r => r.id.endsWith('/1/4'))!;
+const x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2;
+const nx = +!f.alongX, ny = +f.alongX;
+const point = (d: number) => ({ x: x + d * nx, y: y + d * ny });
+const ray = () => w.statics.raycast(point(-2).x, point(-2).y, point(2).x, point(2).y);
+assert(ray());
+const sedan = vehicleIndex('sedan');
+function car(speed: number) {
+  const d = VEHICLES[sedan].length / 2 + (nx ? x - f.x0 : y - f.y0) + .02;
+  const a = point(-d), v = spawnVehicle(w, sedan, a.x, a.y, Math.atan2(ny, nx));
+  v.body.vx = speed * nx;
+  v.body.vy = speed * ny;
+  return v;
+}
+const slow = car(4);
+updateVehicles(w, DT);
+assert(!f.down && ray() && Math.hypot(slow.body.vx, slow.body.vy) < 3);
+removeVehicle(w, slow);
+const walker = spawnPed(w, pedIndex('civilian'), point(-2).x, point(-2).y);
+walker.ai!.task = 'return';
+const goal = point(2);
+footDirection(w, walker, goal, 1);
+const v = car(16), hp = v.hp;
+assert(stepVehicle({ ...v.body }, v.spec, v.ctl, DT, w.statics, true) > 0 && !f.down, 'probe stays solid');
+updateVehicles(w, DT);
+w.fences.update();
+assert(f.down && !ray(), 'direct strike opens passage');
+assert.equal(hp - v.hp, 12 * RULES.vehicleHpTake);
+assert.equal(v.dents.reduce((sum, n) => sum + n, 0), 12);
+assert(Math.abs(Math.hypot(v.body.vx, v.body.vy) - 12.48) < .5);
+const message = { t: 'fences', down: [[f.id, 1]] };
+assert.deepEqual(first.latest(), message);
+const late = join('Neighbor');
+assert.deepEqual(late.latest(), message);
+for (let i = 0; i < 15; i++) updateVehicles(w, DT);
+assert((v.body.x - x) * nx + (v.body.y - y) * ny > 2 && hp - v.hp === 12 * RULES.vehicleHpTake);
+removeVehicle(w, v);
+for (let i = 0; i < 120 && Math.hypot(walker.body.x - goal.x, walker.body.y - goal.y) > .25; i++) {
+  const d = footDirection(w, walker, goal, 1);
+  walker.ctl.mx = d.x; walker.ctl.my = d.y;
+  stepPedBody(w, walker, DT, walker.spec.walkSpeed);
+  w.time += DT;
+}
+assert(Math.hypot(walker.body.x - goal.x, walker.body.y - goal.y) < .3, 'NPC walks across');
+await room.persist();
+const reopened = new Room('FENC', RULES.citySeed);
+reopened.stop();
+assert.deepEqual(reopened.world.fences.message(), message);
+assert.deepEqual(reopened.world.fences.save(), w.fences.save());
+w.time += 151;
+w.fences.update();
+assert(f.down, 'pedestrian delays repair');
+removePed(w, walker);
+const parked = car(0);
+w.time += 6; w.fences.update();
+assert(f.down, 'car delays repair');
+removeVehicle(w, parked);
+Object.assign(first.body, point(25));
+w.time += 6; w.fences.update();
+assert(f.down, 'observer delays repair');
+Object.assign(first.body, point(800));
+w.time += 6; w.fences.update();
+assert(!f.down && ray(), 'clear and unseen fence repairs');
+assert.deepEqual(late.latest(), { t: 'fences', down: [] });
+// A glancing strike cannot use its tangential speed to break the fence.
+strike.vx = nx * 5 + ny * 30;
+strike.vy = ny * 5 + nx * 30;
+assert(w.statics.resolveObb({ x, y, angle: 0 }, 2, 1, 0, strike));
+assert(!strike.runs.length);
+// A player hitting a seam from the other side knocks both sections down once.
+const driver = car(16), before = driver.hp;
+driver.body.x = nx ? 2 * x - driver.body.x : f.x1;
+driver.body.y = ny ? 2 * y - driver.body.y : f.y1;
+driver.body.angle += Math.PI;
+driver.body.vx *= -1; driver.body.vy *= -1;
+seatPed(w, w.peds.get(first.pl.pid)!, driver, 0);
+const client = new Predictor(new StaticWorld(w.city), w.map);
+let bursts = 0;
+client.onFence = hit => {
+  bursts++;
+  for (const r of hit.runs) r.down = hit.direction(r);
+};
+const snapshot = buildSnapshot(w, first.pl);
+assert('you' in snapshot);
+const start = snapshot.you;
+client.reconcile(start, 0);
+client.apply([1, 0, 0, 0, 0, 0, 0, -1]);
+const speed = Math.hypot(client.body.vx, client.body.vy);
+client.reconcile(start, 0);
+assert.equal(Math.hypot(client.body.vx, client.body.vy), speed);
+assert.equal(bursts, 1);
+first.pl.queue.push([1, 0, 0, 0, 0, 0, 0, -1]);
+processPlayers(w, DT);
+w.fences.update();
+assert(Math.abs(Math.hypot(driver.body.vx, driver.body.vy) - speed) < .01);
+const broken = [...runs.values()].filter(r => r.down);
+assert.equal(broken.length, 2);
+assert(broken.every(r => r.down === -1));
+assert.equal(before - driver.hp, 12 * RULES.vehicleHpTake);
+assert(Math.abs(Math.hypot(driver.body.vx, driver.body.vy) - 12.48) < .5);
+console.log(runs.size, 'sections,', protectedWalls.length, 'protected walls. Impact, NPC crossing, join, save and repair passed.');

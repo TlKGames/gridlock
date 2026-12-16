@@ -162,6 +162,8 @@ export interface Fixture { lot?: number; spec: number; x: number; y: number; tur
 export interface Rock { x: number; y: number; r: number; h: number; color: string; mesa: boolean; v: number }
 
 export interface Obstacle {
+  /** Explicitly destructible scenery only. Unmarked perimeters stay solid. */
+  fenceKey?: string;
   rect: Rect;
   h: number;
   color: string;

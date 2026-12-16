@@ -2,6 +2,7 @@
 import { approach, clamp, wrapAngle } from '../math';
 import { CROUCH_PACE } from './combatStance';
 import type { VehicleSpec } from '../packs';
+import type { FenceStrike } from '../world/fenceRuns';
 import type { StaticWorld } from '../world/collision';
 import { slopeFactor } from '../world/terrain';
 import { rebound } from './impact';
@@ -140,7 +141,8 @@ const BANK_TURN = 0.3, BANK_HOLD = 0.6;
  * within 25° of the road's axis is eased straight along it. `wear`, when given, is how beaten up it
  * is (its engine and parts: sim/wear.ts). `snow`: the surface code under it (sim/snow.ts).
  */
-export function stepVehicle(b: Body, spec: VehicleSpec, c: Controls, dt: number, world: StaticWorld, driven: boolean, onRoad?: (x: number, y: number) => boolean, wear?: Wear, snow = 0): number {
+export function stepVehicle(b: Body, spec: VehicleSpec, c: Controls, dt: number, world: StaticWorld, driven: boolean, onRoad?: (x: number, y: number) => boolean, wear?: Wear, snow = 0, strike?: FenceStrike): number {
+  if (strike) strike.runs.length = 0;
   let pull = 0;
   // A snowmobile (sim/sled.ts): in the air off a berm it just flies; on the ground snow is its
   // element and bare ground bogs it down.
@@ -237,8 +239,15 @@ export function stepVehicle(b: Body, spec: VehicleSpec, c: Controls, dt: number,
   b.vx = nfx * vf - nfy * lat;
   b.vy = nfy * vf + nfx * lat;
   moveOnGround(b, dt, world);
-  return collideStatic(b, spec, world, 0);
+  if (!strike || spec.movement !== 'wheels') return collideStatic(b, spec, world, 0);
+  strike.vx = b.vx; strike.vy = b.vy;
+  const impact = collideStatic(b, spec, world, 0, strike);
+  // A car can straddle a seam. Charge one speed loss for the whole contact.
+  if (strike.runs.length) fenceDrag(b);
+  return impact;
 }
+
+export function fenceDrag(b: Body): void { b.vx *= 0.78; b.vy *= 0.78; }
 
 /** Handbrake on (cars and bikes; heavy rigs just brake harder through the normal step): the rear
  *  wheels lock, so the car stops carrying its speed round with it. It keeps sliding the way it was
@@ -343,9 +352,9 @@ export function moveOnGround(b: Body, dt: number, world: StaticWorld): void {
   if (vn < 0) { b.vx -= vn * hit.nx; b.vy -= vn * hit.ny; }
 }
 
-export function collideStatic(b: Body, spec: VehicleSpec, world: StaticWorld, z: number): number {
+export function collideStatic(b: Body, spec: VehicleSpec, world: StaticWorld, z: number, strike?: FenceStrike): number {
   const hl = spec.length / 2, hw = spec.width / 2;
-  const hit = world.resolveObb(b, hl, hw, z);
+  const hit = world.resolveObb(b, hl, hw, z, strike);
   if (!hit) return 0;
   if (spec.movement === 'wheels' || spec.movement === 'bike' || onSkis(spec))
     return rebound(b, hit.nx, hit.ny, spec.length, false);

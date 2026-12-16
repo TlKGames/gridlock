@@ -14,6 +14,7 @@ import { doorsOf } from './doors';
 import { DoorWorld } from './doorState';
 import { PlacedBoxes } from './placedBoxes';
 import { StairIndex } from './stairs';
+import { fenceRuns, type FenceRun, type FenceStrike } from './fenceRuns';
 import { Hedges } from './hedges';
 import { gangSpots } from './gangSpots';
 import { WORLD_X } from './levels';
@@ -80,6 +81,7 @@ export class StaticWorld {
   /** Yard hedges (world/hedges.ts): not walls, they hold you up. How flattened each is the server
    *  sets; clients mirror it. */
   readonly hedges: Hedges;
+  readonly fences = new Map<string, FenceRun>();
   /** Whether the query running now sees shut doors (moving and sight do; probes for a way don't). */
   private withDoors = false;
   private boxCells: number[][] = [];
@@ -125,7 +127,14 @@ export class StaticWorld {
         for (const p of fl.props) if (solidProp(p.kind, p.on)) this.addBox({ ...p.rect, h: p.h });
       }
     });
-    for (const o of city.obstacles) this.addBox({ ...o.rect, h: o.h, ...(o.obb ? { o: o.obb } : {}) });
+    for (const o of city.obstacles) {
+      if (o.fenceKey && o.kind === 'fence' && !o.obb) {
+        for (const run of fenceRuns(o)) {
+          this.fences.set(run.id, run);
+          this.addBox({ ...run, fence: run });
+        }
+      } else this.addBox({ ...o.rect, h: o.h, ...(o.obb ? { o: o.obb } : {}) });
+    }
     // A friend's card table out in the yard (world/tables.ts; tables indoors are their room's props).
     for (const t of city.tables) if (t.yard) this.addBox({ ...t.rect, h: 0.8 });
     // Payphone booths are solid (they don't get knocked over): the booth's body, square to the curb,
@@ -283,7 +292,7 @@ export class StaticWorld {
   private addBox(b: Box2): void {
     this.cover(b.x0, b.y0, b.x1, b.y1);
     const id = this.boxList.length;
-    if (this.compact && !b.shelter && b.door === undefined && b.gate === undefined && b.z0 === undefined && !b.o) {
+    if (this.compact && !b.fence && !b.shelter && b.door === undefined && b.gate === undefined && b.z0 === undefined && !b.o) {
       const a = this.packed[id >>> 12] ??= new Float64Array(4096 * 5), i = (id & 4095) * 5;
       a[i] = b.x0; a[i + 1] = b.y0; a[i + 2] = b.x1; a[i + 3] = b.y1; a[i + 4] = b.h;
       this.boxList.length++;
@@ -309,7 +318,7 @@ export class StaticWorld {
           if (this.stamp[id] === q) continue;
           this.stamp[id] = q;
           const b = this.boxAt(id);
-          if (b.shelter?.cleared) continue;
+          if (b.fence?.down || b.shelter?.cleared) continue;
           if (b.gate !== undefined && this.openGates.has(b.gate)) continue; // an open vault door
           if (b.door !== undefined && (!doors || this.doors.swing[b.door])) continue;
           box(b);
@@ -388,22 +397,22 @@ export class StaticWorld {
    * Separates an oriented box (center, angle, half extents) from static geometry.
    * Mutates o; returns the deepest contact normal (pointing away from the obstacle).
    */
-  resolveObb(o: { x: number; y: number; angle: number }, hl: number, hw: number, z = 0): Hit | null {
+  resolveObb(o: { x: number; y: number; angle: number }, hl: number, hw: number, z = 0, strike?: FenceStrike): Hit | null {
     const c = Math.cos(o.angle), s = Math.sin(o.angle);
     const ex = Math.abs(c) * hl + Math.abs(s) * hw, ey = Math.abs(s) * hl + Math.abs(c) * hw;
     if (this.vacant(o.x - ex, o.y - ey, o.x + ex, o.y + ey)) return null;
-    return this.separateBox(o, hl, hw, z, c, s, ex, ey);
+    return this.separateBox(o, hl, hw, z, c, s, ex, ey, strike);
   }
 
   private separateBox(o: { x: number; y: number }, hl: number, hw: number, z: number,
-      c: number, s: number, ex: number, ey: number): Hit | null {
+      c: number, s: number, ex: number, ey: number, strike?: FenceStrike): Hit | null {
     let worst: Hit | null = null;
     for (let pass = 0; pass < 2; pass++) {
       this.near(o.x - ex - 1, o.y - ey - 1, o.x + ex + 1, o.y + ey + 1, (b) => {
         // Bounds first (a turned building's rect is its bounds, so the early out holds for it too).
         if (clearOf(b, z) || o.x + ex < b.x0 || o.x - ex > b.x1 || o.y + ey < b.y0 || o.y - ey > b.y1) return;
         const h = b.o ? obbVsObb2(o.x, o.y, c, s, hl, hw, b.o) : obbVsAabb(o.x, o.y, c, s, hl, hw, b);
-        if (!h) return;
+        if (!h || (b.fence && strike?.touch(b.fence))) return;
         o.x += h.nx * h.depth; o.y += h.ny * h.depth;
         if (!worst || h.depth > worst.depth) worst = h;
       }, (ci) => {

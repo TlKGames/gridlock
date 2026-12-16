@@ -202,8 +202,13 @@ export function advanceFootRoutes(w: World): void {
   } while (queue.waiting.size && aiNow() < deadline);
 }
 
+const fenceRevision = new WeakMap<Ped, number>();
 export function footDirection(w: World, p: Ped, goal: Point, speed: number): Point {
   const b = p.body, ai = p.ai!;
+  if (w.fences.revision && fenceRevision.get(p) !== w.fences.revision) {
+    resetFootRoute(p);
+    fenceRevision.set(p, w.fences.revision);
+  }
   // Skip the road lookup while reusing a verified stretch with no detour or neighbour.
   let sidewalk = ai.task !== 'wander' || ai.crossing === 'walking' ? false : undefined;
   let rooms: Rooms | undefined;

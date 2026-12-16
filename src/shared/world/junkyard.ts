@@ -31,9 +31,10 @@ export function layoutJunkyard(lot: Lot, spec: ServiceSpec, place: number, obsta
   const long = ns ? rectW(R) : rectH(R), short = ns ? rectH(R) : rectW(R);
   const L = Math.min(long - 8, MAX_L), D = Math.min(short - 4, MAX_D), f = frameOf(R, front, (long - L) / 2);
   const junk: NonNullable<Grounds['junk']> = [];
+  let side = 0;
   const box = (u0: number, u1: number, v0: number, v1: number, h: number, color: string, kind: Obstacle['kind'], id?: string, gen?: string) => {
     const rect = f.at(u0, u1, v0, v1);
-    obstacles.push({ rect, h, color, kind });
+    obstacles.push({ rect, h, color, kind, ...(kind === 'fence' ? { fenceKey: `junk/${lot.id}/${side++}` } : {}) });
     // Its front toward the road (the shack) or the lane in front of it (a pile).
     if (id) junk.push({ id, rect, h, angle: f.ang(0, -1), ...(gen ? { gen } : {}) });
   };

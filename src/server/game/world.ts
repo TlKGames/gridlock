@@ -7,6 +7,7 @@ import { Rng } from '../../shared/rng';
 import { CityMap, generateCity } from '../../shared/world/city';
 import type { City } from '../../shared/world/cityTypes';
 import { curbZones } from '../../shared/world/driveway';
+import { Fences } from './systems/fences';
 import { StaticWorld } from '../../shared/world/collision';
 import { groundOf, isWayStrip } from '../../shared/world/levels';
 import { compactFloors } from './compactFloors';
@@ -41,6 +42,7 @@ export class World {
   readonly city: City;
   readonly map: CityMap;
   readonly statics: StaticWorld;
+  readonly fences = new Fences(this);
   /** Rear of the eastbound starting grid, present only during a street countdown. */
   streetGrid?: { x: number; y: number };
   /** Which stairwell a point is in (world/stairs.ts). */

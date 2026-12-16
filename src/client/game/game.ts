@@ -411,6 +411,9 @@ export class Game {
     this.hedges = meshes.hedges;
     this.hedges.attach(this.fx.alpha, statics.hedges);
     this.predict.hedges = this.hedges;
+    this.fences = meshes.fences;
+    this.fences.attach(statics.fences, this.fx.alpha);
+    this.predict.onFence = hit => this.fences.predict(hit);
     hookHedges(this.hedges, this.sound, () => (this.you?.vid ? this.view.rideOf(this.you.vid) : undefined));
     this.radar = new Minimap(this.map);
     this.jobs = new Jobs(this.stage.scene, this.hud.root, city);
@@ -680,6 +683,7 @@ export class Game {
   private props: StreetProps;
   private municipal: MunicipalSignsView;
   private furniture: StreetPropsView;
+  private fences: import('../render/fenceView').FenceView;
   private hedges: HedgeView;
   private fixtures: FixturesView;
   private water: Water;
@@ -856,6 +860,7 @@ export class Game {
         this.players = m.list; this.jobs.players = m.list;
         break;
       case 'props': this.furniture.setDown(m.down); break;
+      case 'fences': this.fences.sync(m.down); break;
       case 'hedges': this.hedges.setFlat(m.flat, HEDGE_STEPS); break;
       case 'fate': {
         // Out (time served, bail): the charge sheet, if it's up, goes with the sentence.
@@ -1318,6 +1323,7 @@ export class Game {
     this.furniture.update(dt, this.stage.camera.position);
     burstHydrants(this.furniture, this.fx, this.sound, dt, vr, disp);
     (this.kidCries ??= new KidCries(this.store, this.sound)).update(disp);
+    this.fences.update(dt);
     this.hedges.update(dt, this.store, vr);
     worksSteam(this.map.city, this.fx, disp, dt);
     this.fixtures.update(dt);

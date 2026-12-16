@@ -32,10 +32,6 @@ export const ROADMAP: RoadmapItem[] = [
     progress: [
       { change: 476, line: 'Snowmobiles can jump snowbanks. Cars still stay on the road.' },
     ] },
-  { id: 'drive-through-fences', group: 'Getting around', title: 'Drive through fences', state: 'Planned',
-    summary: 'Hit a fence at speed and knock it down instead of stopping dead.',
-    details: 'Drive into a fence fast enough and that run comes down, panels and posts falling with debris flying. Your car loses some speed and takes a little damage, and you keep going.',
-    progress: [] },
   { id: 'fly-your-own-plane', group: 'Getting around', title: 'Fly your own plane', state: 'Planned',
     summary: 'Buy a small plane, keep it in a hangar at the airport and fly it.',
     details: 'Small planes go on sale, kept in a hangar of your own at Bayhaven International. Take off from the runway, fly out over the city and bring it back down, or crash trying.',
