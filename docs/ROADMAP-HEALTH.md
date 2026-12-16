@@ -1,20 +1,20 @@
 # Gridlock roadmap health
 
-**December 16, 2026 · TlKGames/gridlock · [original audit at c0e149c](https://github.com/TlKGames/gridlock/tree/c0e149cd4efeef6c593be208032dbe3e909a7614) · Branch review through #665**
+**December 16, 2026 · TlKGames/gridlock · [original audit at c0e149c](https://github.com/TlKGames/gridlock/tree/c0e149cd4efeef6c593be208032dbe3e909a7614) · Branch review through #666**
 
-## What players see on Branch 03 at #665
+## What players see on Branch 04 at #666
 
-The [in-game roadmap](../src/client/roadmap.ts) has **35 planned cards** and **one in progress**. Four Avenues is playable. Additional street starts remain for Branch 04. The separate Speedway follow-up from #639 moves to What’s New. Pit tuning arrived in #663. Update #664 adds class selection, rating checks and temporary loaners. See the [Speedway design](SPEEDWAY.md) and [class checks](../scripts/race-classes.ts). The original backlog below counts Speedway only once.
+The [in-game roadmap](../src/client/roadmap.ts) has **35 planned cards** and **none in progress**. Street races moved to What’s New with five selectable Bayhaven routes in #666. The separate Speedway follow-up from #639 moves to What’s New. Pit tuning arrived in #663. Update #664 adds class selection, rating checks and temporary loaners. See the [Speedway design](SPEEDWAY.md) and [class checks](../scripts/race-classes.ts). The original backlog below counts Speedway only once.
 
 ## Original backlog
 
-Of the 56 cards on the [original roadmap](https://github.com/TlKGames/gridlock/blob/c0e149cd4efeef6c593be208032dbe3e909a7614/src/client/roadmap.ts), **20 meet their original goals and 36 still need work**. The original list tracked upcoming work, so these counts measure only that backlog. Each card counts once regardless of size. They cannot tell us the percentage of the whole game built or how many weeks remain.
+Of the 56 cards on the [original roadmap](https://github.com/TlKGames/gridlock/blob/c0e149cd4efeef6c593be208032dbe3e909a7614/src/client/roadmap.ts), **21 meet their original goals and 35 still need work**. The original list tracked upcoming work, so these counts measure only that backlog. Each card counts once regardless of size. They cannot tell us the percentage of the whole game built or how many weeks remain.
 
 | Stage | Cards | Evidence required | In-game location |
 |---|---:|---|---|
-| Shipped | 20 | The original player experience works, even if follow-ups remain | What’s New |
+| Shipped | 21 | The original player experience works, even if follow-ups remain | What’s New |
 | Close | 0 | One specific behavior remains to finish or verify | In progress |
-| Partial | 1 | A promised part works, with substantial gameplay still missing | In progress |
+| Partial | 0 | A promised part works, with substantial gameplay still missing | In progress |
 | Foundation | 21 | A relevant asset, setting or related system exists | Planned |
 | Planned | 14 | No dedicated implementation found on main | Planned |
 
@@ -87,7 +87,7 @@ Branch counts below describe each release at the time. Use the live totals above
 | Area | Shipped | Close | Partial | Foundation | Planned | Total |
 |---|---:|---:|---:|---:|---:|---:|
 | Menus | 1 | 0 | 0 | 0 | 0 | 1 |
-| Getting around | 2 | 0 | 1 | 3 | 1 | 7 |
+| Getting around | 3 | 0 | 0 | 3 | 1 | 7 |
 | Seasons and holidays | 3 | 0 | 0 | 2 | 3 | 8 |
 | The city | 5 | 0 | 0 | 4 | 1 | 10 |
 | Crime and the law | 1 | 0 | 0 | 3 | 2 | 6 |
@@ -96,7 +96,7 @@ Branch counts below describe each release at the time. Use the live totals above
 | The people of Bayhaven | 2 | 0 | 0 | 1 | 1 | 4 |
 | Story | 2 | 0 | 0 | 1 | 1 | 4 |
 | Game modes | 0 | 0 | 0 | 2 | 2 | 4 |
-| Total | 20 | 0 | 1 | 21 | 14 | 56 |
+| Total | 21 | 0 | 0 | 21 | 14 | 56 |
 
 ### Menus
 
@@ -113,7 +113,7 @@ Branch counts below describe each release at the time. Use the live totals above
 | Stable your horse | Shipped | 317, 424, 584 · The tack counter assigns a numbered stall to an owned horse. The same horse returns with its tack. | Ranch horses occupy free stalls overnight. Player horses take priority. |
 | Gas station extras | Foundation | Gas & Go has a kiosk and automatic forecourt service in `shared/verbs.ts`. | Finish counter purchases, dashboard fuel and reactive pumps. |
 | Fly your own plane | Foundation | 280, 305 · Runways, hangars and scheduled airliners exist. | Buy and store a controllable plane, take off, land and handle crashes. |
-| Street races | Partial | 665 · Four Avenues has phone invitations, staging and directional gates. | Add distributed starts and traffic management. |
+| Street races | Shipped | 665–666 · Phone invites, five starts, directional gates and a cash prize. | [Grid safety and traffic checks](STREET-666-AUDIT.md). |
 | A speedway | Shipped | 478, 481, 517 · Three courses, multiplayer entries, AI fields, timing and payouts. | Original card covered. [Pit tuning and classes](SPEEDWAY.md) are covered by #663–664. Art remains a separate follow-up. |
 
 ### Seasons and holidays

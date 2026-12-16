@@ -1,10 +1,13 @@
 import type { RaceCar, RaceView } from '../../../shared/race';
 import { crossed, type StreetLoop } from '../../../shared/world/streetLoop';
-import type { Player } from '../entities';
+import { vehicleBoxes } from '../ai/parking';
+import { boxesOverlap } from '../../../shared/sim/dynamic';
+import type { Player, Vehicle } from '../entities';
 import type { World } from '../world';
 import { park } from './raceGrid';
 
-type Driver = { car: RaceCar; vehicle: number; ped: number; x: number; y: number };
+type Pose = StreetLoop['slots'][number];
+type Driver = { origin?: Pose; car: RaceCar; vehicle: number; ped: number; x: number; y: number };
 const requirement = 'Drive alone in a road car and stay behind the wheel until the start.';
 
 function vehicle(w: World, pl: Player) {
@@ -57,17 +60,52 @@ export class StreetRace {
     for (const pl of this.w.players.values()) pl.send({ t: 'msg', kind: 'info', text });
   }
 
-  private blocked() {
-    for (const slot of this.loop.slots.slice(0, this.drivers.length)) {
-      for (const v of this.w.vehicles.values()) {
-        if (!this.drivers.some(d => d.vehicle === v.id) && Math.hypot(v.body.x - slot.x, v.body.y - slot.y) < v.spec.length / 2 + 3.5) return true;
+  // Live poses include late arrivals that have not reached the spatial index yet.
+  private occupied(at: Pose, car: Vehicle, staging: boolean) {
+    const hl = car.spec.length / 2 + (staging ? 1 : 0), hw = car.spec.width / 2 + (staging ? 0.4 : 0);
+    const box = { ...at, hl, hw };
+    if (this.w.statics.resolveObb({ ...at }, hl, hw)) return true;
+    for (const other of this.w.vehicles.values()) {
+      const b = other.body;
+      const reach = hl + hw + other.spec.length + (other.spec.trailer?.length ?? 0);
+      if (other === car || b.alt > 2 || Math.abs(b.x - at.x) > reach || Math.abs(b.y - at.y) > reach) continue;
+      if (staging && this.drivers.some(d => d.vehicle === other.id)) continue;
+      for (const obstacle of vehicleBoxes(other.spec, b, other.trailer)) {
+        if (boxesOverlap(box, obstacle)) return true;
       }
-      for (const p of this.w.peds.values()) if (!p.vehicle && Math.hypot(p.body.x - slot.x, p.body.y - slot.y) < 3.5) return true;
+    }
+    for (const p of this.w.peds.values()) {
+      if (p.vehicle || Math.abs(p.body.x - at.x) > 6 || Math.abs(p.body.y - at.y) > 6) continue;
+      if (boxesOverlap(box, { x: p.body.x, y: p.body.y, angle: 0, hl: 0.6, hw: 0.6 })) return true;
     }
     return false;
   }
 
-  /** False releases the room's race channel. No temporary vehicles or traffic changes. */
+  private blocked() {
+    return this.drivers.some((d, i) => {
+      const car = this.current(d);
+      return !car || this.occupied(this.loop.slots[i], car, true);
+    });
+  }
+
+  // Roll back a canceled countdown only. Never move a bystander or put a car
+  // on top of traffic that has since filled its old spot.
+  private cancelGrid(): false {
+    delete this.w.streetGrid;
+    for (const d of this.drivers) {
+      const car = this.w.vehicles.get(d.vehicle);
+      if (!car || !d.origin || car.seats.some(pid => pid && pid !== d.ped)) continue;
+      if (!car.wrecked && !car.towedBy && !car.wheelLoad && !this.occupied(d.origin, car, false)) {
+        park(car, d.origin);
+      } else {
+        this.w.players.get(d.car.pid)?.send({ t: 'msg', kind: 'warn', text: 'Your old spot is unsafe. Your car stayed at the start.' });
+      }
+      car.ctl.handbrake = false;
+    }
+    this.tell('Street race canceled before the green. The grid is no longer clear or a driver left.');
+    return false;
+  }
+
   step(dt: number): boolean {
     const r = this.view;
     this.gateChanged = false;
@@ -94,22 +132,27 @@ export class StreetRace {
       this.drivers.forEach((d, i) => {
         d.car.num = i + 1;
         const slot = this.loop.slots[i];
-        park(this.current(d)!, slot);
+        const car = this.current(d)!;
+        const { x, y, angle } = car.body;
+        d.origin = { x, y, angle };
+        park(car, slot);
         d.x = slot.x; d.y = slot.y;
       });
       r.cars = this.drivers.map(d => d.car);
+      const rear = this.loop.slots[this.drivers.length > 2 ? 2 : 0];
+      this.w.streetGrid = { x: rear.x - 3, y: this.loop.gates[0].y };
       r.phase = 'grid'; r.t = 3;
       return true;
     }
     if (r.phase === 'grid') {
+      if (this.blocked()) return this.cancelGrid();
       r.t -= dt;
       for (const d of this.drivers) {
-        const v = this.current(d);
-        if (!v || d.car.done) { d.car.done = -1; continue; }
+        const v = this.current(d)!;
         park(v, this.loop.slots[d.car.num - 1]);
         if (r.t <= 0) v.ctl.handbrake = false;
       }
-      if (r.t <= 0) { r.phase = 'racing'; r.t = 0; }
+      if (r.t <= 0) { delete this.w.streetGrid; r.phase = 'racing'; r.t = 0; }
       return true;
     }
     r.t += dt;

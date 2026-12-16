@@ -502,9 +502,7 @@ cards, including finished features and the remaining work on each system.
     - **The speedway's buildings, an art pass.** E generated the stands, the race office, the pylon and
       the pit garages. Artist 3 was to polish them if they fall short of the style guide, and never got to
       it. Unassigned art.
-    - **Street races** run on the same race engine (any closed line of gates), but they are their own
-      item ("Street races across the city"). How races are found and started, checkpoints and stakes
-      are open for the user to plan.
+    - **Street races** shipped in #665–666. The phone lists the routes supported by each Bayhaven layout.
     - Known limits that are calls, not bugs: a standing start, not a rolling one; only the best-laps board
       is saved; snow stays off the track; NPC traffic doesn't drive onto the track outside races.
 - **Big asks on the sprint board** (the user, 2026-12-05/06). Each has its detail in docs/SPRINT.md;
@@ -585,11 +583,7 @@ cards, including finished features and the remaining work on each system.
   - side lighting and shadow, so depth shows from the top-down camera.
   Keep it cheap: displacement or parallax on the ground near players, not geometry everywhere.
   Owner: whoever the user picks (Worker B knows the snow code).
-- **Street races across the city** (the user's ask, 2026-12-04; backlog, not sprint 3): race routes laid
-  through the city's streets, with start points scattered all over town, in the open-world style of big
-  crime sandboxes. A player starts a race and invites the others; whoever accepts is brought to the start
-  line. Open for planning: how a race is found and started in-world (no ground rings), checkpoints, cars
-  (your own or provided), stakes or prizes, traffic and police during a race, and which universes get it.
+- **Street races across the city** shipped in #665–666. See the [route and staging audit](STREET-666-AUDIT.md).
 - **A fleeing animal tramples people** (Worker A, 2026-12-04): a fleeing panther's steer() avoids only
   cars and players, so it can trample its prey or passers-by.
 - **Swifty mission banner covers the compass on phones** (QA, 2026-12-04, pre-existing): on a 375-wide

@@ -1100,6 +1100,12 @@ export function cruise(w: World, v: Vehicle, p: Ped, dt: number, panic = false, 
   const tracking = !junctionPass && !d.curbBlocker && d.bypassT <= 0 && !pulling;
   const followBend = clearBend && tracking && !v.parkingTarget;
   const turnDt = tracking && (!pt.axis || followBend) ? dt : undefined;
+  // Leave room behind a staged field. Opposing lanes and cross streets stay open.
+  const grid = w.streetGrid;
+  if (grid && !panic && b.y > grid.y && b.y < grid.y + 7.8 && Math.cos(b.angle) > 0.9) {
+    const gap = grid.x - b.x - v.spec.length / 2;
+    if (gap > 0 && gap < 35) target = Math.min(target, Math.sqrt(8 * Math.max(0, gap - 4)));
+  }
   steerTo(v, tx, ty, Math.min(target,towCap), cruiseLane, turnDt, followBend);
   if (creeping && !d.curbBlocker && !v.parkingTarget) v.ctl.steer = 0;
   // Long bodies swing outside the centerline throughout a bend. For cars,

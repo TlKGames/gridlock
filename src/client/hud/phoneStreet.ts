@@ -1,5 +1,6 @@
+import { distanceText } from '../game/units';
 import type { NavCmd } from '../game/input';
-import { currentRace, localLoop, myId, streetRequest } from './raceRows';
+import { currentRace, localLoops, myId, streetRequest } from './raceRows';
 
 export class StreetApp {
   private sel = 0;
@@ -7,12 +8,12 @@ export class StreetApp {
   reset() { this.sel = 0; }
 
   private content() {
-    const race = currentRace(), loop = localLoop();
+    const race = currentRace(), loops = localLoops();
     const actions: [string, string][] = [];
     let info = 'Wait for the current race to clear.';
-    if (loop && !race) {
-      info = 'Drive alone. Any rating. 2–4 cars, one lap in traffic. Winner takes $' + loop.prize + '.';
-      actions.push(['Invite everyone and enter', 'start']);
+    if (loops.length && !race) {
+      info = 'Choose a route to invite everyone. Drive alone. 2–4 cars, one lap, $' + loops[0].prize + ' to win.';
+      for (const loop of loops) actions.push([loop.name + ' · ' + distanceText(loop.length), 'start:' + loop.id]);
     } else if (race?.street && race.phase === 'open') {
       const entered = race.cars.some(c => c.pid === myId());
       info = race.host + ' · ' + race.cars.length + ' entered · ' + Math.ceil(race.t) + ' s';
@@ -39,7 +40,10 @@ export class StreetApp {
     if (c === 'back') return false;
     const { actions } = this.content();
     if (c === 'ok' && actions[this.sel]) this.choose(actions[this.sel][1]);
-    else if (actions.length === 2 && ['up', 'down', 'right', 'left'].includes(c)) this.sel = 1 - this.sel;
+    else if (actions.length && ['up', 'down', 'right', 'left'].includes(c)) {
+      const delta = c === 'up' || c === 'left' ? -1 : 1;
+      this.sel = (this.sel + delta + actions.length) % actions.length;
+    }
     return true;
   }
 
@@ -47,7 +51,7 @@ export class StreetApp {
     const { info, actions } = this.content();
     if (!actions[this.sel]) this.sel = 0;
     box.innerHTML = '<div class="ph-title"></div><div class="ph-empty"></div>';
-    box.children[0].textContent = localLoop()?.name ?? 'Street races';
+    box.children[0].textContent = currentRace()?.street?.name ?? 'Street races';
     box.children[1].textContent = info;
     actions.forEach(([label, id], i) => {
       const button = document.createElement('button');

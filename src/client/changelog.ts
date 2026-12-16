@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 666, date: '2026-12-16', title: 'Street races across Bayhaven', items: [
+    'Open Races on your phone and choose Four Avenues, West End, North Loop, East Crossing or South Circuit. Each route shows its lap distance.',
+    'Traffic approaching the grid slows for the countdown. If the grid gets blocked or a driver leaves before green, the race cancels and cars return where safe.',
+  ] },
   { id: 665, date: '2026-12-16', title: 'Four Avenues street race', items: [
     'Open Races on your phone to invite the room or join a race. Stay alone in the same car for 30 seconds. Two to four drivers can enter at any rating.',
     'Follow the orange pins clockwise through traffic. Cross all nine gates in order and in the direction shown. First across the finish wins $400.',

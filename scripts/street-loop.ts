@@ -5,7 +5,7 @@ import { sanitizeCharacter } from '../src/server/characters';
 import { seatPed, spawnVehicle, unseatPed } from '../src/server/game/factory';
 import { RULES, UNIVERSE, vehicleIndex } from '../src/shared/packs';
 import type { RaceView } from '../src/shared/race';
-import { crossed, streetLoop } from '../src/shared/world/streetLoop';
+import { crossed, streetLoop, streetLoops } from '../src/shared/world/streetLoop';
 import { Races } from '../src/server/game/systems/races';
 
 const room = new Room('LOOP', RULES.citySeed);
@@ -63,6 +63,7 @@ assert.equal(b.v.body.y, loop.slots[1].y);
 assert.ok(late.request('join:' + id));
 update(3);
 assert.equal(b.view()?.phase, 'racing');
+assert.equal(w.streetGrid, undefined);
 console.log('PASS voluntary grid, observers, late arrival, no AI, stale and repeated requests');
 
 // Drive legal-sized increments. Second driver goes straight across the finish without the other gates.
@@ -145,6 +146,87 @@ assert.equal(a.view(), null);
 assert.equal(b.messages.filter(m => m.text?.includes('street race prize')).length, 0);
 console.log('PASS blocked start, timeout and no prize without a finish');
 
+// Narrow the first available start without breaking the rest of the route.
+const nodes = w.city.nodes.map(n => n.i === 13 && n.j === 16 ? { ...n, wv: 40 } : n);
+const alternate = streetLoop({ ...w.city, nodes }, UNIVERSE.id)!;
+assert.ok(alternate.slots[0].x > loop.slots[0].x);
+assert.equal(alternate.gates[0].x, alternate.slots[0].x + 15);
+const routes = streetLoops(w.city, UNIVERSE.id);
+assert.equal(routes.length, 5);
+assert.equal(new Set(routes.map(l => l.slots[0].x + ',' + l.slots[0].y)).size, 5);
+assert.ok(a.request('start:bogus'));
+assert.ok(a.request('start:west:extra'));
+for (const route of routes) {
+  assert.equal(a.request('start:' + route.id), null);
+  update(0);
+  assert.equal(a.view()?.street?.name, route.name);
+  assert.ok(b.request('start:east'));
+  assert.equal(b.request('join:' + a.view()!.id), null);
+  const before = [a.v.body.x, a.v.body.y, b.v.body.x, b.v.body.y];
+  update(30);
+  assert.equal(a.view()?.phase, 'grid');
+  assert.ok(w.streetGrid);
+  assert.equal(b.v.body.y, route.slots[1].y);
+  // An uninvolved driver passes in the opposite lane, then moves into a start slot.
+  Object.assign(c.v.body, { x: route.slots[0].x, y: route.gates[0].y - 2, angle: Math.PI });
+  update(1);
+  assert.equal(a.view()?.phase, 'grid');
+  Object.assign(c.v.body, route.slots[0]);
+  update(1);
+  assert.equal(a.view(), null);
+  assert.equal(w.streetGrid, undefined);
+  assert.deepEqual([a.v.body.x, a.v.body.y, b.v.body.x, b.v.body.y], before);
+  assert.equal(c.v.body.x, route.slots[0].x);
+  Object.assign(c.v.body, { x: 250, y: 300 });
+}
+console.log('PASS five distinct starts, overlapping requests, passing traffic, countdown rollback and release');
+
+// A trailer can occupy the grid even when its cab is clear.
+const trailer = spawnVehicle(w, vehicleIndex('semi'), loop.slots[0].x + 11, loop.slots[0].y, 0);
+assert.equal(b.request('join:' + start()), null);
+update(30);
+assert.equal(a.view(), null);
+assert.equal(w.streetGrid, undefined);
+trailer.body.x += 80;
+const home = { x: a.v.body.x, y: a.v.body.y };
+assert.equal(b.request('join:' + start()), null);
+update(30);
+assert.equal(a.view()?.phase, 'grid');
+Object.assign(c.v.body, home);
+Object.assign(late.v.body, loop.slots[1]);
+update(1);
+assert.equal(w.streetGrid, undefined);
+assert.equal(a.v.body.x, loop.slots[0].x);
+assert.equal(c.v.body.x, home.x);
+assert.ok(!a.v.ctl.handbrake);
+Object.assign(late.v.body, { x: 620, y: 500 });
+Object.assign(c.v.body, { x: 250, y: 300 });
+Object.assign(a.v.body, home);
+console.log('PASS trailer obstruction and occupied return point');
+
+// Drive the straights and junction centers with the server's actual gate sequence.
+for (const route of routes) {
+  const initial = a.pl.cash;
+  assert.equal(a.request('start:' + route.id), null);
+  update(0);
+  assert.equal(b.request('join:' + a.view()!.id), null);
+  update(30);
+  update(3);
+  assert.equal(a.view()?.phase, 'racing');
+  assert.equal(w.streetGrid, undefined);
+  for (const [index, g] of route.gates.entries()) {
+    drive(a, g.x + g.dx, g.y + g.dy);
+    if (index % 2 === 1) drive(a, g.x + 30 * g.dx, g.y + 30 * g.dy);
+  }
+  assert.equal(a.pl.cash, initial + route.prize, route.name);
+  update(46);
+  update(13);
+  assert.equal(a.view(), null);
+  Object.assign(a.v.body, home);
+  Object.assign(b.v.body, { x: 650, y: 500 });
+}
+console.log('PASS every route through all nine gates, payout and release');
+
 const full = start();
 for (const d of [b, c, late]) assert.equal(d.request('join:' + full), null);
 const fifth = driver('EdMiles');
@@ -157,7 +239,9 @@ assert.equal(fifth.v.body.x, unmoved);
 await room.leave(a.pl);
 update(3);
 update(1);
-assert.equal(b.view()?.cars.find(car => car.pid === a.pl.id)?.done, -1);
+assert.equal(b.view(), null);
+assert.equal(w.streetGrid, undefined);
+assert.ok(!b.v.ctl.handbrake);
 update(241);
 update(13);
 assert.equal(b.view(), null);

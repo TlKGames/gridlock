@@ -37,6 +37,8 @@ export class World {
   readonly city: City;
   readonly map: CityMap;
   readonly statics: StaticWorld;
+  /** Rear of the eastbound starting grid, present only during a street countdown. */
+  streetGrid?: { x: number; y: number };
   /** Which stairwell a point is in (world/stairs.ts). */
   readonly stairs: StairIndex;
   /** The shared stream; swapped for a moment for something drawing from its own (ownRng.ts). */

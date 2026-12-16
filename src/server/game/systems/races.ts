@@ -5,7 +5,7 @@
 // race.ts); computer drivers drive the line (systems/raceDriver.ts). The first places win a purse,
 // and the fastest laps go on the race office's board, the one thing kept with the room's save.
 import { StreetRace } from './streetRace';
-import { streetLoop } from '../../../shared/world/streetLoop';
+import { streetLoops } from '../../../shared/world/streetLoop';
 import { SERVICES, UNIVERSE } from '../../../shared/packs';
 import type { S2C } from '../../../shared/protocol';
 import { type BestLaps, classLabel, distance, lapClock, onBoard, type RaceCar, type RaceView, track } from '../../../shared/race';
@@ -39,19 +39,21 @@ export class Races {
   board: BestLaps = {};
 
   private street?: StreetRace;
-  private readonly loop: ReturnType<typeof streetLoop>;
+  private readonly loops: ReturnType<typeof streetLoops>;
 
-  constructor(private w: World) { this.loop = streetLoop(w.city, UNIVERSE.id); }
+  constructor(private w: World) { this.loops = streetLoops(w.city, UNIVERSE.id); }
 
   private streetEntry(pl: Player, id: string): string | null {
-    if (!this.loop) return 'No street route here.';
-    if (id === 'street:start') {
+    if (id === 'street:start' || id.startsWith('street:start:')) {
+      const key = id === 'street:start' ? 'four' : id.slice('street:start:'.length);
+      const loop = this.loops.find(route => route.id === key);
+      if (!loop) return 'No street route here.';
       if (this.street || this.races.length) return 'Wait for the other race to clear.';
-      const event = new StreetRace(this.w, this.loop, pl, this.nextId++);
+      const event = new StreetRace(this.w, loop, pl, this.nextId++);
       const error = event.respond(pl, 'join');
       if (error) return error;
       this.street = event;
-      this.tell(pl.name + ' invites you to ' + this.loop.name + '. Open Races on your phone within 30 seconds.');
+      this.tell(pl.name + ' invites you to ' + loop.name + '. Open Races on your phone within 30 seconds.');
       this.sendT = 0;
       return null;
     }

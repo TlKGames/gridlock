@@ -15,7 +15,7 @@ import { CrewApp, type CrewSend, PLAYER } from './phoneCrew';
 import { SellowApp, type SellowSend } from './phoneSellow';
 import { OrdersApp, orderShop, type OrderSend } from './phoneOrders';
 import { StreetApp } from './phoneStreet';
-import { localLoop } from './raceRows';
+import { localLoops } from './raceRows';
 import { BailApp } from './phoneBail';
 import { Keypad } from './phoneKeypad';
 import { gridStep } from './phoneNav';
@@ -53,7 +53,7 @@ const APPS: { id: Screen; label: string; glyph: string }[] = [
 /** A caller as the phone shows them: a gang, a person (packs/calls.ts), in their gang's color. */
 /** The apps this universe has (no insurer, no Insurance app; no robot fleet, no delivery app), the
  *  property and delivery apps under their own names. */
-const apps = () => APPS.filter((a) => (a.id !== 'street' || localLoop()) && (a.id !== 'grow' || !!UNIVERSE.grow) && (a.id !== 'chapters' || STORY.length) && (a.id !== 'insure' || RULES.insurer) && (a.id !== 'orders' || orderShop()) && (a.id !== 'bail' || RULES.bail))
+const apps = () => APPS.filter((a) => (a.id !== 'street' || localLoops().length) && (a.id !== 'grow' || !!UNIVERSE.grow) && (a.id !== 'chapters' || STORY.length) && (a.id !== 'insure' || RULES.insurer) && (a.id !== 'orders' || orderShop()) && (a.id !== 'bail' || RULES.bail))
   .map((a) => (a.id === 'sellow' ? { ...a, label: RULES.listings.name } : a.id === 'orders' ? { ...a, label: orderShop()!.app } : a));
 const gangOf = (id: string) => Object.entries(GANG_CALLERS).find(([, crew]) => crew.includes(id))?.[0] ?? id;
 const FRIEND_NAMES = new Map<string, string>();
