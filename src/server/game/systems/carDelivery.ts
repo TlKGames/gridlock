@@ -39,7 +39,7 @@ export function ensureOwned(w: World, pl: Player): void {
   for (const r of w.registry.owned(owner) ?? []) if (!w.registry.liveVehicle(r.vin)?.wrecked) have.set(r.model, (have.get(r.model) ?? 0) + 1);
   for (const vi of pl.garage) {
     const spec = VEHICLES[vi];
-    if (!spec) continue;
+    if (!spec || spec.movement === 'plane') continue;
     const n = have.get(spec.id) ?? 0;
     if (n > 0) { have.set(spec.id, n - 1); continue; }
     // A rig left unhitched is the very one, in two (its cab and its trailer: systems/hitching.ts).

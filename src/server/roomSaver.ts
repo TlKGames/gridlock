@@ -58,6 +58,7 @@ function householdNow(h: Household): Household {
 function recordNow(v: Registration) {
   const at = { x: v.at.x, y: v.at.y };
   return {
+    hangar: v.hangar && { ...v.hangar },
     vin: v.vin, lock: v.lock, model: v.model, color: v.color, hp: v.hp, angle: v.angle, at, owner: v.owner,
     parked: v.parked.x === at.x && v.parked.y === at.y ? at : { x: v.parked.x, y: v.parked.y },
     taken: v.taken || undefined, reported: v.reported || undefined, disguised: v.disguised || undefined, stored: v.stored,

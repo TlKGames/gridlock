@@ -88,7 +88,7 @@ export function applyMods(w: World, pl: Player): void {
   const list = pl.mods ?? [];
   for (const e of list) e.id ??= newVin();
   // A wreck still lying in the street isn't theirs any more (its replacement takes what it had).
-  const cars = [...w.registry.owned('player:' + pl.ownerKey) ?? []].filter((r) => !w.registry.liveVehicle(r.vin)?.wrecked);
+  const cars = [...w.registry.owned('player:' + pl.ownerKey) ?? []].filter((r) => !r.hangar && !w.registry.liveVehicle(r.vin)?.wrecked);
   const on = new Map<Registration, CarModsOf>(), taken = new Set<CarModsOf>();
   const put = (r: Registration, e: CarModsOf) => { on.set(r, e); taken.add(e); r.car = e.id; };
   for (const r of cars) {

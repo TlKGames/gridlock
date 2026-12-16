@@ -1,6 +1,7 @@
 // Picking up where you left off: a character's last spot and vehicle are saved with them, and on
 // joining any room (every room is the same city) they're put back there, in that vehicle.
 import { type CharacterLast, PALETTE, VEHICLES } from '../shared/packs';
+import { pilotReturn } from './game/systems/airliners';
 import { Mode } from '../shared/protocol';
 import { groundOf } from '../shared/world/levels';
 import type { Ped, Player } from './game/entities';
@@ -22,11 +23,11 @@ export function resumeSpot(w: World, last: CharacterLast | undefined): Character
 /** Puts a resumed character back in the vehicle they were driving (theirs until they leave). */
 export function resumeVehicle(w: World, pl: Player, ped: Ped, spot: CharacterLast, room?: string): void {
   const veh = spot.vehicle;
-  if (!veh || !VEHICLES[veh.type]) return;
+  if (!veh || !VEHICLES[veh.type] || VEHICLES[veh.type].movement === 'plane') return;
   if (veh.vin) {
     if (spot.room !== room) return;
     const record = w.registry.find(veh.vin);
-    if (!record || record.stored || record.lastDriver !== 'player:' + pl.ownerKey) return;
+    if (!record || record.hangar || record.stored || record.lastDriver !== 'player:' + pl.ownerKey) return;
     if (!vehicleAccess(w, ped, record).ignition) return;
     const at = w.registry.location(record);
     if (Math.hypot(at.x - spot.x, at.y - spot.y) > 12) return;
@@ -49,6 +50,12 @@ export function lastOf(w: World, pl: Player, room: string): CharacterLast | unde
   const p = w.peds.get(pl.pid);
   if (!p || p.dead || pl.mode === Mode.Dead || pl.mode === Mode.Busted) return undefined;
   const v = p.vehicle ? w.vehicles.get(p.vehicle) : undefined;
+  // A character snapshot may predate a disconnect or a server restart.
+  // The runway reservation ends with the session, even during a free lesson.
+  if (v?.spec.movement === 'plane') {
+    const desk = pilotReturn(w,pl);
+    return desk && {room,...desk,angle:0};
+  }
   // Upstairs (world/levels.ts): pick up again in the lobby below.
   const up = groundOf(w.pedPos(p).x, w.pedPos(p).y);
   const lobby = up.f > 0 ? w.city.interiors.find((i) => i.lift && up.x > i.room.x0 && up.x < i.room.x1 && up.y > i.room.y0 && up.y < i.room.y1)?.lift : undefined;

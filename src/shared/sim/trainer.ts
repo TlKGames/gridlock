@@ -7,6 +7,7 @@ import { MAP_W, MAP_H } from '../world/worldSpec';
 import type { Body, Controls } from './physics';
 
 export const ROTATE = 23, STALL = 16, LAND_MAX = 30;
+export const TRAINER_PRICE = 120_000;
 export const TRAINING_TIME = 300;
 export function flightDesk(city: City, ap: Airport) {
   const door = city.lots[ap.terminal]?.door;

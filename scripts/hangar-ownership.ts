@@ -1,0 +1,172 @@
+// Exercise the room entry points and serialized saves, including a restart
+// with a snapshot taken while the aircraft was still flying.
+import assert from 'node:assert/strict';
+import { lastOf, resumeVehicle, resumeSpot } from '../src/server/resume';
+import { loadCover } from '../src/server/game/systems/insurance';
+import { Room } from '../src/server/room';
+import { loadRoom, saveRoom } from './saveStore';
+import { flightDesk, TRAINER_PRICE } from '../src/shared/sim/trainer';
+import { hangars, restorePlane } from '../src/server/game/hangars';
+import { buildSnapshot } from '../src/server/game/systems/snapshot';
+import { processPlayers } from '../src/server/game/systems/players';
+import { updateVehicles } from '../src/server/game/systems/movement';
+import { updateAirliners } from '../src/server/game/systems/airliners';
+import { BTN } from '../src/shared/protocol';
+import { DT, newBody } from '../src/shared/sim/physics';
+import { removeVehicle, spawnVehicle } from '../src/server/game/factory';
+import { vehicleIndex } from '../src/shared/packs';
+
+function open(code:string) {
+  const room = new Room(code,1337);
+  const w = room.world, registry = w.registry;
+  const ap = w.city.airports![0], desk = flightDesk(w.city,ap)!;
+  w.gameMinutes = 0;
+  function join(name:string) {
+    const pl = room.join(name,{send(){},close(){}});
+    room.stop();
+    if (typeof pl==='string') throw Error(pl);
+    Object.assign(w.peds.get(pl.pid)!.body,newBody(desk.x,desk.y));
+    return pl;
+  }
+  const pilot = join('Pilot'), ped = w.peds.get(pilot.pid)!;
+  const view = () => {
+    const s = buildSnapshot(w,pilot);
+    assert(s.t==='s');
+    return s.you;
+  };
+  let seq = 0;
+  function tick(buttons=0,power=0) {
+    pilot.queue.push([++seq,0,0,power,0,0,buttons,-1]);
+    w.time+=DT;
+    w.rebuildHashes();
+    processPlayers(w,DT);
+    updateVehicles(w,DT);
+    updateAirliners(w,DT);
+  }
+  const request = (op:'buy'|'deploy'|'recover',vin?:string,who=pilot) =>
+    room.onMessage(who,{t:'hangar',op,vin});
+  const planes = () => [...registry.registrations()].filter(r=>r.hangar);
+  return {room,w,ap,desk,registry,join,pilot,ped,view,tick,request,planes};
+}
+
+const a = open('SKYP');
+assert.equal(hangars(a.w.city).length,2);
+assert(a.view().hangar?.available);
+a.pilot.cash = 9;
+a.pilot.bank = TRAINER_PRICE-10;
+a.request('buy');
+assert.equal(a.planes().length,0);
+assert.equal(a.pilot.cash,9);
+a.pilot.bank = TRAINER_PRICE+50;
+a.ped.body.x += 30;
+a.request('buy');
+assert.equal(a.planes().length,0);
+Object.assign(a.ped.body,a.desk);
+a.request('buy');
+assert.equal(a.pilot.cash,0);
+assert.equal(a.pilot.bank,59);
+const {vin,hangar} = a.planes()[0];
+assert(hangar);
+assert.equal(a.view().hangar?.planes[0].state,'stored');
+a.pilot.cash = TRAINER_PRICE;
+a.request('buy');
+assert.equal(a.pilot.cash,TRAINER_PRICE);
+assert.equal(a.planes().length,1);
+assert(!a.pilot.garage.includes(vehicleIndex('trainer')));
+const type = vehicleIndex('trainer');
+assert.deepEqual(loadCover({insured:[],claims:[[type,0,1]]},[]).claims,[]);
+resumeVehicle(a.w,a.pilot,a.ped,{room:'SKYP',...a.desk,angle:0,vehicle:{type,color:0}},'SKYP');
+assert(!a.ped.vehicle);
+const peer = a.join('Tower');
+a.request('deploy',vin,peer);
+assert(!a.registry.liveVehicle(vin));
+const car = spawnVehicle(a.w,vehicleIndex('sedan'),a.ap.ends[0].x,a.ap.ends[0].y,0);
+a.request('deploy',vin);
+assert(!a.registry.liveVehicle(vin));
+removeVehicle(a.w,car);
+a.request('deploy',vin);
+a.request('deploy',vin,peer);
+a.request('deploy',vin);
+assert(a.view().ownPlane);
+assert.equal([...a.w.vehicles.values()].filter(v=>v.vin===vin).length,1);
+assert.equal(a.registry.liveVehicle(vin)?.seats[0],a.ped.id);
+a.tick(BTN.enter);
+assert(!a.registry.liveVehicle(vin));
+assert.equal(a.view().hangar?.planes[0].state,'stored');
+await a.room.persist();
+const saved = loadRoom('SKYP')!;
+assert.equal(saved.vehicles!.filter(r=>r.vin===vin).length,1);
+const b = open('SKYP');
+assert.equal(b.planes().length,1);
+assert.equal(b.planes()[0].hangar?.key,hangar.key);
+assert.equal(b.view().hangar?.planes[0].vin,vin);
+assert.equal(b.pilot.bank,59);
+b.request('deploy',vin);
+for(let i=0;i<160;i++) b.tick(BTN.up,1);
+const v = b.registry.liveVehicle(vin)!;
+assert(v.body.alt>0);
+const last = lastOf(b.w,b.pilot,'SKYP')!;
+assert(!last.vehicle && resumeSpot(b.w,last) && last.x===b.desk.x && last.y===b.desk.y);
+assert.equal(b.planes()[0].stored,undefined);
+await b.room.persist();
+saveRoom('SKYA',loadRoom('SKYP')!);
+await b.room.leave(b.pilot);
+assert(!b.registry.liveVehicle(vin));
+assert(b.planes()[0].hangar?.recover);
+await b.room.persist();
+for(const code of ['SKYP','SKYA']) {
+  const c = open(code);
+  assert.equal(c.view().hangar?.planes[0].state,'recoverable');
+  c.request('deploy',vin);
+  assert(!c.registry.liveVehicle(vin));
+  c.request('recover',vin);
+  c.request('recover',vin);
+  assert.equal(c.pilot.bank,59);
+  c.request('deploy',vin);
+  const plane = c.registry.liveVehicle(vin)!;
+  assert(plane);
+  plane.body.crashed = true;
+  plane.hp = 0;
+  c.tick();
+  assert.equal(c.view().hangar?.planes[0].state,'recoverable');
+  c.request('recover',vin);
+  c.request('deploy',vin);
+  assert.equal(c.registry.liveVehicle(vin)?.hp,plane.spec.hp);
+  c.tick(BTN.enter);
+  assert.equal(c.planes().length,1);
+  assert.equal(c.view().hangar?.planes[0].state,'stored');
+  assert.equal(c.planes()[0].vin,vin);
+}
+const title = saved.vehicles!.find(r=>r.vin===vin)!;
+title.hangar!.key = 'missing';
+saved.vehicles!.push(structuredClone(title));
+saveRoom('SKYM',saved);
+const d = open('SKYM');
+assert.equal(d.planes().length,1);
+assert.equal(d.view().hangar?.planes.length,1);
+assert.equal(d.view().hangar?.planes[0].state,'recoverable');
+assert(hangars(d.w.city).some(h=>h.key===d.planes()[0].hangar?.key));
+// A second owner can buy while the first plane needs recovery. The
+// desk must not charge twice or recall an aircraft into a busy runway.
+const other = d.join('Neighbor');
+other.cash = TRAINER_PRICE;
+other.bank = 0;
+d.request('buy',undefined,other);
+const otherTitle = d.planes().find(r=>r.vin!==vin)!;
+assert.equal(other.cash,0);
+assert.notEqual(otherTitle.hangar?.key,d.registry.find(vin)?.hangar?.key);
+d.request('recover',vin,other);
+assert(d.registry.find(vin)?.hangar?.recover);
+d.request('recover',vin);
+d.request('deploy',vin);
+d.request('deploy',otherTitle.vin,other);
+assert(d.registry.liveVehicle(vin) && !d.registry.liveVehicle(otherTitle.vin));
+d.w.time+=301;
+d.tick();
+assert(!d.registry.liveVehicle(vin) && d.registry.find(vin)?.stored && !d.registry.find(vin)?.hangar?.recover);
+d.request('deploy',otherTitle.vin,other);
+assert.equal(d.registry.liveVehicle(otherTitle.vin)?.seats[0],other.pid);
+assert.equal(d.planes().length,2);
+restorePlane({...d.w.city,airports:[]},title);
+assert(title.stored && title.hangar?.recover && title.vin===vin);
+console.log('One VIN through purchase, shared requests, storage, restart, pilot loss, impact and reassignment.');

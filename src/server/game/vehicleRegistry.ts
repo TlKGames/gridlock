@@ -1,3 +1,4 @@
+import { restorePlane } from './hangars';
 import { initialLock } from './vehicleLocks';
 import { assigned, keeper, reservedAtTrack, VehicleGrants } from './vehicleAccess';
 import { fitsFlatbed } from '../../shared/sim/wheelLift';
@@ -21,7 +22,9 @@ import type { World } from './world';
 import type { ParkSpot } from '../../shared/world/cityTypes';
 
 type Spot = { x: number; y: number };
+
 export interface Registration {
+  hangar?: { key: string; recover: boolean };
   fuel?: number; // percentage by VIN, omitted for a full tank and on pre-fuel saves
   lock?: import('./vehicleLocks').DoorLock;
   vin: string; model: string; color: number; hp: number; angle: number; at: Spot;
@@ -283,6 +286,14 @@ export class VehicleRegistry {
     const r = this.get(v);
     if (!r) return;
     this.live.delete(v.vin);
+    if (r.hangar) {
+      this.capture(v,r);
+      r.hangar.recover ||= !r.stored || v.wrecked || v.hp <= 0;
+      r.hp = Math.max(1,r.hp);
+      r.stored = true;
+      restorePlane(this.w.city,r);
+      return;
+    }
     if (unload && !v.wrecked) {
       this.capture(v, r);
       if (!r.taken && r.holder === r.owner) r.parked = { ...r.at };
@@ -306,6 +317,7 @@ export class VehicleRegistry {
   adopt(records: Registration[]): void {
     for (const r of records) {
       if (this.records.has(r.vin)) continue;
+      if (r.hangar) restorePlane(this.w.city,r);
       r.stored = true;
       delete r.slot; delete r.parkingSpaces;
       this.index(r);
@@ -313,7 +325,7 @@ export class VehicleRegistry {
   }
   save(): Registration[] {
     for (const [vin, v] of this.live) this.capture(v, this.records.get(vin)!);
-    return [...this.records.values()].filter(r => r.hp > 0);
+    return [...this.records.values()].filter(r => r.hp > 0 || r.hangar);
   }
   load(records: Registration[]): void {
     const displaced: Registration[] = [];
@@ -325,6 +337,13 @@ export class VehicleRegistry {
     const converted = new Set<Registration>();
     const manualParking: Registration[] = [];
     for (const r of records) {
+      if (r.hangar && r.model === 'trainer') {
+        if (this.records.has(r.vin)) continue;
+        this.clearParking(r);
+        restorePlane(this.w.city,r);
+        this.index(r);
+        continue;
+      }
       // A player's horse from before tack was gear (no tack record at all) keeps what it rode in.
       if (r.tack === undefined && r.owner.startsWith('player:') && VEHICLES.find(v => v.id === r.model)?.comesWhenCalled) {
         const before = wornBefore();
@@ -352,6 +371,7 @@ export class VehicleRegistry {
     // cannot displace a saved neighbor.
     const ordinary: Registration[] = [];
     for (const r of records) {
+      if (r.hangar && r.model === 'trainer') continue; // Already restored by VIN above.
       const spec = VEHICLES.find(v => v.id === r.model);
       if (!spec) continue;
       const spot = r.slot?.startsWith('parking:') && this.w.city.parking[Number(r.slot.slice(8))];

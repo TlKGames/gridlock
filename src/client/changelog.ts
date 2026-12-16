@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 695, date: '2026-12-16', title: 'Fly your own plane', items: [
+    'At the gold airplane circle outside Bayhaven International, buy a Skylark Trainer for $120,000 or try a free practice flight first.',
+    'Your plane has its own registration and a reserved spot in a hangar in this world. Take it out from the same desk for a five-minute runway slot.',
+    'Land, brake to a stop and use the action key to store it. After a crash or disconnect, recover the same plane at the desk for free.',
+  ] },
   { id: 694, date: '2026-12-16', title: 'Flight school', items: [
     'Walk to the gold circle with a plane outside Bayhaven International for a free five-minute practice flight. Wait for the runway to clear.',
     'Use W and S for speed, A and D to turn. Hold Space at 52 mph to lift off. Release the controls to cruise.',

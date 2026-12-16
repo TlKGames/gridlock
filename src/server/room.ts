@@ -58,7 +58,7 @@ import { cancelOrder, orderRover, vacateOrders } from './game/systems/roverOrder
 import { callCar, ensureOwned, updateDeliveries } from './game/systems/carDelivery';
 import { updateBuses } from './game/systems/buses';
 import { updateTrains } from './game/systems/trains';
-import { endLesson, updateAirliners } from './game/systems/airliners';
+import { endLesson, handleHangar, updateAirliners } from './game/systems/airliners';
 import { CardTables } from './game/systems/cardTables';
 import { BarGames } from './game/systems/barGames';
 import { Jukeboxes } from './game/systems/jukebox';
@@ -1042,6 +1042,10 @@ export class Room {
         if (err) pl.send({ t: 'msg', kind: 'info', text: err } satisfies S2C);
         break;
       }
+      case 'hangar':
+        if (!this.payments.busy(pl)) handleHangar(this.world,pl,msg);
+        else this.world.notify('warn','Wait for your payment to finish saving.',pl);
+        break;
       case 'rink': this.rinks.handle(pl, msg); break;
       case 'table': {
         if (msg.op === 'meet') meetFriend(this.world, pl, Number(msg.table));

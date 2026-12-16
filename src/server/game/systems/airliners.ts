@@ -5,12 +5,16 @@
 // back and it taxis out, waits at the holding point for a clear runway, takes off and climbs away
 // over the far edge. Like a train's cars they're vehicles set where they are each tick (movement
 // 'jet': no physics step, nobody gets in, nothing stops them).
+import type { C2S, YouState } from '../../../shared/protocol';
+import { payCashFirst } from './economy';
+import { newVin, type Registration } from '../vehicleRegistry';
+import { assignHangar, hangars } from '../hangars';
 import { VEHICLES, ZONES, vehicleIndex } from '../../../shared/packs';
 import type { AirTraffic } from '../../../shared/packs/types';
 import type { Airport } from '../../../shared/world/airportLots';
 import { LAND0, LAND_X1, LAND_Y1 } from '../../../shared/world/cityTypes';
 import { LEVEL_BAND } from '../../../shared/world/levels';
-import { atDesk, flightDesk, onStrip, TRAINING_TIME } from '../../../shared/sim/trainer';
+import { atDesk, flightDesk, onStrip, TRAINER_PRICE, TRAINING_TIME } from '../../../shared/sim/trainer';
 import type { Player, Ped } from '../entities';
 import { removeVehicle, spawnVehicle, seatPed, unseatPed } from '../factory';
 import type { World } from '../world';
@@ -41,7 +45,7 @@ interface Flight {
   mark: number;
   finished?: boolean;
 }
-interface Lesson { vid: number; pilot: number; start: number; warned?: boolean }
+interface Lesson { owned?: boolean; vid: number; pilot: number; start: number; warned?: boolean }
 interface Field { lesson?: Lesson; ap: Airport; fr: Frame; spec: AirTraffic; fleet: { type: number; weight: number }[]; flights: Flight[]; next: number; crew: GroundCrew }
 
 const fields = new WeakMap<World, Field[]>();
@@ -256,9 +260,70 @@ export function airlinerStates(w: World): { vid: number; phase: string; stand: n
   return (fields.get(w) ?? []).flatMap((f) => f.flights.map((fl) => ({ vid: fl.vid, phase: fl.phase, stand: fl.stand, alt: fl.alt, until: fl.until, ready: f.crew.ready(fl.stand) })));
 }
 
+function titles(w: World, pl: Player) {
+  return [...w.registry.owned('player:'+pl.ownerKey) ?? []].filter(r=>r.hangar && r.model==='trainer');
+}
+
+function facilities(w: World, ap: Airport) {
+  return hangars(w.city).filter(h=>h.ap===ap);
+}
+
+export function hangarView(w: World, pl: Player, p: Ped): YouState['hangar'] {
+  if (p.vehicle || p.dead || p.down) return;
+  const ap = atDesk(w.city,p.body.x,p.body.y);
+  if (!ap || !ZONES[ap.zone]?.airport?.traffic || vehicleIndex('trainer')<0) return;
+  return {available: facilities(w,ap).length>0, planes:titles(w,pl).map(r=>{
+    const h = hangars(w.city).find(h=>h.key===r.hangar!.key);
+    return {vin:r.vin, home:h ? (h.ap===ap ? h.name : h.ap.name+' · '+h.name) : 'Awaiting assignment',
+      state:!r.stored ? 'deployed' : r.hangar!.recover ? 'recoverable' : 'stored'};
+  })};
+}
+
+export function handleHangar(w: World, pl: Player, msg: Extract<C2S,{t:'hangar'}>) {
+  const p = w.peds.get(pl.pid);
+  if (!p || p.dead || p.down || p.vehicle || p.move || p.body.alt>.2 || pl.gone || pl.jailed) return;
+  const ap = atDesk(w.city,p.body.x,p.body.y);
+  const type = vehicleIndex('trainer');
+  if (!ap || type<0 || !setup(w).some(f=>f.ap===ap)) return;
+  const say = (s:string) => w.notify('info',s,pl);
+  const mine = titles(w,pl);
+  const local = facilities(w,ap);
+  if (!local.length) return say('No suitable hangar at this airport.');
+  if (msg.op==='buy') {
+    if (mine.length) return say('You already own a Skylark in this world.');
+    if (!payCashFirst(pl,TRAINER_PRICE)) return say('Not enough money for a Skylark.');
+    // Share buildings, with one reserved storage position per VIN.
+    const counts = new Map<string,number>();
+    for (const r of w.registry.registrations()) if (r.hangar) {
+      const key = r.hangar.key;
+      counts.set(key,(counts.get(key)??0)+1);
+    }
+    const h = local.sort((a,b)=>(counts.get(a.key)??0)-(counts.get(b.key)??0))[0];
+    const r: Registration = {vin:newVin(),owner:'player:'+pl.ownerKey,model:'trainer',color:0,
+      at:{x:h.x,y:h.y},parked:{x:h.x,y:h.y},angle:0,hp:VEHICLES[type].hp,taken:false,reported:false,disguised:false};
+    assignHangar(r,h,false);
+    w.registry.keep(r);
+    w.onCars(pl);
+    return say('Skylark purchased and stored in '+h.name+'.');
+  }
+  const r = mine.find(r=>r.vin===msg.vin);
+  if (!r || !r.stored || w.registry.liveVehicle(r.vin)) return say('Aircraft unavailable.');
+  const h = local.find(h=>h.key===r.hangar!.key);
+  if (!h) return say('Visit the assigned airport.');
+  if (msg.op==='recover' && r.hangar!.recover) {
+    r.hp = VEHICLES[type].hp;
+    delete r.parts;
+    delete r.dents;
+    assignHangar(r,h,false);
+    w.onCars(pl);
+    return say('Skylark recovered to '+h.name+'.');
+  }
+  if (msg.op==='deploy' && !r.hangar!.recover) beginLesson(w,pl,p,r);
+}
+
 // A practice loan owns one local runway slot. Existing flights keep priority.
 // Hold subsequent departures at their usual line and leave arrivals queued.
-export function beginLesson(w: World, pl: Player, p: Ped): boolean {
+export function beginLesson(w: World, pl: Player, p: Ped, title?: Registration): boolean {
   if (p.vehicle || p.dead || p.down || p.body.alt > .2 || p.move) return false;
   const ap = atDesk(w.city,p.body.x,p.body.y);
   if (!ap) return false;
@@ -278,15 +343,27 @@ export function beginLesson(w: World, pl: Player, p: Ped): boolean {
     return true;
   }
   const e = ap.ends[dayEnd(w)];
-  const v = spawnVehicle(w,type,e.x+e.fx*22,e.y+e.fy*22,Math.atan2(e.fy,e.fx),0,{publicService:true});
+  const x = e.x+e.fx*22, y = e.y+e.fy*22, angle = Math.atan2(e.fy,e.fx);
+  if (title) {
+    if (title.owner!=='player:'+pl.ownerKey || !title.stored || !title.hangar || title.hangar.recover ||
+        w.registry.liveVehicle(title.vin) || !facilities(w,ap).some(h=>h.key===title.hangar?.key)) return false;
+    title.at = {x,y};
+    title.angle = angle;
+  }
+  const v = title ? w.registry.show(title) : spawnVehicle(w,type,x,y,angle,0,{publicService:true});
   v.persistent = true;
   seatPed(w,p,v,0);
-  f.lesson = { vid:v.id, pilot:pl.id, start:w.time };
+  f.lesson = { vid:v.id, pilot:pl.id, start:w.time, owned:!!title };
+  if (title) {
+    w.onCars(pl);
+    w.notify('info','Runway '+e.num+' clear. Five-minute slot. Land and stop to store your plane.',pl);
+    return true;
+  }
   w.notify('info', 'Runway ' + e.num + ' clear. Five-minute practice flight. Accelerate to 52 mph and hold climb.',pl);
   return true;
 }
 
-function releaseLesson(w: World, f: Field, message?: string) {
+function releaseLesson(w: World, f: Field, message?: string, store = false) {
   const l = f.lesson!;
   delete f.lesson;
   const pl = w.players.get(l.pilot), v = w.vehicles.get(l.vid);
@@ -296,13 +373,29 @@ function releaseLesson(w: World, f: Field, message?: string) {
     const desk = flightDesk(w.city,f.ap)!;
     Object.assign(ped.body,desk,{alt:0,vx:0,vy:0,av:0});
   }
-  if (v) removeVehicle(w,v);
+  if (v) {
+    const r = w.registry.get(v);
+    if (r?.hangar) {
+      r.stored = true;
+      r.hangar.recover = !store || !!v.body.crashed || v.wrecked || v.burning>=0 || v.hp<=0;
+    }
+    removeVehicle(w,v);
+    if (pl && r?.hangar) {
+      if (message) message = r.hangar.recover ? 'Recover your Skylark at the airport desk.' : 'Skylark stored in your hangar.';
+      w.onCars(pl);
+    }
+  }
   if (pl && message) w.notify('info',message,pl);
+}
+
+export function pilotReturn(w: World, pl: Player) {
+  const f = fields.get(w)?.find(field => field.lesson?.pilot === pl.id);
+  return f && flightDesk(w.city,f.ap);
 }
 
 export function endLesson(w: World, pl: Player, leaving = false) {
   const f = fields.get(w)?.find(field => field.lesson?.pilot === pl.id);
-  if (f) releaseLesson(w,f,leaving ? undefined : 'Trainer returned. Practice flight complete.');
+  if (f) releaseLesson(w,f,leaving ? undefined : 'Trainer returned. Practice flight complete.',!leaving);
 }
 
 function updateLesson(w: World, f: Field, l: Lesson) {
@@ -313,9 +406,9 @@ function updateLesson(w: World, f: Field, l: Lesson) {
   } else if (v.body.crashed || v.wrecked || v.burning >= 0 || v.hp <= 0) {
     releaseLesson(w,f,'Trainer crashed. Back at flight school for another try.');
   } else if (w.time-l.start >= TRAINING_TIME || (pl.starved ?? 0) > 150) {
-    releaseLesson(w,f,'Practice flight ended. The runway is clear again.');
+    releaseLesson(w,f,'Practice flight ended. The runway is clear again.',w.time-l.start>=TRAINING_TIME);
   } else if (!l.warned && w.time-l.start > TRAINING_TIME-30) {
     l.warned = true;
-    w.notify('info','30 seconds until the trainer returns to flight school.',pl);
+    w.notify('info',l.owned ? '30 seconds until automatic hangar storage.' : '30 seconds until the trainer returns to flight school.',pl);
   }
 }

@@ -110,7 +110,7 @@ export function loadCover(raw: CarCover | undefined, garage: number[]): CarCover
   for (const c of Array.isArray(raw?.claims) ? raw.claims : []) {
     if (!Array.isArray(c) || c.length !== 3) continue;
     const [vi, fee, ready] = c;
-    if (!Number.isInteger(vi) || vi < 0 || vi >= VEHICLES.length || !Number.isFinite(fee) || !Number.isFinite(ready)) continue;
+    if (!Number.isInteger(vi) || vi < 0 || vi >= VEHICLES.length || VEHICLES[vi].movement === 'plane' || !Number.isFinite(fee) || !Number.isFinite(ready)) continue;
     claims.push([vi, Math.max(0, Math.min(fee, excessOf(vi))), Math.max(0, ready)]);
   }
   return { insured, claims };

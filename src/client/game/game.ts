@@ -110,6 +110,7 @@ import { OnFire } from '../hud/onFire';
 import { makeAimAssist } from './aimAssist';
 import { Steering } from './steering';
 import { Input } from './input';
+import { flightMenu } from '../hud/flightDesk';
 import { atDesk, trainerPhase } from '../../shared/sim/trainer';
 import { keyName } from './controls';
 import { padButtonName } from './gamepad';
@@ -720,8 +721,14 @@ export class Game {
         if (this.builder.active) { this.builder.place(); break; }
         if (this.you) {
           const o = this.ownState(1);
-          if ((this.you.mode === Mode.Driver && VEHICLES[this.you.vt]?.movement === 'plane') ||
-              (this.you.mode === Mode.Foot && o && atDesk(this.map.city,o.x,o.y))) {
+          if (this.you.mode === Mode.Foot && o && atDesk(this.map.city,o.x,o.y)) {
+            this.pane.open(() => flightMenu(this.you!,this.pane,() => this.input.pressEnter(),msg => {
+              this.pane.close();
+              this.conn.send(msg);
+            }));
+            break;
+          }
+          if (this.you.mode === Mode.Driver && VEHICLES[this.you.vt]?.movement === 'plane') {
             this.input.pressEnter();
             break;
           }
@@ -1537,8 +1544,8 @@ export class Game {
     this.hud.setFlight(flight);
     const prompt = this.pane.isOpen || righting.body(you.pid) !== null ? null // (helping a robot up: game/righting.ts)
       : this.downNear ? revivePrompt(this.downNear, you)
-      : trainer ? (own.alt <= 0 && airspeed < 1 ? 'Return trainer' : null)
-      : you.mode === Mode.Foot && atDesk(this.map.city,own.x,own.y) ? 'Start practice flight'
+      : trainer ? (own.alt <= 0 && airspeed < 1 ? (you.ownPlane ? 'Store Skylark' : 'Return trainer') : null)
+      : you.mode === Mode.Foot && atDesk(this.map.city,own.x,own.y) ? 'Flight school & hangars'
       : this.builder.active ? build
       : this.seats.verb === 'stand' ? chat ?? seat
       : this.seats.verb === 'sit' && !spot && (!chat || this.faceTalk.rain) ? seat

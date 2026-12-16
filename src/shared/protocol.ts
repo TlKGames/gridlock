@@ -145,6 +145,7 @@ export type C2S =
   | { t: 'callcar'; model?: number }      // have one of your cars (a vehicle type you own) brought to you
   | { t: 'cheat'; number: string }        // a number dialed on the phone's keypad (cheat codes)
   | { t: 'console'; line: string; host?: boolean; words?: boolean } // a line typed at the ` console (host: set by the lobby, never the client's; words: send what Tab completes)
+  | { t: 'hangar'; op: 'buy' | 'deploy' | 'recover'; vin?: string }
   | { t: 'rink'; op: 'rent' | 'buy' | 'return'; rink: number } // at a rink's skate hut (server systems/rinks.ts)
   | { t: 'radio'; station: number; unlessTuned?: boolean } // retune the radio of the car you're in (-1 off); unlessTuned: your station for getting in, kept only if nobody's tuned it yet
   | { t: 'waypoint'; at: [number, number] | null } // your map waypoint (shared with whoever rides with you)
@@ -331,6 +332,8 @@ export interface YouState {
   st: number;              // the mount's wind (stamina) 0..1; -1 when not riding something with gaits
   ml: number;              // your mount: VF.rearing (no control) | VF.lame (no faster than a trot) | VF.reined (a halter: no gallop)
   mp?: number;             // your mount's gallop under its saddle (× its breed's; shared/tack.ts), absent: as bred
+  hangar?: { available: boolean; planes: { vin: string; home: string; state: 'stored' | 'deployed' | 'recoverable' }[] };
+  ownPlane?: boolean;
   climbRate?: number;      // fixed-wing vertical velocity in m/s
   flight?: number;         // car vertical velocity, including zero at the apex
   sl?: [number, number];   // your snowmobile: [speed up in the air off a berm, the depth it last rode on] (sim/sled.ts), absent: not on one

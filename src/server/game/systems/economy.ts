@@ -249,7 +249,7 @@ export class Economy {
       case 'garage': {
         if (!pl.owned.includes(place.id) || PROPERTIES[place.spec].kind !== 'home') return 'Not your garage.';
         const vi = Number(id);
-        if (!pl.garage.includes(vi)) return 'You do not own that vehicle.';
+        if (!pl.garage.includes(vi) || VEHICLES[vi]?.movement === 'plane') return 'You do not own that vehicle.';
         const owned = [...w.registry.owned('player:' + pl.ownerKey) ?? []].filter(r => r.model === VEHICLES[vi].id || (VEHICLES[vi].movement === 'wheels' && r.model === VEHICLES[vi].hitch?.team));
         const available = owned.find(r => this.canDeliver(r));
         if (!available && owned.length) return 'Your vehicle is occupied, missing, or being towed.';

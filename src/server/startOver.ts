@@ -70,7 +70,8 @@ export function clearHoldings(r: Holdings, key: string, at: number): void {
   for (const car of [...(w.registry.owned('player:' + key) ?? [])]) {
     vins.add(car.vin);
     const v = w.registry.liveVehicle(car.vin);
-    if (v) removeVehicle(w, v); else w.registry.forget(car);
+    if (v) removeVehicle(w, v);
+    if (!v || car.hangar) w.registry.forget(car);
   }
   r.items.stashes.prune((k) => !k.startsWith(key + '|') && !vins.has(trunkVin(k) ?? ''));
   for (const res of r.census?.residents ?? []) { delete res.feelings?.[key]; delete res.spent?.[key]; }

@@ -54,7 +54,7 @@ export function sanitizeCharacter(raw: unknown): CharacterSave | null {
   if (!name || !id || c.universe !== UNIVERSE.id) return null; // another universe's character
   // Unknown vehicle types are dropped, not clamped (clamping would hand out a real car).
   const garage = (Array.isArray(c.garage) ? c.garage : []).map(Number)
-    .filter((v) => Number.isInteger(v) && v >= 0 && v < VEHICLES.length).slice(0, MAX_CARS);
+    .filter((v) => Number.isInteger(v) && v >= 0 && v < VEHICLES.length && VEHICLES[v].movement !== 'plane').slice(0, MAX_CARS);
   return {
     ...cleanIdentity(c.identity),
     ...(typeof c.originalName === 'string' && cleanName(c.originalName) ? { originalName: cleanName(c.originalName) } : {}),
