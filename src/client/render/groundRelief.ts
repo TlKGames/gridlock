@@ -123,7 +123,8 @@ export function* paintRelief(ctx: PaintContext, map: CityMap, X0: number, Y0: nu
   }
   const off = paintCanvas();
   off.width = off.height = size;
-  off.getContext('2d')!.putImageData(img, 0, 0);
+  // Keep the relief source on the same CPU path as the destination tile.
+  off.getContext('2d', { willReadFrequently: true })!.putImageData(img, 0, 0);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(off, X0, Y0, size, size);

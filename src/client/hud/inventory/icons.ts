@@ -5,6 +5,7 @@ import type { GearItem } from '../../../shared/gearView';
 import { itemIndex, WEAPONS } from '../../../shared/packs';
 import { gunWithParts } from '../../render/gunBuild';
 import { weaponThumbs } from '../../render/weaponStage';
+import starter from './starterIcon.json';
 import { specOf } from './view';
 
 /** Pixels a cell in a picture (drawn sharper than shown). */
@@ -23,6 +24,14 @@ export function iconsFor(things: Thing[]): (t: Thing) => string {
     if (made.has(key)) continue;
     const s = specOf(t);
     if (!s.model?.length) { made.set(key, ''); continue; }
+    // Reuse the original Bayhaven starter render without creating a second WebGL
+    // context during join. Different models, dimensions and fitted gear render live.
+    if (t.gun && !t.parts?.length && t.id === starter.id &&
+        s.cells[0] * PX === starter.width && s.cells[1] * PX === starter.height &&
+        JSON.stringify(s.model) === starter.model) {
+      made.set(key, starter.url);
+      continue;
+    }
     const c = `${s.cells[0]}x${s.cells[1]}`;
     const list = byCells.get(c) ?? [];
     const fitted = t.gun && t.parts?.length ? t.parts.map(itemIndex).filter((i) => i >= 0) : [];

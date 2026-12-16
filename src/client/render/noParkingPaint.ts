@@ -76,7 +76,8 @@ function wornStencil(seed: number): PaintCanvas {
   const c = paintCanvas();
   const wide = TEXT_LEN * FONT_UNIT, tall = TEXT_H * PAD * FONT_UNIT;
   c.width = wide; c.height = tall;
-  const g = c.getContext('2d')!, rng = new Rng(seed);
+  // The CPU-painted ground can flush this stencil much later, during the grain overlay.
+  const g = c.getContext('2d', { willReadFrequently: true })!, rng = new Rng(seed);
   // Capitals stand about 0.72 of the font size: set so they fill TEXT_H once stretched.
   g.font = `900 ${Math.round((TEXT_H * FONT_UNIT) / (0.72 * STRETCH))}px Arial, sans-serif`;
   g.textAlign = 'center';
