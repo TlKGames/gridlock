@@ -6,6 +6,7 @@
 // Worked out from the city alone (shared, pure), so the ground's mesh (client render/streetGround.ts)
 // and the height everything stands at (`streetLift`, the client's groundAt) agree. Only a modern
 // town's generated streets have curbs (not hills, not a hand-made map).
+import { bridgeRise } from './launchSurfaces';
 import { ZONES } from '../packs';
 import type { CityMap } from './city';
 import { type Block, type Lot, MAP_H, MAP_W, SIDEWALK_W } from './cityTypes';
@@ -86,7 +87,7 @@ export function roadAt(map: CityMap, x: number, y: number): boolean {
 export function roadZ(map: CityMap, x: number, y: number): number {
   const r = map.river;
   if (r && y > r.y0 - SIDEWALK_W && y < r.y1 + SIDEWALK_W && map.city.bridges.some((b) => x >= b.x0 - 0.5 && x <= b.x1 + 0.5)) {
-    if (y >= r.y0 && y <= r.y1) return DECK;
+    if (y >= r.y0 && y <= r.y1) return DECK + bridgeRise(r, y);
     const t = y < r.y0 ? (y - (r.y0 - SIDEWALK_W)) / SIDEWALK_W : (r.y1 + SIDEWALK_W - y) / SIDEWALK_W;
     return -KERB_H + (DECK + KERB_H) * t;
   }

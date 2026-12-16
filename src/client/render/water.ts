@@ -8,6 +8,7 @@ import type { CityMap } from '../../shared/world/city';
 import { waterfrontRails, RAIL_HEIGHT } from '../../shared/world/waterfront';
 import { dockFittings, quayRails } from './quayModels';
 import { LANE_W } from '../../shared/world/cityTypes';
+import { CROWN, bridgeRise } from '../../shared/world/launchSurfaces';
 import { WORLD } from '../../shared/world/worldSpec';
 import { Batch, lambert, UNIT } from './instancing';
 import { Beaches } from './beaches';
@@ -52,12 +53,16 @@ function bridgeMaterial(fade: BridgeFade): THREE.Material {
     compile(sh, renderer);
     seasonUniforms(sh);
     trackUniforms(sh);
-    sh.fragmentShader = sh.fragmentShader
+    sh.vertexShader = 'varying float vFlatDeckY;\n' + sh.vertexShader.replace('#include <begin_vertex>', `
+      #include <begin_vertex>
+      vFlatDeckY = instanceMatrix[3].y + position.y * instanceMatrix[1].y - abs(instanceMatrix[2].y) * 0.5;
+    `);
+    sh.fragmentShader = 'varying float vFlatDeckY;\n' + sh.fragmentShader
       .replace('#include <common>', `#include <common>
         #define SNOW_TRACKS
         ${SEASON_GLSL}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        if (uSnowCover > 0.0 && vCutawayPosition.y >= 0.099 && vCutawayPosition.y <= 0.111) {
+        if (uSnowCover > 0.0 && vFlatDeckY >= 0.099 && vFlatDeckY <= 0.111) {
           diffuseColor.rgb = snowGround(diffuseColor.rgb, vCutawayPosition.xz, 0.0);
         }`);
   };
@@ -171,21 +176,25 @@ export class Water {
       const w = b.x1 - b.x0, len = b.y1 - b.y0, cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
       channel.add(cx, 0.02, cy, w + 0.8, 0.01, len, '#ffffff');
       if (!WORLD.modern) { timberBridge(deck, cx, cy, w, len, r); continue; }
-      deck.add(cx, -1.4, cy, w + 0.6, 1.44, len, '#5d5f62');
-      deck.add(cx, 0.08, cy, w, 0.02, len, '#3a3d42');
+      // Split every layer at the same crest, including paint and parapets.
+      const span = (x: number, base: number, width: number, h: number, color: string) => {
+        for (const side of [-1,1]) deck.add(x, base+CROWN/2, cy+side*len/4, width, h, len/2, color, 0, -side*CROWN);
+      };
+      span(cx, -1.4, w + 0.6, 1.44, '#5d5f62');
+      span(cx, 0.08, w, 0.02, '#3a3d42');
       // Lane markings on the deck.
-      deck.add(cx - 0.2, 0.1, cy, 0.15, 0.01, len, '#e2b93b');
-      deck.add(cx + 0.2, 0.1, cy, 0.15, 0.01, len, '#e2b93b');
-      deck.add(cx - LANE_W, 0.1, cy, 0.12, 0.01, len, '#d8d6cf');
-      deck.add(cx + LANE_W, 0.1, cy, 0.12, 0.01, len, '#d8d6cf');
+      span(cx - 0.2, 0.1, 0.15, 0.01, '#e2b93b');
+      span(cx + 0.2, 0.1, 0.15, 0.01, '#e2b93b');
+      span(cx - LANE_W, 0.1, 0.12, 0.01, '#d8d6cf');
+      span(cx + LANE_W, 0.1, 0.12, 0.01, '#d8d6cf');
       // Railings and posts.
       for (const side of [-1, 1]) {
         const x = cx + side * (w / 2 + 0.15);
-        deck.add(x, 0, cy, 0.3, 1.0, len, '#9a978e');
-        deck.add(x, 1.0, cy, 0.4, 0.12, len, '#b8b5ac');
+        span(x, 0, 0.3, 1.0, '#9a978e');
+        span(x, 1.0, 0.4, 0.12, '#b8b5ac');
       }
       // Piers in the river.
-      for (let y = r.y0 + 12; y < r.y1 - 6; y += 22) deck.add(cx, -4, y, w * 0.6, 4, 3, '#6d6b66');
+      for (let y = r.y0 + 12; y < r.y1 - 6; y += 22) deck.add(cx, -4, y, w * 0.6, 4 + bridgeRise(b,y), 3, '#6d6b66');
     }
     for (const mesh of channel.build(scene)) mesh.renderOrder = -1;
     deck.build(scene);

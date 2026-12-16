@@ -1,4 +1,5 @@
 // Client game: owns rendering, input, prediction and HUD for one connected session.
+import { launchProfile } from '../../shared/sim/launch';
 import { KeyboardMode } from '../hud/keyboardMode';
 import { BTN, type BuyKind, type ChoirSong, EK, type GearView, HEDGE_STEPS, type InputMsg, LIFT_CLOSE, Mode, PF, type PlayerInfo, type Profile, type S2C, type TableView, TICK_HZ, type YouState } from '../../shared/protocol';
 import type { CityMap } from '../../shared/world/city';
@@ -1144,9 +1145,9 @@ export class Game {
     // Where you are over the map (upstairs, world/levels.ts: over your building, at your floor's
     // height; on a train's viaduct, over its corridor at the track's height: world/ways.ts).
     const up = own ? groundOf(own.x, own.y) : null;
-    const upH = own ? heightAt(own.x, own.y) : 0;
-    const disp = own && up ? { ...own, x: up.x, y: up.y } : null;
     const riding = own?.vid ? VEHICLES[this.you!.vt] : undefined;
+    const upH = own && riding?.movement !== 'boat' ? heightAt(own.x, own.y) : 0;
+    const disp = own && up ? { ...own, x: up.x, y: up.y } : null;
     this.railway.fade?.update(up?.x ?? 0, up?.y ?? 0, upH + (own?.alt ?? 0), up?.f === 0);
     playerFade.update(up?.x ?? 0, up?.y ?? 0, upH + (own?.alt ?? 0), !!own, !!own?.vid, dt);
     const shot = this.story.focus();
@@ -1192,7 +1193,7 @@ export class Game {
     if (eyes && ride && own) {
       // rideOf is from the previous render. Sample this frame's ramp
       // height during flight so the camera never adds a stale downslope.
-      eyes.floor = (own.alt > 0 && riding?.id === 'sedan' ? heightAt(own.x, own.y) : ride.z) + own.alt;
+      eyes.floor = (own.alt > 0 && riding && launchProfile(riding) ? heightAt(own.x, own.y) : ride.z) + own.alt;
       if (eyes.back === undefined) eyes.pitch = (eyes.pitch ?? 0) - ride.p;
     }
     // Aiming at eye level up against a wall or a car: hug it, lean out past its edge (game/coverView.ts).

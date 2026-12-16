@@ -8,6 +8,7 @@
 import { STREET_PROPS, ZONES } from '../src/shared/packs';
 import { Breakables } from '../src/shared/world/breakables';
 import { CityMap, generateCity } from '../src/shared/world/city';
+import { CROWN } from '../src/shared/world/launchSurfaces';
 import { DECK, DROP, KERB_H, pavementEdges, raisedPavements, roadAt, streetLift } from '../src/shared/world/pavement';
 import { newBody } from '../src/shared/sim/physics';
 import { groundAt, installGroundLift } from '../src/shared/world/terrain';
@@ -70,7 +71,7 @@ check(roads > 50 && roadsLow === roads, `every street's middle is KERB_H down ($
 const r = map.river, br = city.bridges[0];
 if (r && br) {
   const x = (br.x0 + br.x1) / 2;
-  check(Math.abs(lift(x, (r.y0 + r.y1) / 2) - DECK) < 1e-6, 'a bridge\'s road is on its deck');
+  check(Math.abs(lift(x, (r.y0 + r.y1) / 2) - DECK - CROWN) < 1e-6, 'a bridge\'s road is on its deck');
   check(Math.abs(lift(x, r.y0 - 3.01) + KERB_H) < 0.01 && lift(x, r.y0 - 1.5) > -KERB_H && lift(x, r.y0 - 1.5) < DECK, 'its approach ramps from the street up onto the deck');
 } else console.log('  (no bridge in this town)');
 

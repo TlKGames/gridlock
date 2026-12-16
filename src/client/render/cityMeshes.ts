@@ -36,6 +36,8 @@ import { FenceView } from './fenceView';
 import { industrialKit } from './industrialKit';
 import { ruralView } from './rural/ruralView';
 import { walledView } from './walledView';
+import { loadingDock } from '../../shared/world/launchSurfaces';
+import { dockMesh } from './loadingDock';
 import { speedwayView } from './speedwayView';
 import { HouseModels, type Eave } from './houseModels';
 import { worksView } from './worksView';
@@ -226,6 +228,8 @@ export class CityMeshes {
     const walled = walledView(scene, city);
     // A speedway's banked turns, catch fence, canopies and scoring pylon (speedwayView.ts).
     speedwayView(scene, city);
+    const platform = loadingDock(city);
+    if (platform) scene.add(dockMesh(platform));
     for (const o of city.obstacles) {
       if (generated.has(o.rect)) continue;
       if (o.kind === 'walled' && walled) continue;

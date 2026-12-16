@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 693, date: '2026-12-16', title: 'Bigger jumps around Bayhaven', items: [
+    'Try a street bike, car or box truck on the Saltmarsh ramp. For the biggest jump, take the Earthshaker.',
+    'Get airborne over a river bridge at speed, hit a full curb at an angle or drive along the raised loading dock at Swiftbox and off the striped end.',
+  ] },
   { id: 692, date: '2026-12-16', title: 'The Saltmarsh jump', items: [
     'Take a Regent Sedan to the striped ramp in the middle of Saltmarsh Motor Speedway. Line up east or west, get a running start and cross the crest above 32 mph.',
     'Once you leave the ramp, the sedan keeps its speed and spin until the tires touch down. Watch the shadow below you. A hard landing can damage the car.',

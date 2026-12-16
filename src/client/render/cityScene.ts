@@ -6,6 +6,7 @@
 import { CityMap, generateCity } from '../../shared/world/city';
 import type { City } from '../../shared/world/cityTypes';
 import { StaticWorld } from '../../shared/world/collision';
+import { loadingDock, dockHeight } from '../../shared/world/launchSurfaces';
 import { circuitLift } from '../../shared/world/circuit';
 import { raisedPavements, streetLift } from '../../shared/world/pavement';
 import { installGroundLift, installTerrain } from '../../shared/world/terrain';
@@ -68,7 +69,9 @@ export function* cityBuild(seed: number, canvas: HTMLCanvasElement, suburbanLayo
   // street props and trees built just below included.
   // A speedway's banked turns stand up off the flat too (world/circuit.ts).
   const street = raisedPavements(map) ? (x: number, y: number) => streetLift(map, x, y) : null, circuits = city.circuits ?? [];
-  installGroundLift(circuits.length ? (x, y) => (street ? street(x, y) : 0) + circuitLift(circuits, x, y) : street);
+  const dock = loadingDock(city);
+  installGroundLift(circuits.length || dock ? (x, y) => (street ? street(x, y) : 0)
+    + circuitLift(circuits, x, y) + (dock ? dockHeight(dock,x,y) : 0) : street);
   yield null;
   const stage = new Stage(canvas);
   // A piece that throws takes its renderer with it: nothing half built is left on the canvas.

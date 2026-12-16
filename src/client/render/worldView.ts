@@ -1,3 +1,4 @@
+import { launchProfile } from '../../shared/sim/launch';
 import { BusBoarding } from './busBoarding';
 import { applyCombatPose } from './crouchPose';
 import { rowPose, PED_WORN, PED_PARTS, type CombatPose } from '../../shared/sim/combatPose';
@@ -638,7 +639,7 @@ export class WorldView {
     const seen = own?.vid === e.id || atEyeLevel() || (x > sr.x0 - edge && x < sr.x1 + edge && y > sr.y0 - edge && y < sr.y1 + edge);
     v.root.visible = seen && e.id !== this.hiddenVehicle && this.shows(g.f) &&
       !(cutaway && cutaway === this.bridgeFade && this.bridgeFade.hidesTraffic(x, y));
-    if (spec.id === 'sedan') {
+    if (launchProfile(spec)) {
       const gap = mine ? own!.alt : e.alt;
       let shadow = this.jumpShadows.get(e.id);
       if (gap > 0 && seen && !lifted && this.shows(g.f)) {

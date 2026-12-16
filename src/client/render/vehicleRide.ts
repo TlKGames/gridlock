@@ -4,6 +4,7 @@
 // rear wheel does it again. A knock (a hydrant, a trash can, a post too stiff to go over) jolts it the
 // same way (`jolt`). Drawing only: where the car is stays the server's (and the prediction's) word.
 // Your own car's ride also moves your eyes in it (game.ts, at the wheel or the chase view behind).
+import { launchProfile } from '../../shared/sim/launch';
 import type { VehicleSpec } from '../../shared/packs';
 import { heightAt } from '../../shared/world/ways';
 
@@ -37,7 +38,7 @@ const AXLE = 0.34, TRACK = 0.4;
 export function rideOver(r: Ride, spec: VehicleSpec, x: number, y: number, a: number, speed: number, dt: number, clearance = 0): Ride {
   // In free flight the tires cannot follow the downslope. The networked
   // clearance is added to this base exactly once by the model and camera.
-  if (clearance > 0 && spec.id === 'sedan') {
+  if (clearance > 0 && launchProfile(spec)) {
     r.z = r.tz = heightAt(x, y);
     r.p *= Math.exp(-4 * dt); r.r *= Math.exp(-4 * dt);
     r.tp = r.p; r.tr = r.r; r.vz = r.vp = r.vr = 0;

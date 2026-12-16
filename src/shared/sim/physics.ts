@@ -1,5 +1,6 @@
 // Deterministic movement steps shared by the server simulation and client prediction.
-import { DECK, GRAVITY, RISE, RUN } from '../world/practiceRamp';
+import { takeoff } from './launch';
+import { GRAVITY } from '../world/practiceRamp';
 import { approach, clamp, wrapAngle } from '../math';
 import { CROUCH_PACE } from './combatStance';
 import type { VehicleSpec } from '../packs';
@@ -151,24 +152,20 @@ export function stepVehicle(b: Body, spec: VehicleSpec, c: Controls, dt: number,
   if (b.landing !== undefined) b.landing = undefined;
   if (b.flight !== undefined) {
     if (strike) strike.runs.length = 0;
-    const z = world.groundAt(b.x, b.y) + b.alt;
+    const z = world.flightFloor(b.x, b.y) + b.alt;
     b.x += b.vx * dt; b.y += b.vy * dt;
     b.angle += b.av * dt;
     fall(b, world, z, dt);
     return collideStatic(b, spec, world, b.alt);
   }
-  const ramp = world.ramp;
   const x = b.x, y = b.y;
   const impact = stepSurface(b, spec, c, dt, world, driven, onRoad, wear, snow, strike);
-  if (ramp && spec.id === 'sedan' && !impact && Math.abs(b.vx) >= 14 &&
-      (x - ramp.x) * (b.x - ramp.x) <= 0 && x !== ramp.x) {
-    // Cross the crest on the flat-width deck. Integrate only the part of the
-    // tick after the axle center crosses, independent of tick alignment.
-    const t = (ramp.x - x) / (b.x - x);
-    const at = y + (b.y - y) * t;
-    if (Math.abs(at - ramp.y) <= DECK - spec.width / 2) {
-      b.flight = Math.abs(b.vx) * RISE / RUN;
-      fall(b, world, world.groundAt(ramp.x, at), dt * (1 - t));
+  if (!impact && world.launchMap) {
+    const left = takeoff(world, spec, b, x, y);
+    if (b.flight !== undefined) {
+      const z = world.flightFloor(b.x + (x-b.x)*left, b.y + (y-b.y)*left);
+      // A curb has a near-vertical face. Leave from its top, never below the sidewalk.
+      fall(b, world, Math.max(z, world.flightFloor(b.x, b.y)), dt * left);
     }
   }
   return impact;
@@ -176,7 +173,7 @@ export function stepVehicle(b: Body, spec: VehicleSpec, c: Controls, dt: number,
 
 function fall(b: Body, world: StaticWorld, z: number, dt: number): void {
   const up = b.flight!;
-  b.alt = z + (up - GRAVITY * dt / 2) * dt - world.groundAt(b.x, b.y);
+  b.alt = z + (up - GRAVITY * dt / 2) * dt - world.flightFloor(b.x, b.y);
   b.flight = up - GRAVITY * dt;
   if (b.alt <= 0 && b.flight <= 0) {
     b.landing = Math.sqrt(Math.max(0, b.flight ** 2 + 2 * GRAVITY * b.alt));

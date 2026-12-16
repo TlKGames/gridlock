@@ -1,12 +1,15 @@
 // Static collision world: axis-aligned boxes (buildings, containers, fences) and tree trunks,
 // bucketed in a uniform grid. Used by server physics and client-side prediction alike.
+import { CityMap } from './city';
+import { raisedPavements, streetLift } from './pavement';
+import { type LoadingDock, loadingDock, dockHeight } from './launchSurfaces';
 import { dockRect, moorings } from './moorings';
 import { harbourDecks } from './harbour';
 import { waterfront, waterfrontRails, RAIL_HEIGHT } from './waterfront';
 import { rectContains } from '../math';
 import type { City } from './cityTypes';
 import { MAP_H, MAP_W } from './cityTypes';
-import { FIXTURES } from '../packs';
+import { FIXTURES, UNIVERSE } from '../packs';
 import { campSolid } from './campProps';
 import { fixtureRect, ringSides } from './fixtures';
 import { solidProp } from './interiors';
@@ -95,7 +98,9 @@ export class StaticWorld {
   /** The ground's height (world/terrain.ts); absent in a flat world. */
   readonly terrain: Terrain | undefined;
 
-  /** Racing circuits, for their banking (world/circuit.ts). */
+  /** Bayhaven launch geometry shared by simulation and prediction. */
+  readonly launchMap?: CityMap;
+  readonly dock?: LoadingDock;
   readonly ramp?: PracticeRamp;
   private readonly circuits: CircuitSite[];
 
@@ -104,6 +109,13 @@ export class StaticWorld {
     this.terrain = city.terrain;
     this.circuits = city.circuits ?? [];
     this.ramp = this.circuits.find(c => c.ramp)?.ramp;
+    if (UNIVERSE.id === 'bayhaven' && city.xs && city.ys && city.lots) {
+      const map = new CityMap(city);
+      if (raisedPavements(map)) {
+        this.launchMap = map;
+        this.dock = loadingDock(city);
+      }
+    }
     this.shore = waterfront(city);
     // The landings, and a harbor's decks (world/harbour.ts): dry, no water for a boat.
     this.docks = [...moorings(city).filter((m) => !m.berth).map(dockRect), ...harbourDecks(city)];
@@ -226,11 +238,22 @@ export class StaticWorld {
   }
 
   /** The ground's height at a point, and its rise per meter heading along (dx, dy). */
-  groundAt(x: number, y: number): number { return groundZ(this.terrain, x, y) + (this.ramp ? rampHeight(this.ramp, x, y) : 0); }
+  private platformHeight(x: number, y: number): number {
+    return (this.ramp ? rampHeight(this.ramp, x, y) : 0) + (this.dock ? dockHeight(this.dock, x, y) : 0);
+  }
+  groundAt(x: number, y: number): number {
+    const map = this.launchMap, river = map?.river;
+    const deck = map && river && y >= river.y0 && y <= river.y1 ? streetLift(map, x, y) : 0;
+    return groundZ(this.terrain, x, y) + this.platformHeight(x, y) + deck;
+  }
+  flightFloor(x: number, y: number): number {
+    return groundZ(this.terrain, x, y) + this.platformHeight(x, y)
+      + (this.launchMap ? streetLift(this.launchMap, x, y) : 0);
+  }
   gradeAt(x: number, y: number, dx: number, dy: number): number {
-    const slope = grade(this.terrain, x, y, dx, dy), r = this.ramp;
-    if (!r || !rampHeight(r, x, y)) return slope;
-    return slope + rampHeight(r, x + dx / 2, y + dy / 2) - rampHeight(r, x - dx / 2, y - dy / 2);
+    const slope = grade(this.terrain, x, y, dx, dy);
+    if (!this.platformHeight(x, y)) return slope;
+    return slope + this.platformHeight(x + dx / 2, y + dy / 2) - this.platformHeight(x - dx / 2, y - dy / 2);
   }
   /** How banked the track is here (0-1): a speedway's turns (world/circuitTrack.ts); 0 anywhere else. */
   bankAt(x: number, y: number): number {
