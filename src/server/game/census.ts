@@ -148,6 +148,8 @@ export function shiftsClash(a: Job, b: Job): boolean {
 }
 
 export interface Census {
+  /** Keep the previous shelter type between the build and thaw depths. */
+  winterCamps?: boolean;
   /** Elapsed game dates, independent of the calendar display and household moves. */
   campRecovery?: { nextDay: number; lastLot?: number; sweptDay?: number };
   /** Absence means a pre-health census that needs its initial draw. */

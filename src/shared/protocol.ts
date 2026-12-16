@@ -497,7 +497,7 @@ export type S2C =
   | { t: 'players'; list: PlayerInfo[] }
   | { t: 'owners'; list: [number, string | null][] }
   | { t: 'profile'; p: Profile }
-  | { t: 'campRecovery'; lot: number; rebuilt: number }
+  | { t: 'campRecovery'; lot: number; rebuilt: number; winter: boolean }
   | { t: 'nightFade' }
   | { t: 'msg'; kind: 'info' | 'chat' | 'kill' | 'money' | 'warn'; text: string }
   | { t: 'console'; lines: string[]; words?: Record<string, string[]> } // what a console line printed back (words: what Tab completes, '' the commands)

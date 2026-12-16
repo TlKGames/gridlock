@@ -49,12 +49,6 @@ export const ROADMAP: RoadmapItem[] = [
     summary: 'Fireworks over the city on New Year\'s Eve and the Fourth of July.',
     details: 'At midnight on New Year\'s Eve, and after dark on the Fourth of July, fireworks go up over Bayhaven, bursting and crackling across the sky for everyone to watch.',
     progress: [] },
-  { id: 'igloos', group: 'Seasons and holidays', title: 'Igloos in the camps', state: 'Planned',
-    summary: 'When the snow lies deep, igloos go up in the homeless camps.',
-    details: 'Once there\'s enough snow on the ground, the people in the camps build igloos to shelter in, and they melt away again with the thaw.',
-    progress: [
-      { change: 331, line: 'People living under the L sleep in shelters at their camps.' },
-    ] },
   { id: 'snowballs', group: 'Seasons and holidays', title: 'Snowballs', state: 'Planned',
     summary: 'Scoop up snow, pack a snowball and throw it.',
     details: 'Where snow is lying you can make a snowball and throw it at a friend, a passerby or a passing car. Expect some to throw one back.',

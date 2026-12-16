@@ -5,8 +5,8 @@ import type { CampPropSpec, CampSpec } from '../../shared/packs/types';
 
 // Their things (art/camp.py, in park.glb): sizes as modeled, front to back by across.
 const PROPS: CampPropSpec[] = [
-  { id: 'camp_tent_dome', role: 'shelter', depth: 2.1, width: 1.5, height: 1.1, solid: true, weight: 3 },
-  { id: 'camp_tent_ridge', role: 'shelter', depth: 2.3, width: 1.6, height: 1.2, solid: true, weight: 2 },
+  { id: 'camp_tent_dome', igloo: 'camp_igloo_dome', role: 'shelter', depth: 2.1, width: 1.5, height: 1.1, solid: true, weight: 3 },
+  { id: 'camp_tent_ridge', igloo: 'camp_igloo_ridge', role: 'shelter', depth: 2.3, width: 1.6, height: 1.2, solid: true, weight: 2 },
   { id: 'camp_tarp_cart', role: 'shelter', depth: 2.6, width: 2.0, height: 1.5, solid: true, weight: 2 },
   { id: 'camp_cardboard', role: 'shelter', depth: 2.0, width: 1.1, height: 0.9, solid: true, weight: 2 },
   { id: 'camp_pallet', role: 'shelter', depth: 2.4, width: 1.6, height: 1.4, solid: true, weight: 1 },

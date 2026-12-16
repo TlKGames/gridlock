@@ -18,46 +18,68 @@ const STAND_IN = '#6b6258';
 
 // Keep the original transforms of all parts of each shelter, including fallback boxes.
 // Tile batching can reorder the instances. Match their ground origins at GPU precision.
-type Part = { prop: CampProp; mesh: THREE.InstancedMesh; index: number; original: THREE.Matrix4 };
+type Part = { prop: CampProp; winter: boolean; hidden: boolean; mesh: THREE.InstancedMesh; index: number; original: THREE.Matrix4 };
 const parts = new WeakMap<City, Part[]>();
 const origin = (x: number, y: number) => Math.fround(x) + ',' + Math.fround(y);
 const hidden = new THREE.Matrix4().makeScale(0, 0, 0);
 
-export function updateShelters(city: City, lot: number, rebuilt: number): void {
-  setShelters(city.camps, lot, rebuilt);
-  for (const { prop, mesh, index, original } of parts.get(city) ?? []) {
-    mesh.setMatrixAt(index, prop.cleared ? hidden : original);
+// Each model gets its own batches. Suppress an entirely inactive batch without
+// interfering with distance culling. Only touch the GPU buffers when a spot changes.
+function apply(entries: Part[]): void {
+  const hiddenCounts = new Map<THREE.InstancedMesh, number>();
+  for (const part of entries) {
+    const { prop, mesh, index, original } = part;
+    const hide = !!prop.cleared || !!prop.igloo !== part.winter;
+    hiddenCounts.set(mesh, (hiddenCounts.get(mesh) ?? 0) + Number(hide));
+    if (hide === part.hidden) continue;
+    part.hidden = hide;
+    mesh.setMatrixAt(index, hide ? hidden : original);
     mesh.instanceMatrix.needsUpdate = true;
   }
+  for (const [mesh, count] of hiddenCounts) mesh.count = count === mesh.instanceMatrix.count ? 0 : mesh.instanceMatrix.count;
+}
+
+export function updateShelters(city: City, lot: number, rebuilt: number, winter: boolean): void {
+  setShelters(city.camps, lot, rebuilt, winter);
+  const entries = parts.get(city);
+  if (entries) apply(entries);
 }
 
 export function buildCamps(scene: THREE.Scene, city: City): void {
   if (!city.camps?.length) return;
   const start = scene.children.length, shelters = new Map<string, CampProp>();
   const props = new PropBatches(parkModel), boxes = new Batch(UNIT.box(), lambert());
+  const snow = new PropBatches(parkModel), drifts = new Batch(UNIT.box(), lambert());
   for (const camp of city.camps) {
     const specs = CAMPS[camp.kind]?.props ?? [];
     for (const p of camp.props) {
       if (p.spot !== undefined) shelters.set(origin(p.x, p.y), p);
       const s = specs[p.p];
+      if (s?.igloo && p.spot !== undefined && !snow.add(s.igloo, p.x, p.y, p.angle)) {
+        drifts.add(p.x, 0, p.y, p.hx * 2, s.height, p.hy * 2, '#dcebf7');
+      }
       if (!s || props.add(s.id, p.x, p.y, p.angle) || !s.solid) continue;
       boxes.add(p.x, 0, p.y, p.hx * 2, s.height, p.hy * 2, STAND_IN);
     }
   }
   props.build(scene);
   boxes.build(scene);
+  const boundary = scene.children.length;
+  snow.build(scene);
+  drifts.build(scene);
   const entries: Part[] = [], matrix = new THREE.Matrix4();
-  for (const mesh of scene.children.slice(start)) {
+  for (let i = start; i < scene.children.length; i++) {
+    const mesh = scene.children[i];
     if (!(mesh instanceof THREE.InstancedMesh)) continue;
     for (let index = 0; index < mesh.count; index++) {
       mesh.getMatrixAt(index, matrix);
       const prop = shelters.get(origin(matrix.elements[12], matrix.elements[14]));
       if (!prop) continue;
-      entries.push({ prop, mesh, index, original: matrix.clone() });
-      if (prop.cleared) mesh.setMatrixAt(index, hidden);
+      entries.push({ prop, mesh, index, original: matrix.clone(), winter: i >= boundary, hidden: false });
     }
   }
   parts.set(city, entries);
+  apply(entries);
 }
 
 /** How far off (m) a barrel's flames are worth drawing; its light's reach (m) and brightness. */

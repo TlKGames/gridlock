@@ -1,4 +1,5 @@
 import { RULES, pedWith } from '../../shared/packs';
+import { SNOW_STEP_IN } from '../../shared/sim/snow';
 import { setShelters } from '../../shared/world/campProps';
 import type { Camp } from '../../shared/world/camps';
 import { setTask } from './ai/tasks';
@@ -13,17 +14,17 @@ import type { World } from './world';
 export class CampRecovery {
   private lot = -1;
   private rebuilt = 0;
+  private winter = false;
   private officer?: Ped;
   private checkedMorning?: number;
 
   constructor(private w: World, private census: Census) {
     const rules = RULES.campSweeps;
-    if (!rules) return;
-    census.campRecovery ??= { nextDay: w.gameDay + rules.intervalDays };
+    if (rules) census.campRecovery ??= { nextDay: w.gameDay + rules.intervalDays };
     this.restore(false);
   }
 
-  message() { return { t: 'campRecovery' as const, lot: this.lot, rebuilt: this.rebuilt }; }
+  message() { return { t: 'campRecovery' as const, lot: this.lot, rebuilt: this.rebuilt, winter: this.winter }; }
 
   available(lot: number, unit: number): boolean {
     return lot !== this.lot || unit <= this.rebuilt;
@@ -31,7 +32,7 @@ export class CampRecovery {
 
   update(members: ReadonlyMap<Resident, Camp>): void {
     const w = this.w, rules = RULES.campSweeps, state = this.census.campRecovery;
-    if (!rules || !state) return;
+    if (!rules || !state) { this.restore(true); return; }
     const minute = w.gameMinutes - rules.hour * 60;
     if (w.gameDay >= state.nextDay && minute >= 0) {
       // Rotate through occupied sites in stable map order, skipping missed dates on a time jump.
@@ -73,12 +74,16 @@ export class CampRecovery {
   }
 
   private restore(announce: boolean): void {
-    const w = this.w, state = this.census.campRecovery!, rules = RULES.campSweeps!;
-    const morning = w.gameDay - (w.gameMinutes < rules.hour * 60 ? 1 : 0);
-    if (this.checkedMorning === morning) return;
+    const w = this.w, state = this.census.campRecovery, rules = RULES.campSweeps;
+    // Use continuous off-road snow, independent of road plowing and rounded snapshots.
+    const snow = RULES.winterCamps, inches = w.snow.ground * SNOW_STEP_IN;
+    const winter = !!snow && (this.census.winterCamps ? inches > snow.thawIn : inches >= snow.buildIn);
+    const morning = w.gameDay - (rules && w.gameMinutes < rules.hour * 60 ? 1 : 0);
+    if (this.checkedMorning === morning && winter === this.winter) return;
+    this.census.winterCamps = winter;
     this.checkedMorning = morning;
     let lot = -1, rebuilt = 0;
-    if (state.sweptDay !== undefined) {
+    if (rules && state?.sweptDay !== undefined) {
       const elapsed = morning - state.sweptDay;
       const camp = w.city.camps?.find(c => c.lot === state.lastLot);
       if (camp && elapsed < rules.rebuildDays) {
@@ -88,10 +93,11 @@ export class CampRecovery {
         this.census.campRecovery = { nextDay: state.nextDay, lastLot: state.lastLot };
       }
     }
-    if (lot === this.lot && rebuilt === this.rebuilt) return;
+    if (lot === this.lot && rebuilt === this.rebuilt && winter === this.winter) return;
+    this.winter = winter;
     this.lot = lot;
     this.rebuilt = rebuilt;
-    setShelters(w.city.camps, lot, rebuilt);
+    setShelters(w.city.camps, lot, rebuilt, winter);
     if (announce) w.broadcast(this.message());
   }
 }

@@ -1,21 +1,21 @@
 # Gridlock roadmap health
 
-**December 16, 2026 · TlKGames/gridlock · [original audit at c0e149c](https://github.com/TlKGames/gridlock/tree/c0e149cd4efeef6c593be208032dbe3e909a7614) · Branch review through #686**
+**December 16, 2026 · TlKGames/gridlock · [original audit at c0e149c](https://github.com/TlKGames/gridlock/tree/c0e149cd4efeef6c593be208032dbe3e909a7614) · Branch review through #687**
 
-## What players see on Branch 24 at #686
+## What players see on Branch 25 at #687
 
-The [in-game roadmap](../src/client/roadmap.ts) has **23 planned cards** and **one in progress**. [Camp sweeps](CAMP-686-AUDIT.md) moved to What’s New in #686. [Street workers](NIGHT-685-AUDIT.md) moved to What’s New in #685. [New gangs](TURF-684-AUDIT.md) moved to What’s New in #684. [Residents’ health](HEALTH-683-AUDIT.md) moved to What’s New in #683. [Walk styles](GAITS-682-AUDIT.md) moved to What’s New in #682. [Rush hour](REGIONAL-681-AUDIT.md) moves regional commuting to What’s New in #681. [Outside hires](OUTSIDE-680-AUDIT.md) began filling business vacancies in #680. Airport work now includes [paid ramp shifts](RAMP-678-AUDIT.md) in #678 and [airport staff](AIRPORT-679-AUDIT.md) in #679. The court card moves to What’s New with ordinary fines in #675, hearings in #676 and good behavior and parole in #677. Overdue fine enforcement remains a separate follow-up. Gas station extras moved to What’s New with kiosks in #673 and fuel gauges and pump reactions in #674. Swiftbox moved to What’s New with doorstep deliveries in #671 and shop counters in #672. Send cash moved to What’s New with server settlement in #669 and O-Me in #670. Locked cars moved to What’s New with access rules in #667 and both skills in #668. Street races moved to What’s New with five selectable Bayhaven routes in #666. The separate Speedway follow-up from #639 moves to What’s New. Pit tuning arrived in #663. Update #664 adds class selection, rating checks and temporary loaners. See the [Speedway design](SPEEDWAY.md) and [class checks](../scripts/race-classes.ts). The original backlog below counts Speedway only once.
+The [in-game roadmap](../src/client/roadmap.ts) has **22 planned cards** and **one in progress**. [Winter shelters](WINTER-687-AUDIT.md) moved to What’s New in #687. [Camp sweeps](CAMP-686-AUDIT.md) moved to What’s New in #686. [Street workers](NIGHT-685-AUDIT.md) moved to What’s New in #685. [New gangs](TURF-684-AUDIT.md) moved to What’s New in #684. [Residents’ health](HEALTH-683-AUDIT.md) moved to What’s New in #683. [Walk styles](GAITS-682-AUDIT.md) moved to What’s New in #682. [Rush hour](REGIONAL-681-AUDIT.md) moves regional commuting to What’s New in #681. [Outside hires](OUTSIDE-680-AUDIT.md) began filling business vacancies in #680. Airport work now includes [paid ramp shifts](RAMP-678-AUDIT.md) in #678 and [airport staff](AIRPORT-679-AUDIT.md) in #679. The court card moves to What’s New with ordinary fines in #675, hearings in #676 and good behavior and parole in #677. Overdue fine enforcement remains a separate follow-up. Gas station extras moved to What’s New with kiosks in #673 and fuel gauges and pump reactions in #674. Swiftbox moved to What’s New with doorstep deliveries in #671 and shop counters in #672. Send cash moved to What’s New with server settlement in #669 and O-Me in #670. Locked cars moved to What’s New with access rules in #667 and both skills in #668. Street races moved to What’s New with five selectable Bayhaven routes in #666. The separate Speedway follow-up from #639 moves to What’s New. Pit tuning arrived in #663. Update #664 adds class selection, rating checks and temporary loaners. See the [Speedway design](SPEEDWAY.md) and [class checks](../scripts/race-classes.ts). The original backlog below counts Speedway only once.
 
 ## Original backlog
 
-Of the 56 cards on the [original roadmap](https://github.com/TlKGames/gridlock/blob/c0e149cd4efeef6c593be208032dbe3e909a7614/src/client/roadmap.ts), **32 meet their original goals and 24 still need work**. The original list tracked upcoming work, so these counts measure only that backlog. Each card counts once regardless of size. They cannot tell us the percentage of the whole game built or how many weeks remain.
+Of the 56 cards on the [original roadmap](https://github.com/TlKGames/gridlock/blob/c0e149cd4efeef6c593be208032dbe3e909a7614/src/client/roadmap.ts), **33 meet their original goals and 23 still need work**. The original list tracked upcoming work, so these counts measure only that backlog. Each card counts once regardless of size. They cannot tell us the percentage of the whole game built or how many weeks remain.
 
 | Stage | Cards | Evidence required | In-game location |
 |---|---:|---|---|
-| Shipped | 32 | The original player experience works, even if follow-ups remain | What’s New |
+| Shipped | 33 | The original player experience works, even if follow-ups remain | What’s New |
 | Close | 0 | One specific behavior remains to finish or verify | In progress |
 | Partial | 1 | A promised part works, with substantial gameplay still missing | In progress |
-| Foundation | 15 | A relevant asset, setting or related system exists | Planned |
+| Foundation | 14 | A relevant asset, setting or related system exists | Planned |
 | Planned | 8 | No dedicated implementation found on main | Planned |
 
 ## What to tackle next
@@ -88,7 +88,7 @@ Branch counts below describe each release at the time. Use the live totals above
 |---|---:|---:|---:|---:|---:|---:|
 | Menus | 1 | 0 | 0 | 0 | 0 | 1 |
 | Getting around | 4 | 0 | 0 | 2 | 1 | 7 |
-| Seasons and holidays | 3 | 0 | 0 | 2 | 3 | 8 |
+| Seasons and holidays | 4 | 0 | 0 | 1 | 3 | 8 |
 | The city | 5 | 0 | 0 | 4 | 1 | 10 |
 | Crime and the law | 5 | 0 | 0 | 1 | 0 | 6 |
 | Work and money | 3 | 0 | 1 | 3 | 1 | 8 |
@@ -96,7 +96,7 @@ Branch counts below describe each release at the time. Use the live totals above
 | The people of Bayhaven | 4 | 0 | 0 | 0 | 0 | 4 |
 | Story | 3 | 0 | 0 | 1 | 0 | 4 |
 | Game modes | 0 | 0 | 0 | 2 | 2 | 4 |
-| Total | 32 | 0 | 1 | 15 | 8 | 56 |
+| Total | 33 | 0 | 1 | 14 | 8 | 56 |
 
 ### Menus
 
@@ -123,7 +123,7 @@ Branch counts below describe each release at the time. Use the live totals above
 | Snow plows | Shipped | 461, 477 · Depot crews dispatch, clear blade-width strips, improve grip and return. | Core service covered. Moving snow into visible berms and improving side-street coverage remain refinements. |
 | Nicky Claus over the city | Planned | [Santa design](SANTA.md) and December content exist. No seasonal flight event found. | Schedule the flight, synchronize the chase and let players affect its outcome. |
 | Fireworks | Planned | The calendar exists. No holiday show found. | Trigger both holidays once per event and synchronize the display and sound. |
-| Igloos in the camps | Foundation | 331 · Occupied camps exist. `art/igloo.py` provides model source. | Switch selected shelters with snow depth and restore occupied tents on thaw. |
+| Igloos in the camps | Shipped | 687 · [Winter camps](WINTER-687-AUDIT.md) switch both tent types with snow depth and retain occupancy through thaws and police sweeps. | Check frame times on low-end hardware. |
 | Snowmen in yards | Shipped | 486, 491, 581 · Yards and park lawns share the snow visibility and distance models. | Keep walks, fountains and skating rinks clear as park layouts change. |
 | Snowballs | Planned | Snow depth exists. No snowball interaction found. | Gate collection on snow, handle throws and hits, and add NPC responses. |
 | Deep-winter snow | Shipped | 387, 433, 582 · Ground snow lasts through dry winter spells, accumulates across storms and returns on reload. | Keep rain, spring thaw and independent road clearing covered by regression tests. |

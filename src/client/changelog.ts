@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 687, date: '2026-12-16', title: 'Igloos under the L', items: [
+    'When a foot of snow settles in Bayhaven, dome and ridge tents give way to igloos. Tents return when the snow melts down to six inches.',
+    'Residents keep their spots through the thaw. A camp cleared by police still rebuilds over three mornings, even in deep snow.',
+  ] },
   { id: 686, date: '2026-12-16', title: 'Camp sweeps under the L', items: [
     'Once a week, Bayhaven police clear an occupied camp at 9 AM. Residents head out into the streets.',
     'Shelters return over the next three mornings. Anyone who finds a home stays there, and the camp remembers its progress when you reload.',

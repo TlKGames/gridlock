@@ -1518,6 +1518,8 @@ export interface CampSpec {
  *  m up. `solid`: people and cars bump into it. `bed`: a shelter that's slept on (a mattress): whoever's
  *  spot it's behind lies on it at night, along its length. */
 export interface CampPropSpec {
+  /** Winter replacement with the same collision footprint and entrance. */
+  igloo?: string;
   id: string; role: 'shelter' | 'gear' | 'litter' | 'fire';
   depth: number; width: number; height: number; solid?: boolean;
   weight?: number; chance?: number; flame?: number; bed?: boolean;

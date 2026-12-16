@@ -117,6 +117,11 @@ export class CampLife {
     if (!camp || !spot || !this.recovery.available(camp.lot, this.census.households[r.household - 1].unit)) return undefined;
     const night = within(this.w.gameMinutes, NIGHT[0], NIGHT[1]);
     const says = CAMPS[camp.kind].says;
+    // The entrance and sleeping spot stay on the same clear leg when a tent changes.
+    if (this.census.winterCamps && camp.props.some(p => p.igloo && p.spot === this.census.households[r.household - 1].unit - 1)) {
+      return night ? { x: spot.x, y: spot.y, angle: spot.angle, doing: 'Bedded down by an igloo', pose: 'lie' }
+        : { x: spot.x, y: spot.y, angle: spot.angle, doing: 'Sheltering by an igloo' };
+    }
     if (!night) return { x: spot.x, y: spot.y, angle: spot.angle, doing: says.about };
     const bed = campBed(camp, spot);
     return bed ? { x: bed.x, y: bed.y, angle: bed.angle + Math.PI / 2, doing: says.bedded, pose: 'lie' }

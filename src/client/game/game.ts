@@ -879,7 +879,7 @@ export class Game {
         break;
       }
       case 'campRecovery':
-        updateShelters(this.map.city, m.lot, m.rebuilt);
+        updateShelters(this.map.city, m.lot, m.rebuilt, m.winter);
         break;
       case 'gates':
         this.statics.openGates.clear();

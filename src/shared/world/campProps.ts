@@ -12,14 +12,17 @@ import { Rng } from '../rng';
 import { type Ground, SPOT } from './campGround';
 
 /** A sweep never changes the generated spot numbers or the paths into the camp. */
-export function setShelters(camps: readonly { lot: number; props: CampProp[] }[] | undefined, lot: number, rebuilt: number): void {
+export function setShelters(camps: readonly { lot: number; kind: number; props: CampProp[] }[] | undefined, lot: number, rebuilt: number, winter: boolean): void {
   for (const camp of camps ?? []) for (const p of camp.props) {
-    if (p.spot !== undefined) p.cleared = camp.lot === lot && p.spot >= rebuilt;
+    if (p.spot === undefined) continue;
+    p.cleared = camp.lot === lot && p.spot >= rebuilt;
+    p.igloo = winter && !p.cleared && !!CAMPS[camp.kind]?.props?.[p.p]?.igloo;
   }
 }
 
 export interface CampProp {
   cleared?: boolean;
+  igloo?: boolean;
   /** Which (its camp kind's CampSpec.props index). */
   p: number;
   x: number; y: number;

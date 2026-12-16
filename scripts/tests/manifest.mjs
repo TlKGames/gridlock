@@ -254,6 +254,7 @@ export const CHECKS = [
   { script: 'family-names', covers: ['src/server/game/familyNames.ts', 'src/shared/packs/characters.ts'] },
   { script: 'family-names', via: 'redrock', covers: ['src/server/game/familyNames.ts', 'src/shared/packs/characters.ts'] },
   { script: 'bums', covers: CAMPS },
+  { script: 'winter-camps', covers: [...CAMPS, 'src/server/game/systems/roadSnow.ts', 'src/shared/sim/snow.ts', 'src/client/render/campView.ts', 'src/universes/bayhaven/rules.ts'] },
   { script: 'camp-recovery', covers: [...CAMPS, 'src/shared/world/collision.ts', 'src/client/render/campView.ts', 'src/server/game/housing.ts'] },
   { script: 'camps', covers: [...CAMPS, 'src/shared/world/railgen.ts'] },
   { script: 'kids', covers: ['src/server/game/kids/**', 'src/shared/kids.ts', 'src/server/game/combat/**', 'src/server/game/systems/{projectiles,trailers}.ts',
