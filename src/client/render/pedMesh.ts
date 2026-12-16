@@ -2,6 +2,8 @@
 // chosen look, or their archetype's). Body (torso, head, hair, hat), each limb (with hand / shoe)
 // are merged vertex-colored meshes.
 import * as THREE from 'three';
+import { gaitPose, plantFoot } from './gaitPose';
+import type { Gait } from '../../shared/packs/gaits';
 import { ActorRoot } from './actorRoot';
 import { hash32 } from '../../shared/math';
 import { grownProgress, type SwingTimes } from '../../shared/meleeSwing';
@@ -382,7 +384,7 @@ function holdWeapon(v: PedView, dt: number, target: Pose, quick: boolean): void 
   p.left = target.left;
   const want = p.left ? 1 : 0, was = p.cup ?? want;
   p.cup = was + (want - was) * (1 - Math.exp(-dt * CUP_RATE));
-  v.body.rotation.y = p.yaw;
+  v.body.rotation.y += p.yaw;
   place(v, p);
 }
 
@@ -408,7 +410,7 @@ export const GUN_GRIPS = new Set(['pistol', 'long', 'hip', 'shoulder']);
 /** Poses the ped for this frame. speed in m/s. `aiming`: the weapon's up (aiming or firing);
  *  `sight`: aiming down the sights, the only time a handgun takes both hands (weaponPose.ts). */
 export function animatePed(v: PedView, dt: number, speed: number, aiming: boolean, down: boolean, dead: boolean, busy: boolean, hands = false,
-  pose: 'dance' | 'pole' | 'sit' | 'lap' | 'lie' | 'carry' | 'pee' | 'grief' | 'candle' | 'skate' | null = null, sight = aiming): void {
+  pose: 'dance' | 'pole' | 'sit' | 'lap' | 'lie' | 'carry' | 'pee' | 'grief' | 'candle' | 'skate' | null = null, sight = aiming, gait?: Gait): void {
   joinBoots(v);
   const b = v.body;
   // A hit pause: the blow and the one it landed on hang a beat before going on.
@@ -433,7 +435,9 @@ export function animatePed(v: PedView, dt: number, speed: number, aiming: boolea
   b.rotation.set(0, 0, 0); // (holding a weapon or throwing a blow turns it)
   b.position.set(0, busy ? -0.55 : 0, 0); // (a pole dance moves it round the pole)
   v.legL.rotation.x = v.legR.rotation.x = v.legL.rotation.y = v.legR.rotation.y = 0; // (a blow's stance turns them)
-  v.phase += dt * Math.min(speed, 8) * 2.1 * (v.stride ?? 1);
+  const styled = gait && speed > 0 && !busy && !pose && !hands && !aiming && !sight &&
+    !v.swingPh && !v.stompT && !v.flinchT && !(v.upT && v.upT > 0);
+  if (!styled) v.phase += dt * Math.min(speed, 8) * 2.1 * (v.stride ?? 1);
   const swing = Math.min(1, speed / 2) * 0.7;
   const s = Math.sin(v.phase) * swing;
   v.legL.rotation.z = s; v.legR.rotation.z = -s;
@@ -469,6 +473,8 @@ export function animatePed(v: PedView, dt: number, speed: number, aiming: boolea
     gunInHand(v, Math.PI / 2);
     return;
   }
+  // Keep the normal upper-body overlays when carrying an item.
+  if (styled) gaitPose(v, gait, dt, speed, S);
   const u = blowNow(v, dt);
   // A gun's carried (hanging at the side, or at the low ready) until it's aimed or fired; fired from
   // the hip it stays up a moment after the last shot (shot(): render/worldView.ts), then goes back down.
@@ -480,10 +486,11 @@ export function animatePed(v: PedView, dt: number, speed: number, aiming: boolea
   const heavy = v.swingHeavy ?? 0, side = (v.swingSide ?? 1) < 0 ? -1 : 1;
   if (v.hold && v.gun.visible) {
     const blow = u !== null ? blowPose(v.hold, u, heavy, TARGET) : null;
-    holdWeapon(v, dt, blow ?? weaponPose(v.hold, up, s, u, TARGET, sight), up || u !== null);
+    holdWeapon(v, dt, blow ?? weaponPose(v.hold, up, styled ? -v.armL.rotation.z : s, u, TARGET, sight), up || u !== null);
     if (blow) blowBody(v, u!, S);
   } else if (u !== null) { punchPose(v, u, heavy, side, S); blowBody(v, u, S, side); }
   else if (!v.hold && sight) fistGuard(v, S);
+  if (styled) plantFoot(v);
   if (v.stompT && v.stompT > 0) { v.stompT = Math.max(0, v.stompT - dt); stomping(v, 1 - v.stompT / STOMP_TIME); }
   if (v.flinchT && v.flinchT > 0) { v.flinchT = Math.max(0, v.flinchT - dt); flinching(v, 1 - v.flinchT / (v.flinchDur ?? FLINCH_TIME)); }
 }

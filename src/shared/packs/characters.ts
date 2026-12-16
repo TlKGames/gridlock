@@ -1,6 +1,7 @@
 // Player characters: how many a player may keep and what their look can be made of. Colors come
 // from the installed universe; body types, cuts and clothes from the wardrobe (wardrobe.ts). A
 // look stores indices into those lists, so changing a color there restyles everyone using it.
+import { gaitKey, type GaitKey } from './gaits';
 import type { LookPart, Universe } from './types';
 import { BODY_TYPES, BOTTOMS, CHAINS, EYEWEAR, FACIAL_HAIR, HATS, HEIGHTS, SHOE_STYLES, TOPS, WATCHES } from './wardrobe';
 
@@ -19,9 +20,9 @@ export const COLOUR_KEYS = new Set<LookKey>(['skin', 'hair', 'topColor', 'bottom
 export const CHARACTER_LOOKS = {} as Record<LookKey, string[]>;
 
 /** Indices into CHARACTER_LOOKS, one per part. */
-export type CharLook = Record<LookKey, number>;
+export type CharLook = Record<LookKey, number> & { gait?: GaitKey };
 
-export const DEFAULT_LOOK = Object.fromEntries(LOOK_KEYS.map((k) => [k, 0])) as CharLook;
+export const DEFAULT_LOOK: CharLook = Object.fromEntries(LOOK_KEYS.map((k) => [k, 0])) as Record<LookKey, number>;
 
 /** Parts the creator's random names are rolled from (kept short: names cap at 16 characters). */
 export const NAME_PARTS: Universe['nameParts'] = { first: [], last: [], male: [], female: [] };
@@ -57,6 +58,8 @@ export function cleanLook(raw: unknown): CharLook {
     const v = Number(src[k]);
     if (Number.isInteger(v) && v >= 0 && v < CHARACTER_LOOKS[k].length) out[k] = v;
   }
+  // Missing on older saves. Keep the legacy palette shape until a style is selected.
+  if (src.gait !== undefined) out.gait = gaitKey(src.gait);
   return out;
 }
 

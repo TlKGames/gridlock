@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 682, date: '2026-12-16', title: 'Walk styles', items: [
+    'Choose one of nine walk styles when creating or editing a character. Switch the preview between walking and sprinting, then drag to see it from another angle.',
+    'Your style stays with your character and other players can see it. All styles travel at the same speed.',
+  ] },
   { id: 681, date: '2026-12-16', title: 'Rush hour', items: [
     'Commuters drive, take the L or ride a feeder bus and transfer to the train. Inspect a worker to see their route.',
     'After a week on the job, a commuter can buy an affordable vacant home in Bayhaven and keep their job.',

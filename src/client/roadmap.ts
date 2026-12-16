@@ -142,11 +142,6 @@ export const ROADMAP: RoadmapItem[] = [
       { change: 291, line: 'The terminal opened to walk through: check-in, security, the gates and a bar.' },
       { change: 305, line: 'Airliners land, park at the gates and take off on a timetable.' },
     ] },
-  // You and your phone
-  { id: 'walk-styles', group: 'You and your phone', title: 'Walk styles', state: 'Planned',
-    summary: 'Choose how your character walks, from brisk to a swagger to a waddle.',
-    details: 'Pick a walk in the character builder and watch it as you choose: casual, brisk or relaxed, a swagger or a slow roll, a strut, a waddle, a bounce, or a limp. Walking and running both follow it, and everyone else sees it.',
-    progress: [] },
   // The people of Bayhaven
   { id: 'residents-health', group: 'The people of Bayhaven', title: 'Residents\' health', state: 'Planned',
     summary: 'Residents with conditions of their own, from a bad back to depression.',

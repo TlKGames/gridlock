@@ -1,7 +1,10 @@
 // Measure the final vertices independently of the renderer's floor correction.
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { DEFAULT_LOOK, PLAYER_ARCHETYPE } from '../src/shared/packs';
+import { GAIT_KEYS, GAITS } from '../src/shared/packs/gaits';
+import { gaitPose, plantFoot } from '../src/client/render/gaitPose';
+import { footPace } from '../src/shared/sim/physics';
+import { DEFAULT_LOOK, PEDS, PLAYER_ARCHETYPE } from '../src/shared/packs';
 import { BODY_TYPES, HEIGHTS, SHOE_STYLES } from '../src/shared/packs/wardrobe';
 import { WORLD } from '../src/shared/world/worldSpec';
 import { stanceDrop } from '../src/shared/sim/combatStance';
@@ -39,6 +42,22 @@ for (const body of BODY_TYPES.keys()) for (const height of HEIGHTS.keys()) for (
     }
     assert.ok(low >= -.005 && low < .05, `${action} ${body}/${height}/${shoes}: ${low}`);
     frames++;
+  }
+  for (const sprint of [false, true]) {
+    const poses = new Set<string>();
+    for (const key of GAIT_KEYS) {
+      const speed = footPace(PEDS[PLAYER_ARCHETYPE].runSpeed, sprint, false);
+      v.phase = 0;
+      for (let i = 0; i < 60; i++) {
+        reset();
+        gaitPose(v, GAITS[key], 1 / 60, speed, s);
+        if (i % 2) b.rotation.y += .2; // extra upper-body rotation while holding an item
+        plantFoot(v);
+        verify(key);
+        if (i === 10) poses.add([legL.rotation.z, shinR.rotation.z, v.armL.rotation.z].map(n => n.toFixed(3)).join('/'));
+      }
+    }
+    assert.equal(poses.size, GAIT_KEYS.length, 'distinct poses at each pace');
   }
   for (let i = 0; i <= 60; i++) {
     v.phase = i * Math.PI / 30;

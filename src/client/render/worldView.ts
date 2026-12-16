@@ -4,6 +4,7 @@ import { rowPose, PED_WORN, PED_PARTS, type CombatPose } from '../../shared/sim/
 import { towAxle } from '../../shared/sim/wheelLift';
 // Syncs interpolated entities to meshes each frame, plus per-entity effects and night glows.
 import * as THREE from 'three';
+import { GAITS, gaitKey } from '../../shared/packs/gaits';
 import { type CharLook, PEDS, RULES, VEHICLES, WEAPONS } from '../../shared/packs';
 import { EK, FX, PF, PK, REVIVE_SLOT, VF } from '../../shared/protocol';
 import { reviveK, reviveTime } from './revivePose';
@@ -373,11 +374,13 @@ export class WorldView {
     setPedWeapon(v, d[7], partsOf(d));
     setPedGear(v, d[PED_WORN] || (flags & PF.player ? 0 : npcWorn(d[10] || e.id, d[2])), PED_S);
     const speed = isMe ? Math.hypot(own!.vx, own!.vy) : Math.hypot(e.vx, e.vy);
+    const stance = isMe ? own!.pose ?? rowPose(d) : e.pose ?? rowPose(d);
+    const gait = tag && !mv && !stance.crouch && !stance.side && !stance.hug ? GAITS[gaitKey(tag.look?.gait)] : undefined;
     animatePed(v, dt, speed, !!(flags & PF.aim) || (!!isMe && (this.myAim || this.myFire)), !!(flags & PF.down), !!(flags & PF.dead), !!(flags & PF.busy), !!(flags & PF.hands),
       flags & PF.grief ? 'grief' : flags & PF.candle ? 'candle' : flags & PF.dance ? 'dance' : flags & PF.pole ? 'pole' : flags & PF.lap ? 'lap' : flags & PF.lie ? 'lie' : flags & PF.sit ? 'sit' : flags & PF.carry ? 'carry' : flags & PF.pee ? 'pee' : flags & PF.skate ? 'skate' : null,
-      isMe ? this.myAim : !!(flags & PF.sight));
+      isMe ? this.myAim : !!(flags & PF.sight), gait);
     if (!(flags & (PF.dead | PF.down | PF.busy | PF.sit)) && !mv)
-      applyCombatPose(v, isMe ? own!.pose ?? rowPose(d) : e.pose ?? rowPose(d), speed);
+      applyCombatPose(v, stance, speed);
     // Helping a knocked-over robot up (game/righting.ts).
     const helping = righting.pose(e.id);
     if (helping) lifting(v, helping); else liftDone(v);

@@ -81,9 +81,23 @@ const WALK = `(async () => {
   // A character with a name as long as names go (the builder opens on a first visit).
   if (menu.screen.title === 'New character') {
     menu.rows.find((r) => r.label === 'Name').input.change('Maximilian Thorn');
+    menu.rows.find((r) => r.label === 'Walk style').act();
+    const styles = new Set();
+    for (let i = 0; i < 9; i++) {
+      styles.add(menu.rows[0].value());
+      for (let j = 0; j < 2; j++) {
+        menu.step(1, 1);
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      }
+      menu.step(0, 1);
+    }
+    if (styles.size !== 9 || menu.rows[1].value() !== 'Walk') throw Error('Incomplete walk preview');
+    menu.step(0, -1);
+    menu.pop();
     menu.rows.find((r) => r.label === 'Create character').act();
     for (let i = 0; i < 200 && (!f.character() || menu.screen.title); i++) await wait(50);
     await wait(500);
+    if (f.character()?.look.gait !== 'limp') throw Error('Gait missing from created character');
   }
   document.querySelector('.fr-dialog button[type=button].fr-button')?.click();
   if (!f.character() || menu.screen.title || menu.paused) throw Error('Expected active title with a character');

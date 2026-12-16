@@ -2,21 +2,21 @@
 
 **December 16, 2026 · TlKGames/gridlock · [original audit at c0e149c](https://github.com/TlKGames/gridlock/tree/c0e149cd4efeef6c593be208032dbe3e909a7614) · Branch review through #680**
 
-## What players see on Branch 19 at #681
+## What players see on Branch 20 at #682
 
-The [in-game roadmap](../src/client/roadmap.ts) has **28 planned cards** and **one in progress**. [Rush hour](REGIONAL-681-AUDIT.md) moves regional commuting to What’s New in #681. [Outside hires](OUTSIDE-680-AUDIT.md) began filling business vacancies in #680. Airport work now includes [paid ramp shifts](RAMP-678-AUDIT.md) in #678 and [airport staff](AIRPORT-679-AUDIT.md) in #679. The court card moves to What’s New with ordinary fines in #675, hearings in #676 and good behavior and parole in #677. Overdue fine enforcement remains a separate follow-up. Gas station extras moved to What’s New with kiosks in #673 and fuel gauges and pump reactions in #674. Swiftbox moved to What’s New with doorstep deliveries in #671 and shop counters in #672. Send cash moved to What’s New with server settlement in #669 and O-Me in #670. Locked cars moved to What’s New with access rules in #667 and both skills in #668. Street races moved to What’s New with five selectable Bayhaven routes in #666. The separate Speedway follow-up from #639 moves to What’s New. Pit tuning arrived in #663. Update #664 adds class selection, rating checks and temporary loaners. See the [Speedway design](SPEEDWAY.md) and [class checks](../scripts/race-classes.ts). The original backlog below counts Speedway only once.
+The [in-game roadmap](../src/client/roadmap.ts) has **27 planned cards** and **one in progress**. [Walk styles](GAITS-682-AUDIT.md) moved to What’s New in #682. [Rush hour](REGIONAL-681-AUDIT.md) moves regional commuting to What’s New in #681. [Outside hires](OUTSIDE-680-AUDIT.md) began filling business vacancies in #680. Airport work now includes [paid ramp shifts](RAMP-678-AUDIT.md) in #678 and [airport staff](AIRPORT-679-AUDIT.md) in #679. The court card moves to What’s New with ordinary fines in #675, hearings in #676 and good behavior and parole in #677. Overdue fine enforcement remains a separate follow-up. Gas station extras moved to What’s New with kiosks in #673 and fuel gauges and pump reactions in #674. Swiftbox moved to What’s New with doorstep deliveries in #671 and shop counters in #672. Send cash moved to What’s New with server settlement in #669 and O-Me in #670. Locked cars moved to What’s New with access rules in #667 and both skills in #668. Street races moved to What’s New with five selectable Bayhaven routes in #666. The separate Speedway follow-up from #639 moves to What’s New. Pit tuning arrived in #663. Update #664 adds class selection, rating checks and temporary loaners. See the [Speedway design](SPEEDWAY.md) and [class checks](../scripts/race-classes.ts). The original backlog below counts Speedway only once.
 
 ## Original backlog
 
-Of the 56 cards on the [original roadmap](https://github.com/TlKGames/gridlock/blob/c0e149cd4efeef6c593be208032dbe3e909a7614/src/client/roadmap.ts), **27 meet their original goals and 29 still need work**. The original list tracked upcoming work, so these counts measure only that backlog. Each card counts once regardless of size. They cannot tell us the percentage of the whole game built or how many weeks remain.
+Of the 56 cards on the [original roadmap](https://github.com/TlKGames/gridlock/blob/c0e149cd4efeef6c593be208032dbe3e909a7614/src/client/roadmap.ts), **28 meet their original goals and 28 still need work**. The original list tracked upcoming work, so these counts measure only that backlog. Each card counts once regardless of size. They cannot tell us the percentage of the whole game built or how many weeks remain.
 
 | Stage | Cards | Evidence required | In-game location |
 |---|---:|---|---|
-| Shipped | 27 | The original player experience works, even if follow-ups remain | What’s New |
+| Shipped | 28 | The original player experience works, even if follow-ups remain | What’s New |
 | Close | 0 | One specific behavior remains to finish or verify | In progress |
 | Partial | 1 | A promised part works, with substantial gameplay still missing | In progress |
 | Foundation | 16 | A relevant asset, setting or related system exists | Planned |
-| Planned | 12 | No dedicated implementation found on main | Planned |
+| Planned | 11 | No dedicated implementation found on main | Planned |
 
 ## What to tackle next
 
@@ -92,11 +92,11 @@ Branch counts below describe each release at the time. Use the live totals above
 | The city | 5 | 0 | 0 | 4 | 1 | 10 |
 | Crime and the law | 3 | 0 | 0 | 2 | 1 | 6 |
 | Work and money | 3 | 0 | 1 | 3 | 1 | 8 |
-| You and your phone | 3 | 0 | 0 | 0 | 1 | 4 |
+| You and your phone | 4 | 0 | 0 | 0 | 0 | 4 |
 | The people of Bayhaven | 3 | 0 | 0 | 0 | 1 | 4 |
 | Story | 2 | 0 | 0 | 1 | 1 | 4 |
 | Game modes | 0 | 0 | 0 | 2 | 2 | 4 |
-| Total | 27 | 0 | 1 | 16 | 12 | 56 |
+| Total | 28 | 0 | 1 | 16 | 11 | 56 |
 
 ### Menus
 
@@ -175,7 +175,7 @@ Branch counts below describe each release at the time. Use the live totals above
 | Shop at the market | Shipped | 314, 583 · Staffed tables sell produce, flowers, pots, bread and cheese. | Purchases use the standard inventory and payment rules. Sales end at closing time. |
 | Send cash | Shipped | [O-Me audit](PAYMENT-670-AUDIT.md) covers confirmations, requests, notes and private receipts. | Playtest with two characters in the same room. |
 | Swiftbox to your door | Shipped | [Phone and doorstep handoff](SWIFTBOX-671-AUDIT.md) and [counter checkout](SWIFTBOX-672-AUDIT.md). | Playtest at closing time in a busy room. |
-| Walk styles | Planned | No selectable gait found in character creation. | Preview, save and replicate distinct walk and run styles. |
+| Walk styles | Shipped | 682 · [Nine styles](GAITS-682-AUDIT.md) preview at both paces, persist with the character and appear to other players. | — |
 
 ### The people of Bayhaven
 

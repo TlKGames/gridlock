@@ -4,7 +4,7 @@
 // their archetype's colors.
 import * as THREE from 'three';
 import { hash32 } from '../../shared/math';
-import { CHARACTER_LOOKS, type CharLook, HAIR, PEDS, SHOES } from '../../shared/packs';
+import { CHARACTER_LOOKS, LOOK_KEYS, type CharLook, HAIR, PEDS, SHOES } from '../../shared/packs';
 import { KIDS_HAIR, visibleHair, WOMENS_HAIR } from '../../shared/packs/hairstyles';
 import { BODY_TYPES, BOTTOMS, type BodyType, type BottomStyle, CHAINS, EYEWEAR, FACIAL_HAIR, HATS, HEIGHTS, type Piece, type ShoeStyle,
   SHOE_STYLES, type Slot, TOPS, type TopStyle, WATCHES } from '../../shared/packs/wardrobe';
@@ -56,7 +56,7 @@ export function dressOf(id: number, arch: number, playerColor: string | null, ch
       top: at(TOPS, c.top), bottom: at(BOTTOMS, c.bottom), shoes: at(SHOE_STYLES, c.shoes), hat: at(HATS, c.hat).pieces,
       face, chain: at(CHAINS, c.chain).pieces, watch: at(WATCHES, c.watch).pieces,
       colours: { top: L.topColor[c.topColor], bottom: L.bottomColor[c.bottomColor], shoes: L.shoesColor[c.shoesColor], hat: L.hatColor[c.hatColor] },
-      body: at(BODY_TYPES, c.body), height: at(HEIGHTS, c.height).scale, head: 1, key: `p${Object.values(c).join('.')}`,
+      body: at(BODY_TYPES, c.body), height: at(HEIGHTS, c.height).scale, head: 1, key: `p${LOOK_KEYS.map(k => c[k]).join('.')}`,
     });
   }
   const spec = PEDS[arch], look = spec.look;

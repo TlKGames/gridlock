@@ -2,9 +2,10 @@
 // blurred city, and beside them the menu: name, the four categories (parts.ts), voice, randomize,
 // a new character's hardcore rules, and create (or save, editing a look). Ctrl+Z / Ctrl+Y undo and redo. Leaving with changes asks.
 import { CHARACTER_LOOKS, type CharacterSave, cleanLook, cleanVoice, COLOUR_KEYS, type LookKey, PLAYER_VOICES } from '../../../shared/packs';
+import { GAITS, GAIT_KEYS, gaitKey, type GaitKey } from '../../../shared/packs/gaits';
 import { HARD_RULES, type HardRules } from '../../../shared/hardcore';
 import { createCharacter, editCharacter } from '../../lobby/serverCharacters';
-import { card, type Front } from '../context';
+import { card, el, type Front } from '../context';
 import type { Row, Screen } from '../menu';
 import { type Draft, History, newDraft, rollLook, rollName } from './draft';
 import { type Builder, CATEGORIES, categoryScreen } from './parts';
@@ -29,6 +30,36 @@ export function builderScreen(f: Front, edit?: CharacterSave): Screen {
     set: (k, i) => { if (h.draft.look[k] !== i) change({ ...h.draft, look: { ...h.draft.look, [k]: i } }); },
     roll: (keys) => change({ ...h.draft, look: rollLook(h.draft.look, h.draft.voice, keys) }),
     focus: (v) => stage?.focus(v),
+  };
+  let sprint = false;
+  const current = () => gaitKey(h.draft.look.gait);
+  const preview = () => stage?.previewGait(current(), sprint);
+  const choose = (key: GaitKey) => {
+    if (key === current()) return;
+    h.set({ ...h.draft, look: { ...h.draft.look, gait: key } });
+    dirty = true;
+    // No outfit change. Keep the same rig, camera and stride phase.
+    preview();
+    f.menu.refresh();
+  };
+  const styles: Screen = {
+    title: 'Walk style', ownFigure: true, enter: preview, leave: () => stage?.focus('full'),
+    rows: () => [
+      { label: 'Style', value: () => GAITS[current()].name, onFocus: preview,
+        step: d => choose(GAIT_KEYS[(GAIT_KEYS.indexOf(current()) + d + GAIT_KEYS.length) % GAIT_KEYS.length]),
+        detail: () => {
+          const box = el('div', 'fr-choices');
+          for (const key of GAIT_KEYS) {
+            const button = el('button', key === current() ? 'on' : '', GAITS[key].name);
+            button.addEventListener('click', () => choose(key));
+            box.appendChild(button);
+          }
+          return card('Walk style', ['Every style moves at the same speed.'], box);
+        } },
+      { label: 'Preview', value: () => sprint ? 'Sprint' : 'Walk', onFocus: preview,
+        step: () => { sprint = !sprint; preview(); },
+        detail: () => card('Preview', ['Switch between walking and sprinting. Drag the character to turn them.']) },
+    ],
   };
   const onKey = (e: KeyboardEvent) => {
     if (!(e.ctrlKey || e.metaKey) || e.target instanceof HTMLInputElement) return;
@@ -80,6 +111,8 @@ export function builderScreen(f: Front, edit?: CharacterSave): Screen {
       group: i === 0 ? 'Look' : undefined, label: cat.title, sub: summary(cat.parts.map((p) => p.key)),
       onFocus: () => b.focus(cat.view), act: () => f.menu.push(categoryScreen(b, cat, redraw)),
     })),
+    { label: 'Walk style', sub: GAITS[current()].name, onFocus: () => b.focus('full'),
+      act: () => f.menu.push(styles) },
     {
       label: 'Voice', value: () => PLAYER_VOICES[voiceIndex()]?.name ?? '', onFocus: () => b.focus('head'),
       step: (d) => {

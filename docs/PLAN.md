@@ -458,7 +458,7 @@ cards, including finished features and the remaining work on each system.
   at whatever is above: dry under the L and other cover, with the drops landing on top of it (and
   dripping off the edges, if cheap). Check which overhead pieces the rain needs to know about (a
   height map of cover per area is likely cheaper than per-drop tests) and the cost at eye level.
-- **Walk styles** (the user's ask, 2026-12-04): players choose how their character walks, about ten styles,
+- **Walk styles** (implemented in [#682](GAITS-682-AUDIT.md), requested 2026-12-04): players choose how their character walks, about ten styles,
   and the character builder shows the walk as you pick it: some normal (casual, brisk, relaxed), some
   street (a gangster swagger, a slow roll), some silly (a strut, a waddle, a bounce), and a limp. Walk and
   run cycles both follow the style; it's part of the saved character and other players see it. Styles

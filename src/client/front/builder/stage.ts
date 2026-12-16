@@ -5,7 +5,9 @@
 import * as THREE from 'three';
 import { menuFrameDue } from '../../render/menuFrames';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { type CharLook, PLAYER_ARCHETYPE } from '../../../shared/packs';
+import { GAITS, type GaitKey } from '../../../shared/packs/gaits';
+import { footPace } from '../../../shared/sim/physics';
+import { type CharLook, PEDS, PLAYER_ARCHETYPE } from '../../../shared/packs';
 import { HEIGHTS } from '../../../shared/packs/wardrobe';
 import { Pad } from '../../game/gamepad';
 import { animatePed, makePed, PED_S, type PedView } from '../../render/pedMesh';
@@ -98,7 +100,12 @@ export class Stage {
     this.idler?.attach(v);
   }
 
-  focus(view: View): void { this.view = view; }
+  private motion?: { key: GaitKey; sprint: boolean };
+  focus(view: View): void { this.motion = undefined; this.view = view; }
+  previewGait(key: GaitKey, sprint: boolean): void {
+    this.view = 'full';
+    this.motion = { key, sprint };
+  }
 
   /** A new framing (the title screen's portrait, or standing beside a menu): the camera, the turn
    *  and where they stand all ease over to it. */
@@ -167,7 +174,12 @@ export class Stage {
     // Ease the camera onto the part in view.
     const want = VIEWS[this.view], k = 1 - Math.exp(-dt * 5);
     this.at.y += (want.y * this.height - this.at.y) * k;
-    this.at.dist += (want.dist * this.zoom - this.at.dist) * k;
+    // A side-on sprint reaches past the standing silhouette. Leave room
+    // between the two desktop panels even on narrow, tall windows.
+    const w = window.innerWidth, h = window.innerHeight;
+    const gap = w - 140 - Math.min(470, .42 * w) - Math.min(320, .24 * w);
+    const distance = this.motion ? Math.max(6.2, w > 1100 ? 3.8 * h / gap : 0) * this.height : want.dist;
+    this.at.dist += (distance * this.zoom - this.at.dist) * k;
     this.face += (this.facing - this.face) * k;
     this.layout(k);
     // The floor is the only shadow receiver. A bust portrait never sees it.
@@ -176,11 +188,16 @@ export class Stage {
     this.cam.lookAt(0, this.at.y, 0);
     const v = this.ped;
     if (v) {
-      animatePed(v, dt, 0, false, false, false, false);
-      // Standing easy: a breath, a slow shift of weight.
-      v.body.position.y += Math.sin(this.t * 1.7) * 0.006;
-      v.body.rotation.x = Math.sin(this.t * 0.6) * 0.012;
-      v.armL.rotation.x = -0.06 - Math.sin(this.t * 1.7) * 0.015; v.armR.rotation.x = 0.06 + Math.sin(this.t * 1.7) * 0.015;
+      if (this.motion) {
+        const speed = footPace(PEDS[PLAYER_ARCHETYPE].runSpeed, this.motion.sprint, false);
+        animatePed(v, dt, speed, false, false, false, false, false, null, false, GAITS[this.motion.key]);
+      } else {
+        animatePed(v, dt, 0, false, false, false, false);
+        // Standing easy: a breath, a slow shift of weight.
+        v.body.position.y += Math.sin(this.t * 1.7) * 0.006;
+        v.body.rotation.x = Math.sin(this.t * 0.6) * 0.012;
+        v.armL.rotation.x = -0.06 - Math.sin(this.t * 1.7) * 0.015; v.armR.rotation.x = 0.06 + Math.sin(this.t * 1.7) * 0.015;
+      }
       v.root.rotation.y = this.face + this.yaw;
       if (this.grille) this.grille.rotation.y = v.root.rotation.y; // the cell turns with them
       this.idler?.update(dt);
