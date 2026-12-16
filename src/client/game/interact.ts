@@ -3,6 +3,7 @@ import { inPitBox, PIT_STOP_SPEED } from '../../shared/world/circuit';
 import { tunable } from '../../shared/sim/kinds';
 import { livestockMenu } from '../hud/livestock';
 import { stockStops, type StockStop } from '../../shared/livestock';
+import { rectContains } from '../../shared/math';
 import { counterClosed, HOURS_LABEL } from '../../shared/shopHours';
 import { PROPERTIES, RINK, SERVICES, SQUARES, VEHICLES } from '../../shared/packs';
 import { rinks } from '../../shared/world/rinks';
@@ -91,6 +92,10 @@ export class Interact {
       const verb = SERVICES[s.spec].verb;
       // Served by someone inside (a dealer's salesman): you talk to them (game/faceTalk.ts).
       if (SERVICES[s.spec].clerk) continue;
+      if (verb === 'gas') {
+        const kiosk = this.city.lots[s.lot]?.building;
+        if (!s.counter || !kiosk || you.mode !== Mode.Foot || you.down || !rectContains(kiosk.rect, x, y)) continue;
+      }
       if (!VERBS[verb].automatic || (!driving && dealsIn(`verb:${verb}`))) consider(s, false);
     }
     for (const p of this.city.properties) {
@@ -118,7 +123,7 @@ export class Interact {
     const service = SERVICES[s.place.spec], spec = PROPERTIES[s.place.spec];
     const hours = s.property ? spec.counterHours : service?.verb === s.place.verb ? service.counterHours : undefined;
     const status = hours ? ' · ' + (counterClosed(hours, this.minutes()) ?? HOURS_LABEL[hours]) : '';
-    const name = s.place.name + (s.desk ? ' · desk' : status);
+    const name = s.place.name + (!s.property && s.place.verb === 'gas' ? ' · Kiosk' : '') + (s.desk ? ' · desk' : status);
     if (!s.property) return name;
     const owner = owners.get(s.place.id);
     if (!owner) return `${name} · for sale $${spec.price.toLocaleString('en-US')}`;

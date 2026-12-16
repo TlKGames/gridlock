@@ -19,6 +19,8 @@ export interface GasLayout {
 
 /** Kiosk depth from the lot's back edge, and the forecourt depth a lot needs. */
 export const KIOSK_DEPTH = 8;
+// The small store layout needs a 4 m clear span between its two 30 cm walls.
+export const KIOSK_MIN_WIDTH = 4.6;
 export const GAS_MIN_DEPTH = 28;
 export const GAS_MIN_FRONTAGE = 20;
 

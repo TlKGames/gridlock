@@ -1,10 +1,10 @@
 # Gridlock roadmap health
 
-**December 16, 2026 · TlKGames/gridlock · [original audit at c0e149c](https://github.com/TlKGames/gridlock/tree/c0e149cd4efeef6c593be208032dbe3e909a7614) · Branch review through #672**
+**December 16, 2026 · TlKGames/gridlock · [original audit at c0e149c](https://github.com/TlKGames/gridlock/tree/c0e149cd4efeef6c593be208032dbe3e909a7614) · Branch review through #673**
 
-## What players see on Branch 10 at #672
+## What players see on Branch 11 at #673
 
-The [in-game roadmap](../src/client/roadmap.ts) has **32 planned cards** and **none in progress**. Swiftbox moved to What’s New with doorstep deliveries in #671 and shop counters in #672. Send cash moved to What’s New with server settlement in #669 and O-Me in #670. Locked cars moved to What’s New with access rules in #667 and both skills in #668. Street races moved to What’s New with five selectable Bayhaven routes in #666. The separate Speedway follow-up from #639 moves to What’s New. Pit tuning arrived in #663. Update #664 adds class selection, rating checks and temporary loaners. See the [Speedway design](SPEEDWAY.md) and [class checks](../scripts/race-classes.ts). The original backlog below counts Speedway only once.
+The [in-game roadmap](../src/client/roadmap.ts) has **31 planned cards** and **one in progress**. Gas station extras now includes working kiosks at every Bayhaven station. Swiftbox moved to What’s New with doorstep deliveries in #671 and shop counters in #672. Send cash moved to What’s New with server settlement in #669 and O-Me in #670. Locked cars moved to What’s New with access rules in #667 and both skills in #668. Street races moved to What’s New with five selectable Bayhaven routes in #666. The separate Speedway follow-up from #639 moves to What’s New. Pit tuning arrived in #663. Update #664 adds class selection, rating checks and temporary loaners. See the [Speedway design](SPEEDWAY.md) and [class checks](../scripts/race-classes.ts). The original backlog below counts Speedway only once.
 
 ## Original backlog
 
@@ -14,8 +14,8 @@ Of the 56 cards on the [original roadmap](https://github.com/TlKGames/gridlock/b
 |---|---:|---|---|
 | Shipped | 24 | The original player experience works, even if follow-ups remain | What’s New |
 | Close | 0 | One specific behavior remains to finish or verify | In progress |
-| Partial | 0 | A promised part works, with substantial gameplay still missing | In progress |
-| Foundation | 20 | A relevant asset, setting or related system exists | Planned |
+| Partial | 1 | A promised part works, with substantial gameplay still missing | In progress |
+| Foundation | 19 | A relevant asset, setting or related system exists | Planned |
 | Planned | 12 | No dedicated implementation found on main | Planned |
 
 ## What to tackle next
@@ -87,7 +87,7 @@ Branch counts below describe each release at the time. Use the live totals above
 | Area | Shipped | Close | Partial | Foundation | Planned | Total |
 |---|---:|---:|---:|---:|---:|---:|
 | Menus | 1 | 0 | 0 | 0 | 0 | 1 |
-| Getting around | 3 | 0 | 0 | 3 | 1 | 7 |
+| Getting around | 3 | 0 | 1 | 2 | 1 | 7 |
 | Seasons and holidays | 3 | 0 | 0 | 2 | 3 | 8 |
 | The city | 5 | 0 | 0 | 4 | 1 | 10 |
 | Crime and the law | 2 | 0 | 0 | 3 | 1 | 6 |
@@ -96,7 +96,7 @@ Branch counts below describe each release at the time. Use the live totals above
 | The people of Bayhaven | 2 | 0 | 0 | 1 | 1 | 4 |
 | Story | 2 | 0 | 0 | 1 | 1 | 4 |
 | Game modes | 0 | 0 | 0 | 2 | 2 | 4 |
-| Total | 24 | 0 | 0 | 20 | 12 | 56 |
+| Total | 24 | 0 | 1 | 19 | 12 | 56 |
 
 ### Menus
 
@@ -111,7 +111,7 @@ Branch counts below describe each release at the time. Use the live totals above
 | Cars that take off | Foundation | 476 · Jump physics in `sim/sled.ts` apply to snowmobiles. | Launch a car from a ramp, replicate its flight and resolve landing damage across vehicle types. |
 | Drive through fences | Planned | Solid fence scenery exists. No drive-through behavior found. | Break a struck section for every player and preserve speed loss and debris. |
 | Stable your horse | Shipped | 317, 424, 584 · The tack counter assigns a numbered stall to an owned horse. The same horse returns with its tack. | Ranch horses occupy free stalls overnight. Player horses take priority. |
-| Gas station extras | Foundation | Gas & Go has a kiosk and automatic forecourt service in `shared/verbs.ts`. | Finish counter purchases, dashboard fuel and reactive pumps. |
+| Gas station extras | Partial | 673 · [Every kiosk](KIOSK-673-AUDIT.md) has a working 24-hour shop counter. | Dashboard fuel and reactive pumps remain for Branch 12. |
 | Fly your own plane | Foundation | 280, 305 · Runways, hangars and scheduled airliners exist. | Buy and store a controllable plane, take off, land and handle crashes. |
 | Street races | Shipped | 665–666 · Phone invites, five starts, directional gates and a cash prize. | [Grid safety and traffic checks](STREET-666-AUDIT.md). |
 | A speedway | Shipped | 478, 481, 517 · Three courses, multiplayer entries, AI fields, timing and payouts. | Original card covered. [Pit tuning and classes](SPEEDWAY.md) are covered by #663–664. Art remains a separate follow-up. |

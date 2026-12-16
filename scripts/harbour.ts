@@ -110,7 +110,7 @@ function audit(seed: number) {
     check(PROFESSIONS.some((p) => p.at?.includes(tag)) && FIRMS.some((f) => f.at.includes(tag)), `${id}: its own trades inside and its own firm`);
   }
 
-  const legacy = generateCity(seed, { harbourInfill: false });
+  const legacy = generateCity(seed, { harbourInfill: false, compactKiosks: false });
   check(legacy.lots.every((l, i) => city.lots[i]?.block === l.block && city.lots[i].property === l.property && city.lots[i].service === l.service) &&
     legacy.properties.every((p, i) => city.properties[i]?.lot === p.lot && city.properties[i].spec === p.spec) &&
     legacy.buildings.every((b, i) => city.buildings[i]?.lot === b.lot) &&

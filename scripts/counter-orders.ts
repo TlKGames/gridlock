@@ -50,6 +50,7 @@ let checked = 0;
 for (const property of [true, false]) {
   for (const place of property ? w.city.properties : w.city.services) {
     if (property ? !['diner', 'corner_store'].includes(PROPERTIES[place.spec].id) : place.verb !== 'gas') continue;
+    if (!property) assert.ok(place.counter, place.name);
     go(place.counter ?? place);
     const result = deliveryCounter(w, pl, { property, place: place.id });
     if (place.counter) {

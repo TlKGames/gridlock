@@ -5,7 +5,7 @@ import type { Rng } from '../rng';
 import type { InteriorLayout, ServiceSpec, SquareHint } from '../packs/types';
 import { type Block, DIR_VEC, Dir, type Lot, type Obstacle, type Place, SIDEWALK_W } from './cityTypes';
 import { PORTICO_MIN_H, porticoObstacles, porticoOf, porticoRecess } from './portico';
-import { GAS_MIN_DEPTH, GAS_MIN_FRONTAGE, gasLayout, KIOSK_DEPTH } from './gas';
+import { GAS_MIN_DEPTH, GAS_MIN_FRONTAGE, gasLayout, KIOSK_DEPTH, KIOSK_MIN_WIDTH } from './gas';
 import { VERBS } from '../verbs';
 import { type Grounds, groundsFit, groundsRoom, layoutGrounds } from './grounds';
 import { FLOOR_H } from './levels';
@@ -64,7 +64,7 @@ function makeGasStation(lot: Lot, obstacles: Obstacle[]): void {
   const b = lot.building!, r = b.rect;
   const along = lot.front === Dir.N || lot.front === Dir.S;
   const a0 = along ? r.x0 : r.y0, a1 = along ? r.x1 : r.y1;
-  const w = Math.min(16, a1 - a0 - 6), am = (a0 + a1) / 2;
+  const w = Math.max(KIOSK_MIN_WIDTH, Math.min(16, a1 - a0 - 6)), am = (a0 + a1) / 2;
   switch (lot.front) {
     case Dir.N: b.rect = { x0: am - w / 2, x1: am + w / 2, y0: r.y1 - KIOSK_DEPTH, y1: r.y1 }; break;
     case Dir.S: b.rect = { x0: am - w / 2, x1: am + w / 2, y0: r.y0, y1: r.y0 + KIOSK_DEPTH }; break;

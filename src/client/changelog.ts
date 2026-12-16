@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 673, date: '2026-12-16', title: 'Every Gas & Go has a counter', items: [
+    'Walk in from the pumps at any Bayhaven Gas & Go, including the small kiosk on Delancey. The counter stays open 24 hours.',
+    'Buy coffee to carry or choose Deliver for Swiftbox. Use the ATM outside without opening the shop.',
+  ] },
   { id: 672, date: '2026-12-16', title: 'Order Swiftbox at the counter', items: [
     'At a diner, corner store or Gas & Go kiosk, buy items to carry or choose Deliver for eligible stock. Select a home and check the fee and total before you pay.',
     'Track the same robot on your phone. You can have one order out at a time. A shop closing after checkout won’t cancel your delivery.',

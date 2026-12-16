@@ -11,7 +11,7 @@ import type { World } from '../world';
 import { carried, find, isGun, stowItem, takeOff } from './gear';
 
 /** The counter `pl` is at, as a workplace tag, or an error. */
-function counterTag(w: World, pl: Player, property: boolean, placeId: number): { tag: string; place: Place } | string {
+function counterTag(w: World, pl: Player, property: boolean, placeId: number, order = false): { tag: string; place: Place } | string {
   const p = w.peds.get(pl.pid);
   if (!p || p.dead || pl.mode >= Mode.Dead || p.vehicle) return 'Not now.';
   const place = property ? w.city.properties[placeId] : w.city.services[placeId];
@@ -19,6 +19,12 @@ function counterTag(w: World, pl: Player, property: boolean, placeId: number): {
   const spot = place.counter ?? place;
   if (Math.min(Math.hypot(place.x - p.body.x, place.y - p.body.y), Math.hypot(spot.x - p.body.x, spot.y - p.body.y)) > 12) return 'Too far away.';
   const spec = property ? PROPERTIES[place.spec] : SERVICES[place.spec];
+  // Automatic forecourt service is separate from purchases inside the staffed kiosk.
+  if (order || (!property && place.verb === 'gas')) {
+    if (!place.counter || !spec?.counterHours || p.down > 0 || pl.mode !== Mode.Foot ||
+        Math.hypot(spot.x - p.body.x, spot.y - p.body.y) >= 3.2 ||
+        roomAt(w, p.body.x, p.body.y)?.place !== place) return 'Stand at the shop counter to order.';
+  }
   const closed = counterClosed(spec.counterHours, w.gameMinutes);
   if (closed) return closed;
   return { tag: property ? `property:${PROPERTIES[place.spec].id}` : `verb:${SERVICES[place.spec].verb}`, place };
@@ -27,14 +33,7 @@ function counterTag(w: World, pl: Player, property: boolean, placeId: number): {
 // Recheck the live counter at confirmation. A nearby entrance or business desk is insufficient.
 export function deliveryCounter(w: World, pl: Player, counter: OrderCounter): { tag: string } | string {
   if (!counter || typeof counter.property !== 'boolean' || !Number.isSafeInteger(counter.place) || counter.place < 0) return 'Invalid counter.';
-  const at = counterTag(w, pl, counter.property, counter.place);
-  if (typeof at === 'string') return at;
-  const p = w.peds.get(pl.pid)!, spot = at.place.counter;
-  const spec = (counter.property ? PROPERTIES : SERVICES)[at.place.spec];
-  if (!spot || !spec?.counterHours || p.down > 0 || pl.mode !== Mode.Foot ||
-      Math.hypot(spot.x - p.body.x, spot.y - p.body.y) >= 3.2 ||
-      roomAt(w, p.body.x, p.body.y)?.place !== at.place) return 'Stand at the shop counter to order.';
-  return at;
+  return counterTag(w, pl, counter.property, counter.place, true);
 }
 
 /** Buys one of item `id` at a service (`property` false) or a property's counter. Error or null. */

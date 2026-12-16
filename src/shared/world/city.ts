@@ -20,7 +20,7 @@ import { layoutReserveSites } from './reserveSite';
 import { generatedPlaces } from './placeLooks';
 import { fountainObstacles } from './parkLayout';
 import { rinkObstacles } from './rinks';
-import { interiorsOf } from './interiors';
+import { interiorsOf, type Interior } from './interiors';
 import { floorOf, LEVEL_BAND } from './levels';
 import { PlaceBuilder } from './placegen';
 import { genGraph, genLayout } from './roadgen';
@@ -55,7 +55,7 @@ export function curbSpots(segs: Segment[], nodes: RoadNode[]): ParkSpot[] {
   return out;
 }
 
-export function generateCity(seed: number, options: { harbourInfill?: boolean } = {}): City {
+export function generateCity(seed: number, options: { harbourInfill?: boolean; compactKiosks?: boolean } = {}): City {
   // A hand-made map (world/authored.ts): built from the universe's data, not generated.
   if (WORLD.map) return buildAuthoredCity(WORLD.map, seed);
   const rng = new Rng(seed);
@@ -141,7 +141,8 @@ export function generateCity(seed: number, options: { harbourInfill?: boolean } 
     ...(lo.circuits.length ? { circuits: lo.circuits } : {}),
   };
   // Walk-in ground floors; their places do business at the counter inside.
-  city.interiors = interiorsOf(city);
+  const compactKiosks: Interior[] = [];
+  city.interiors = interiorsOf(city, compactKiosks);
   for (const i of city.interiors) {
     i.place.counter = { x: i.counter.x, y: i.counter.y };
     if (i.desk) i.place.desk = { x: i.desk.x, y: i.desk.y };
@@ -176,6 +177,11 @@ export function generateCity(seed: number, options: { harbourInfill?: boolean } 
   layoutCountry(city);
   // Append infill after all saved lot and building indexes have been allocated.
   if (options.harbourInfill !== false) completeHarbour(lotBuilder, city, places);
+  // Country and harbour rooms also have saved indexes.
+  if (options.compactKiosks !== false) for (const i of compactKiosks) {
+    i.place.counter = { x: i.counter.x, y: i.counter.y };
+    city.interiors.push(i);
+  }
   // Keep the original obstacle order even when the market frontage changes.
   city.obstacles.splice(stallIndex, 0, ...stallObstacles(city));
   return city;

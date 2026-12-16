@@ -7,6 +7,7 @@ import type { Rect } from '../math';
 import { INTERIOR_PLANS, type InteriorLayout, PROPERTIES, RULES, SERVICES } from '../packs';
 import type { PlanJob, PostPose } from '../packs/types';
 import { type Building, DIR_VEC, Dir, type Lot, type Place } from './cityTypes';
+import { KIOSK_MIN_WIDTH } from './gas';
 import { plainLayout } from './buildingUse';
 import { furnish, GENERIC, type GenericLayout } from './genericInteriors';
 import { CORR, type UpperFloor } from './floors';
@@ -153,7 +154,8 @@ export function buildInterior(place: Place, property: boolean, building: number,
 function buildRoom(place: Place, property: boolean, building: number, lot: Lot, layout: InteriorLayout, seed: number): Interior | null {
   const F = frame(lot);
   const plan = INTERIOR_PLANS[layout], generic = GENERIC.has(layout);
-  if (F.W < (generic ? 6 : 7) || F.D < (generic ? 5 : 6) || (plan && (F.W < plan.w || F.D < plan.d))) return null;
+  const minWidth = layout === 'kiosk' ? KIOSK_MIN_WIDTH - 1e-6 : generic ? 6 : 7;
+  if (F.W < minWidth || F.D < (generic ? 5 : 6) || (plan && (F.W < plan.w || F.D < plan.d))) return null;
   const doorA = F.along ? place.x - F.b.x0 : place.y - F.b.y0;
   const a0 = 0, a1 = F.W, Dr = F.D;
   if (doorA - GAP / 2 < a0 + T || doorA + GAP / 2 > a1 - T) return null;
@@ -328,7 +330,7 @@ function buildRoom(place: Place, property: boolean, building: number, lot: Lot, 
 
 /** Every walk-in place in the city, the buildings on grounds you walk into (a ranch's barn), then
  *  every plain building on a street (generated, after them so the places keep their indexes). */
-export function interiorsOf(city: { seed: number; lots: Lot[]; buildings: Building[]; services: Place[]; properties: Place[]; grounds?: Grounds[] }): Interior[] {
+export function interiorsOf(city: { seed: number; lots: Lot[]; buildings: Building[]; services: Place[]; properties: Place[]; grounds?: Grounds[] }, compactKiosks?: Interior[]): Interior[] {
   const out: Interior[] = [];
   // Each lot's own building (not another on it: a farm's, a walled site's hall).
   const bIndex = new Map(city.buildings.flatMap((b, i) => (city.lots[b.lot]?.building === b ? [[b.lot, i] as const] : [])));
@@ -336,6 +338,8 @@ export function interiorsOf(city: { seed: number; lots: Lot[]; buildings: Buildi
     const lot = city.lots[place.lot];
     if (!layout || !lot?.building || lot.front < 0) return;
     const i = buildInterior(place, property, bIndex.get(lot.id) ?? -1, lot, layout, city.seed);
+    // Kiosks below the original 7 m cutoff must follow all previously indexed rooms.
+    if (compactKiosks && layout === 'kiosk' && frame(lot).W < 7) to = compactKiosks;
     if (i && i.building >= 0) to.push(i);
   };
   // A walled site's (a state prison: world/walledSite.ts) or a circuit's race office (world/
@@ -347,7 +351,7 @@ export function interiorsOf(city: { seed: number; lots: Lot[]; buildings: Buildi
   // A generated building with its own front (a farm's, a site's: added after every other building)
   // has its walk-in after every other walk-in too, so none of theirs moved.
   const tail: Interior[] = [];
-  const taken = new Set([...out, ...late].map((i) => i.building));
+  const taken = new Set([...out, ...late, ...(compactKiosks ?? [])].map((i) => i.building));
   city.buildings.forEach((b, bi) => {
     const own = city.lots[b.lot];
     // A building with its own front (a farm's: several to a lot) is framed as if it were its lot's.
