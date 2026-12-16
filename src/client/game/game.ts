@@ -863,6 +863,7 @@ export class Game {
         const was = currentRace();
         setRace(m.race, m.board);
         this.raceHud.set(m.race);
+        this.phone.refreshStreet();
         const site = m.race && this.map.city.circuits?.[m.race.site];
         if (site && m.race) pylonOrder(site, m.race.phase === 'racing' || m.race.phase === 'done' ? m.race.cars.map((c) => c.num) : []);
         if (!m.race || m.race.phase !== was?.phase || m.race.cars.length !== was?.cars.length) this.pane.refresh();
@@ -1323,7 +1324,7 @@ export class Game {
     // Call bubbles hang beside your head (upstairs: over your building, at your floor's height).
     this.talk.update(this.stage.camera, own && up ? { x: up.x, h: upH + own.alt + 2.9, y: up.y } : null);
     this.meetCard.update(this.stage.camera, own);
-    this.raceHud.update();
+    this.raceHud.update(own);
     // Aim held: a crosshair out the way you're aiming. In first person or behind you on foot, it
     // marks where a shot lands (game/freeAim.ts), without a gun 30 m out.
     this.crosshair.impact(this.stage.camera, this.input.enabled && this.input.aimingNow ? this.freeAim.top : null,
@@ -1507,6 +1508,11 @@ export class Game {
     const job = this.jobRoute;
     job.update(you.mt ? { x: you.mt[0], y: you.mt[1] } : null, disp);
     const marks = this.waypointMarks(wp, disp, you.vid);
+    const race = currentRace(), driver = race?.street && race.cars.find(c => c.pid === this.myId);
+    if (race?.street && driver && !driver.done && (race.phase === "grid" || race.phase === "racing")) {
+      const gate = race.street.gates[driver.gate ?? 0];
+      if (gate) marks.push({ point: gate, route: [], color: "#ff982d" });
+    }
     // Job blips, a red marker on any of your businesses a gang is leaning on, and (tag) whoever's it.
     const blips = [...this.jobs.blips(you), ...this.story.blips(), ...(this.profile.trouble ?? []).map(([id]) => {
       const p = this.map.city.properties[id];

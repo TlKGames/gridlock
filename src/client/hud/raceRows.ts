@@ -2,11 +2,15 @@
 // laps and how many cars), enter the one taking entries, and the best laps on each course. The race
 // as the server last sent it (S2C 'race') is kept here for the counter, the race HUD and the pylon.
 import { distanceText } from '../game/units';
-import { SERVICES } from '../../shared/packs';
+import { streetLoop } from '../../shared/world/streetLoop';
+import { SERVICES, UNIVERSE } from '../../shared/packs';
 import { type BestLaps, classLabel, lapClock, type RaceView } from '../../shared/race';
 import type { City, Place } from '../../shared/world/cityTypes';
 import type { MenuContent, MenuRow } from './menuModal';
 
+let loop: ReturnType<typeof streetLoop>;
+export const localLoop = () => loop;
+export const streetRequest = (id: string) => send('street:' + id, 0);
 let race: RaceView | null = null;
 let board: BestLaps = {};
 /** Your player id. */
@@ -16,7 +20,7 @@ let send: (id: string, place: number) => void = () => {};
 let city: () => City | null = () => null;
 
 /** How to send the counter's business, who you are and the city (game.ts). */
-export const setRaceSend = (s: (id: string, place: number) => void, id: () => number, c: () => City): void => { send = s; me = id; city = c; };
+export const setRaceSend = (s: (id: string, place: number) => void, id: () => number, c: () => City): void => { send = s; me = id; city = c; loop = streetLoop(c(), UNIVERSE.id); };
 export const setRace = (r: RaceView | null, b: BestLaps): void => { race = r; board = b; };
 export const currentRace = (): RaceView | null => race;
 export const myId = (): number => me();
@@ -31,7 +35,8 @@ export function raceCounter(place: Place): MenuContent {
   if (!racing || site < 0) return { title: place.name, rows: [] };
   const rows: MenuRow[] = [];
   const on = race?.site === site ? race : null;
-  if (on) {
+  if (race?.street) rows.push({ name: 'Street race in progress', sub: 'Wait for results to clear.', disabled: true });
+  else if (on) {
     const entered = on.cars.some((c) => c.pid === me());
     const what = (on.raceClass ? classLabel(on.raceClass) + ' · ' : '') + `${courses[on.course]?.name ?? 'A race'}, ${on.laps} laps`;
     if (on.phase === 'open') {

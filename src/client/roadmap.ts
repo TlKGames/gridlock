@@ -44,10 +44,11 @@ export const ROADMAP: RoadmapItem[] = [
     summary: 'Buy a small plane, keep it in a hangar at the airport and fly it.',
     details: 'Small planes go on sale, kept in a hangar of your own at Bayhaven International. Take off from the runway, fly out over the city and bring it back down, or crash trying.',
     progress: [{ change: 280, line: 'Bayhaven International opened, with its runway and hangars.' }] },
-  { id: 'street-races', group: 'Getting around', title: 'Street races', state: 'Planned',
+  { id: 'street-races', group: 'Getting around', title: 'Street races', state: 'In progress',
     summary: 'Races through the streets, with start points all over the city.',
     details: 'Start a race and invite the other players, and everyone who accepts is brought to the start line. Routes run through the city\'s own streets, from starts scattered all over town.',
     progress: [
+      { change: 665, line: 'Four Avenues opens with phone invitations, an open grid and nine gates in traffic.' },
       { change: 481, line: 'Saltmarsh has race entries, a starting grid and a finish order for circuit races.' },
     ] },
   // Seasons and holidays

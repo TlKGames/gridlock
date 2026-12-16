@@ -29,7 +29,7 @@ export const OFF_COURSE = 14;
 /** One car in a race, in running order. `best`/`last`: lap times (ms, 0 none yet); `done`: its
  *  finishing time (ms from the green, 0 still running, -1 out of the race); `at` when its lap under
  *  way began (s from the green). `pid`: a player's id, 0 for a computer driver. */
-export interface RaceCar { pid: number; name: string; num: number; lap: number; best: number; last: number; done: number; at: number }
+export interface RaceCar { gate?: number; pid: number; name: string; num: number; lap: number; best: number; last: number; done: number; at: number }
 
 /** A race as everyone sees it. `phase`: `open` taking entries (`t` seconds left), `grid` lined up
  *  for the start (`t` to the green), `racing` (`t` seconds since the green), `done` (results).
@@ -38,6 +38,7 @@ export interface RaceView {
   id: number; site: number; course: number; laps: number; host: string;
   phase: 'open' | 'grid' | 'racing' | 'done'; t: number;
   raceClass?: RaceClass;
+  street?: { name: string; gates: import("./world/streetLoop").Gate[]; hostId: number };
   cars: RaceCar[];
 }
 

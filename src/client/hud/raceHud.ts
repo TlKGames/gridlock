@@ -1,6 +1,7 @@
 // The race panel (server systems/races.ts; the race as last sent: hud/raceRows.ts): shown while
 // you're in a race. Your place and lap, this lap's time running, your last and best, the running
 // order; the countdown big in the middle on the grid, and the results when it's over.
+import { distanceText } from '../game/units';
 import { lapClock, type RaceView } from '../../shared/race';
 import './raceHud.css';
 
@@ -37,7 +38,7 @@ export class RaceHud {
   set(r: RaceView | null): void { this.race = r; this.got = performance.now(); }
 
   /** Once a frame. */
-  update(): void {
+  update(own?: { x: number; y: number; angle: number } | null): void {
     const r = this.race, mine = r?.cars.find((c) => c.pid === this.me());
     const shown = !!r && !!mine && r.phase !== 'open';
     this.panel.style.display = shown ? '' : 'none';
@@ -49,10 +50,22 @@ export class RaceHud {
     this.count.hidden = !count;
     if (!shown || !r || !mine) return;
     const i = r.cars.indexOf(mine), lap = Math.min(r.laps, mine.lap + 1);
-    this.head.textContent = `${r.raceClass ? r.raceClass.name + ' · ' : ''}${this.courseName(r)} · ${r.phase === 'done' ? 'Finished' : `Lap ${lap} of ${r.laps}`}`;
+    this.head.textContent = `${r.raceClass ? r.raceClass.name + ' · ' : ''}${r.street?.name ?? this.courseName(r)} · ${r.phase === 'done' ? 'Finished' : `Lap ${lap} of ${r.laps}`}`;
     this.place.textContent = mine.done < 0 ? 'Out' : `P${i + 1} of ${r.cars.length}`;
     const running = r.phase === 'racing' && !mine.done ? lapClock(Math.max(0, t - mine.at) * 1000) : '';
     this.times.textContent = [running && `Lap ${running}`, mine.last && `Last ${lapClock(mine.last)}`, mine.best && `Best ${lapClock(mine.best)}`].filter(Boolean).join(' · ');
+    const gate = r.street?.gates[mine.gate ?? 0];
+    if (gate && own && !mine.done && r.phase === 'racing') {
+      const dx = gate.x - own.x, dy = gate.y - own.y;
+      const bearing = Math.atan2(dy, dx) - own.angle;
+      const arrow = '↑↗→↘↓↙←↖'[(Math.round(bearing * 4 / Math.PI) + 8) % 8];
+      const direction = gate.dx > 0 ? 'E' : gate.dx < 0 ? 'W' : gate.dy > 0 ? 'S' : 'N';
+      const n = (mine.gate ?? 0) + 1, total = r.street!.gates.length;
+      this.place.textContent = arrow + ' ' + distanceText(Math.hypot(dx, dy)) + ' · ' + direction;
+      const next = r.street!.gates[n];
+      const turn = next && (gate.dx !== next.dx || gate.dy !== next.dy);
+      this.times.textContent = (n === total ? 'Finish' : 'Gate ' + n + '/' + total) + (turn ? ' · Then right' : ' · ' + running);
+    }
     this.order.replaceChildren(...r.cars.slice(0, 10).map((c, k) => {
       const li = document.createElement('li');
       li.className = c === mine ? 'me' : '';

@@ -119,6 +119,7 @@ export const CHECKS = [
   { script: 'speedway', covers: ['src/shared/world/{circuit,circuitTrack,lotgen,placegen,interiors}.ts', 'src/universes/bayhaven/{speedway,country}.ts'] },
   { script: 'race-traffic', engine: false, covers: ['src/server/game/systems/{races,raceDriver,raceTraffic}.ts'] },
   { script: 'race-field', covers: ['src/server/game/systems/{races,raceGrid,raceDriver,raceTraffic,contacts,movement}.ts', 'src/server/game/combat/{damage,parts}.ts'] },
+  { script: 'street-loop', covers: ['src/server/game/systems/{races,streetRace}.ts', 'src/shared/{race,world/streetLoop}.ts', 'src/client/hud/{phoneStreet,phone,raceRows,raceHud}.ts'] },
   { script: 'race-classes', covers: ['src/server/game/systems/{races,raceGrid,carMods,carDelivery,towing,economy}.ts', 'src/client/hud/{raceRows,raceHud,paintGarage}.ts', 'src/shared/race.ts', 'src/universes/bayhaven/speedway.ts'] },
   { script: 'races', covers: ['src/server/game/systems/{races,raceGrid,raceDriver,raceTraffic}.ts', 'src/shared/{race,verbs}.ts', 'src/shared/world/{circuit,circuitTrack}.ts', 'src/shared/sim/physics.ts', 'src/universes/bayhaven/speedway.ts'] },
   { script: 'breakout', covers: ['src/server/{room,fate}.ts', 'src/server/game/systems/{jail,breakout,wanted}.ts', 'src/shared/{protocol,hardcore}.ts', 'src/client/hud/chargeSheet.ts', 'src/universes/bayhaven/prison.ts'] },

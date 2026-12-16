@@ -4,7 +4,9 @@
 // (systems/raceGrid.ts), a countdown, and the green. Laps are timed through sector gates (shared/
 // race.ts); computer drivers drive the line (systems/raceDriver.ts). The first places win a purse,
 // and the fastest laps go on the race office's board, the one thing kept with the room's save.
-import { SERVICES } from '../../../shared/packs';
+import { StreetRace } from './streetRace';
+import { streetLoop } from '../../../shared/world/streetLoop';
+import { SERVICES, UNIVERSE } from '../../../shared/packs';
 import type { S2C } from '../../../shared/protocol';
 import { type BestLaps, classLabel, distance, lapClock, onBoard, type RaceCar, type RaceView, track } from '../../../shared/race';
 import { circuitSpec, toCircuit } from '../../../shared/world/circuit';
@@ -36,13 +38,36 @@ export class Races {
   private ended = false;
   board: BestLaps = {};
 
-  constructor(private w: World) {}
+  private street?: StreetRace;
+  private readonly loop: ReturnType<typeof streetLoop>;
+
+  constructor(private w: World) { this.loop = streetLoop(w.city, UNIVERSE.id); }
+
+  private streetEntry(pl: Player, id: string): string | null {
+    if (!this.loop) return 'No street route here.';
+    if (id === 'street:start') {
+      if (this.street || this.races.length) return 'Wait for the other race to clear.';
+      const event = new StreetRace(this.w, this.loop, pl, this.nextId++);
+      const error = event.respond(pl, 'join');
+      if (error) return error;
+      this.street = event;
+      this.tell(pl.name + ' invites you to ' + this.loop.name + '. Open Races on your phone within 30 seconds.');
+      this.sendT = 0;
+      return null;
+    }
+    const match = /^street:(join|decline):(\d+)$/.exec(id);
+    if (!match || !this.street || this.street.view.id !== Number(match[2])) return 'Invitation expired.';
+    this.sendT = 0;
+    return this.street.respond(pl, match[1]);
+  }
 
   load(saved: BestLaps | undefined): void { this.board = saved && typeof saved === 'object' ? saved : {}; }
   saved(): BestLaps { return this.board; }
 
   /** A counter's business: `start:<course>:<laps>:<field>[:<class>]`, `join` or `leave`. An error, or null. */
   buy(pl: Player, id: string, place: number): string | null {
+    if (id.startsWith('street:')) return this.streetEntry(pl, id);
+    if (this.street) return 'Wait for the street race to clear.';
     const w = this.w, svc = w.city.services.find((s) => s.id === place), spec = svc && SERVICES[svc.spec]?.circuit;
     const siteIx = (w.city.circuits ?? []).findIndex((c) => c.lot === svc?.lot);
     const p = w.peds.get(pl.pid);
@@ -80,12 +105,17 @@ export class Races {
   }
 
   update(dt: number): void {
+    if (this.street) {
+      const phase = this.street.view.phase;
+      if (!this.street.step(dt)) { this.street = undefined; this.ended = true; }
+      if (phase !== this.street?.view.phase || this.street?.gateChanged) this.sendT = 0;
+    }
     for (const r of this.races) this.step(r, dt);
     const over = this.races.filter((r) => r.view.phase === 'done' && r.view.t <= 0);
     for (const r of over) clearField(this.w, r.cars);
     if (over.length) { this.races = this.races.filter((r) => !over.includes(r)); this.sendT = 0; this.ended = true; }
     // While there's a race (and once more when the last is over), everyone's sent it twice a second.
-    if ((this.races.length || this.ended) && (this.sendT -= dt) <= 0) { this.sendT = SEND_S; this.ended = false; this.sendAll(); }
+    if ((this.street || this.races.length || this.ended) && (this.sendT -= dt) <= 0) { this.sendT = SEND_S; this.ended = false; this.sendAll(); }
   }
 
   /** What a player who's just come in is sent. */
@@ -191,7 +221,7 @@ export class Races {
     return true;
   }
 
-  private message(): S2C { return { t: 'race', race: this.races.find((r) => r.view.phase !== 'done')?.view ?? this.races[0]?.view ?? null, board: this.board }; }
+  private message(): S2C { return { t: 'race', race: this.street?.view ?? this.races.find((r) => r.view.phase !== 'done')?.view ?? this.races[0]?.view ?? null, board: this.board }; }
   private sendAll(): void { const m = this.message(); for (const pl of this.w.players.values()) pl.send(m); }
   private tell(text: string): void { for (const pl of this.w.players.values()) pl.send({ t: 'msg', kind: 'info', text } satisfies S2C); }
 }

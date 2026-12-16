@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 665, date: '2026-12-16', title: 'Four Avenues street race', items: [
+    'Open Races on your phone to invite the room or join a race. Stay alone in the same car for 30 seconds. Two to four drivers can enter at any rating.',
+    'Follow the orange pins clockwise through traffic. Cross all nine gates in order and in the direction shown. First across the finish wins $400.',
+  ] },
   { id: 664, date: '2026-12-16', title: 'Race classes at Saltmarsh', items: [
     'Choose Stock (up to 240), Sport (up to 265) or Open at the race office. The pits show how each part changes your rating and class.',
     'Get behind the wheel before the grid forms. If your car is over the limit or you arrive on foot, the speedway lends you a car for the race.',
