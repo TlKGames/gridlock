@@ -800,7 +800,7 @@ export class Population {
       if (!v) continue;
       // Parked bays and fixed posts have their own streaming passes.
       if ((v.spot >= 0 || v.spot === -2) && !(v.wrecked && v.wreckT > 25)) continue;
-      if (v.owner || v.persistent) continue;
+      if (v.owner || v.persistent || v.raceReserved) continue;
       if (v.seats.some((s) => s && w.peds.get(s)?.player)) continue;
       const near = w.nearestPlayerDist2(v.body.x, v.body.y);
       if (v.seats.some(Boolean) && npcObserved(w, v.body.x, v.body.y, near)) continue;

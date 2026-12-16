@@ -1,5 +1,6 @@
 // Story verbs for the cast and their vehicles: put someone or something in the world, get in and
 // drive (with the cast riding along), and let them go.
+import { assignDriver } from '../../vehicleAccess';
 import type { StoryStep } from '../../../../shared/story/types';
 import { MarkKind } from '../../../../shared/marks';
 import { setTask } from '../../ai/tasks';
@@ -72,7 +73,7 @@ export const board: Verb<Step<'board'>> = {
     const v = runVehicle(w, run, step.vehicle);
     const me = hostPed(w, run);
     if (!v || !me) { run.failed = 'The van is gone.'; return; }
-    v.authorizedDriver = me.id; // it's yours to drive: not stolen
+    assignDriver(w, v, me.id, 'mission'); // it's yours to drive: not stolen
     run.objective = step.objective;
     run.point = { x: v.body.x, y: v.body.y, kind: MarkKind.Vehicle };
   },

@@ -4,6 +4,7 @@ import { type CharacterLast, PALETTE, VEHICLES } from '../shared/packs';
 import { Mode } from '../shared/protocol';
 import { groundOf } from '../shared/world/levels';
 import type { Ped, Player } from './game/entities';
+import { assigned, vehicleAccess } from './game/vehicleAccess';
 import { seatPed, spawnVehicle } from './game/factory';
 import type { World } from './game/world';
 
@@ -26,6 +27,7 @@ export function resumeVehicle(w: World, pl: Player, ped: Ped, spot: CharacterLas
     if (spot.room !== room) return;
     const record = w.registry.find(veh.vin);
     if (!record || record.stored || record.lastDriver !== 'player:' + pl.ownerKey) return;
+    if (!vehicleAccess(w, ped, record).ignition) return;
     const at = w.registry.location(record);
     if (Math.hypot(at.x - spot.x, at.y - spot.y) > 12) return;
     const existing = w.registry.show(record);
@@ -54,6 +56,6 @@ export function lastOf(w: World, pl: Player, room: string): CharacterLast | unde
   const r = (n: number) => Math.round(n * 10) / 10;
   return {
     room, x: r(pos.x), y: r(pos.y), angle: Math.round((v ? v.body.angle : p.body.angle) * 100) / 100,
-    ...(v && p.seat === 0 && !v.wrecked ? { vehicle: { type: v.type, color: v.color, ...(w.registry.get(v) ? { vin: v.vin } : {}) } } : {}),
+    ...(v && p.seat === 0 && !v.wrecked && !v.raceLoaner && !assigned(w, v) ? { vehicle: { type: v.type, color: v.color, ...(w.registry.get(v) ? { vin: v.vin } : {}) } } : {}),
   };
 }

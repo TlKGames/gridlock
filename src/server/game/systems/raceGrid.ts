@@ -8,6 +8,7 @@ import { type CircuitSite, circuitSpec, toWorld } from '../../../shared/world/ci
 import type { CourseLine } from '../../../shared/world/circuitTrack';
 import type { Ped, Vehicle } from '../entities';
 import { removePed, removeVehicle, seatPed, spawnPed, spawnVehicle, unseatPed } from '../factory';
+import { assignDriver, releaseDriver, reserveAtTrack } from '../vehicleAccess';
 import type { World } from '../world';
 import { cornerSpeeds } from './raceDriver';
 
@@ -18,7 +19,7 @@ type Pt = [number, number];
  *  the computer driver's lane, pace, how long it's been stuck and backing out. `grid`: its spot. */
 export interface Car {
   pid: number; ped: number; veh: number; name: string; num: number; t: Tracker;
-  best: number; last: number; done: number; loaner: boolean; reserved?: number; offT: number;
+  best: number; last: number; done: number; loaner: boolean; reserved?: number; reservedVin?: string; offT: number;
   lane: number; laneT: number; pace: number; stuck: number; rev: number; speeds?: Float32Array;
   grid: { x: number; y: number; angle: number };
 }
@@ -75,13 +76,14 @@ export function lineUp(w: World, site: CircuitSite, course: number, players: { p
           : own ? 'This vehicle cannot race.' : 'You were not driving at grid time.';
         if (ped.vehicle) unseatPed(w, ped, false);
         if (own && score !== undefined && !own.seats.some(Boolean)) {
-          own.raceReserved = true;
+          reserveAtTrack(w, own, true);
           reserved = own.id;
           park(own, own.body);
         }
         // A house car has no resident registration, and is exempt on every course.
         v = spawnVehicle(w, lent, g.x, g.y, g.angle, -1, { publicService: true });
         v.raceLoaner = true;
+        assignDriver(w, v, ped.id, 'loaner');
         v.persistent = true;
         seatPed(w, ped, v, 0);
         loaner = true;
@@ -100,7 +102,7 @@ export function lineUp(w: World, site: CircuitSite, course: number, players: { p
     const name = pl ? pl.name : names.splice(Math.floor(w.rng.next() * names.length), 1)[0] ?? `Driver ${k + 1}`;
     cars.push({
       pid: pl?.pid ?? 0, ped: ped.id, veh: v.id, name, num: k + 1, t: newTracker(g.i, now),
-      best: 0, last: 0, done: 0, loaner, reserved, offT: 0,
+      best: 0, last: 0, done: 0, loaner, reserved, reservedVin: reserved === undefined ? undefined : w.vehicles.get(reserved)?.vin, offT: 0,
       lane: (k % 2 ? 1 : -1) * 2, laneT: 2 + w.rng.next() * 3, pace: PACE[0] + w.rng.next() * (PACE[1] - PACE[0]), stuck: 0, rev: 0,
       speeds: pl ? undefined : cornerSpeeds(pts, v.spec, (x, y) => w.statics.bankAt(x, y)),
       grid: g,
@@ -127,12 +129,14 @@ export function clearField(w: World, cars: Car[]): void {
       if (v) delete v.raceLimit;
       continue;
     }
-    const original = c.reserved === undefined ? undefined : w.vehicles.get(c.reserved);
+    const record = c.reservedVin && w.registry.find(c.reservedVin);
+    const original = record ? w.registry.liveVehicle(record.vin) : c.reserved === undefined ? undefined : w.vehicles.get(c.reserved);
+    if (record) reserveAtTrack(w, record, false);
+    else if (original) reserveAtTrack(w, original, false);
     if (original) {
-      delete original.raceReserved;
       if (v && p && !p.dead && p.vehicle === v.id && p.seat === 0 && w.players.get(c.pid)?.pid === p.id
           && !original.wrecked && original.burning < 0 && !original.towedBy && !original.seats.some(Boolean)) seatPed(w, p, original, 0);
     }
-    if (v) removeVehicle(w, v);
+    if (v) { releaseDriver(w, v, 'loaner'); removeVehicle(w, v); }
   }
 }

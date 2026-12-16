@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 667, date: '2026-12-16', title: 'Who can drive this car?', items: [
+    'Inspect a road vehicle to check driver access. A mission car or race loaner can be reserved for one driver.',
+    'Wait for the tow truck to finish. Only the registered owner can collect a car from the impound yard, even if someone else has a key.',
+  ] },
   { id: 666, date: '2026-12-16', title: 'Street races across Bayhaven', items: [
     'Open Races on your phone and choose Four Avenues, West End, North Loop, East Crossing or South Circuit. Each route shows its lap distance.',
     'Traffic approaching the grid slows for the countdown. If the grid gets blocked or a driver leaves before green, the race cancels and cars return where safe.',

@@ -8,11 +8,12 @@ import { VEHICLES } from '../../../shared/packs';
 import { callable, drivenUp } from '../../../shared/sim/kinds';
 import { callHorse } from './mounts';
 import { removeVehicle, spawnVehicle } from '../factory';
+import { assigned, inTransit, reservedAtTrack } from '../vehicleAccess';
 import type { Player } from '../entities';
 import type { Registration } from '../vehicleRegistry';
 import type { World } from '../world';
 import { applyMods } from './carMods';
-import { freeSpace, placeCar, startValet, stepValet, type Valet, valetAt } from './valet';
+import { cancelValet, freeSpace, placeCar, startValet, stepValet, type Valet, valetAt } from './valet';
 
 /** Seconds till a car that isn't driven up is left for you; seconds before you can call again. */
 const ON_ITS_WAY = 12, AGAIN = 30;
@@ -25,7 +26,7 @@ const orders = new WeakMap<World, Order[]>();
 /** Free to be moved: not taken, held, towed, wrecked, burning or with anyone in it. */
 export function canDeliver(w: World, r: Registration): boolean {
   const car = w.registry.liveVehicle(r.vin);
-  return !r.stable && !r.taken && !r.holder && r.towReservation === undefined && !car?.towedBy && !car?.raceReserved &&
+  return w.registry.find(r.vin) === r && !assigned(w, r) && !reservedAtTrack(w, r) && !inTransit(r) && !r.stable && !r.taken && !r.holder && r.towReservation === undefined && !car?.towedBy && !car?.recoveryDriver && !car?.raceReserved &&
     !car?.wrecked && !(car && (car.burning >= 0 || car.seats.some(Boolean)));
 }
 
@@ -100,7 +101,7 @@ export function updateDeliveries(w: World): void {
   orders.set(w, list.filter((o) => {
     const r = w.registry.find(o.vin), p = w.peds.get(o.pl.pid);
     if (o.valet) {
-      if (!r || !w.players.has(o.pl.id)) return false;
+      if (!r || !w.players.has(o.pl.id)) { cancelValet(w, o.valet, r); return false; }
       const step = stepValet(w, o.pl, r, o.valet);
       if (step === 'parked') w.notify('info', `Your ${VEHICLES.find((s) => s.id === r.model)!.name} is parked nearby.`, o.pl);
       return step === 'going';

@@ -2,6 +2,7 @@
 // walking (or pulling up) into its marker, crewmates asked along (story/join.ts), its steps run one
 // after another by the verbs (story/verbs), and the end: passed (paid; kept with the character of
 // each who'd done the missions before it) or failed. One run of a mission at a time in a room.
+import { assignDriver, releaseDriver } from '../vehicleAccess';
 import { RULES, STORY } from '../../../shared/packs';
 import { interrupted, record, resume } from './checkpoints';
 import { type C2S, type MissionInfo, Mode, type S2C } from '../../../shared/protocol';
@@ -233,7 +234,7 @@ export class Story {
       else if (step.do === 'board') {
         const v = runVehicle(w, run, step.vehicle), me = hostPed(w, run);
         if (!v || !me) continue;
-        v.authorizedDriver = me.id;
+        assignDriver(w, v, me.id, 'mission');
         if (me.vehicle !== v.id) seatPed(w, me, v, 0);
         startStep(w, run, step);
         tickStep(w, run, step);
@@ -340,7 +341,7 @@ export class Story {
       p.persistent = false;
       if (!p.vehicle) setTask(p, 'wander');
     }
-    for (const id of run.vehicles.keys()) { const v = runVehicle(w, run, id); if (v) v.persistent = false; }
+    for (const id of run.vehicles.keys()) { const v = runVehicle(w, run, id); if (v) { releaseDriver(w, v, 'mission'); v.persistent = false; } }
   }
 
   /** A player's seen the panels or scene they were sent. */
@@ -373,7 +374,7 @@ export class Story {
           run.host = run.members[0];
           for (const id of run.vehicles.values()) {
             const v = this.w.vehicles.get(id);
-            if (v?.authorizedDriver === pl.pid) v.authorizedDriver = run.host.pid;
+            if (v?.authorizedDriver === pl.pid) assignDriver(this.w, v, run.host.pid, 'mission');
           }
           this.w.notify('info', 'You now lead ' + run.mission.title, run.host);
         }

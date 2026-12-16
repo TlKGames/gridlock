@@ -120,10 +120,10 @@ export const ROADMAP: RoadmapItem[] = [
     summary: 'Sex workers on night corners and motel strips in the rough parts of town.',
     details: 'After dark, street workers keep to known corners in the rough districts, some working for a pimp tied to the local gang. Anything that happens stays off-screen. Watch out for vice stings, and for the pimps.',
     progress: [] },
-  { id: 'locked-cars', group: 'Crime and the law', title: 'Locked cars', state: 'Planned',
+  { id: 'locked-cars', group: 'Crime and the law', title: 'Locked cars', state: 'In progress',
     summary: 'Locked cars, and the lock picking and hot-wiring to get one going.',
     details: 'Parked and driven cars can be locked, and the pricier the car, the likelier it is. Learn to pick locks and to hot-wire as skills of your own, or buy a lock pick gun to help.',
-    progress: [] },
+    progress: [{ change: 667, line: 'Driver access follows the car through parking, towing and recovery.' }] },
   // Work and money
   { id: 'fishing', group: 'Work and money', title: 'Fishing', state: 'Planned',
     summary: 'Fish from the shore, a pier or your own boat, and sell the catch.',

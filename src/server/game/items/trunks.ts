@@ -5,6 +5,7 @@
 // crowbar (forcing it is a crime if anyone sees); it's then open to you till you walk off. A
 // stranger's car has whatever its owner left in it: rolled the first time anyone looks inside, and
 // forgotten once the car's gone.
+import { ownsCar } from '../vehicleAccess';
 import { ITEMS, type VehicleSpec } from '../../../shared/packs';
 import { hasTrunk } from '../../../shared/sim/kinds';
 import type { Ped, Player, Vehicle } from '../entities';
@@ -29,7 +30,7 @@ export const trunkKey = (vin: string, [cw, ch]: [number, number]): string => `${
 export const trunkVin = (key: string): string | null => (key.startsWith(KEY) ? key.slice(KEY.length).split('|')[0] : null);
 
 /** Whether `pl` owns `v` (bought, or theirs for now). */
-export const ownsCar = (w: World, pl: Player, v: Vehicle): boolean => v.owner === pl.id || w.registry.get(v)?.owner === 'player:' + pl.ownerKey;
+export { ownsCar } from '../vehicleAccess';
 
 /** Your trunk tools, picks first. */
 function openers(pl: Player) {

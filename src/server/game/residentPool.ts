@@ -1,3 +1,4 @@
+import { vehicleAccess } from './vehicleAccess';
 import { householdResidents, residentView } from '../censusSnapshot';
 import { npcObserved } from './systems/streamIn';
 import { vacatePost } from './systems/vacatePost';
@@ -559,7 +560,7 @@ export class ResidentPool {
         const due = scheduledLot(this.census, ped.resident, this.w.gameMinutes) !== ped.commute?.lot;
         if (due && r && !r.stored) {
           const live = this.w.registry.liveVehicle(r.vin);
-          const eligible = !r.holder && (r.impoundBay !== undefined || (!r.taken && !r.reported));
+          const eligible = !r.holder && (r.impoundBay !== undefined || (!r.taken && !r.reported)) && vehicleAccess(this.w, ped, r).role === 'owner';
           const beside = eligible && live && besideVehicle(ped, live);
           if (!r.holder || r.taken) {
             const reached = eligible && live ? beside : Math.hypot(ped.body.x - r.parked.x, ped.body.y - r.parked.y) < 4;

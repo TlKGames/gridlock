@@ -1,11 +1,11 @@
 // A called car driven up to you (systems/carDelivery.ts): it starts on a road out of sight and a
 // valet drives it to a free parking space near you, parks it and walks off. You see it coming on the
-// map (YouState.cc). If it takes too long it's left in the space anyway; if someone takes it on the
-// way, it's theirs to deal with.
+// map (YouState.cc). The driver has exclusive use until delivery or cancellation.
 import { PEDS, VEHICLES } from '../../../shared/packs';
 import { emptyControls, newBody } from '../../../shared/sim/physics';
 import { parkingFits } from '../ai/parking';
 import { setTask } from '../ai/tasks';
+import { assignDriver, releaseDriver } from '../vehicleAccess';
 import { seatPed, spawnPed, unseatPed } from '../factory';
 import type { Ped, Player, Vehicle } from '../entities';
 import type { Registration } from '../vehicleRegistry';
@@ -67,7 +67,7 @@ export function startValet(w: World, pl: Player, r: Registration, pos: { x: numb
   const car = placeCar(w, pl, r, from);
   const driver = spawnPed(w, arch, from.x, from.y, from.angle);
   driver.persistent = true;
-  car.authorizedDriver = driver.id; // drives it as the owner's: not stolen
+  assignDriver(w, car, driver.id, 'valet'); // drives it as the owner's: not stolen
   seatPed(w, driver, car, 0);
   setTask(driver, 'drive');
   aim(w, car, bay);
@@ -92,17 +92,23 @@ function aim(w: World, car: Vehicle, bay: Pose): void {
 
 /** The valet's done with it: out (if still in) and off down the street. */
 function release(w: World, car: Vehicle | undefined, driver: Ped | undefined): void {
-  if (car) { delete car.serviceGoal; delete car.serviceParked; car.ctl = emptyControls(); car.ctl.handbrake = true; }
+  if (car) { releaseDriver(w, car, 'valet'); delete car.serviceGoal; delete car.serviceParked; car.ctl = emptyControls(); car.ctl.handbrake = true; }
   if (!driver || driver.dead) return;
   if (car && driver.vehicle === car.id) unseatPed(w, driver, true);
   driver.persistent = false;
   setTask(driver, 'wander');
 }
 
+/** The caller left while the valet was en route. */
+export function cancelValet(w: World, val: Valet, r?: Registration): void {
+  release(w, w.vehicles.get(val.car), w.peds.get(val.driver));
+  if (r) releaseDriver(w, r, 'valet');
+}
+
 /** Each tick: 'going', 'parked' (it's there), or 'lost' (wrecked, or someone else took it). */
 export function stepValet(w: World, pl: Player, r: Registration, val: Valet): 'going' | 'parked' | 'lost' {
   const car = w.vehicles.get(val.car), driver = w.peds.get(val.driver);
-  if (!car || car.wrecked || car.burning >= 0 || !driver || driver.dead || car.seats[0] !== driver.id) { release(w, car, driver); return 'lost'; }
+  if (!car || car.wrecked || car.burning >= 0 || !driver || driver.dead || car.seats[0] !== driver.id) { cancelValet(w, val, r); return 'lost'; }
   // You've moved on: a space near where you are now.
   const p = w.peds.get(pl.pid);
   const you = p && w.pedPos(p);

@@ -1,3 +1,4 @@
+import { assigned, keeper, reservedAtTrack, VehicleGrants } from './vehicleAccess';
 import { fitsFlatbed } from '../../shared/sim/wheelLift';
 import { parks } from '../../shared/sim/kinds';
 import { needsMultiple, parkingFootprint } from './ai/parkingFootprint';
@@ -51,14 +52,12 @@ export interface Registration {
   yard?: 'yard' | 'ride';
 }
 export const newVin = () => uuid();
-export function keeper(p: Ped): string | undefined {
-  if (p.player) return 'player:' + p.player.ownerKey;
-  if (p.resident) return 'house:' + p.resident.household;
-}
+export { keeper } from './vehicleAccess';
 
 const parkingMillimetres = (x: number, y: number) => Math.round(x*1000) + ',' + Math.round(y*1000);
 
 export class VehicleRegistry {
+  readonly grants = new VehicleGrants();
   private records = new Map<string, Registration>();
   /** Traffic whose offscreen trip ended with no free bay. Keep the VIN until a bay opens. */
   private pendingParking = new Map<Registration, Generator<void, void>>();
@@ -211,7 +210,7 @@ export class VehicleRegistry {
     if (!r) return;
     if (p.player && r.owner === keeper(p)) v.owner = p.player.id;
     this.clearParking(r);
-    r.holder = v.authorizedDriver === p.id ? r.owner : keeper(p);
+    r.holder = (assigned(this.w, v)?.driver ?? v.authorizedDriver) === p.id ? r.owner : keeper(p);
     r.lastDriver = r.holder;
     if (r.holder === r.owner) {
       r.reported = r.taken = r.disguised = false;
@@ -534,6 +533,9 @@ export class VehicleRegistry {
     if (live) return live;
     const type = VEHICLES.findIndex(s => s.id === r.model);
     const v = spawnVehicle(this.w, type, r.at.x, r.at.y, r.angle, r.color, { vin: r.vin });
+    const grant = assigned(this.w, r);
+    if (grant) v.authorizedDriver = grant.driver;
+    if (reservedAtTrack(this.w, r)) v.raceReserved = true;
     v.hp = r.hp;
     if (r.parts) v.parts = unpackParts(r.parts);
     if (r.dents?.length === 4) v.dents = r.dents.map(Number);

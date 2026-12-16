@@ -22,7 +22,7 @@ import { toggleHitch } from './hitching';
 import { reinIn } from './spook';
 import { mounted, reinByTack } from './tack';
 import { onAttacked } from '../ai/reactions';
-import { holdsKey } from '../items/gear';
+import { vehicleAccess } from '../vehicleAccess';
 import { reload, tickWeapon, tryFire } from '../combat/fire';
 import { swingFacing, swingPace } from '../combat/melee';
 import { holdsMelee } from '../combat/meleeGuard';
@@ -269,7 +269,16 @@ function toggleVehicle(w: World, pl: Player, p: Ped): void {
   if (driver?.player) {
     // The cab full, into the back of a pickup (shared/sim/truckBed.ts).
     const cab = freeSeat(v, 1), seat = cab > 0 ? cab : freeSeat(v, 1, true);
-    if (seat > 0) seatPed(w, p, v, seat);
+    if (seat > 0) {
+      const access = vehicleAccess(w, p, v, seat);
+      if (access.enter) seatPed(w, p, v, seat);
+      else w.notify('info', access.reason!, pl);
+    }
+    return;
+  }
+  const access = vehicleAccess(w, p, v);
+  if (!access.enter || !access.ignition) {
+    w.notify('info', access.reason ?? 'Cannot start this vehicle.', pl);
     return;
   }
   if (driver) {
@@ -282,10 +291,11 @@ function toggleVehicle(w: World, pl: Player, p: Ped): void {
       const o = sid ? w.peds.get(sid) : undefined;
       if (o && !o.player) { unseatPed(w, o, true); onAttacked(w, o, p); }
     }
-  } else if (v.owner !== pl.id && w.registry.get(v)?.owner !== 'player:' + pl.ownerKey && v.stolenBy !== pl.id && !holdsKey(pl.gear, v.vin)) {
+  } else if (access.role === 'stranger' && v.stolenBy !== pl.id) {
     crime(w, p, 'vehicleTheft', v.body.x, v.body.y);
   }
-  if (v.owner !== pl.id) v.stolenBy = pl.id;
+  if (access.role === 'stranger' || access.role === 'key') v.stolenBy = pl.id;
+  else if (access.role === 'owner') v.stolenBy = 0;
   v.spot = -1;
   seatPed(w, p, v, 0);
   v.ctl.throttle = 0; v.ctl.steer = 0;

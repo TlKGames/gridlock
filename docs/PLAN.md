@@ -476,7 +476,8 @@ cards, including finished features and the remaining work on each system.
 - **Locked cars, lockpicking and hot-wiring** (the user's ask, 2026-12-04): parked and driven cars can be
   locked, and the dearer the car the likelier: the cheapest locked 35% of the time, the dearest 95%,
   scaled by value between. Players can learn to pick locks and to hot-wire (a skill learned, not just
-  owned), and a lock pick gun is for sale. Today no car is ever locked. Open for planning: how a player
+  owned), and a lock pick gun is for sale. Update #667 checks owners, keys, temporary drivers and impound access.
+  Ordinary cars remain stealable. Branch 06 will address lock odds and skills, including how a player
   learns each skill (practice, the XP unlocks in xp.ts, a teacher), how long picking and hot-wiring take
   and how they can fail, car alarms and witnesses calling the police, smashing a window as the crude way
   in, and keys (an owner's car, a stolen key fob).

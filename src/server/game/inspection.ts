@@ -4,6 +4,7 @@ import { activity } from './activity';
 import { counterClosed, HOURS_LABEL } from '../../shared/shopHours';
 import { groundOf } from '../../shared/world/levels';
 import type { Building } from '../../shared/world/cityTypes';
+import { vehicleAccess } from './vehicleAccess';
 import { DISTRICTS, FIXTURES, PROPERTIES, RULES, SERVICES, VEHICLES, vehicleIndex } from '../../shared/packs';
 import type { Inspection } from '../../shared/protocol';
 import { activeJob, type Census, type Household, type Job, type Resident } from './census';
@@ -92,6 +93,15 @@ export function inspectEntity(w: World, census: Census, id: number, viewer?: str
   const owner = v.stationLot !== undefined ? address(w,v.stationLot) : v.recoveryDriver ? (v.spec.id !== 'towtruck' ? 'Heavy recovery yard' : 'Vehicle impound') : house ? (house.surname ?? 'Resident') + ' household' :
     reg?.owner.startsWith('player:') ? 'Player-owned' : 'No recorded owner';
   const rows: Inspection['rows'] = [['Owner', owner], ['Driver', driver?.player?.name ?? driver?.npcName ?? (driver ? driver.spec.name : 'Unoccupied')]];
+  if (viewer && v.spec.movement === 'wheels' && v.spec.seats && !v.feeder) {
+    const me = [...w.players.values()].find(pl => pl.ownerKey === viewer);
+    const ped = me && w.peds.get(me.pid);
+    if (ped) {
+      const access = vehicleAccess(w, ped, v);
+      rows.push(['Driver access', access.reason ?? (access.role === 'owner' ? 'Registered owner' :
+        access.role === 'key' ? 'Matching key' : access.role === 'stranger' ? 'No permission' : 'Assigned driver')]);
+    }
+  }
   if (driver && !driver.player) rows.push(...personRows(w, census, driver, viewer));
   else {
     rows.push(['Activity', v.wrecked ? 'Wrecked' : v.towedBy ? 'Being towed' : driver ? 'Player driving' :
