@@ -97,4 +97,8 @@ body.touch .mm-row { min-height: 48px; }
 body.touch .mm-nm { font-size: 15px; }
 body.touch .mm-tab { height: 44px; padding: 0 10px; font-size: 13px; }
 body.touch .mm-val { width: 48%; }
+@media (max-width: 600px) {
+  .menu-modal .mm-val.long-label { width: 68%; }
+}
+.mm-val.long-label span { white-space: normal; overflow-wrap: anywhere; }
 @media (max-width: 700px) { .mm-val { width: 50%; } .mm-slot, .mm-colhead { width: 100px; } .mm-slot.wide, .mm-colhead.wide { width: 208px; } }

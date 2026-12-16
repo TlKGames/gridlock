@@ -2,6 +2,7 @@
 // you drove in, paid for unless the car has it already. A player's own car keeps what's done to it,
 // paint included: it's saved with the character, one entry a car, and put back on that car in any
 // room they join (applyMods, from carDelivery.ts ensureOwned).
+import { rating } from '../../../shared/race';
 import { VERBS } from '../../../shared/verbs';
 import { inPitBox, PIT_STOP_SPEED } from '../../../shared/world/circuit';
 import { tunable } from '../../../shared/sim/kinds';
@@ -18,6 +19,7 @@ export function fitPart(w: World, pl: Player, p: Ped, place: Place, id: string, 
   const v = p.vehicle ? w.vehicles.get(p.vehicle) : undefined;
   const service = VERBS[SERVICES[place.spec].verb].tunes;
   if (!service || !v || p.seat !== 0) return 'Drive in first.';
+  if (v.raceLoaner) return 'Speedway loaners cannot be modified.';
   if (service === 'pit') {
     const site = w.city.circuits?.find((c) => c.lot === place.lot && c.service === place.spec);
     const { x, y, vx, vy } = v.body;
@@ -28,9 +30,11 @@ export function fitPart(w: World, pl: Player, p: Ped, place: Place, id: string, 
   if (!part || !takes(v.spec, part)) return 'That does not fit this vehicle.';
   if (service === 'pit' && part.slot === 'finish') return 'Paint is available at a body shop.';
   if (fitted(v.spec, v.mods, part.slot) === part) return part.nitro ? refill(w, pl, v, part.nitro, pay) : null;
+  const next = withPart(v.mods, part);
+  if (v.raceLimit !== undefined && rating(v.spec, next) > v.raceLimit) return 'This part exceeds the race rating limit.';
   const free = has(v.mods, part);
   if (!free && !pay(part.price)) return 'Not enough money.';
-  v.mods = withPart(v.mods, part);
+  v.mods = next;
   keepMods(w, pl, v);
   w.notify('money', free ? `${part.name} fitted` : `${part.name} fitted · -$${part.price.toLocaleString('en-US')}`, pl);
   return null;

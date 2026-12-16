@@ -97,7 +97,7 @@ pa.body.x = at.x; pa.body.y = at.y; pb.body.x = at.x + 1; pb.body.y = at.y;
 tick(2);
 room.onMessage(b.pl, { t: 'buy', kind: 'race', id: 'join', place: svc.id });
 check(b.sent.some((m) => m.t === 'msg' && /no race/i.test(String(m.text))), 'nothing to enter before a race is started');
-room.onMessage(a.pl, { t: 'buy', kind: 'race', id: 'start:0:3:8', place: svc.id });
+room.onMessage(a.pl, { t: 'buy', kind: 'race', id: 'start:0:3:8:stock', place: svc.id });
 tick(20);
 check(b.sent.some((m) => m.t === 'msg' && /starting a 3-lap race on the Saltmarsh Oval/.test(String(m.text))), 'a race started at the counter is announced to the room');
 room.onMessage(b.pl, { t: 'buy', kind: 'race', id: 'join', place: svc.id });
@@ -106,6 +106,7 @@ check(lastRace(a)?.race?.phase === 'open' && lastRace(a)!.race!.cars.length === 
 tick(Math.ceil(racing.open / DT));
 const grid = lastRace(a)?.race;
 const va = w.vehicles.get(pa.vehicle), vb = w.vehicles.get(pb.vehicle);
+check(grid?.raceClass?.id === 'stock' && lastRace(b)?.race?.raceClass?.maxRating === 240, 'both players receive the Stock grid and its rating limit');
 check(grid?.phase === 'grid' && grid.cars.length === 8 && !!va && !!vb && pa.seat === 0 && pb.seat === 0, `a minute on, a full field of eight on the grid, both players at the wheel of one (${grid?.phase}, ${grid?.cars.length})`);
 const near = (v?: { body: { x: number; y: number } }) => !!v && Math.hypot(...(toCircuit(site, v.body.x, v.body.y).map((x, i) => x - oval.pts[0][i]) as [number, number])) < 60;
 check(near(va) && near(vb), 'the players lined up in the back row, behind the start/finish line');
@@ -143,6 +144,8 @@ check(a.sent.some((m) => m.t === 'msg' && /Saltmarsh Oval, 3 laps: 1\./.test(Str
 const board = lastRace(a)!.board['Saltmarsh Oval'] ?? [];
 check(board.some(([n, ms]) => n === 'Ada Quill' && ms === ada.best), `Ada's best lap on the board (${board.map(([n, ms]) => `${n} ${lapClock(ms)}`).join(', ')})`);
 tick(Math.ceil(14 / DT));
+check(!!va && !!vb && !w.vehicles.has(va.id) && !w.vehicles.has(vb.id) && !w.registry.find(va.vin) && !w.registry.find(vb.vin),
+  'both player loaners are gone before the room save');
 const names = new Set(npcs.map((c) => c.name));
 const left = [...w.peds.values()].filter((p) => !p.player && names.has(p.npcName ?? '')).length;
 const cars = [...w.vehicles.values()].filter((v) => v.scripted && ![...w.peds.values()].some((p) => p.player && p.vehicle === v.id)).length;

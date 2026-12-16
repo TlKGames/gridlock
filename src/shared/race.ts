@@ -4,7 +4,7 @@
 // behind and ahead of where it was; a lap counts when it comes over the line having been through
 // every sector gate in order since the last one, so cutting across the infield doesn't count.
 import type { CourseLine } from './world/circuitTrack';
-import type { CarMods, VehicleSpec } from './packs';
+import type { CarMods, RaceClass, VehicleSpec } from './packs';
 import { tunedSpec } from './sim/tuning';
 
 /** Permanent performance, independent of weather, damage and temporary boosts. */
@@ -12,6 +12,14 @@ export function rating(spec: VehicleSpec, mods?: CarMods): number {
   const car = tunedSpec(spec, mods);
   return Math.round(car.maxSpeed * 3.6 + 3 * car.accel + 10 * car.turnRate + 2 * car.grip);
 }
+
+export function eligible(score: number, group?: RaceClass): boolean {
+  return group?.maxRating === undefined || score <= group.maxRating;
+}
+
+/** Lowest class the car can enter. The server checks against the chosen class instead. */
+export const ratingClass = (score: number, classes?: readonly RaceClass[]) => classes?.find((c) => eligible(score, c));
+export const classLabel = (c: RaceClass) => c.maxRating === undefined ? c.name : c.name + ' ≤ ' + c.maxRating;
 
 /** Sector gates on a lap (the line itself closes the last sector). */
 export const SECTORS = 3;
@@ -29,6 +37,7 @@ export interface RaceCar { pid: number; name: string; num: number; lap: number; 
 export interface RaceView {
   id: number; site: number; course: number; laps: number; host: string;
   phase: 'open' | 'grid' | 'racing' | 'done'; t: number;
+  raceClass?: RaceClass;
   cars: RaceCar[];
 }
 

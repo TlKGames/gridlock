@@ -4,8 +4,8 @@
 // parts it takes); under a heading its parts, each shown on the car as you go through them, bought
 // once and swapped back for nothing after. Paint's Color is a new coat (the color chips): the booth
 // fills with mist and the car comes out of it in the new paint.
-import { rating } from '../../shared/race';
-import { type CarMods, type GarageHeading, PAINT_SHOP, PALETTE, PALETTE_NAMES, VEHICLES } from '../../shared/packs';
+import { rating, ratingClass } from '../../shared/race';
+import { type CarMods, type RaceClass, type GarageHeading, PAINT_SHOP, PALETTE, PALETTE_NAMES, VEHICLES } from '../../shared/packs';
 import { lookCode, withPart } from '../../shared/garage';
 import type { NavCmd } from '../game/input';
 import { GarageScene } from '../render/garageScene';
@@ -14,6 +14,7 @@ import { headingRows, money, type Row, topRows } from './garageMenu';
 export interface GarageVisit {
   shop: string;
   pit?: boolean;
+  classes?: RaceClass[];
   stillHere?: () => boolean;
   type: number;            // vehicle type
   /** A new coat's price. */
@@ -240,7 +241,7 @@ export class PaintGarage {
     const note = this.level === 'colors' ? `${PALETTE_NAMES[this.chip] ?? ''}${this.chip === v.color() ? ' · current' : ''}` : rows[this.row]?.blurb ?? '';
     side.innerHTML = `<h2></h2><p class="garage-sub"></p>
       ${this.level === 'colors' ? '<div class="garage-chips"></div>' : '<div class="gm-list"></div>'}
-      <div class="garage-name"></div><div class="gs-cash">${v.pit ? '<span class="pit-rating"></span>' : ''}${money(cash)}</div>
+      <div class="garage-name"></div><div class="gs-cash">${v.pit ? '<div class="pit-rating"></div>' : ''}${money(cash)}</div>
       <div class="garage-actions">${this.level === 'colors'
         ? `<button class="primary spray">Spray <span class="garage-price">${money(v.price)}</span></button><button class="surprise">Surprise me</button>` : ''}
         <button class="out">${this.level === 'top' ? 'Drive out' : 'Back'}</button></div>`;
@@ -248,7 +249,8 @@ export class PaintGarage {
       const spec = VEHICLES[v.type], mods = v.mods(), part = rows[this.row]?.part;
       const current = rating(spec, mods);
       const preview = part ? rating(spec, withPart(mods, part)) : current;
-      side.querySelector('.pit-rating')!.textContent = 'Rating ' + current + (current === preview ? '' : ' → ' + preview);
+      const label = (n: number) => (ratingClass(n, v.classes)?.name ?? 'Rating') + ' ' + n;
+      side.querySelector('.pit-rating')!.textContent = label(current) + (current === preview ? '' : ' → ' + label(preview));
     }
     side.querySelector('h2')!.textContent = v.shop;
     side.querySelector('.garage-sub')!.textContent = sub;

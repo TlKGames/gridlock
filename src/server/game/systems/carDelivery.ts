@@ -25,7 +25,7 @@ const orders = new WeakMap<World, Order[]>();
 /** Free to be moved: not taken, held, towed, wrecked, burning or with anyone in it. */
 export function canDeliver(w: World, r: Registration): boolean {
   const car = w.registry.liveVehicle(r.vin);
-  return !r.stable && !r.taken && !r.holder && r.towReservation === undefined && !car?.towedBy &&
+  return !r.stable && !r.taken && !r.holder && r.towReservation === undefined && !car?.towedBy && !car?.raceReserved &&
     !car?.wrecked && !(car && (car.burning >= 0 || car.seats.some(Boolean)));
 }
 

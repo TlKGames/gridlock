@@ -1,8 +1,8 @@
 // A race's cars (systems/races.ts): lining the field up on the grid behind the start/finish line, two
 // by two, players in the car they drove in (or one the circuit lends them), the computer drivers
 // filling it out; holding them there until the green; and clearing the computer drivers away after.
-import { pedIndex, vehicleIndex } from '../../../shared/packs';
-import { newTracker, type Tracker } from '../../../shared/race';
+import { pedIndex, type RaceClass, vehicleIndex } from '../../../shared/packs';
+import { eligible, newTracker, rating, type Tracker } from '../../../shared/race';
 import { emptyControls } from '../../../shared/sim/physics';
 import { type CircuitSite, circuitSpec, toWorld } from '../../../shared/world/circuit';
 import type { CourseLine } from '../../../shared/world/circuitTrack';
@@ -18,7 +18,7 @@ type Pt = [number, number];
  *  the computer driver's lane, pace, how long it's been stuck and backing out. `grid`: its spot. */
 export interface Car {
   pid: number; ped: number; veh: number; name: string; num: number; t: Tracker;
-  best: number; last: number; done: number; loaner: boolean; offT: number;
+  best: number; last: number; done: number; loaner: boolean; reserved?: number; offT: number;
   lane: number; laneT: number; pace: number; stuck: number; rev: number; speeds?: Float32Array;
   grid: { x: number; y: number; angle: number };
 }
@@ -52,7 +52,7 @@ const raceable = (v: Vehicle | undefined): v is Vehicle => !!v && v.spec.movemen
 
 /** Lines the field up: each player (by ped) in their own car or a lent one, then computer drivers to
  *  `field` cars in all. The cars, in grid order (the players at the back, as entries come in late). */
-export function lineUp(w: World, site: CircuitSite, course: number, players: { pid: number; ped: Ped; name: string }[], field: number, now: number): Car[] {
+export function lineUp(w: World, site: CircuitSite, course: number, players: { pid: number; ped: Ped; name: string }[], field: number, now: number, raceClass?: RaceClass): Car[] {
   const spec = circuitSpec(site), racing = spec.racing!, line = site.courses[course], pts = worldLine(site, line);
   const lent = vehicleIndex(racing.cars[line.kind]);
   const npcs = Math.max(0, Math.min(racing.field, field) - players.length);
@@ -60,19 +60,36 @@ export function lineUp(w: World, site: CircuitSite, course: number, players: { p
   const names = [...racing.names];
   for (let k = 0; k < npcs + players.length; k++) {
     const g = spot(pts, k), pl = k >= npcs ? players[k - npcs] : undefined;
-    let v: Vehicle, ped: Ped, loaner = false;
+    let v: Vehicle, ped: Ped, loaner = false, reserved: number | undefined;
     if (pl) {
       ped = pl.ped;
       const own = ped.vehicle && ped.seat === 0 ? w.vehicles.get(ped.vehicle) : undefined;
-      if (raceable(own)) v = own;
-      else {
+      // Use the live vehicle and its actual parts at grid time, never a signup estimate.
+      const score = raceable(own) ? rating(own.spec, own.mods) : undefined;
+      if (own && score !== undefined && eligible(score, raceClass)) {
+        v = own;
+        v.raceLimit = raceClass?.maxRating;
+      } else {
+        const reason = score !== undefined && raceClass
+          ? `Rating ${score} exceeds the ${raceClass.name} limit of ${raceClass.maxRating}.`
+          : own ? 'This vehicle cannot race.' : 'You were not driving at grid time.';
         if (ped.vehicle) unseatPed(w, ped, false);
-        v = spawnVehicle(w, lent, g.x, g.y, g.angle);
+        if (own && score !== undefined && !own.seats.some(Boolean)) {
+          own.raceReserved = true;
+          reserved = own.id;
+          park(own, own.body);
+        }
+        // A house car has no resident registration, and is exempt on every course.
+        v = spawnVehicle(w, lent, g.x, g.y, g.angle, -1, { publicService: true });
+        v.raceLoaner = true;
+        v.persistent = true;
         seatPed(w, ped, v, 0);
         loaner = true;
+        w.players.get(pl.pid)?.send({ t: 'msg', kind: 'info', text: `${reason} The speedway lent you a ${v.spec.name}.` });
       }
     } else {
-      v = spawnVehicle(w, lent, g.x, g.y, g.angle);
+      v = spawnVehicle(w, lent, g.x, g.y, g.angle, -1, { publicService: true });
+      v.raceLoaner = true;
       ped = spawnPed(w, pedIndex(racing.driver), g.x, g.y, g.angle, false);
       ped.persistent = true;
       seatPed(w, ped, v, 0);
@@ -83,7 +100,7 @@ export function lineUp(w: World, site: CircuitSite, course: number, players: { p
     const name = pl ? pl.name : names.splice(Math.floor(w.rng.next() * names.length), 1)[0] ?? `Driver ${k + 1}`;
     cars.push({
       pid: pl?.pid ?? 0, ped: ped.id, veh: v.id, name, num: k + 1, t: newTracker(g.i, now),
-      best: 0, last: 0, done: 0, loaner, offT: 0,
+      best: 0, last: 0, done: 0, loaner, reserved, offT: 0,
       lane: (k % 2 ? 1 : -1) * 2, laneT: 2 + w.rng.next() * 3, pace: PACE[0] + w.rng.next() * (PACE[1] - PACE[0]), stuck: 0, rev: 0,
       speeds: pl ? undefined : cornerSpeeds(pts, v.spec, (x, y) => w.statics.bankAt(x, y)),
       grid: g,
@@ -101,12 +118,21 @@ export function hold(w: World, cars: Car[]): void {
   }
 }
 
-/** Takes the computer drivers and their cars away (a race over). */
+/** Return the circuit fleet after results. Never move someone who left their loaner. */
 export function clearField(w: World, cars: Car[]): void {
   for (const c of cars) {
-    if (c.pid) continue;
     const p = w.peds.get(c.ped), v = w.vehicles.get(c.veh);
-    if (p) removePed(w, p);
+    if (!c.pid && p) removePed(w, p);
+    if (c.pid && !c.loaner) {
+      if (v) delete v.raceLimit;
+      continue;
+    }
+    const original = c.reserved === undefined ? undefined : w.vehicles.get(c.reserved);
+    if (original) {
+      delete original.raceReserved;
+      if (v && p && !p.dead && p.vehicle === v.id && p.seat === 0 && w.players.get(c.pid)?.pid === p.id
+          && !original.wrecked && original.burning < 0 && !original.towedBy && !original.seats.some(Boolean)) seatPed(w, p, original, 0);
+    }
     if (v) removeVehicle(w, v);
   }
 }

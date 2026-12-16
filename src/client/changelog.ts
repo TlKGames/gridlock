@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 664, date: '2026-12-16', title: 'Race classes at Saltmarsh', items: [
+    'Choose Stock (up to 240), Sport (up to 265) or Open at the race office. The pits show how each part changes your rating and class.',
+    'Get behind the wheel before the grid forms. If your car is over the limit or you arrive on foot, the speedway lends you a car for the race.',
+  ] },
   { id: 663, date: '2026-12-16', title: 'Pit tuning at Saltmarsh Motor Speedway', items: [
     'Stop in an amber bay beside the pit garages to fit parts, even when the race office is closed. The other lane stays open for traffic.',
     'Highlight a part to preview your car’s rating before you pay. You can refit parts you own for free. Paint and bodywork stay at the body shop.',

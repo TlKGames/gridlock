@@ -49,7 +49,7 @@ export class RaceHud {
     this.count.hidden = !count;
     if (!shown || !r || !mine) return;
     const i = r.cars.indexOf(mine), lap = Math.min(r.laps, mine.lap + 1);
-    this.head.textContent = `${this.courseName(r)} · ${r.phase === 'done' ? 'Finished' : `Lap ${lap} of ${r.laps}`}`;
+    this.head.textContent = `${r.raceClass ? r.raceClass.name + ' · ' : ''}${this.courseName(r)} · ${r.phase === 'done' ? 'Finished' : `Lap ${lap} of ${r.laps}`}`;
     this.place.textContent = mine.done < 0 ? 'Out' : `P${i + 1} of ${r.cars.length}`;
     const running = r.phase === 'racing' && !mine.done ? lapClock(Math.max(0, t - mine.at) * 1000) : '';
     this.times.textContent = [running && `Lap ${running}`, mine.last && `Last ${lapClock(mine.last)}`, mine.best && `Best ${lapClock(mine.best)}`].filter(Boolean).join(' · ');

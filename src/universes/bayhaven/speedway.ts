@@ -50,6 +50,11 @@ export const SPEEDWAYS: ServiceSpec[] = [
       // Races: come without a car and the speedway lends one (a Brute on the oval, a Spyder on the
       // Infield Course, an Arrow GT on the Grand Prix Course); the field is made up from the regulars.
       racing: {
+        classes: [
+          { id: 'stock', name: 'Stock', maxRating: 240 },
+          { id: 'sport', name: 'Sport', maxRating: 265 },
+          { id: 'open', name: 'Open' },
+        ],
         cars: { stock: 'muscle', open: 'roadster', gt: 'sports' },
         driver: 'mechanic',
         names: ['Dale Rourke', 'Wade Pruitt', 'Cass Delmonte', 'Tommy Varga', 'Rhonda Kell', 'Buck Lassiter', 'Nina Szabo',

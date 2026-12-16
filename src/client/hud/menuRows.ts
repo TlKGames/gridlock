@@ -16,7 +16,7 @@ export interface MenuSlot {
  *  slider being dragged isn't redrawn under the pointer. */
 export type MenuValue =
   | { kind: 'toggle'; on: boolean; set: (on: boolean) => void }
-  | { kind: 'select'; text: string; step: (d: -1 | 1) => void }
+  | { kind: 'select'; text: string; longLabel?: boolean; step: (d: -1 | 1) => void }
   | { kind: 'slider'; min: number; max: number; nudge: number; get: () => number; set: (v: number) => void; format: (v: number) => string };
 
 export interface MenuRow {
@@ -98,6 +98,7 @@ export function buildRow(r: MenuRow, changed: () => void): { row: HTMLElement; b
 
 function valued(row: HTMLElement, v: MenuValue, live: boolean, changed: () => void): Built | null {
   const box = row.appendChild(el('div', `mm-val ${v.kind}`));
+  if (v.kind === 'select' && v.longLabel) box.classList.add('long-label');
   if (v.kind === 'slider') {
     const input = box.appendChild(document.createElement('input'));
     input.type = 'range';

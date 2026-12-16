@@ -78,7 +78,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 @media (max-width: 900px), (max-height: 620px) { .garage .garage-box, .showroom .garage-box { width: calc(100vw - 16px); height: calc(100vh - 16px); } }
 .showroom .garage-side { width: 400px; gap: 10px; }
 .gs-cash { color: var(--cash); font-size: 15px; font-variant-numeric: tabular-nums; transition: color 0.2s; }
-.pit-rating { float: right; color: #ffcf7b; font-weight: 700; }
+.pit-rating { margin-bottom: 4px; color: #ffcf7b; font-weight: 700; }
 .gs-cash.paying { color: #fff; }
 .gs-cards { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: min-content; gap: 7px; overflow: hidden auto; min-height: 0; flex: 1 1 auto; padding: 2px; scrollbar-width: thin; scrollbar-color: #3a3f47 transparent; }
 .gs-card { display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 6px 6px 7px; background: #14171c; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; text-align: left; letter-spacing: 0; }

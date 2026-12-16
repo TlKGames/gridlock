@@ -207,6 +207,10 @@ export interface Vehicle {
   wheelLoad?: number; // Entity rolling behind a heavy wrecker.
   recoveryPose?: { x: number; y: number; angle: number }; // Next low-speed maneuver step.
   publicService?: boolean;
+  /** Temporary circuit state, never part of a saved registration. */
+  raceLoaner?: boolean;
+  raceLimit?: number;
+  raceReserved?: boolean;
   stationLot?: number;
   /** Where a service vehicle's headed; `stop`: pulling up there at the curb (a delivery). */
   serviceGoal?: {x: number; y: number; returning?: boolean; stop?: boolean; bay?: {x:number;y:number;angle:number}};

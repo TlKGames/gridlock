@@ -281,6 +281,7 @@ export class Economy {
       case 'chop': {
         const v = p.vehicle ? w.vehicles.get(p.vehicle) : undefined;
         if (SERVICES[place.spec].verb !== 'chopshop' || !v || p.seat !== 0) return 'Drive in first.';
+        if (v.raceLoaner) return 'Return this car to the speedway.';
         if (v.owner === pl.id) return 'We do not take owned cars.';
         if (v.spec.price <= 0) return 'Too hot to handle.';
         const value = Math.round(v.spec.price * RULES.chopValue * Math.max(0.2, v.hp / v.spec.hp));

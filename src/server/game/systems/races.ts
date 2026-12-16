@@ -6,7 +6,7 @@
 // and the fastest laps go on the race office's board, the one thing kept with the room's save.
 import { SERVICES } from '../../../shared/packs';
 import type { S2C } from '../../../shared/protocol';
-import { type BestLaps, distance, lapClock, onBoard, type RaceCar, type RaceView, track } from '../../../shared/race';
+import { type BestLaps, classLabel, distance, lapClock, onBoard, type RaceCar, type RaceView, track } from '../../../shared/race';
 import { circuitSpec, toCircuit } from '../../../shared/world/circuit';
 import type { Player } from '../entities';
 import type { World } from '../world';
@@ -41,7 +41,7 @@ export class Races {
   load(saved: BestLaps | undefined): void { this.board = saved && typeof saved === 'object' ? saved : {}; }
   saved(): BestLaps { return this.board; }
 
-  /** A counter's business: `start:<course>:<laps>:<field>`, `join` or `leave`. An error, or null. */
+  /** A counter's business: `start:<course>:<laps>:<field>[:<class>]`, `join` or `leave`. An error, or null. */
   buy(pl: Player, id: string, place: number): string | null {
     const w = this.w, svc = w.city.services.find((s) => s.id === place), spec = svc && SERVICES[svc.spec]?.circuit;
     const siteIx = (w.city.circuits ?? []).findIndex((c) => c.lot === svc?.lot);
@@ -50,8 +50,10 @@ export class Races {
     const pos = w.pedPos(p), at = svc.counter ?? svc;
     if (Math.hypot(at.x - pos.x, at.y - pos.y) > AT_COUNTER) return 'Races are entered at the race office counter.';
     const on = this.races.find((r) => r.view.site === siteIx && r.view.phase !== 'done');
-    const [what, c, l, f] = id.split(':');
+    const parts = id.split(':');
+    const [what, c, l, f, classId] = parts;
     if (what === 'join' || what === 'leave') {
+      if (parts.length !== 1) return 'Invalid entry.';
       if (!on || on.view.phase !== 'open') return 'There\'s no race taking entries.';
       const i = on.view.cars.findIndex((x) => x.pid === pl.id);
       if (what === 'leave') { if (i >= 0) on.view.cars.splice(i, 1); this.cancelEmpty(on); return null; }
@@ -62,13 +64,17 @@ export class Races {
       return null;
     }
     if (what !== 'start') return 'Not here.';
+    if (this.races.some((r) => r.view.site === siteIx && r.view.phase === 'done' && r.view.t > 0)) return 'Wait for the results to clear.';
     if (on) return 'There\'s a race on already.';
     const site = w.city.circuits![siteIx], course = Number(c), laps = Number(l), field = Number(f);
-    if (!site.courses[course] || !spec.racing.laps.includes(laps) || !(field >= 1 && field <= spec.racing.field)) return 'Not a race we run.';
-    const view: RaceView = { id: this.nextId++, site: siteIx, course, laps, host: pl.name, phase: 'open', t: spec.racing.open, cars: [] };
+    // Old clients omit the class and continue to start unrestricted races.
+    const raceClass = spec.racing.classes?.find((group) => classId === undefined ? group.maxRating === undefined : group.id === classId);
+    if (parts.length > 5 || (classId !== undefined && !raceClass)) return 'Unknown race class.';
+    if (!c || !Number.isInteger(course) || !Number.isInteger(field) || !site.courses[course] || !spec.racing.laps.includes(laps) || !(field >= 1 && field <= spec.racing.field)) return 'Not a race we run.';
+    const view: RaceView = { id: this.nextId++, site: siteIx, course, laps, raceClass, host: pl.name, phase: 'open', t: spec.racing.open, cars: [] };
     view.cars.push(entry(pl));
     this.races.push({ view, cars: [], field, firstDone: 0, pts: worldLine(site, site.courses[course]) });
-    this.tell(`${pl.name} is starting a ${laps}-lap race on the ${site.courses[course].name} at ${svc.name.split(',')[0]}. Enter at the race office within a minute.`);
+    this.tell(`${pl.name} is starting a ${laps}-lap race on the ${site.courses[course].name} at ${svc.name.split(',')[0]}. ${raceClass ? classLabel(raceClass) + '. ' : ''}Enter at the race office within a minute.`);
     this.sendT = 0;
     return null;
   }
@@ -94,8 +100,9 @@ export class Races {
       const site = w.city.circuits![v.site];
       const players = v.cars.flatMap((c) => { const pl = w.players.get(c.pid), ped = pl && w.peds.get(pl.pid); return pl && ped && !ped.dead && !pl.jailed ? [{ pid: pl.id, ped, name: pl.name }] : []; });
       if (!players.length) { v.cars = []; this.cancelEmpty(r); return; }
-      r.cars = lineUp(w, site, v.course, players, r.field, 0);
+      r.cars = lineUp(w, site, v.course, players, r.field, 0, v.raceClass);
       v.phase = 'grid'; v.t = GRID_S; this.sendT = 0;
+      this.show(r);
       return;
     }
     if (v.phase === 'grid') {

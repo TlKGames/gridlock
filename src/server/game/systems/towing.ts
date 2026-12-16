@@ -255,7 +255,7 @@ function updateUnit(w: World, dt: number, yard: Yard, service: Service, heavyUni
       // The yard tractor never dispatches for a car. Skip the parking search too.
       if (tractor && !car.spec.hitchAs) continue;
       const r = w.registry.get(car);
-      if (!r || car.recoveryDriver || car.towedBy || car.wheelLoad || car.wrecked || car.burning >= 0 ||
+      if (!r || car.raceReserved || car.recoveryDriver || car.towedBy || car.wheelLoad || car.wrecked || car.burning >= 0 ||
           !empty(car) || !stopped(car) || (car.spec.movement !== 'wheels' && car.spec.movement !== 'bike')) continue;
       if (car.spec.trailer && !car.spec.hitch || fitsFlatbed(car.spec,flatbed) === heavyUnit ||
           legallyParked(w,car)) continue;

@@ -1,12 +1,10 @@
 # Gridlock roadmap health
 
-**December 15, 2026 · TlKGames/gridlock · [original audit at c0e149c](https://github.com/TlKGames/gridlock/tree/c0e149cd4efeef6c593be208032dbe3e909a7614) · Reconciled through #639**
+**December 16, 2026 · TlKGames/gridlock · [original audit at c0e149c](https://github.com/TlKGames/gridlock/tree/c0e149cd4efeef6c593be208032dbe3e909a7614) · Branch review through #664**
 
-## What players see at #639
+## What players see on Branch 02 at #664
 
-The [live Roadmap](../src/client/roadmap.ts) has **37 active cards** across all four branches. The menu shows **1 in progress, 36 planned**. All 37 IDs are unique and every progress link resolves to a published update.
-
-**Speedway tuning and classes** is the extra card. Saltmarsh already has the track (#478), organized races (#481) and improved passing (#517). The card tracks the remaining work to let players tune cars in the pits and enter classes based on vehicle ratings. The [design](SPEEDWAY.md) describes that work. The in-progress label reflects the existing racing system. Pit tuning and class eligibility are still pending.
+The [in-game roadmap](../src/client/roadmap.ts) has **36 planned cards** and no remaining in-progress cards. The separate Speedway follow-up from #639 moves to What’s New. Pit tuning arrived in #663. Update #664 adds class selection, rating checks and temporary loaners. See the [Speedway design](SPEEDWAY.md) and [class checks](../scripts/race-classes.ts). The original backlog below counts Speedway only once.
 
 ## Original backlog
 
@@ -116,7 +114,7 @@ Branch counts below describe each release at the time. Use the live totals above
 | Gas station extras | Foundation | Gas & Go has a kiosk and automatic forecourt service in `shared/verbs.ts`. | Finish counter purchases, dashboard fuel and reactive pumps. |
 | Fly your own plane | Foundation | 280, 305 · Runways, hangars and scheduled airliners exist. | Buy and store a controllable plane, take off, land and handle crashes. |
 | Street races | Foundation | 481 · Circuit entry and results work at Saltmarsh. | Offer city routes, invitations and transport to street grids, then validate checkpoints in traffic. |
-| A speedway | Shipped | 478, 481, 517 · Three courses, multiplayer entries, AI fields, timing and payouts. | Original card covered. Pit tuning, classes and art remain separate follow-ups in [Speedway](SPEEDWAY.md). |
+| A speedway | Shipped | 478, 481, 517 · Three courses, multiplayer entries, AI fields, timing and payouts. | Original card covered. [Pit tuning and classes](SPEEDWAY.md) are covered by #663–664. Art remains a separate follow-up. |
 
 ### Seasons and holidays
 

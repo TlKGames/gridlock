@@ -1,0 +1,132 @@
+// Rating cutoffs, office, grid and fleet lifecycle against real Bayhaven room state.
+import assert from 'node:assert/strict';
+import { Room } from '../src/server/room';
+import { sanitizeCharacter } from '../src/server/characters';
+import { seatPed, spawnVehicle, unseatPed } from '../src/server/game/factory';
+import { canDeliver } from '../src/server/game/systems/carDelivery';
+import { clearField, lineUp } from '../src/server/game/systems/raceGrid';
+import { RULES, UNIVERSE, vehicleIndex } from '../src/shared/packs';
+import { circuitSpec, toWorld } from '../src/shared/world/circuit';
+import { eligible, rating, ratingClass, type RaceView } from '../src/shared/race';
+import { raceCounter, setRace, setRaceSend } from '../src/client/hud/raceRows';
+
+const room = new Room('CLAS', RULES.citySeed);
+room.stop();
+const w = room.world, site = w.city.circuits![0], racing = circuitSpec(site).racing!, classes = racing.classes!;
+const office = w.city.services.find((s) => s.spec === site.service && s.lot === site.lot)!;
+const at = office.counter ?? office;
+const [stock, sport, open] = classes;
+assert.deepEqual([240, 241, 265, 266, 999].map(n => ratingClass(n, classes)?.id), ['stock', 'sport', 'sport', 'open', 'open']);
+assert.ok(eligible(240, stock) && !eligible(241, stock) && eligible(265, sport) && !eligible(266, sport) && eligible(999, open));
+assert.ok(eligible(235, sport) && eligible(235, open));
+console.log('PASS inclusive 240 / 265 cutoffs and unrestricted Open');
+
+function driver(name: string) {
+  const messages: { t: string; race?: RaceView; text?: string }[] = [];
+  const char = sanitizeCharacter({ id: name, name, universe: UNIVERSE.id, bank: 100000, cash: 0, garage: [], created: 1, lastPlayed: 1, look: {}, felonies: {}, crimes: {}, deaths: 0, respect: {} })!;
+  const pl = room.join(name, { send(s: string) { messages.push(JSON.parse(s)); }, close() {} }, char);
+  if (typeof pl === 'string') throw Error(pl);
+  room.stop();
+  const ped = w.peds.get(pl.pid)!;
+  Object.assign(ped.body, { x: at.x, y: at.y });
+  return { pid: pl.id, name, pl, ped, messages, view: () => messages.filter(m => m.t === 'race').at(-1)?.race };
+}
+const a = driver('AdaQuill'), b = driver('BoFenn');
+const start = (id: string) => room.races.buy(a.pl, id, office.id);
+for (const id of ['start:0:3:8:unknown', 'start:0:3:8:', 'start:0:3:8:stock:open', 'start:0:3:1.5:stock', 'start::3:8:sport']) assert.ok(start(id), id);
+assert.equal(start('start:0:3:8'), null);
+room.races.update(0.1);
+assert.equal(a.view()?.raceClass?.id, 'open');
+assert.equal(start('leave'), null);
+room.races.update(0.1);
+let request = '';
+setRaceSend((id) => { request = id; }, () => a.pid, () => w.city);
+const row = (name: string) => raceCounter(office).rows.find(r => r.name === name)!;
+const pick = row('Class').value;
+assert.ok(pick?.kind === 'select' && pick.text === 'Open');
+pick.step(1);
+row('Start the race').onClick!();
+assert.equal(request, 'start:0:5:8:stock');
+assert.equal(start(request), null);
+room.races.update(0.1);
+setRace(b.view()!, {});
+assert.match(raceCounter(office).rows[0].name, /Stock ≤ 240/);
+assert.equal(room.races.buy(b.pl, 'join', office.id), null);
+room.races.update(0.6);
+assert.equal(b.view()?.cars.length, 2);
+console.log('PASS office selection, invalid requests, legacy Open and two-player signup');
+
+const [x, y] = toWorld(site, 0, 125);
+const car = spawnVehicle(w, vehicleIndex('muscle'), x, y, 0, 3, { owner: 'player:' + a.pl.ownerKey });
+const other = spawnVehicle(w, vehicleIndex('muscle'), x + 10, y, 0, 4, { owner: 'player:' + b.pl.ownerKey });
+seatPed(w, a.ped, car, 0);
+seatPed(w, b.ped, other, 0);
+assert.equal(rating(car.spec, car.mods), 235);
+assert.equal(room.econ.buy(a.pl, 'mod', 'engine_1', office.id), null);
+assert.equal(rating(car.spec, car.mods), 246);
+const registration = w.registry.get(car)!, mods = JSON.stringify(car.mods), bank = b.pl.bank;
+room.races.update(racing.open);
+const loan = w.vehicles.get(a.ped.vehicle)!;
+assert.ok(loan.raceLoaner && !w.registry.get(loan) && car.raceReserved && a.ped.vehicle !== car.id);
+assert.equal(b.ped.vehicle, other.id);
+assert.equal(canDeliver(w, registration), false);
+const saved = w.registry.save();
+assert.equal(saved.some(r => r.vin === loan.vin), false);
+assert.equal(JSON.stringify(saved.find(r => r.vin === car.vin)?.mods), mods);
+assert.ok(a.messages.some(m => m.text?.includes('246') && m.text.includes('240')));
+assert.ok(!b.messages.some(m => m.text?.includes('246')));
+assert.equal(a.view()?.phase, 'grid');
+assert.equal(a.view()?.cars.length, 8);
+assert.equal(b.view()?.raceClass?.id, 'stock');
+const late = driver('CyLane');
+room.races.sendTo(late.pl);
+assert.equal(late.view()?.raceClass?.id, 'stock');
+room.races.update(7);
+Object.assign(other.body, { x, y });
+Object.assign(loan.body, { x: x + 10, y });
+assert.match(room.econ.buy(b.pl, 'mod', 'engine_1', office.id)!, /limit/);
+assert.equal(b.pl.bank, bank);
+assert.equal(other.mods, undefined);
+assert.match(room.econ.buy(a.pl, 'mod', 'engine_1', office.id)!, /loaner/);
+room.races.update(1300);
+assert.equal(a.view()?.phase, 'done');
+room.races.update(13);
+assert.equal(a.ped.vehicle, car.id);
+assert.equal(w.registry.get(car), registration);
+assert.equal(JSON.stringify(car.mods), mods);
+assert.equal(other.raceLimit, undefined);
+assert.equal(car.raceReserved, undefined);
+assert.ok(![...w.vehicles.values()].some(v => v.raceLoaner));
+assert.equal(room.econ.buy(b.pl, 'mod', 'engine_1', office.id), null);
+console.log('PASS late tuning, grid substitution, live cap, late join, original VIN and upgrades, fleet cleanup');
+
+for (const course of [0, 1, 2]) {
+  for (const group of classes) {
+    const field = lineUp(w, site, course, [a, late], 3, 0, group);
+    assert.equal(field[1].loaner, group === stock);
+    const lent = w.vehicles.get(late.ped.vehicle)!;
+    assert.equal(lent.spec.id, racing.cars[site.courses[course].kind]);
+    assert.ok(!w.registry.get(lent));
+    unseatPed(w, late.ped);
+    clearField(w, field);
+    assert.equal(late.ped.vehicle, 0);
+    assert.ok(!w.vehicles.has(lent.id) && !w.registry.find(lent.vin));
+    assert.equal(a.ped.vehicle, car.id);
+  }
+}
+// Another player may be in the original at cleanup. Never overwrite them.
+const occupied = lineUp(w, site, 0, [a], 1, 0, stock);
+seatPed(w, late.ped, car, 0);
+clearField(w, occupied);
+assert.equal(late.ped.vehicle, car.id);
+assert.equal(a.ped.vehicle, 0);
+unseatPed(w, late.ped);
+seatPed(w, a.ped, car, 0);
+const abandoned = lineUp(w, site, 0, [a], 1, 0, stock);
+const temp = a.ped.vehicle;
+room.leave(a.pl);
+clearField(w, abandoned);
+assert.ok(!w.vehicles.has(temp) && !car.raceReserved);
+assert.equal(JSON.stringify(w.registry.find(car.vin)?.mods), mods);
+console.log('PASS all nine course/class pairs, on-foot loans, early exit and disconnect');
+room.stop();

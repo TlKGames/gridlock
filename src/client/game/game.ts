@@ -1629,7 +1629,7 @@ export class Game {
     this.input.release();
     const pit = verbOf(place.verb)?.tunes === 'pit';
     const site = pit && this.map.city.circuits?.find((c) => c.lot === place.lot && c.service === place.spec);
-    this.garage.open({ pit, shop: pit ? 'Pit tuning' : place.name, type: you.vt, price: SERVICES[place.spec].price ?? 500, wanted: you.wl > 0,
+    this.garage.open({ pit, classes: SERVICES[place.spec].circuit?.racing?.classes, shop: pit ? 'Pit tuning' : place.name, type: you.vt, price: SERVICES[place.spec].price ?? 500, wanted: you.wl > 0,
       // A race can move the driver to the starting grid while the garage is open.
       stillHere: site ? () => this.you?.vid === vid && this.you.mode === Mode.Driver && inPitBox(site, this.you.body[0], this.you.body[1]) : undefined,
       color: () => this.store.all.get(vid)?.data[6] ?? 0, cash: () => (this.you?.cash ?? 0) + (this.you?.bank ?? 0), mods: () => this.you?.vmods,

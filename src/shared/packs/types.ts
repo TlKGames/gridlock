@@ -1092,8 +1092,11 @@ export interface CircuitSpec {
    *  (a vehicle id), the computer drivers (a ped archetype, their names, at most how many), the lap
    *  counts to pick from, the purse for the first places (each a share of `prize` a lap) and how long
    *  a race takes entries (s). None: no races. */
-  racing?: { cars: Record<CourseKind, string>; driver: string; names: string[]; field: number; laps: number[]; prize: number; purse: number[]; open: number };
+  racing?: { classes?: RaceClass[]; cars: Record<CourseKind, string>; driver: string; names: string[]; field: number; laps: number[]; prize: number; purse: number[]; open: number };
 }
+
+/** Ordered by rising eligibility cap, with an unrestricted class last. */
+export interface RaceClass { id: string; name: string; maxRating?: number }
 
 /** What a course races (docs/SPEEDWAY.md): stock cars on the oval, open-wheel and GT on the road courses. */
 export type CourseKind = 'stock' | 'open' | 'gt';
