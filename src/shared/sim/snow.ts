@@ -92,6 +92,8 @@ export class RoadSnow {
   wet = 0;
   /** `any`, kept up by `read` and the server's tick, so `at` costs nothing on a dry day. */
   live = false;
+  /** Last ground depth received from the server, in inches. A dry snapshot still counts. */
+  receivedGroundIn: number | null = null;
   constructor(segments: number) {
     this.seg = new Uint8Array(segments); this.use = new Uint8Array(segments);
     this.cuts = Array.from({ length: segments }, () => []); this.cut = new Uint8Array(segments);
@@ -133,6 +135,7 @@ export class RoadSnow {
   /** A snapshot's `sn` (wire). */
   read(sn: number[]): void {
     this.ground = sn[0]; this.wet = sn[1];
+    this.receivedGroundIn = this.ground * SNOW_STEP_IN;
     let n = 3;
     const take = (i: number) => {
       const v = sn[n++] ?? 0, cuts: number[] = [];

@@ -66,6 +66,8 @@ export const ROAD_SNOW_GLSL = /* glsl */ `
         }
       }
     }
+    // A packed segment may round down to zero before its flag clears.
+    if (inches <= 0.0) r.packed = 0.0;
     r.depth = inches * mix(1.0, 0.75, r.lane);
     // The berm: what the street held (loose, it's pushed aside as it builds), the snow around it
     // drifting in, and what the plows threw there; a rounded ridge along the curb line.
@@ -108,7 +110,8 @@ export const ROAD_SNOW_GLSL = /* glsl */ `
     float lying = off;
     if (r.on > 0.0) {
       // Loose snow, thin in patches; whiter where nobody drives.
-      float fresh = smoothstep(0.0, 1.5, r.depth + (snNoise(p * 0.6) - 0.5) * 1.2);
+      // Vary existing snow only. Off-road drifts and curb berms have their own coverage.
+      float fresh = r.depth > 0.0 ? smoothstep(0.0, 1.5, r.depth + (snNoise(p * 0.6) - 0.5) * 1.2) : 0.0;
       vec3 loose = mix(c, SNOW * mix(0.92, 1.0, 1.0 - r.lane), fresh);
       // Two wheel paths a lane worn to slush (wandering, broken, some lanes busier), and a gray
       // mottle where the tires spread it.
@@ -144,6 +147,9 @@ export const ROAD_SNOW_GLSL = /* glsl */ `
   // for a wall, a fence, a wheel: white up to the drift's height, its top edge ragged).
   float snowBanked(vec3 w) {
     if (uRsInfo.w <= 0.0 || w.y > 1.0) return 0.0;
-    float h = snowDepthM(w.xz) * (0.85 + 0.3 * snNoise(w.xz * 2.3 + w.y));
+    float h = snowDepthM(w.xz);
+    // Road paint sits below sidewalk height. Without a drift there is nothing to bank.
+    if (h <= 0.0) return 0.0;
+    h *= 0.85 + 0.3 * snNoise(w.xz * 2.3 + w.y);
     return 1.0 - smoothstep(h - 0.04, h + 0.02, w.y);
   }`;
