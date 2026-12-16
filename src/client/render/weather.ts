@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { skyOf, type Sky } from '../../shared/world/weather';
 import { Rng } from '../../shared/rng';
 import { Snowfall } from './snowfall';
-import { flashScale } from '../game/accessSettings';
+import { softLightning } from '../game/accessSettings';
 
 /** Raindrops at the heaviest (a storm); lighter rain draws fewer of them. */
 const DROPS = 24000;
@@ -166,15 +166,20 @@ export class WeatherView {
     u.uAlpha.value = (0.45 + 0.3 * rain) * (1 - 0.4 * night) + this.flash * 0.4;
   }
 
-  /** A storm throws lightning every so often: two or three quick flickers, then dark again. */
+  /** One strike drives the city, bolt and precipitation together. */
   private lightning(dt: number): void {
-    if (this.strike >= 0) {
-      this.strike += dt;
-      const s = this.strike;
-      this.flash = (s < 0.07 ? 1 : s < 0.14 ? 0.15 : s < 0.22 ? 0.75 : s < 0.6 ? 0.75 * (1 - (s - 0.22) / 0.38) : 0) * flashScale();
-      if (s >= 0.6) { this.strike = -1; this.flash = 0; }
-      return;
+    if (this.strike < 0) return;
+    this.strike += dt;
+    const s = this.strike;
+    if (s >= 0.6) {
+      this.strike = -1;
+      this.flash = 0;
+    } else if (softLightning()) {
+      // One glow with a flat tangent at the peak and at both ends.
+      const glow = s < 0.16 ? THREE.MathUtils.smoothstep(s, 0, 0.16) : 1 - THREE.MathUtils.smoothstep(s, 0.16, 0.6);
+      this.flash = 0.25 * glow;
+    } else {
+      this.flash = s < 0.07 ? 1 : s < 0.14 ? 0.15 : s < 0.22 ? 0.75 : 0.75 * (1 - (s - 0.22) / 0.38);
     }
-    this.flash = 0;
   }
 }
