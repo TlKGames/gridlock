@@ -80,14 +80,14 @@ export class Seated {
    *  from you: whoever's in its seats. `mine`: the vehicle you're in; `me` your own ped. True when
    *  anyone in it is drawn. */
   place(vid: number, view: VehicleView, spec: VehicleSpec, occ: number[] | undefined, d2: number, store: EntityStore,
-    tags: Map<number, PlayerTag>, me: number, mine: boolean, firstPerson: boolean, leaning: (pid: number) => boolean): boolean {
+    tags: Map<number, PlayerTag>, me: number, mine: boolean, firstPerson: boolean, leaning: (pid: number) => boolean, boarding?: ReadonlySet<number>): boolean {
     if (!occ || !view.root.visible || d2 > SEATED_FAR * SEATED_FAR) return false;
     let any = false;
     for (let i = 0, seat = 0; i < occ.length; i += 3, seat++) {
       const pid = occ[i];
       // Someone sent as a ped of their own (a rider on a saddle, someone leaning out) draws themselves;
       // back down in a pickup's bed (in plain sight, unlike a closed car's seat), they're drawn here.
-      if (!pid || (store.all.has(pid) && (!bedSpot(spec, seat) || leaning(pid)))) continue;
+      if (!pid || boarding?.has(pid) || (store.all.has(pid) && (!bedSpot(spec, seat) || leaning(pid)))) continue;
       any = true;
       const e = eyePoint(spec, seat);
       if (mine || d2 < SEATED_NEAR * SEATED_NEAR || tags.has(pid)) this.body(pid, occ[i + 1], occ[i + 2], view, spec, seat, e, tags.get(pid), pid === me, firstPerson && mine);

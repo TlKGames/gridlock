@@ -3,6 +3,9 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 660, date: '2026-12-15', title: 'Watch passengers board the feeder bus', items: [
+    'At nearby stops, commuters walk to the nearest bus door and step aboard one at a time. Bus schedules and passenger counts stay the same.',
+  ] },
   { id: 659, date: '2026-12-15', title: 'Better footing on the ground and in the saddle', items: [
     'Fixed shoes sinking through the ground while crouching, skating and dancing.',
     'Riders now rest their feet on the stirrups of Western, English and racing saddles across all six horse breeds. The fit adjusts to the rider’s height and build.',

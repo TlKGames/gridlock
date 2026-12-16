@@ -1275,7 +1275,7 @@ export class Game {
     this.view.carTags = this.carTags();
     this.view.myAim = this.input.scoped;
     this.view.myFire = this.input.held('fire');
-    this.view.sync(this.store, dt, own, this.tags(), lit, vr);
+    this.view.sync(this.store, dt, own, this.tags(), lit, vr, this.you?.transit?.buses);
     // Tire tracks in the snow, around you (render/snowTracks.ts).
     const tracksAt = disp ?? { x: this.cam.x, y: this.cam.y };
     this.view.snowTracks.draw(this.stage.renderer, tracksAt.x, tracksAt.y, dt, this.weather.sky.snow, this.weather.sky.storm);
