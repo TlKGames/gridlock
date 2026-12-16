@@ -7,6 +7,8 @@
 // running underneath: the view blends from wherever it has the camera to your eyes and back, so
 // leaving it lands exactly where top-down play picks up.
 import * as THREE from 'three';
+import type { Interior } from '../../shared/world/interiors';
+import { ROOF_MIN } from '../../shared/sim/roofWalk';
 import { fovZoom } from '../game/viewSettings';
 import { SCOPE_ZOOM } from './camera';
 
@@ -47,7 +49,7 @@ const ARMED_SIDE = 0.85;
  *  `turn`: the head turned from `angle` (rad, + right), with `pitch`. `clear`: the eye's kept out of
  *  vehicles and solid things (on foot, at street level). */
 export interface SeatSpot {
-  x: number; y: number; floor: number; angle: number; room?: { room: Rect; wallH: number };
+  x: number; y: number; floor: number; angle: number; room?: Pick<Interior, 'room' | 'wallH' | 'stairs'>;
   eye?: number; pitch?: number; back?: number; ceiling?: number; smooth?: boolean;
   /** A hitch change swaps the body without changing the vehicle ID. */
   vehicle?: number; body?: string; rail?: boolean; rear?: number; roof?: number;
@@ -60,7 +62,6 @@ export interface SeatSpot {
 export type Blocker = (x0: number, y0: number, x1: number, y1: number, z: number) => number | null;
 /** A chase camera stops this far (m) short of a wall, and eases back out at this rate (1/s). */
 const WALL_GAP = 0.35, PULL_OUT = 3;
-interface Rect { x0: number; y0: number; x1: number; y1: number }
 
 export class SeatView {
   /** 0 top-down, 1 at your eyes. */
@@ -111,11 +112,13 @@ export class SeatView {
 
   /** Keep the street end of a pullback attached to the displayed player, not the last
    *  frame before the switch. Furniture seats have no explicit pitch and stay put. */
-  follow(x: number, y: number, floor: number, angle: number): void {
+  follow(x: number, y: number, floor: number, angle: number, room?: SeatSpot['room'], ceiling?: number): void {
     if (!this.k || this.spot?.pitch === undefined) return;
     this.spot.x = x;
     this.spot.y = y;
     this.spot.floor = floor;
+    this.spot.room = room;
+    this.spot.ceiling = ceiling;
     if (this.spot.smooth) this.spot.angle = angle;
   }
 
@@ -144,11 +147,14 @@ export class SeatView {
       return;
     }
     const s = THREE.MathUtils.smootherstep(this.k, 0, 1), { x, y, floor, angle, room } = this.spot;
-    this.ceiling.visible = !!room;
-    if (room) {
+    // This backing plane belongs to the ground room, never to the moving
+    // eye height on a stair, upper floor or roof.
+    // Rooms with stairs already have a fitted ceiling around the stair opening.
+    this.ceiling.visible = !!room && !room.stairs && floor < ROOF_MIN;
+    if (room && this.ceiling.visible) {
       const r = room.room;
       this.ceiling.scale.set(r.x1 - r.x0 + 2 * OVER, 1, r.y1 - r.y0 + 2 * OVER);
-      this.ceiling.position.set((r.x0 + r.x1) / 2, floor + room.wallH, (r.y0 + r.y1) / 2);
+      this.ceiling.position.set((r.x0 + r.x1) / 2, room.wallH, (r.y0 + r.y1) / 2);
     }
     // A chase view swings round after the vehicle, not snapping with every twitch of the wheel.
     if (!this.spot.smooth || was <= 0) this.heading = angle;

@@ -106,6 +106,7 @@ export const CHECKS = [
   { script: 'display-units', engine: false, covers: ['src/client/game/{units,settingsRegistry,mirrorSettings}.ts', 'src/client/hud/**', 'src/client/render/dashFace.ts'] },
   { script: 'seasonal-scenery', engine: false, covers: ['src/client/render/{farmCrops,farmCropArt,seasonLook,holidayLights,holidayView}.ts', 'src/shared/world/{rinks,parkLayout}.ts'] },
   { script: 'camera-switch', engine: false, covers: ['src/client/game/{game,viewMode,cameraZoom,viewSettings}.ts', 'src/client/render/{seatView,camera}.ts'] },
+  { script: 'interior-ceilings', covers: [...INDOORS, 'src/client/render/{roomCeiling,interiors,seatView,stairFlights}.ts', 'src/client/game/{game,viewMode,headroom}.ts', 'src/shared/world/fireEscapes.ts'] },
   { script: 'vehicle-chase', engine: false, covers: ['src/client/game/{viewMode,vehicleChase,chaseOrbit}.ts', 'src/client/render/seatView.ts', 'src/universes/bayhaven/vehicles.ts'] },
   { script: 'render-streaming', engine: false, covers: ['src/client/render/**', 'src/client/game/{game,input,mirrorSettings}.ts', 'src/client/hud/performancePanel.ts', 'src/client/hud/drivingFrames.ts', 'vite.config.ts'] },
   { script: 'starter-kit', covers: ['src/server/room.ts', 'src/server/characters.ts', 'src/server/game/systems/players.ts', 'src/server/game/items/{gearGuns,gearSave,gear}.ts'] },

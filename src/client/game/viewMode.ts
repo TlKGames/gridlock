@@ -40,7 +40,7 @@ export function viewSpot(mode: ViewMode, own: OwnState, at: { x: number; y: numb
   if (mode === 'top' || chase || !own.vid) { head.off(); sway.off(); }
   if (mode === 'top' || !chase || !own.vid) orbit.off();
   if (mode === 'top') {
-    view?.follow(at.x, at.y, floor, heading);
+    view?.follow(at.x, at.y, floor, heading, room, ceil);
     return null;
   }
   const base = { x: at.x, y: at.y, floor, ...(room && !own.vid ? { room } : {}) };
