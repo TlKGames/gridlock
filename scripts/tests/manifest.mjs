@@ -298,6 +298,7 @@ export const CHECKS = [
   { script: 'resident-indexes', weight: 4, covers: ['src/server/game/{lifeEvents,transit,residentPool,housing,homelessness,serviceRoster,firmBook}.ts', 'src/server/game/kids/kidPlaces.ts'] },
   { script: 'annual-census', serial: true, weight: 3, covers: ['src/server/game/{lifeEvents,kinship}.ts', 'src/server/{room,roomSaver}.ts'] },
   { script: 'census', weight: 2, covers: ['src/server/game/{census,serviceRoster}.ts'] },
+  { script: 'airport-roster', weight: 2, covers: ['src/server/game/{airportRoster,census,inspection,serviceRoster,systems/population}.ts', 'src/shared/world/{airportLots,terminalLayout}.ts', 'src/universes/bayhaven/professions.ts'] },
   { script: 'ramp-jobs', covers: ['src/server/{room,game/world,game/vehicleAccess,game/systems/{airliners,groundCrew,airlinerRoutes,rampJobs,players,snapshot}}.ts', 'src/shared/{packs/types,protocol}.ts', 'src/universes/bayhaven/airport.ts', 'src/client/{game/jobs,hud/missionHud}.ts'] },
   { script: 'airliners', weight: 2, covers: ['src/server/game/systems/airliners.ts', 'src/shared/world/**'] },
   { script: 'ranch-business', weight: 3, covers: ['src/server/game/**/ranch*.ts'] },

@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 679, date: '2026-12-16', title: 'Meet the airport staff', items: [
+    'Find screeners beside the security lanes and gate agents behind the desks at Bayhaven International.',
+    'Controllers, aircraft mechanics and ramp agents work rotating shifts at the tower, hangars and stands. Inspect a worker to see their job and household.',
+  ] },
   { id: 678, date: '2026-12-16', title: 'Work the airport ramp', items: [
     'Walk onto the apron at Bayhaven International when an airliner parks. Enter a marked baggage tractor or fuel truck within 30 seconds to claim a run.',
     'Stop at the marked hold for three seconds to earn $75 or at the wing for six seconds to earn $150. The crew takes the vehicle back after service.',

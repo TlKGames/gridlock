@@ -2,6 +2,7 @@
 import { ZONES, PEDS, PROFESSIONS, SERVICES, SERVICE_CALLS, VEHICLES, WANTED, pedIndex, pedWith, vehicleIndex } from '../../shared/packs';
 import type { PlanJob } from '../../shared/packs/types';
 import { appendResident, householdResidents, residentView } from '../censusSnapshot';
+import { airportPosts, type AirportPost } from './airportRoster';
 import { assignEmployers } from './firms';
 import { settleProfession } from './professions';
 import { SHIFT_LENGTH, SHOP_SHIFTS, workingShift } from '../../shared/shopHours';
@@ -61,6 +62,7 @@ export const emergencyBehaviour =(behaviour: string) => ['police', 'military', '
 export class ServiceRoster {
   readonly posts = new Map<string, ServicePost>();
   readonly units: Unit[] = [];
+  readonly airport: AirportPost[];
   pool!: ResidentPool;
   // Keep the tracked resident for writes. Reading the live view avoids
   // repeatedly traversing census proxies for every post and shift.
@@ -87,6 +89,17 @@ export class ServiceRoster {
     // mid-job) is let go.
     for (const r of census.residents) for (const job of [r.side, r.job]) if (job?.role === 'service' && job.post?.startsWith(GIG)) {
       letGo(this.pool, r, job.lot, job.post);
+      if (!r.job && !r.deceased) settleProfession(r, PROFESSIONS.find(s => s.life === 'unemployed'));
+    }
+    this.airport = airportPosts(w.city).filter(c => PROFESSIONS.some(p => p.id === c.profession));
+    // Retire assignments saved against a removed facility before constructing the hiring pool.
+    const active = new Set(this.airport.map(c => c.lot + '/' + c.duty));
+    for (const r of census.residents) {
+      const job = r.job;
+      if (!job?.post?.startsWith('airport/') || active.has(job.lot + '/' + job.post)) continue;
+      letGo(this.pool, r, job.lot, job.post);
+      if (r.occupiedLot === job.lot) delete r.occupiedLot;
+      if (r.walk?.lot === job.lot) delete r.walk;
       if (!r.job && !r.deceased) settleProfession(r, PROFESSIONS.find(s => s.life === 'unemployed'));
     }
     // Those free to work, and those with a day job who could take a second (hire() checks the shifts).
@@ -162,6 +175,19 @@ export class ServiceRoster {
       this.add(heavy.lot, 'heavy', 'Heavy wrecker operator', civilian);
       this.add(heavy.lot, 'tractor', 'Yard tractor operator', civilian);
     }
+    const shifts = new Map<number, number>();
+    for (const c of this.airport) {
+      const post = this.trade(c.lot, c.profession, c.duty)!;
+      shifts.set(c.lot, (shifts.get(c.lot) ?? 0) + post.starts.length);
+    }
+    // Rebuild reserved capacity, including vacancies, without adding it again on reload.
+    for (const a of census.addresses) {
+      const count = shifts.get(a.lot) ?? 0;
+      if (!a.airportShifts && !count) continue;
+      a.jobs = Math.max(0, a.jobs - (a.airportShifts ?? 0)) + count;
+      if (count) a.airportShifts = count;
+      else delete a.airportShifts;
+    }
     this.countJobs();
     this.assignBeats();
   }
@@ -183,12 +209,13 @@ export class ServiceRoster {
 
   /** A trade's post (ServiceSpec.staff, PremisesSpec.staff): dressed, titled and on shift as the
    *  profession says, the trade's own and nobody's second job. */
-  private trade(lot: number, profession: string, n: number) {
+  private trade(lot: number, profession: string, position: number | string) {
+    const key = typeof position === 'number' ? staffDuty(profession, position) : position;
     const job = PROFESSIONS.find(p => p.id === profession);
     if (!job) return;
     const starts = job.shifts ? job.shifts.map(h => h * 60) : SHOP_SHIFTS.continuous;
     const length = job.hours && job.hours * 60 !== SHIFT_LENGTH ? job.hours * 60 : undefined;
-    this.add(lot, staffDuty(job.id, n), job.title, job.arch, false, starts, job.id, false, length);
+    return this.add(lot, key, job.title, job.arch, false, starts, job.id, false, length);
   }
 
   /** A post a plan keeps (InteriorPlan guards and clerkJob): its trade's title, worked on the shifts
@@ -235,6 +262,10 @@ export class ServiceRoster {
     const post: ServicePost = { lot, key, title, arch, staff: [], second: second && !emergencyBehaviour(PEDS[pedIndex(arch)].behaviour), starts, profession,
       ...(held ? { held: true } : {}), ...(length ? { length } : {}) };
     const gender = PEDS[pedIndex(arch)].gender;
+    // Pre-airport saves have no reserved shifts. Hire as a batch before ResidentPool
+    // builds the name index, rather than rebuilding it for every hire on the first tick.
+    const initialize = !this.fromSave || this.pool || !this.employees.size ||
+      (key.startsWith('airport/') && !this.census.addresses.some(a => a.lot === lot && a.airportShifts));
     for (const start of starts) {
       let r = this.employees.get([lot, key, start].join('/'));
       // A post only one sex works, held by someone else (hired before it was): they're let go.
@@ -248,7 +279,7 @@ export class ServiceRoster {
       if (held && r) { held.title = postTitle(post, r); this.applyTrade(post, r); }
       // A saved vacancy is filled by review() during play. A legacy census
       // with no roster still needs its initial shifts before the first tick.
-      if (!this.fromSave || this.pool || !this.employees.size) r ??= this.hire(post, start);
+      if (initialize) r ??= this.hire(post, start);
       if (r && !r.walk && r.occupiedLot === undefined) r.occupiedLot = scheduledLot(this.census, r, this.w.gameMinutes);
       post.staff.push(r);
     }

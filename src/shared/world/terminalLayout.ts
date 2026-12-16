@@ -35,6 +35,9 @@ export interface TerminalSpots {
   airside: Rect; bar: Rect;
   /** Each gate's door in the glass (just inside it, facing out to the apron), along the frontage. */
   gates: Spot[];
+  /** Clear floor beside the arches and behind the gate desks. */
+  screeners: Spot[];
+  agents: Spot[];
   /** Where you come out of security, airside. */
   entry: Spot;
   /** Just outside each of the front doors, facing out: where arriving passengers come out. */
@@ -60,7 +63,7 @@ export function terminalRoom(c: LayoutCtx, gates: number): LayoutSpots & { termi
   for (const g of gateA) { c.wall(a, g - GATE / 2, iD, Dr, SHELL_H, true); a = g + GATE / 2; }
   c.wall(a, W, iD, Dr, SHELL_H, true);
   checkIn(c);
-  security(c);
+  const screeners = security(c);
   // Duty-free either side of the walk on from the lanes.
   for (const s of [-1, 1]) {
     const a0 = doorA + s * 5, a1 = doorA + s * 15;
@@ -80,6 +83,7 @@ export function terminalRoom(c: LayoutCtx, gates: number): LayoutSpots & { termi
     ...spots,
     terminal: {
       airside: corner(ia0, SEC + T, ia1, iD), bar: corner(B0, iD - BAR_D, B1, iD),
+      screeners, agents: gateA.map(g => c.at(g + 2.9, iD - 2.5, f.out)),
       gates: gateA.map((g) => c.at(g, iD - 0.6, f.in)),
       entry: c.at(doorA, SEC + 4.5, f.in),
       arrivals: doors.map((d) => c.at(d, -2.5, f.out)),
@@ -110,19 +114,22 @@ function checkIn(c: LayoutCtx): void {
 
 /** The security line: a wall across the hall but for the lanes, each an X-ray belt and an arch with
  *  glass barriers closing the rest, so the way through is the arch. */
-function security(c: LayoutCtx): void {
+function security(c: LayoutCtx): Spot[] {
+  const screeners: Spot[] = [];
   const { ia0, ia1, T, doorA, prop } = c;
   const L0 = doorA - (LANES * LANE) / 2, L1 = doorA + (LANES * LANE) / 2;
   c.wall(ia0, L0, SEC, SEC + T, 5);
   c.wall(L1, ia1, SEC, SEC + T, 5);
   for (let k = 0; k < LANES; k++) {
     const s = L0 + k * LANE;
+    screeners.push(c.at(s + 3.35, SEC + 1.4, faces(c).out));
     prop('belt', s + 0.4, s + 1.3, SEC - 4.5, SEC + 3.5, 0.85);
     prop('arch', s + 1.75, s + 2.85, SEC - 0.2, SEC + 0.4, 2.2);
     prop('barrier', s + 1.3, s + 1.75, SEC + 0.1, SEC + 0.16, 1.0);
     prop('barrier', s + 2.85, s + LANE, SEC + 0.1, SEC + 0.16, 1.0);
     if (k > 0) prop('barrier', s - 0.03, s + 0.03, SEC - 4.5, SEC + 3.5, 1.0);
   }
+  return screeners;
 }
 
 /** A gate: the desk beside its door, rows of seats either side facing the apron (the back row

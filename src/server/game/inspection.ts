@@ -191,6 +191,15 @@ export function inspectBuilding(w: World, census: Census, id: number, observer: 
     if (vehicles.length) rows.push([homes.length === 1 ? 'Household vehicles' : 'Unit ' + home.unit + ' vehicles', vehicles.join(', ')]);
   }
   rows.push(...firmRows(census, id, key => ownerName?.(key) ?? 'a player'));
+  if (lot.airport && w.services) {
+    let assigned = 0, total = 0;
+    for (const c of w.services.airport) if (c.lot === id) {
+      const post = w.services.posts.get(id + '/' + c.duty)!;
+      total += post.starts.length;
+      assigned += post.staff.filter(r => r && !r.deceased).length;
+    }
+    if (total) rows.push(['Airport shifts', assigned + ' of ' + total + ' filled']);
+  }
   const positions = census.addresses.find(a => a.lot === id)?.jobs ?? 0;
   if (employees || positions) {
     if (positions > filled) rows.push(['Staffing', `Short-staffed · ${positions - filled} open of ${positions} positions`]);

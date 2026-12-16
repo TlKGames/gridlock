@@ -217,6 +217,10 @@ export class Population {
     // A harbor market's buyers' vans, at their hours (last: the slots above keep their numbers), and
     // the harbor's people at their posts out in the open, on shift (world/harbourCrew.ts).
     for (const v of marketVans(w)) this.fixed.push({ ...v, veh: 0, readyAt: 0 });
+    for (const c of w.services?.airport ?? []) {
+      const post = w.services!.posts.get(c.lot + '/' + c.duty)!;
+      this.guards.push({ ...c, arch: pedIndex(post.arch), ped: 0, readyAt: 0 });
+    }
     for (const c of harbourCrew(w.city)) {
       const arch = PROFESSIONS.find((p) => p.id === c.profession)?.arch;
       if (arch) this.guards.push({ lot: c.lot, duty: staffDuty(c.profession, c.n), x: c.x, y: c.y, angle: c.angle, arch: pedIndex(arch), ped: 0, readyAt: 0 });
@@ -768,6 +772,8 @@ export class Population {
       if (!p) g.ped = 0;
       if (p && near > 300 * 300 && !npcObserved(w, p.body.x, p.body.y)) { removePed(w, p); g.ped = 0; continue; }
       if (!g.ped && near < 220 * 220 && (post || g.indoor || near > 60 * 60) && w.time >= g.readyAt) {
+        // A visitor on the exact post could push a new screener through a lane divider.
+        if (near < 1 && post && post.key.startsWith('airport/')) continue;
         const np = post ? w.services!.take(post, g.x, g.y) : spawnPed(w, g.arch, g.x, g.y, g.angle);
         if (!np) continue;
         np.persistent = true;

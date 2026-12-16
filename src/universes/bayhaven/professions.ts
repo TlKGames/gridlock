@@ -121,6 +121,12 @@ export const PROFESSIONS: ProfessionSpec[] = [
   { id: 'stand_vendor', title: 'Stand vendor', arch: 'zoo_vendor', means: 0, shifts: [9] },
   // The town squares' market days (server game/systems/market.ts): a stall for the morning.
   { id: 'market_trader', title: 'Market trader', arch: 'market_trader', means: 1, shifts: [7] },
+  // Airport positions are attached to actual facilities, never random office vacancies.
+  { id: 'airport_screener', title: 'Airport screener', arch: 'security', means: 1, shifts: CLOCK },
+  { id: 'gate_agent', title: 'Gate agent', arch: 'business', means: 2, shifts: CLOCK },
+  { id: 'air_traffic_controller', title: 'Air traffic controller', arch: 'business', means: 3, shifts: CLOCK },
+  { id: 'aircraft_mechanic', title: 'Aircraft mechanic', arch: 'mechanic', means: 2, shifts: CLOCK },
+  { id: 'ramp_agent', title: 'Ramp agent', arch: 'worker', means: 1, shifts: CLOCK },
   // The ranches (ranches.ts `staff`, and a vet): hands work the horses dawn to late afternoon;
   // stable hands muck out and feed, an early and a late shift. Nobody's about at night.
   { id: 'ranch_hand', title: 'Ranch hand', arch: 'ranch_hand', means: 1, shifts: [6], hours: 10, cars: [{ id: 'dually', weight: 3 }, { id: 'pickup', weight: 1 }] },

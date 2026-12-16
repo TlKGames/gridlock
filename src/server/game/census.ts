@@ -18,6 +18,8 @@ export interface Address {
   lot: number;
   homes: number;
   jobs: number;
+  /** Included in jobs, but filled only by the airport roster. */
+  airportShifts?: number;
 }
 
 export interface Household {
@@ -245,11 +247,11 @@ export function openJobSlots(census: Census): number[] {
   for (const r of census.residents) {
     const { job, side, deceased } = residentView(census, r);
     if (deceased) continue;
-    if (job) workers.set(job.lot, (workers.get(job.lot) ?? 0) + 1);
+    if (job && !job.post?.startsWith('airport/')) workers.set(job.lot, (workers.get(job.lot) ?? 0) + 1);
     if (side) workers.set(side.lot, (workers.get(side.lot) ?? 0) + 1);
   }
   const slots: number[] = [];
-  for (const a of census.addresses) for (let n = workers.get(a.lot) ?? 0; n < a.jobs; n++) slots.push(a.lot);
+  for (const a of census.addresses) for (let n = workers.get(a.lot) ?? 0; n < a.jobs - (a.airportShifts ?? 0); n++) slots.push(a.lot);
   return slots;
 }
 

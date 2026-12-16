@@ -893,9 +893,9 @@ cards, including finished features and the remaining work on each system.
   Nouns (planes, airlines, routes, the timetable, terminal shops) in the pack; the verbs (flight,
   the schedule, ground handling) in the engine.
   - **Slices.** (1-3 done #280, #291, #305: see docs/PLAN-DONE.md.)
-    4. *Airport people.* PROFESSIONS on shifts with their dress: controllers in the tower, gate
-       agents, screeners, baggage and ramp crew, marshalers, fuelers, mechanics, and pilots and
-       cabin crew who come and go with the flights.
+    4. *Airport people.* [#679](AIRPORT-679-AUDIT.md) staffs screening lanes, gate desks,
+       the tower, hangars and active stands through the census. Dedicated baggage handlers,
+       marshalers, fuelers, pilots and cabin crew remain follow-ups.
     5. *Small planes.* Buy one, keep it in a hangar, and fly it: take-off, landing and crashes.
     6. *Player work.* Paid baggage and fuel runs on the apron landed in [#678](RAMP-678-AUDIT.md). Charter and cargo flights remain open.
 - **Street sex workers** (asked 2026-12-04). Street sex workers in the classic

@@ -137,6 +137,7 @@ export const ROADMAP: RoadmapItem[] = [
     summary: 'Run baggage and fuel on the apron, and fly charter and cargo flights.',
     details: 'Drive baggage and fuel out to the airliners on the apron, or fly charters and cargo in a small plane. The airport gets its own people too: controllers in the tower, gate agents, screeners, ramp crews and mechanics on their shifts.',
     progress: [
+      { change: 679, line: 'Airport staff work rotating shifts at security, gates, the tower, hangars and stands. Charter and cargo flights remain open.' },
       { change: 678, line: 'Drive baggage tractors and fuel trucks to parked airliners for pay.' },
       { change: 291, line: 'The terminal opened to walk through: check-in, security, the gates and a bar.' },
       { change: 305, line: 'Airliners land, park at the gates and take off on a timetable.' },
