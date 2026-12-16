@@ -184,11 +184,9 @@ cards, including finished features and the remaining work on each system.
   measuring tool, not the game; front-load.ts now settles on about:blank.) The menus still hitch for
   260–440 ms a few times after the city appears: the unsliced pieces in render/cityScene.ts:78–97
   (StaticWorld, GameTables, Interiors, the view block) could get steps() too. (The GLBs are already Draco.)
-- **Police sweeps of the homeless camps** (idea, 2026-12-04; the user thinks it could be
-  interesting). From time to time the police clear a camp: residents scatter, their shelters are
-  taken down, and the camp comes back over the following days. Open questions for the design:
-  how often, whether the player can watch, help or hinder, what happens to residents' things, and
-  how it ties to wanted level and district mood. Not started; needs a design round with the user.
+- **Police sweeps of the homeless camps** shipped in [#686](CAMP-686-AUDIT.md).
+  One occupied camp clears every seven game days. Shelters return over three mornings.
+  Player intervention and changes to district mood remain open design questions.
 - **Black squares on a badly damaged vehicle** (tester, 2026-12-04): a damaged (not wrecked)
   ambulance showed two large flat black squares at about wheel height, one floating off the body.
   Not caused by the tire fix (#320): the artist rebuilt the ambulance wrecked and intact and both

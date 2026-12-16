@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 686, date: '2026-12-16', title: 'Camp sweeps under the L', items: [
+    'Once a week, Bayhaven police clear an occupied camp at 9 AM. Residents head out into the streets.',
+    'Shelters return over the next three mornings. Anyone who finds a home stays there, and the camp remembers its progress when you reload.',
+  ] },
   { id: 685, date: '2026-12-16', title: 'Night shifts in Bayhaven', items: [
     'Adult residents work certain corners from 9 PM to 5 AM. Some have ties to a local crew. Watch for vice stings.',
     'Pull up alone in a car and honk for a price. Honk again to accept, then park somewhere quiet. The encounter stays off-screen.',

@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { CAMPS } from '../../shared/packs';
 import type { City } from '../../shared/world/cityTypes';
+import { setShelters, type CampProp } from '../../shared/world/campProps';
 import { groundAt } from '../../shared/world/terrain';
 import type { Effects } from './effects';
 import { Batch, lambert, UNIT } from './instancing';
@@ -15,12 +16,29 @@ import { PropBatches } from './propBatches';
 
 const STAND_IN = '#6b6258';
 
+// Keep the original transforms of all parts of each shelter, including fallback boxes.
+// Tile batching can reorder the instances. Match their ground origins at GPU precision.
+type Part = { prop: CampProp; mesh: THREE.InstancedMesh; index: number; original: THREE.Matrix4 };
+const parts = new WeakMap<City, Part[]>();
+const origin = (x: number, y: number) => Math.fround(x) + ',' + Math.fround(y);
+const hidden = new THREE.Matrix4().makeScale(0, 0, 0);
+
+export function updateShelters(city: City, lot: number, rebuilt: number): void {
+  setShelters(city.camps, lot, rebuilt);
+  for (const { prop, mesh, index, original } of parts.get(city) ?? []) {
+    mesh.setMatrixAt(index, prop.cleared ? hidden : original);
+    mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+
 export function buildCamps(scene: THREE.Scene, city: City): void {
   if (!city.camps?.length) return;
+  const start = scene.children.length, shelters = new Map<string, CampProp>();
   const props = new PropBatches(parkModel), boxes = new Batch(UNIT.box(), lambert());
   for (const camp of city.camps) {
     const specs = CAMPS[camp.kind]?.props ?? [];
     for (const p of camp.props) {
+      if (p.spot !== undefined) shelters.set(origin(p.x, p.y), p);
       const s = specs[p.p];
       if (!s || props.add(s.id, p.x, p.y, p.angle) || !s.solid) continue;
       boxes.add(p.x, 0, p.y, p.hx * 2, s.height, p.hy * 2, STAND_IN);
@@ -28,6 +46,18 @@ export function buildCamps(scene: THREE.Scene, city: City): void {
   }
   props.build(scene);
   boxes.build(scene);
+  const entries: Part[] = [], matrix = new THREE.Matrix4();
+  for (const mesh of scene.children.slice(start)) {
+    if (!(mesh instanceof THREE.InstancedMesh)) continue;
+    for (let index = 0; index < mesh.count; index++) {
+      mesh.getMatrixAt(index, matrix);
+      const prop = shelters.get(origin(matrix.elements[12], matrix.elements[14]));
+      if (!prop) continue;
+      entries.push({ prop, mesh, index, original: matrix.clone() });
+      if (prop.cleared) mesh.setMatrixAt(index, hidden);
+    }
+  }
+  parts.set(city, entries);
 }
 
 /** How far off (m) a barrel's flames are worth drawing; its light's reach (m) and brightness. */

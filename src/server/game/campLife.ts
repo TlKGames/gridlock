@@ -14,6 +14,7 @@ import type { Camp } from '../../shared/world/camps';
 import { campBed } from '../../shared/world/campProps';
 import { footDestination } from './ai/commute';
 import { setTask } from './ai/tasks';
+import { CampRecovery } from './campRecovery';
 import { homeless } from './campCensus';
 import type { Census, Resident } from './census';
 import type { Ped } from './entities';
@@ -52,7 +53,12 @@ export class CampLife {
   /** Those who made their way home out of sight (release), not yet back at their spot. */
   private away = new Set<Resident>();
 
-  constructor(private w: World, private census: Census, private pool: ResidentPool) { this.refresh(); }
+  readonly recovery: CampRecovery;
+
+  constructor(private w: World, private census: Census, private pool: ResidentPool) {
+    this.refresh();
+    this.recovery = new CampRecovery(w, census);
+  }
 
   /** Who lives in which camp (again, after anyone's moved in or out). */
   refresh(): void {
@@ -61,8 +67,9 @@ export class CampLife {
     this.campOf.clear();
     for (const r of this.census.residents) {
       const view = residentView(this.census, r);
-      const camp = !view.deceased && homeless(view) ? byLot.get(this.census.households[view.household - 1].lot) : undefined;
-      if (!camp) continue;
+      const home = this.census.households[view.household - 1];
+      const camp = !view.deceased && !view.moved && !home.gone && homeless(view) ? byLot.get(home.lot) : undefined;
+      if (!camp?.spots[home.unit - 1]) continue;
       this.people.push(r);
       this.campOf.set(r, camp);
     }
@@ -72,7 +79,7 @@ export class CampLife {
    *  hour out (each their own, in the pack's hours). */
   inCamp(r: Resident, minutes: number): boolean {
     const camp = this.campOf.get(r);
-    if (!camp) return false;
+    if (!camp || !this.recovery.available(camp.lot, this.census.households[r.household - 1].unit)) return false;
     const spec = CAMPS[camp.kind], h = hash(r.id);
     if ((h % 1000) / 1000 < spec.stay) return true;
     const back = spec.back[0] * 60 + ((h >>> 10) % ((spec.back[1] - spec.back[0]) * 60 + 1));
@@ -88,11 +95,11 @@ export class CampLife {
     const taken = new Set<string>();
     for (const r of this.census.residents) {
       const h = this.census.households[r.household - 1];
-      if (!r.deceased && this.w.city.lots[h.lot].use === 'camp') taken.add(h.lot + ':' + h.unit);
+      if (!r.deceased && !r.moved && !h.gone && this.w.city.lots[h.lot].use === 'camp') taken.add(h.lot + ':' + h.unit);
     }
     const far = (c: Camp) => Math.hypot(c.mouth.x - x, c.mouth.y - y);
     return [...(this.w.city.camps ?? [])].sort((a, b) => far(a) - far(b))
-      .flatMap((c) => c.spots.map((_, i) => ({ lot: c.lot, unit: i + 1 })).filter((s) => !taken.has(s.lot + ':' + s.unit)));
+      .flatMap((c) => c.spots.map((_, i) => ({ lot: c.lot, unit: i + 1 })).filter((s) => this.recovery.available(s.lot, s.unit) && !taken.has(s.lot + ':' + s.unit)));
   }
 
   /** Their place in camp. */
@@ -107,7 +114,7 @@ export class CampLife {
    *  (campBed: a mattress), facing across the mattress, so laid out along it however it lies. */
   rest(r: Resident): NonNullable<NonNullable<Ped['ai']>['post']> | undefined {
     const camp = this.campOf.get(r), spot = this.spot(r);
-    if (!camp || !spot) return undefined;
+    if (!camp || !spot || !this.recovery.available(camp.lot, this.census.households[r.household - 1].unit)) return undefined;
     const night = within(this.w.gameMinutes, NIGHT[0], NIGHT[1]);
     const says = CAMPS[camp.kind].says;
     if (!night) return { x: spot.x, y: spot.y, angle: spot.angle, doing: says.about };
@@ -118,6 +125,7 @@ export class CampLife {
 
   /** Twice a second: each one out in the street keeps their hours. */
   update(): void {
+    this.recovery.update(this.campOf);
     const w = this.w, minutes = w.gameMinutes;
     for (const [p, state] of this.state) {
       const r = p.resident;

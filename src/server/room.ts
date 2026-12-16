@@ -689,6 +689,7 @@ export class Room {
     this.sendOwners();
     this.items.send(pl, true);
     pl.send(this.rounds.modeMsg());
+    if (this.pop.camps) pl.send(this.pop.camps.recovery.message());
     pl.send({ t: 'gates', open: this.vaults.open() } satisfies S2C);
     pl.send({ t: 'inside', list: JSON.parse(this.insideSig) } satisfies S2C); // who's doing time (systems/bail.ts)
     pl.send({ t: 'doors', open: this.doorways.open() } satisfies S2C);

@@ -11,7 +11,15 @@ import type { CampPropSpec } from '../packs/types';
 import { Rng } from '../rng';
 import { type Ground, SPOT } from './campGround';
 
+/** A sweep never changes the generated spot numbers or the paths into the camp. */
+export function setShelters(camps: readonly { lot: number; props: CampProp[] }[] | undefined, lot: number, rebuilt: number): void {
+  for (const camp of camps ?? []) for (const p of camp.props) {
+    if (p.spot !== undefined) p.cleared = camp.lot === lot && p.spot >= rebuilt;
+  }
+}
+
 export interface CampProp {
+  cleared?: boolean;
   /** Which (its camp kind's CampSpec.props index). */
   p: number;
   x: number; y: number;
@@ -43,7 +51,7 @@ export function campBed(camp: { kind: number; props: CampProp[]; spots?: readonl
     const e = (p.x - spot.x) ** 2 + (p.y - spot.y) ** 2;
     if (e < d) { d = e; best = p; }
   }
-  return best && specs[best.p].bed ? best : null;
+  return best && !best.cleared && specs[best.p].bed ? best : null;
 }
 
 /** How far off the ground someone lying at (x, y) is: on a camp's bed, its height (the renderer's
@@ -54,7 +62,7 @@ export function bedHeightAt(camps: readonly { kind: number; rect: { x0: number; 
     if (x < c.rect.x0 - 1 || x > c.rect.x1 + 1 || y < c.rect.y0 - 1 || y > c.rect.y1 + 1) continue;
     for (const p of c.props) {
       const s = CAMPS[c.kind]?.props?.[p.p];
-      if (s?.bed && Math.abs(x - p.x) <= p.hx && Math.abs(y - p.y) <= p.hy) return s.height;
+      if (!p.cleared && s?.bed && Math.abs(x - p.x) <= p.hx && Math.abs(y - p.y) <= p.hy) return s.height;
     }
   }
   return 0;

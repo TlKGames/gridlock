@@ -153,7 +153,7 @@ export class StaticWorld {
     for (const camp of city.camps ?? []) {
       for (const p of camp.props) {
         const s = campSolid(camp, p);
-        if (s && 'r' in s) this.addCircle(s); else if (s) this.addBox(s);
+        if (s && 'r' in s) this.addCircle(s); else if (s) this.addBox(p.spot === undefined ? s : { ...s, shelter: p });
       }
     }
     // Roof doors' stair housings (world/roofDoors.ts): walls up on the roof, solid to anyone up there.
@@ -283,7 +283,7 @@ export class StaticWorld {
   private addBox(b: Box2): void {
     this.cover(b.x0, b.y0, b.x1, b.y1);
     const id = this.boxList.length;
-    if (this.compact && b.door === undefined && b.gate === undefined && b.z0 === undefined && !b.o) {
+    if (this.compact && !b.shelter && b.door === undefined && b.gate === undefined && b.z0 === undefined && !b.o) {
       const a = this.packed[id >>> 12] ??= new Float64Array(4096 * 5), i = (id & 4095) * 5;
       a[i] = b.x0; a[i + 1] = b.y0; a[i + 2] = b.x1; a[i + 3] = b.y1; a[i + 4] = b.h;
       this.boxList.length++;
@@ -309,6 +309,7 @@ export class StaticWorld {
           if (this.stamp[id] === q) continue;
           this.stamp[id] = q;
           const b = this.boxAt(id);
+          if (b.shelter?.cleared) continue;
           if (b.gate !== undefined && this.openGates.has(b.gate)) continue; // an open vault door
           if (b.door !== undefined && (!doors || this.doors.swing[b.door])) continue;
           box(b);

@@ -133,7 +133,7 @@ import { LivestockView } from '../render/livestock';
 import { setOwned } from './ownedState';
 import { setTackRoom } from './tackState';
 import { worksSteam } from '../render/worksSteam';
-import { CampFires } from '../render/campView';
+import { CampFires, updateShelters } from '../render/campView';
 import { CandleLights } from '../render/candles';
 import { ChoirSongs } from '../audio/choirSong';
 import { FaceTalk } from './faceTalk';
@@ -878,6 +878,9 @@ export class Game {
         if (!m.race || m.race.phase !== was?.phase || m.race.cars.length !== was?.cars.length) this.pane.refresh();
         break;
       }
+      case 'campRecovery':
+        updateShelters(this.map.city, m.lot, m.rebuilt);
+        break;
       case 'gates':
         this.statics.openGates.clear();
         for (const k of m.open) this.statics.openGates.add(k);

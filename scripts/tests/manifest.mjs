@@ -55,7 +55,7 @@ export const CLIENT_ONLY = [
 const SERVER_TOP = ['src/server/*.ts', 'src/server/roomWorker.mjs', 'src/server/db/**', 'scripts/saveStore.ts'];
 const PARKING = ['src/server/game/ai/{parking,parkingFootprint,manoeuvres,roadObstruction}.ts', 'src/shared/world/{driveway,parkingLayout,impound}.ts', 'src/server/game/householdParking.ts'];
 const TOWING = ['src/server/game/systems/{towing,heavyRecovery,depotYard,trailers,hitching}.ts', 'src/server/game/ai/{wheelLift,wreckerManoeuvre,towPass,freightClearance,freightExit,freightPickup}.ts', ...PARKING];
-const CAMPS = ['src/server/game/{campLife,campCensus,homelessness}.ts', 'src/server/game/ai/relief.ts', 'src/server/game/systems/drifters.ts', 'src/shared/world/{camps,campProps}.ts', 'src/universes/*/camps.ts'];
+const CAMPS = ['src/server/game/{campLife,campRecovery,campCensus,homelessness}.ts', 'src/server/game/ai/relief.ts', 'src/server/game/systems/drifters.ts', 'src/shared/world/{camps,campProps}.ts', 'src/universes/*/camps.ts'];
 const LIFE = ['src/server/game/{lifeEvents,habits,outings,kinship,housing,movingOut,activity,feelings,familyNames}.ts', 'src/server/game/ai/commute.ts'];
 const INDOORS = ['src/server/game/ai/doors.ts', 'src/server/game/systems/{lifts,doorways}.ts', 'src/shared/world/{interiors,genericInteriors,doors,doorState,floors,storeys,storeyRooms,stairs,frontDoor,roofDoors,roofStairs}.ts'];
 const POLICE = ['src/server/game/systems/{wanted,dispatch,stationFleet,jail,sightLines}.ts', 'src/server/game/ai/{reactions,dragOut}.ts', 'src/server/game/serviceRoster.ts'];
@@ -254,6 +254,7 @@ export const CHECKS = [
   { script: 'family-names', covers: ['src/server/game/familyNames.ts', 'src/shared/packs/characters.ts'] },
   { script: 'family-names', via: 'redrock', covers: ['src/server/game/familyNames.ts', 'src/shared/packs/characters.ts'] },
   { script: 'bums', covers: CAMPS },
+  { script: 'camp-recovery', covers: [...CAMPS, 'src/shared/world/collision.ts', 'src/client/render/campView.ts', 'src/server/game/housing.ts'] },
   { script: 'camps', covers: [...CAMPS, 'src/shared/world/railgen.ts'] },
   { script: 'kids', covers: ['src/server/game/kids/**', 'src/shared/kids.ts', 'src/server/game/combat/**', 'src/server/game/systems/{projectiles,trailers}.ts',
     'src/server/game/{lifeEvents,housing}.ts', 'src/shared/verbs.ts', 'src/universes/bayhaven/{peds,places}.ts'] },

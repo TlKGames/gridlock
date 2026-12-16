@@ -6,7 +6,7 @@ import type { Obb2 } from './mapTypes';
 /** `o`: the box is turned (a hand-made map's building); x0..y1 then only bound it. */
 /** `z0`: where a raised box starts (a stair housing up on a roof): anything below it passes under. */
 /** `door`: a door's leaves standing shut in a wall gap (world/doors.ts id); solid only while shut. */
-export interface Box2 { x0: number; y0: number; x1: number; y1: number; h: number; z0?: number; gate?: number; door?: number; o?: Obb2 }
+export interface Box2 { shelter?: { cleared?: boolean }; x0: number; y0: number; x1: number; y1: number; h: number; z0?: number; gate?: number; door?: number; o?: Obb2 }
 /** Is box b out of reach of something at height z (lower than z, or raised above it)? */
 export const clearOf = (b: Box2, z: number) => b.h <= z || (b.z0 !== undefined && z < b.z0 - 0.5);
 export interface Hit { nx: number; ny: number; depth: number }

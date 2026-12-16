@@ -1,0 +1,106 @@
+import assert from 'node:assert/strict';
+import { Room } from '../src/server/room';
+import { CampRecovery } from '../src/server/game/campRecovery';
+import type { CampLife } from '../src/server/game/campLife';
+import { settleProfession } from '../src/server/game/professions';
+import { PROFESSIONS, RULES } from '../src/shared/packs';
+import type { S2C } from '../src/shared/protocol';
+import { campSolid, campBed, bedHeightAt } from '../src/shared/world/campProps';
+import { settled } from './saveStore';
+
+function open() {
+  const room = new Room('SWPS', RULES.citySeed);
+  room.stop();
+  const life = (room as unknown as { pop: { camps: CampLife } }).pop.camps;
+  const messages: S2C[] = [];
+  const pl = room.join('Watcher', { send(s) { messages.push(JSON.parse(s)); }, close() {} });
+  room.stop();
+  if (typeof pl === 'string') throw Error(pl);
+  const w = room.world, c = room.census, camp = w.city.camps![0];
+  const members = () => life.residents().filter(r => c.households[r.household - 1].lot === camp.lot);
+  const free = () => life.freeSpots(0, 0).filter(s => s.lot === camp.lot).map(s => s.unit);
+  const update = (day: number, minutes = 540) => { w.gameDay = day; w.gameMinutes = minutes; life.update(); };
+  const save = async () => { await room.leave(pl); await room.persist(); await settled(); };
+  return { room, life, messages, w, c, camp, members, free, update, save, me: w.peds.get(pl.pid)! };
+}
+const a = open(), { camp } = a, day = a.c.campRecovery!.nextDay;
+assert.equal(day, 7);
+const ids = a.members().map(r => [r.id, r.household]);
+assert(ids.length > 1);
+const solids = camp.props.filter(p => p.spot !== undefined && campSolid(camp, p));
+assert(solids.length);
+const blocked = (s: typeof a) => solids.filter(p => s.w.statics.resolveCircle({ x: p.x, y: p.y }, 0.1)).length;
+assert.equal(blocked(a), solids.length);
+a.me.body.x = camp.mouth.x + 5;
+a.me.body.y = camp.mouth.y;
+a.update(day, 60);
+a.life.keep(camp.mouth.x, camp.mouth.y);
+const locals = [...a.w.peds.values()].filter(p => p.resident && a.members().includes(p.resident));
+assert(locals.length);
+a.update(day, 539);
+assert.equal(a.life.recovery.message().lot, -1);
+a.update(day);
+a.update(day);
+assert.equal(a.messages.filter(m => m.t === 'campRecovery' && m.lot === camp.lot).length, 1);
+assert.equal([...a.w.peds.values()].filter(p => p.duty === 'campSweep').length, 1);
+assert(locals.every(p => p.ai?.post?.pose !== 'lie'));
+assert(a.members().every(r => !a.life.inCamp(r, 60) && !a.life.rest(r)));
+assert.deepEqual(a.free(), []);
+assert.equal(blocked(a), 0);
+assert(camp.props.every(p => !!p.cleared === (p.spot !== undefined)));
+assert(camp.spots.every(s => !campBed(camp, s)));
+assert(camp.props.every(p => !bedHeightAt([camp], p.x, p.y)));
+assert(a.w.city.camps!.slice(1).every(c => c.props.every(p => !p.cleared)));
+a.update(day, 570);
+assert(![...a.w.peds.values()].some(p => p.duty === 'campSweep'));
+await a.save();
+
+const b = open();
+assert(b.messages.some(m => m.t === 'campRecovery' && m.lot === camp.lot && m.rebuilt === 0));
+assert.equal(blocked(b), 0);
+assert.deepEqual(b.members().map(r => [r.id, r.household]), ids);
+const mover = b.members()[0], old = b.c.households[mover.household - 1];
+settleProfession(mover, PROFESSIONS.find(p => p.means === 3));
+assert(b.room.housing!.takeHome(mover, b.w.rng));
+assert(old.gone);
+b.life.refresh();
+assert(!b.life.spot(mover));
+assert.deepEqual(b.free(), []);
+b.update(day + 1, 539);
+assert.equal(blocked(b), 0);
+b.update(day + 1);
+assert.equal(b.life.recovery.message().rebuilt, Math.floor(camp.spots.length / 3));
+await b.save();
+
+const d = open();
+assert.deepEqual(d.life.recovery.message(), b.life.recovery.message());
+assert.equal(d.c.residents.find(r => r.id === mover.id)!.household, mover.household);
+d.w.calendarShift += 40;
+for (let i = 1; i <= 3; i++) {
+  d.update(day + i);
+  const n = Math.floor(camp.spots.length * i / 3);
+  assert.equal(d.camp.props.filter(p => p.spot !== undefined && !p.cleared).length, n);
+  const assigned = d.members().map(r => d.c.households[r.household - 1].unit);
+  assert.deepEqual(d.members().map(r => [r.id, r.household]), ids.slice(1));
+  assert.deepEqual([...assigned.filter(u => u <= n), ...d.free()].sort((x, y) => x - y),
+    Array.from({ length: n }, (_, k) => k + 1));
+  assert(d.members().every(r => d.life.inCamp(r, 60) === (d.c.households[r.household - 1].unit <= n)));
+}
+assert.equal(blocked(d), solids.length);
+assert(d.free().includes(old.unit));
+assert.equal(d.c.residents.length, a.c.residents.length);
+assert.equal(d.c.households.length, b.c.households.length);
+d.update(day + 7);
+assert(d.life.recovery.message().lot >= 0 && d.life.recovery.message().lot !== camp.lot);
+d.w.gameDay += 70;
+d.life.recovery.update(new Map());
+assert.equal(d.life.recovery.message().lot, -1);
+assert.equal(blocked(d), solids.length);
+assert.equal(d.c.campRecovery?.nextDay, d.w.gameDay + 1);
+// A pre-update save gets a full week's grace regardless of the age of the room.
+Reflect.deleteProperty(d.c, 'campRecovery');
+const legacy = new CampRecovery(d.w, d.c);
+legacy.update(new Map());
+assert.equal(legacy.message().lot, -1);
+assert.equal(d.c.campRecovery?.nextDay, d.w.gameDay + 7);
+console.log('Camp dispersal, two reloads, housing, staged recovery, rotation and empty sites passed.');

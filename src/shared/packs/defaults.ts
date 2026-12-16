@@ -96,6 +96,7 @@ export const DEFAULT_RULES = {
   homeVacancy: 0.04,
   homeSaleQuietPerHour: 0.004,
   homeMoveOutPerHour: 1,
+  campSweeps: null as { intervalDays: number; hour: number; rebuildDays: number } | null,
   nightWork: null as { zones: string[]; perDistrict: number; start: number; end: number;
     price: number; recovery: number; sting: number; affiliated: number; arch: string } | null,
   residentHealth: null as import('./health').HealthRules | null,

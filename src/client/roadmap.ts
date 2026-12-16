@@ -98,12 +98,6 @@ export const ROADMAP: RoadmapItem[] = [
     summary: 'Take the casino\'s cashier cage and vault, the way you can take the bank.',
     details: 'The casino keeps its money in the cashier cage and a vault behind it. Plan your way in past security with your crew, get the cash out, and get away.',
     progress: [] },
-  { id: 'camp-sweeps', group: 'Crime and the law', title: 'Police sweeps of the camps', state: 'Planned',
-    summary: 'Now and then the police clear a homeless camp, and it slowly comes back.',
-    details: 'From time to time the police move in on a camp: the people there scatter and their shelters come down. Over the following days the camp grows back.',
-    progress: [
-      { change: 331, line: 'Residents have camps under the L to come back to at night.' },
-    ] },
   // Work and money
   { id: 'fishing', group: 'Work and money', title: 'Fishing', state: 'Planned',
     summary: 'Fish from the shore, a pier or your own boat, and sell the catch.',
