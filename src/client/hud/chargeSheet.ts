@@ -3,6 +3,7 @@
 // charge sheet in the game's menu box when you use your cell: each charge with its count, the
 // stars you were caught at, the sentence and the time left. The sentence comes from the server's
 // 'fate' message, which the browser also keeps with the character (lobby/characterStore.ts).
+import type { Conduct } from '../../shared/parole';
 import { chargeLines, GAME_DAY_MS, type Sentence } from '../../shared/hardcore';
 import { SERVICES } from '../../shared/packs';
 import type { Rect } from '../../shared/math';
@@ -126,7 +127,7 @@ export class JailCard {
 
   /** The charge sheet, in the menu box; your bail on it, paid from `bank` (hud/bailRows.ts), and
    *  checking out early, asked once. */
-  sheet(bank: number, court: MenuRow[] = []): MenuContent {
+  sheet(bank: number, court: MenuRow[] = [], conduct?: Conduct): MenuContent {
     const s = this.sentence;
     if (!s) return { title: 'Charge sheet', subtitle: 'Time served', rows: [] };
     if (this.asking) return { title: 'Check out early?', subtitle: this.jailName(), closeText: '✕', rows: [
@@ -146,6 +147,13 @@ export class JailCard {
       { name: court.length ? 'Remand limit' : 'Sentence', fixed: days(s.days), group: 'Time' },
       { name: 'Time left', ticking: () => timeLeft(s.until), tickingSub: () => realLeft(s.until), group: 'Time' },
     );
+    if (conduct) {
+      const remaining = Math.ceil((conduct.required - conduct.served) / 60);
+      rows.push({ group: 'Good behavior', name: conduct.denied ? 'Early release unavailable' :
+        s.remand ? 'Credit toward review' : remaining > 0 ? 'Review in about ' + remaining + ' min' : 'Review pending',
+        sub: conduct.denied ?? (s.remand ? 'Stay in custody to keep credit at sentencing.' :
+          'Stay connected. Fights, contraband or escape attempts disqualify you.') });
+    }
     if (canEscape) rows.push({ name: s.breakout?.left ? 'Resume breakout' : 'Attempt breakout',
       group: 'Breakout', sub: 'Lights out · Five moves · Escape adds a felony and three stars', onClick: () => { this.playing = true; } });
     const own = ownBail();

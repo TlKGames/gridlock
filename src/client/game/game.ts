@@ -139,6 +139,7 @@ import { ChoirSongs } from '../audio/choirSong';
 import { FaceTalk } from './faceTalk';
 import { MeetCard } from '../hud/meetCard';
 import { hearingRows } from '../hud/hearingRows';
+import { paroleNotice } from '../../shared/parole';
 import { courtNotice } from '../../shared/hearing';
 import { JailCard } from '../hud/chargeSheet';
 import { finesDue } from '../../shared/fines';
@@ -735,7 +736,7 @@ export class Game {
         if (this.interact.current.place.verb === 'cell') {
           this.jailCard.opened();
           this.pane.open(() => this.jailCard.sheet(this.you?.bank ?? 0, this.profile.hearing?.status === 'remand'
-            ? hearingRows(this.profile.hearing, -1, this.pane, (kind, id, place) => this.conn.send({ t: 'buy', kind, id, place })) : []));
+            ? hearingRows(this.profile.hearing, -1, this.pane, (kind, id, place) => this.conn.send({ t: 'buy', kind, id, place })) : [], this.profile.conduct));
           break;
         }
         if (this.you) this.interact.toggle(() => this.you!, () => this.profile, this.owners, (kind, id, place) => this.conn.send({ t: 'buy', kind, id, place }), () => this.bag);
@@ -893,7 +894,7 @@ export class Game {
         break;
       case 'profile':
         this.profile = m.p;
-        this.hud.setFines(finesDue(m.p.fines), courtNotice(m.p.hearing));
+        this.hud.setFines(finesDue(m.p.fines), paroleNotice(m.p.parole) || courtNotice(m.p.hearing));
         setTackRoom(m.p.tack, m.p.groom);
         if (this.interact.current?.place.verb === 'court' || this.interact.current?.place.verb === 'cell') this.pane.refresh();
         break;

@@ -93,6 +93,7 @@ export function lockUp(w: World, pl: Player, p: Ped, k: number, cell: number, un
   const at = cellSpot(i, cell);
   p.body.x = at.x; p.body.y = at.y; p.body.vx = p.body.vy = 0; p.body.angle = at.angle;
   if (!pl.jailed) {
+    pl.conductAt = w.time;
     pl.jailed = { jail: k, cell, until, ownLook: pl.look, custody: pl.gear };
     pl.gear = newGear();
     if (pl.look) pl.look = uniformLook(pl.look, SERVICES[i.place.spec].jail?.uniform);
@@ -106,6 +107,7 @@ export function letOut(w: World, pl: Player): void {
   if (!j) return;
   pl.gear = j.custody;
   if (j.ownLook) pl.look = j.ownLook;
+  pl.conductAt = undefined;
   pl.jailed = undefined;
   const p = w.peds.get(pl.pid);
   if (!p) return;

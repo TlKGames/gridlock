@@ -75,9 +75,11 @@ import type { CharacterFate, CharacterWrite, JoinPass } from './db/types';
 import { checkOut } from './checkOut';
 import { gateOf, jailsIn, letOut, lockUp, nearestJail, pickCell, served } from './game/systems/jail';
 import { finesDue } from '../shared/fines';
+import { type Conduct, paroleNotice } from '../shared/parole';
+import { appointment, contraband, review, supervisionView } from './game/systems/parole';
 import { courtNotice, pendingHearing, pleaDays } from '../shared/hearing';
 import { book, convicted, type CourtCase, hearingDate, publicCase, windowAt } from './game/systems/hearings';
-import { clerkError, payFine, restoreFines } from './game/systems/fines';
+import { clerkError, courthouse, payFine, restoreFines } from './game/systems/fines';
 import { bailFor, GAME_DAY_MS, MAX_SENTENCE, outLine } from '../shared/hardcore';
 import { bailLines, dueRefunds, inmates, loadRefunds, postBail, type Refund } from './game/systems/bail';
 import { updateFires, updateProjectiles } from './game/systems/projectiles';
@@ -324,7 +326,10 @@ export class Room {
     }
     this.items = new Inventory(w, save?.stashes ?? settled?.stashes);
     this.items.stashes.housing = this.housing;
-    this.items.onChange = (pl) => this.sendSave(pl);
+    this.items.onChange = (pl) => {
+      if (pl.jailed && contraband(pl)) this.disqualify(pl, 'Contraband');
+      this.sendSave(pl);
+    };
     this.placements = new Placements(w, save?.placed);
     this.placements.housing = this.housing;
     this.placements.onChange = (pl) => { this.items.send(pl); this.sendSave(pl); this.saveSoon(); };
@@ -341,7 +346,10 @@ export class Room {
     this.zoos.onChange = (pl) => { if (pl) { this.sendSave(pl); this.checkpoint(); } };
     this.squareMarkets = new SquareMarkets(w);
     this.feelings = new Feelings(w, this.census);
-    w.onHurt = (victim, attacker) => this.feelings.hurt(victim, attacker);
+    w.onHurt = (victim, attacker) => {
+      if (attacker.player?.jailed) this.disqualify(attacker.player, 'Misconduct');
+      this.feelings.hurt(victim, attacker);
+    };
     w.onRevived = (body, by) => this.feelings.revived(body, by);
     this.feelings.speak = (pl, o, why) => bondLine(w, pl, o, why);
     this.firms = new FirmBook(w, this.census, key => this.ownerName(key));
@@ -408,6 +416,10 @@ export class Room {
     w.onCrate = (pl, pk) => this.missions.onCrate(pl, pk);
     w.onWasted = (pl) => this.missions.onWasted(pl); // down too long: the job's over (systems/revive.ts)
     w.onFelony = (pl) => {
+      if (pl.jailed) this.disqualify(pl, 'Misconduct');
+      const kept = pl.hard?.kept;
+      if (pl.mode === Mode.Busted && kept?.parole && kept.parole.until > Date.now())
+        this.keepFate(pl, { ...kept, parole: { ...kept.parole, arrested: true } });
       this.sendProfile(pl);
       if (pl.mode === Mode.Busted) { this.sendSave(pl); this.checkpoint(); }
     };
@@ -425,6 +437,10 @@ export class Room {
     };
     // Jail Time: the sentence on their card, and they're walked into a cell (systems/jail.ts).
     w.afterBust = (pl, p) => {
+      if (pl.hard?.kept?.parole) {
+        this.advanceParole(pl);
+        if (pl.jailed) return;
+      }
       if (pl.hearing?.status === 'released') this.advanceCourt(pl);
       const down = sendDown(w, pl);
       if (!down) return;
@@ -443,7 +459,14 @@ export class Room {
         w.notify('warn', missed ? 'Bench warrant served.' : 'Bail revoked on arrest.', pl);
       } else {
         pl.hearing = book(w, pl, jail);
-        if (pl.hearing) jail.remand = pl.hearing.id;
+        if (pl.hearing) {
+          jail.remand = pl.hearing.id;
+          jail.conduct = { served: 0, required: jail.days * GAME_DAY_MS / 1000 };
+        }
+      }
+      if (jail.final) {
+        jail.conduct = review(jail.days, down.keep.terms ?? 0);
+        down.keep.terms = (down.keep.terms ?? 0) + 1;
       }
       this.keepFate(pl, down.keep);
       lockUp(w, pl, p, jail.jail!, jail.cell!, jail.until);
@@ -648,6 +671,7 @@ export class Room {
     // Their rules as the server keeps them (the browser's copy may have lost them), and a served
     // sentence off their card.
     if (character) pl.send({ t: 'fate', id: character.id, rules: fate!.rules, fate: fate!.fate } satisfies S2C);
+    this.advanceParole(pl, true);
     this.advanceCourt(pl);
     if (pl.hearing?.status === 'warrant') pursuit(pl, Date.now());
     if (fate?.release) w.notify('info', 'Time served. You\'re out.', pl);
@@ -705,6 +729,7 @@ export class Room {
     const body = w.peds.get(pl.pid);
     if (pl.down && body) wasted(w, pl, body);
     if (pl.mode === Mode.Dead) this.endLife(pl);
+    this.creditConduct(pl, true);
     this.storeProfile(pl);
     // In a hosted room keep the character leased until their balance and the world
     // it bought things in have committed together. Retain the write on failure.
@@ -768,6 +793,10 @@ export class Room {
         break;
       }
       case 'buy': {
+        if (msg.kind === 'parole') {
+          this.checkIn(pl, msg.id, msg.place);
+          break;
+        }
         if (msg.kind === 'trial' || msg.kind === 'plead') {
           this.appear(pl, msg.kind, msg.id, msg.place);
           break;
@@ -953,6 +982,7 @@ export class Room {
       case 'breakout': {
         if (pl.hearing?.status === 'remand') this.advanceCourt(pl);
         const now = Date.now(), result = breakout(this.world, pl, msg, now);
+        if (result) this.disqualify(pl, 'Breakout attempt');
         const kept = pl.hard?.kept;
         if (!result || !kept?.jail || !pl.character || !pl.jailed) break;
         if (result === 'escaped') {
@@ -1074,7 +1104,8 @@ export class Room {
   }
 
   private sendProfile(pl: Player): void {
-    pl.send({ t: 'profile', p: { hearing: publicCase(pl.hearing), fines: pl.fines, garage: pl.garage, tack: pl.tackRoom ?? [], groom: !!pl.groomKit, owned: pl.owned, build: this.placements.rooms(pl), felonies: pl.felonies, crimes: pl.crimes, cover: pl.cover, ...this.business.profileOf(pl), places: this.placesOf(pl) } } satisfies S2C);
+    pl.send({ t: 'profile', p: { parole: supervisionView(pl.hard?.kept?.parole, this.code), conduct: pl.hard?.kept?.jail?.conduct,
+      hearing: publicCase(pl.hearing), fines: pl.fines, garage: pl.garage, tack: pl.tackRoom ?? [], groom: !!pl.groomKit, owned: pl.owned, build: this.placements.rooms(pl), felonies: pl.felonies, crimes: pl.crimes, cover: pl.cover, ...this.business.profileOf(pl), places: this.placesOf(pl) } } satisfies S2C);
   }
 
   /** A player's phone-bought homes and firms, pinned on their maps (Profile.places). */
@@ -1148,6 +1179,118 @@ export class Room {
     return pl.cash + this.tables.refund(pl);
   }
 
+  private disqualify(pl: Player, reason: NonNullable<Conduct['denied']>): void {
+    const kept = pl.hard?.kept, jail = kept?.jail;
+    if (!pl.jailed || !jail?.conduct || jail.conduct.denied) return;
+    this.keepFate(pl, { ...kept, jail: { ...jail, conduct: { ...jail.conduct, denied: reason } } });
+    this.world.notify('warn', reason + '. Early release unavailable for this term.', pl);
+    this.sendProfile(pl);
+  }
+
+  // The anchor belongs only to this connection. Persist the accumulated seconds,
+  // never a room uptime that might be replayed after a restart.
+  private creditConduct(pl: Player, flush = false): void {
+    const kept = pl.hard?.kept, jail = kept?.jail, c = jail?.conduct;
+    if (!pl.jailed || !jail || !c || c.denied || pl.conductAt === undefined) return;
+    const elapsed = this.world.time - pl.conductAt;
+    if (elapsed <= 0 || (!flush && elapsed < 30 && c.served + elapsed < c.required)) return;
+    pl.conductAt = this.world.time;
+    const served = c.served + elapsed;
+    if (c.served >= c.required) return;
+    this.keepFate(pl, { ...kept, jail: { ...jail, conduct: { ...c, served } } });
+    if (!flush) this.sendProfile(pl);
+  }
+
+  private considerRelease(pl: Player): void {
+    const w = this.world, kept = pl.hard?.kept, jail = kept?.jail, c = jail?.conduct;
+    if (!pl.jailed || !jail?.final || !c || c.denied || c.served < c.required || pl.mode !== Mode.Foot ||
+        pl.down || pl.gone || kept?.parole || jail.until <= Date.now()) return;
+    if (contraband(pl)) return this.disqualify(pl, 'Contraband');
+    const next = appointment(w, jail.until);
+    if (!next) return;
+    const parole = { room: this.code, until: jail.until, sentence: jail, visits: 0, next };
+    // Swap the sentence for supervision in one fate write. release() hands back the desk gear.
+    this.keepFate(pl, { ...kept, jail: undefined, parole });
+    this.release(pl, 'Good behavior earned early release. ' + paroleNotice(parole) + ' at ' + next.court + '.');
+    this.sendProfile(pl);
+    this.checkpoint();
+  }
+
+  private returnToCustody(pl: Player, reason: string): boolean {
+    const w = this.world, kept = pl.hard?.kept, parole = kept?.parole, p = w.peds.get(pl.pid);
+    if (!parole || !pl.character || !p || p.dead || pl.down || pl.mode >= Mode.Dead || pl.jailed) return false;
+    const old = parole.sentence;
+    const k = nearestJail(w, p.body.x, p.body.y, old.days);
+    if (k < 0) return false;
+    const jail = { ...old, jail: k, cell: pickCell(w, k, pl), at: gateOf(w.city.interiors[k]),
+      conduct: { served: old.conduct?.served ?? 0, required: old.conduct?.required ?? 0, denied: 'Parole revoked' as const } };
+    this.keepFate(pl, { ...kept, jail, parole: undefined });
+    this.tables.leave(pl);
+    this.barGames.leave(pl);
+    this.arcade.leave(pl);
+    lockUp(w, pl, p, k, jail.cell, jail.until);
+    pl.mode = Mode.Foot;
+    this.items.send(pl, true);
+    pl.send({ t: 'fate', id: pl.character.id, rules: pl.hard?.rules, fate: { jail } } satisfies S2C);
+    w.notify('warn', reason + ' Parole revoked. ' + outLine(jail.until), pl);
+    this.courtChanged(pl);
+    return true;
+  }
+
+  private advanceParole(pl: Player, joining = false): void {
+    const kept = pl.hard?.kept, parole = kept?.parole, w = this.world;
+    if (!parole) return;
+    if (parole.until <= Date.now()) {
+      this.keepFate(pl, { ...kept, parole: undefined });
+      w.notify('info', 'Sentence complete. You are off parole.', pl);
+      this.courtChanged(pl);
+      return;
+    }
+    if (parole.arrested) {
+      this.returnToCustody(pl, 'Arrested on parole.');
+      return;
+    }
+    const a = parole.next;
+    if (!a || parole.room !== this.code) return;
+    // A restored map may no longer have the assigned counter. Never issue a
+    // violation for a visit that is impossible in this version of the town.
+    if (joining) {
+      const court = courthouse(w);
+      if (!court || court.id !== a.place || court.name !== a.court) {
+        const next = appointment(w, parole.until);
+        this.keepFate(pl, { ...kept, parole: { ...parole, next } });
+        w.notify('info', next ? 'Check-in moved to ' + next.court + '.' : 'No further check-ins required.', pl);
+        this.courtChanged(pl);
+        return;
+      }
+    }
+    const phase = windowAt(w, a);
+    if (phase === 'late') {
+      this.returnToCustody(pl, 'Missed check-in.');
+      return;
+    }
+    const open = phase === 'open', date = hearingDate(w, a.day);
+    if (open !== a.open || date !== a.date) {
+      this.keepFate(pl, { ...kept, parole: { ...parole, next: { ...a, open, date } } });
+      if (open) w.notify('warn', 'Check in at ' + a.court + ' before 5 PM today.', pl);
+      this.courtChanged(pl);
+    }
+  }
+
+  private checkIn(pl: Player, id: string, place: number): void {
+    this.advanceParole(pl);
+    const w = this.world, kept = pl.hard?.kept, parole = kept?.parole, a = parole?.next;
+    if (!parole || parole.room !== this.code || !a?.open || a.id !== id || a.place !== place)
+      return w.notify('warn', 'No matching parole appointment is open.', pl);
+    const error = clerkError(w, pl, place);
+    if (error) return w.notify('warn', error, pl);
+    const next = appointment(w, parole.until, true);
+    const updated = { ...parole, next, visits: parole.visits + 1 };
+    this.keepFate(pl, { ...kept, parole: updated });
+    w.notify('info', 'Checked in. ' + paroleNotice(updated), pl);
+    this.courtChanged(pl);
+  }
+
   private courtChanged(pl: Player): void {
     this.sendProfile(pl);
     this.sendSave(pl);
@@ -1210,8 +1353,11 @@ export class Room {
       if (pl.jailed) this.release(pl, line + ' Released.');
       else w.notify('info', line, pl);
     } else {
-      const jail = { final: true, days, until, jail: k, cell: pickCell(w, k, pl), charges: c.charges, at: gateOf(w.city.interiors[k]) };
-      this.keepFate(pl, { ...pl.hard.kept, jail });
+      this.creditConduct(pl, true);
+      const prior = pl.hard.kept?.terms ?? 0;
+      const held = pl.hard.kept?.jail?.conduct ?? c.remandConduct;
+      const jail = { conduct: review(days, prior, held), final: true, days, until, jail: k, cell: pickCell(w, k, pl), charges: c.charges, at: gateOf(w.city.interiors[k]) };
+      this.keepFate(pl, { ...pl.hard.kept, jail, terms: prior + 1 });
       lockUp(w, pl, p, k, jail.cell, until);
       pl.jailed!.bail = undefined;
       this.items.send(pl, true);
@@ -1231,7 +1377,14 @@ export class Room {
 
   /** Prisoners whose time is up (systems/jail.ts): their things and clothes back, out of the gate. */
   private serveTime(): void {
-    for (const pl of this.world.players.values()) if (pl.hearing) this.advanceCourt(pl);
+    for (const pl of this.world.players.values()) {
+      if (pl.hard?.kept?.parole) this.advanceParole(pl);
+      if (pl.hearing) this.advanceCourt(pl);
+      if (pl.jailed && pl.hard?.kept?.jail?.conduct) {
+        this.creditConduct(pl);
+        this.considerRelease(pl);
+      }
+    }
     for (const pl of served(this.world)) this.release(pl, 'Time served. You\'re out: your things are back with you.');
     // Bail paid in full comes back when the sentence would have ended (systems/bail.ts): into the
     // payer's bank, or kept for them till they're next in this game.
@@ -1244,6 +1397,7 @@ export class Room {
   /** Out of jail (time served, or bail: systems/bail.ts): their things and clothes back, out of the
    *  gate, the sentence off their card. */
   private release(pl: Player, line: string): void {
+    if (!pl.jailed) return;
     letOut(this.world, pl);
     this.strikeOff(pl);
     this.items.send(pl, true);
@@ -1262,7 +1416,8 @@ export class Room {
     if (typeof r === 'string') { this.world.notify('warn', r, payer); return; }
     const c = r.who.hearing;
     if (c?.status === 'remand') {
-      r.who.hearing = { ...c, status: 'released', full: r.full, paid: r.paid, payer: payer.ownerKey };
+      const conduct = r.who.hard?.kept?.jail?.conduct;
+      r.who.hearing = { ...c, remandConduct: conduct?.denied ? { ...conduct, served: 0 } : undefined, status: 'released', full: r.full, paid: r.paid, payer: payer.ownerKey };
     } else if (r.full) this.bails.push([payer.ownerKey, r.paid, r.who.jailed!.until, r.who.name]);
     const say = bailLines(payer, r.who, r.paid, r.full);
     this.release(r.who, say.them);
@@ -1276,8 +1431,9 @@ export class Room {
   private sendSave(pl: Player, notify = true): void {
     if (!pl.character) return;
     const due = finesDue(pl.fines);
-    const notice = courtNotice(pl.hearing);
-    const p = { ...progressOf(pl), courtNotice: notice ? notice + ' · ' + this.code : null, fineNotice: due ? { room: this.code, due } : null, crapsReceipt: this.tables.checkpoint(pl), cash: this.savedCash(pl), last: lastOf(this.world, pl, this.code) };
+    const parole = pl.hard?.kept?.parole;
+    const notice = paroleNotice(parole) || courtNotice(pl.hearing);
+    const p = { ...progressOf(pl), courtNotice: notice ? notice + (parole?.next ? '' : ' · ' + (parole?.room ?? this.code)) : null, fineNotice: due ? { room: this.code, due } : null, crapsReceipt: this.tables.checkpoint(pl), cash: this.savedCash(pl), last: lastOf(this.world, pl, this.code) };
     // Play time: theirs as they joined (the first save is sent as they join) and their time here since.
     const since = this.since.get(pl) ?? this.since.set(pl, Date.now()).get(pl)!;
     const played = (pl.character.played ?? 0) + (Date.now() - since) / 1000;

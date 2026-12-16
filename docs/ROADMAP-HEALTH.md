@@ -1,20 +1,20 @@
 # Gridlock roadmap health
 
-**December 16, 2026 · TlKGames/gridlock · [original audit at c0e149c](https://github.com/TlKGames/gridlock/tree/c0e149cd4efeef6c593be208032dbe3e909a7614) · Branch review through #676**
+**December 16, 2026 · TlKGames/gridlock · [original audit at c0e149c](https://github.com/TlKGames/gridlock/tree/c0e149cd4efeef6c593be208032dbe3e909a7614) · Branch review through #677**
 
-## What players see on Branch 14 at #676
+## What players see on Branch 15 at #677
 
-The [in-game roadmap](../src/client/roadmap.ts) has **30 planned cards** and **one in progress**. Ordinary fines shipped in #675. Branch 14 adds hearings in #676. Parole and overdue fine enforcement remain open. Gas station extras moved to What’s New with kiosks in #673 and fuel gauges and pump reactions in #674. Swiftbox moved to What’s New with doorstep deliveries in #671 and shop counters in #672. Send cash moved to What’s New with server settlement in #669 and O-Me in #670. Locked cars moved to What’s New with access rules in #667 and both skills in #668. Street races moved to What’s New with five selectable Bayhaven routes in #666. The separate Speedway follow-up from #639 moves to What’s New. Pit tuning arrived in #663. Update #664 adds class selection, rating checks and temporary loaners. See the [Speedway design](SPEEDWAY.md) and [class checks](../scripts/race-classes.ts). The original backlog below counts Speedway only once.
+The [in-game roadmap](../src/client/roadmap.ts) has **30 planned cards** and **none in progress**. The court card moves to What’s New with ordinary fines in #675, hearings in #676 and good behavior and parole in #677. Overdue fine enforcement remains a separate follow-up. Gas station extras moved to What’s New with kiosks in #673 and fuel gauges and pump reactions in #674. Swiftbox moved to What’s New with doorstep deliveries in #671 and shop counters in #672. Send cash moved to What’s New with server settlement in #669 and O-Me in #670. Locked cars moved to What’s New with access rules in #667 and both skills in #668. Street races moved to What’s New with five selectable Bayhaven routes in #666. The separate Speedway follow-up from #639 moves to What’s New. Pit tuning arrived in #663. Update #664 adds class selection, rating checks and temporary loaners. See the [Speedway design](SPEEDWAY.md) and [class checks](../scripts/race-classes.ts). The original backlog below counts Speedway only once.
 
 ## Original backlog
 
-Of the 56 cards on the [original roadmap](https://github.com/TlKGames/gridlock/blob/c0e149cd4efeef6c593be208032dbe3e909a7614/src/client/roadmap.ts), **25 meet their original goals and 31 still need work**. The original list tracked upcoming work, so these counts measure only that backlog. Each card counts once regardless of size. They cannot tell us the percentage of the whole game built or how many weeks remain.
+Of the 56 cards on the [original roadmap](https://github.com/TlKGames/gridlock/blob/c0e149cd4efeef6c593be208032dbe3e909a7614/src/client/roadmap.ts), **26 meet their original goals and 30 still need work**. The original list tracked upcoming work, so these counts measure only that backlog. Each card counts once regardless of size. They cannot tell us the percentage of the whole game built or how many weeks remain.
 
 | Stage | Cards | Evidence required | In-game location |
 |---|---:|---|---|
-| Shipped | 25 | The original player experience works, even if follow-ups remain | What’s New |
+| Shipped | 26 | The original player experience works, even if follow-ups remain | What’s New |
 | Close | 0 | One specific behavior remains to finish or verify | In progress |
-| Partial | 1 | A promised part works, with substantial gameplay still missing | In progress |
+| Partial | 0 | A promised part works, with substantial gameplay still missing | In progress |
 | Foundation | 18 | A relevant asset, setting or related system exists | Planned |
 | Planned | 12 | No dedicated implementation found on main | Planned |
 
@@ -90,13 +90,13 @@ Branch counts below describe each release at the time. Use the live totals above
 | Getting around | 4 | 0 | 0 | 2 | 1 | 7 |
 | Seasons and holidays | 3 | 0 | 0 | 2 | 3 | 8 |
 | The city | 5 | 0 | 0 | 4 | 1 | 10 |
-| Crime and the law | 2 | 0 | 1 | 2 | 1 | 6 |
+| Crime and the law | 3 | 0 | 0 | 2 | 1 | 6 |
 | Work and money | 3 | 0 | 0 | 4 | 1 | 8 |
 | You and your phone | 3 | 0 | 0 | 0 | 1 | 4 |
 | The people of Bayhaven | 2 | 0 | 0 | 1 | 1 | 4 |
 | Story | 2 | 0 | 0 | 1 | 1 | 4 |
 | Game modes | 0 | 0 | 0 | 2 | 2 | 4 |
-| Total | 25 | 0 | 1 | 18 | 12 | 56 |
+| Total | 26 | 0 | 0 | 18 | 12 | 56 |
 
 ### Menus
 
@@ -149,7 +149,7 @@ Branch counts below describe each release at the time. Use the live totals above
 | Original card | Stage | Evidence through #594 | Remaining work or follow-up |
 |---|---|---|---|
 | A state prison | Shipped | 408, 458, 482, 586 · Long sentences route to Coldwater. Players can post bail or solve a puzzle to escape with a felony and pursuit. | A jail timeskip is tracked separately. |
-| Court dates, fines and parole | Partial | 302, 304, 408, 675, 676 · Staffed court, bail, [ordinary fines](FINES-675-AUDIT.md) and [hearings](COURT-676-AUDIT.md) with pleas, trials and bench warrants. | Track good behavior, parole and overdue fines. |
+| Court dates, fines and parole | Shipped | 302, 304, 408, 675–677 · [Fines](FINES-675-AUDIT.md), [hearings and bench warrants](COURT-676-AUDIT.md), [good behavior and parole](PAROLE-677-AUDIT.md). | Playtest repeat sentences. Overdue fine warrants remain a follow-up. |
 | A casino heist | Foundation | Casino rooms and the separate bank system in `systems/vaults.ts` exist. | Build the casino-specific crew job, objectives and payout. |
 | Police sweeps of the camps | Foundation | 331, 344 · Camps and residents persist. | Add a police event, dispersal and repopulation over several days. |
 | Street workers | Planned | No dedicated street-worker schedule found. | Implement district schedules, off-screen interactions, affiliations and stings. |

@@ -487,6 +487,8 @@ export interface Player {
     kept?: import('../db/types').CharacterFate };
   /** Cuts this player's connection (their story over: server/fate.ts). */
   close?: () => void;
+  /** Room simulation seconds at the last conduct checkpoint. Rebased on every join. */
+  conductAt?: number;
   /** Serving a Jail Time sentence (systems/jail.ts): where (the city's interior index, its cell),
    *  till when (epoch ms), the look they came in with, and what they carried (held till they're out). */
   jailed?: { jail: number; cell: number; until: number; ownLook?: CharLook; custody: import('./items/gear').Gear;

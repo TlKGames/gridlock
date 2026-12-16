@@ -38,6 +38,7 @@ export interface Fate {
 export interface Breakout { mask: number; left: number; revision: number; retry?: number }
 
 export interface Sentence {
+  conduct?: import('./parole').Conduct;
   final?: boolean;
   remand?: string;
   breakout?: Breakout;

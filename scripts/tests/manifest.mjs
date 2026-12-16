@@ -277,6 +277,7 @@ export const CHECKS = [
   { script: 'economy-inspection', weight: 14, covers: CITY_ECONOMY },
   { script: 'economy-payroll', weight: 8, covers: CITY_ECONOMY },
   { script: 'cell', covers: ['src/server/game/missions/**', 'src/server/game/story/story.ts'] },
+  { script: 'parole', covers: ['src/shared/{parole,hardcore,protocol}.ts', 'src/server/{room,fate,db/types,game/systems/{parole,hearings,jail,breakout}}.ts', 'src/client/{game/game,hud/chargeSheet,hud/fineClerk}.ts'] },
   { script: 'court-calendar', covers: ['src/shared/{hearing,hardcore,protocol}.ts', 'src/server/{room,persist,fate,game/systems/{hearings,bail,wanted,players}}.ts', 'src/client/hud/{hearingRows,chargeSheet,fineClerk}.ts'] },
   { script: 'fines', covers: ['src/shared/{fines,protocol,packs/defaults,packs/characters}.ts', 'src/server/{room,persist,db/characterRows,game/entities,game/systems/fines,game/systems/players}.ts', 'src/client/{hud/fineClerk,hud/hud,game/interact,game/game,lobby/characterPersistence,front/screens/characters}.ts'] },
   { script: 'hardcore', weight: 3, covers: ['src/server/{characters,fate}.ts', 'src/server/game/systems/{jail,players,revive}.ts', 'src/shared/hardcore.ts'] },

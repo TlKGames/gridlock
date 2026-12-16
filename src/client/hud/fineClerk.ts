@@ -1,3 +1,5 @@
+import { paroleNotice } from '../../shared/parole';
+import { outLine } from '../../shared/hardcore';
 import { hearingRows } from './hearingRows';
 import { caseLabel, fineBalance, finesDue } from '../../shared/fines';
 import { SERVICES } from '../../shared/packs';
@@ -15,6 +17,13 @@ export function fineClerk(place: Place, you: YouState, profile: Profile, minute:
   if (closed) return { title, subtitle: closed, rows: [] };
   const cases = profile.fines ?? [], total = finesDue(cases), available = you.cash + you.bank;
   const rows: MenuRow[] = profile.hearing ? hearingRows(profile.hearing, place.id, menu, buy) : [];
+  const parole = profile.parole;
+  if (parole) {
+    const a = parole.next, group = 'Parole officer';
+    rows.unshift({ group, name: paroleNotice(parole), sub: 'Visits completed ' + parole.visits + ' · ' + outLine(parole.until).replace(/^Out /, 'Ends ') });
+    if (a?.open && place.id === a.place) rows.splice(1, 0, { group, name: 'Check in', sub: a.court,
+      onClick: () => buy('parole', a.id, place.id) });
+  }
   for (const f of cases) {
     const due = fineBalance(f);
     if (!due) continue;

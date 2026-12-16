@@ -39,7 +39,7 @@ export function restoreFines(w: World, saved?: FineCase[]): FineCase[] | undefin
 export function issueFine(w: World, pl: Player): string {
   const cashFine = Math.floor(pl.cash * RULES.bustedFine);
   // Jail Time keeps its existing cash penalty, including host-enforced sentences.
-  if (pl.character && (pl.hard?.rules.jailTime || w.settings.jailTime || onRelease(pl.hearing))) {
+  if (pl.character && (pl.hard?.rules.jailTime || w.settings.jailTime || onRelease(pl.hearing) || (pl.hard?.kept?.parole?.until ?? 0) > Date.now())) {
     pl.cash -= cashFine;
     return `Fine $${cashFine}`;
   }

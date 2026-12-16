@@ -7,10 +7,10 @@ import type { World } from '../world';
 import { courthouse } from './fines';
 
 // Only the room save holds the payer. Never send an owner key to a client.
-export interface CourtCase extends Hearing { payer?: string }
+export interface CourtCase extends Hearing { payer?: string; remandConduct?: import('../../../shared/parole').Conduct }
 export function publicCase(c?: CourtCase): Hearing | undefined {
   if (!c) return;
-  const { payer: _payer, ...view } = c;
+  const { payer: _payer, remandConduct: _conduct, ...view } = c;
   return view;
 }
 
@@ -36,7 +36,7 @@ export function convicted(c: Hearing): boolean {
   return c.reports >= (c.record ? 1 : 2);
 }
 
-export function windowAt(w: World, c: Hearing) {
+export function windowAt(w: World, c: Pick<Hearing, 'day'>) {
   const time = (w.gameDay - c.day) * 1440 + w.gameMinutes;
   return time < 540 ? 'early' : time < 1020 ? 'open' : 'late';
 }

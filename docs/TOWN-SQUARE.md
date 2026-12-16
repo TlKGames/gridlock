@@ -19,8 +19,8 @@ Moved verbatim out of docs/PLAN.md section O on 2026-12-06; PLAN.md keeps a shor
     and the county jail.
   Nouns (buildings, monuments, offices) in the pack; the verbs (court dates, bail) in the engine.
   **Status (2026-12-16)** · Slices 1–3 shipped in #292, #302, #304 and #314. Slice 4 started with
-  [ordinary fines and the clerk window](FINES-675-AUDIT.md) in #675. Hearings, warrants, good
-  behavior and parole remain open.
+  [ordinary fines and the clerk window](FINES-675-AUDIT.md) in #675. [Hearings and bench warrants](COURT-676-AUDIT.md) arrived
+  in #676. [Early release and parole](PAROLE-677-AUDIT.md) follow in #677. Overdue fine warrants remain separate.
   Slices (planned 2026-12-04):
   1. **The square.** (Done 2026-12-04, #292: world/squares.ts picks the block in its district,
      world/squareLayout.ts lays it out, art/square_pieces.py the memorial, statue, bandstand and

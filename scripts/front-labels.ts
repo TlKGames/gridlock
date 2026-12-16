@@ -11,6 +11,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ROADMAP } from '../src/client/roadmap';
 
 const url = process.argv[2] ?? 'http://localhost:5244/?mute';
 const SIZES = [
@@ -170,9 +171,19 @@ const WALK = `(async () => {
   // Rows that would leave the front end (or open another tab), delete or keep something: not chosen.
   const SKIP = /^(Get an account back|Continue|Source code|Start game|Join|Delete|Create character|Save changes|Keep editing|Discard|Random name|Randomize)/;
   const seen = new Set();
-  let visits = 0;
+  const expected = new Map(${JSON.stringify(ROADMAP.map(i => [i.title, 1 + i.progress.length]))});
+  let visits = 0, otherVisits = 0;
   const visit = async (path) => {
     visits++;
+    // The active roadmap shrinks as features move to What's New. Check each card
+    // and its linked updates separately from the rest of the menu.
+    const parts = path.split(' › ');
+    if (parts[1] !== 'Roadmap' || parts.length < 3) otherVisits++;
+    else {
+      const card = parts[2];
+      if (!expected.has(card)) throw Error('Unexpected roadmap card: ' + card);
+      expected.set(card, expected.get(card) - 1);
+    }
     window.__walkAt = path;
     await wait(35);
     note(path);
@@ -211,7 +222,10 @@ const WALK = `(async () => {
   };
   await visit('Main');
   window.__visits = visits;
-  if (visits < 79) throw Error('Incomplete menu walk: ' + visits);
+  for (const [card, remaining] of expected) {
+    if (remaining !== 0) throw Error('Incomplete roadmap walk: ' + card + ' (' + remaining + ' missing)');
+  }
+  if (otherVisits < 28) throw Error('Incomplete non-roadmap walk: ' + otherVisits);
   return out;
 })()`;
 

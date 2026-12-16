@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 677, date: '2026-12-16', title: 'Early release and parole', items: [
+    'Check your charge sheet for good behavior credit. Stay connected in custody and avoid fights, contraband and breakout attempts. Repeat sentences make early release harder to earn.',
+    'On parole, check your HUD for the date and visit the parole officer at the County Courthouse counter before 5 PM. Check again for your next appointment.',
+    'An arrest or missed check-in returns you to custody for the time left on your original sentence.',
+  ] },
   { id: 676, date: '2026-12-16', title: 'Your day in court', items: [
     'Jail Time arrests in Bayhaven now book a hearing the next game day from 9 AM to 5 PM. Check your HUD or character card.',
     'Use your charge sheet in custody or visit the County Courthouse clerk in Lantern Square on bail. Plead guilty for less time or risk trial based on your record and witnessed incidents. In custody, trial starts automatically at closing.',

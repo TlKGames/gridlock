@@ -41,6 +41,8 @@ export interface CharacterFate extends Fate {
   /** Server record survives reconnects with an older character card. */
   escapes?: number;
   pursuitUntil?: number;
+  terms?: number;
+  parole?: import('../game/systems/parole').Supervision;
 }
 
 /** A deleted game's goods for one character (server/handovers.ts), as staged in the store. */

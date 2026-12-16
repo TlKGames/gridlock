@@ -94,16 +94,6 @@ export const ROADMAP: RoadmapItem[] = [
     details: 'Set one up in your yard, on a roof or in a park and look at the Moon\'s craters, the planets and the brighter stars, seeing more with a bigger telescope and a darker sky. Point it down a street instead and it\'s a spyglass for windows and rooftops, but neighbors who catch you at it may call the police. Keep it at your place, or sell it on.',
     progress: [] },
   // Crime and the law
-  { id: 'court-dates', group: 'Crime and the law', title: 'Court dates, fines and parole', state: 'In progress',
-    summary: 'A court date or a fine after a bust, and parole for good behavior.',
-    details: 'For Jail Time characters, a bust books a court date at the courthouse: pay bail and walk free until then, plead guilty for a lighter sentence, or take your chances at trial. Skip it and a warrant follows you around. Every other bust ends in a fine you have to pay, at the clerk\'s window if you\'re short. Good behavior inside can earn early release, with check-ins at the parole officer\'s.',
-    progress: [
-      { change: 676, line: 'Attend your Jail Time hearing, take a plea or stand trial. Missing court brings a warrant.' },
-      { change: 675, line: 'Pay outstanding fines at the court clerk and review recent receipts.' },
-      { change: 302, line: 'The courthouse opened on the square, with a courtroom and holding cells.' },
-      { change: 304, line: 'Judges, clerks, bailiffs and parole officers work at the courthouse.' },
-      { change: 408, line: 'You or a friend can post bail after sentencing.' },
-    ] },
   { id: 'casino-heist', group: 'Crime and the law', title: 'A casino heist', state: 'Planned',
     summary: 'Take the casino\'s cashier cage and vault, the way you can take the bank.',
     details: 'The casino keeps its money in the cashier cage and a vault behind it. Plan your way in past security with your crew, get the cash out, and get away.',
