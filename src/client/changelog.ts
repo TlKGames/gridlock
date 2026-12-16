@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 651, date: '2026-12-15', title: 'See other players farther down the street', items: [
+    'On clear streets, players on foot now stay visible as far away as pedestrians and cars.',
+    'Fixed a brief duplicate name label when another player comes back into view.',
+  ] },
   { id: 650, date: '2026-12-15', title: 'Smoother traffic after a pause', items: [
     'Fixed a bug that made nearby vehicles jump ahead and briefly freeze when the game resumed after a rendering delay.',
   ] },

@@ -468,6 +468,7 @@ export class WorldView {
     tex.colorSpace = THREE.SRGBColorSpace;
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
     s.scale.set(16, 2, 1);
+    s.visible = !atEyeLevel(); // On the first frame too, the HUD already has the street-view name.
     s.position.set(0, 4.5, 0);
     s.renderOrder = 10;
     v.root.add(s);
