@@ -24,14 +24,8 @@ export function vehicleThumbs(items: { key: string; type: number; color: number 
   const cam = new THREE.PerspectiveCamera(24, 2, 0.1, 200);
   for (const it of todo) {
     const v = makeVehicle(it.type, it.color, false);
-    if (v.trailer) v.trailer.visible = false;
     scene.add(v.root);
-    const b = new THREE.Box3().setFromObject(v.root), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3());
-    // Front three-quarter view from a little above, the whole length in frame.
-    const radius = Math.max(s.x, s.z) * 0.62 + s.y * 0.3;
-    const d = radius / Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * 0.62;
-    cam.position.set(c.x + d * 0.78, c.y + d * 0.42, c.z + d * 0.62);
-    cam.lookAt(c);
+    frameVehicleCard(cam, v.root, !!v.trailer);
     r.render(scene, cam);
     thumbs.set(it.key, canvas.toDataURL('image/png'));
     scene.remove(v.root);
@@ -40,4 +34,31 @@ export function vehicleThumbs(items: { key: string; type: number; color: number 
   r.dispose();
   r.forceContextLoss();
   return thumbs;
+}
+
+/** Fit the visible parts in perspective. A more side-on view keeps a rig's
+ *  hitch and trailer profile readable at the dealer's 240 × 120 resolution. */
+export function frameVehicleCard(cam: THREE.PerspectiveCamera, root: THREE.Object3D, rig: boolean): void {
+  root.updateMatrixWorld(true);
+  const bounds = new THREE.Box3(), part = new THREE.Box3();
+  root.traverseVisible(o => {
+    if (!(o instanceof THREE.Mesh)) return;
+    const g = o.geometry;
+    if (!g.boundingBox) g.computeBoundingBox();
+    bounds.union(part.copy(g.boundingBox!).applyMatrix4(o.matrixWorld));
+  });
+  const center = bounds.getCenter(new THREE.Vector3());
+  const direction = (rig ? new THREE.Vector3(0.4, 0.32, 1) : new THREE.Vector3(0.78, 0.42, 0.62)).normalize();
+  cam.position.copy(center).add(direction);
+  cam.lookAt(center);
+  const inverse = cam.quaternion.clone().invert(), corner = new THREE.Vector3();
+  const slope = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * 0.93;
+  let distance = cam.near;
+  // Each corner needs its own clearance because the nose is closer than the tail.
+  for (let i = 0; i < 8; i++) {
+    corner.set(i & 1 ? bounds.max.x : bounds.min.x, i & 2 ? bounds.max.y : bounds.min.y,
+      i & 4 ? bounds.max.z : bounds.min.z).sub(center).applyQuaternion(inverse);
+    distance = Math.max(distance, corner.z + Math.max(Math.abs(corner.x) / cam.aspect, Math.abs(corner.y)) / slope);
+  }
+  cam.position.copy(center).addScaledVector(direction, distance);
 }
