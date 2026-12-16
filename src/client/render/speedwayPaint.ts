@@ -84,6 +84,16 @@ function paintSite(ctx: PaintContext, city: City, site: CircuitSite): void {
   }
   ctx.fillStyle = c.lines;
   for (let u = -p.run + 4; u < p.run - 4; u += 6) quad(u, u + 3, pit0 + p.width / 2 - 0.12, pit0 + p.width / 2 + 0.12, c.lines);
+  // Mark the tuning bays on the garage side, leaving the through lane clear.
+  if (p.boxes) {
+    const [start, end] = p.boxes;
+    quad(start, end, pit0, pit0 + 0.3, '#ffb541');
+    const bays = Math.max(1, Math.round((end - start) / 10));
+    for (let i = 0; i <= bays; i++) {
+      const u = start + (end - start) * i / bays;
+      quad(u - 0.12, u + 0.12, pit0, pit0 + p.width / 2 - 0.6, '#ffb541');
+    }
+  }
   // The start/finish line: checkered, two squares deep, across the front stretch.
   for (let k = 0; k * 1 < o.width; k++) for (const j of [0, 1]) {
     quad(-1 + j, j, inner + k, inner + k + 1, (k + j) % 2 ? '#111' : '#f4f4f0');

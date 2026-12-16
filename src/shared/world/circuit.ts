@@ -35,6 +35,18 @@ export const circuitSpec = (site: CircuitSite): CircuitSpec => SERVICES[site.ser
 export const toWorld = (site: CircuitSite, u: number, w: number): Pt => [site.cx + site.flip * u, site.cy - site.flip * w];
 /** A point on the map, in the circuit's frame. */
 export const toCircuit = (site: CircuitSite, x: number, y: number): Pt => [site.flip * (x - site.cx), site.flip * (site.cy - y)];
+// Allow a little residual motion after braking. The lane nearer the track stays open.
+export const PIT_STOP_SPEED = 0.25;
+export function inPitBox(site: CircuitSite, x: number, y: number): boolean {
+  const { oval, pit } = circuitSpec(site);
+  if (!pit.boxes) return false;
+  const u = site.flip * (x - site.cx);
+  if (u < pit.boxes[0] || u > pit.boxes[1]) return false;
+  const w = site.flip * (site.cy - y);
+  const edge = oval.radius - oval.width / 2 - pit.offset - pit.width;
+  return w >= edge && w < edge + pit.width / 2;
+}
+
 /** How far the banked turns stand up off the flat at a point on the map (0 off them): for drawing,
  *  so cars and the track's ribbon ride up the banking (render/cityScene.ts installs it). */
 export function circuitLift(sites: CircuitSite[], x: number, y: number): number {

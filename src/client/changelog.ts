@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 663, date: '2026-12-16', title: 'Pit tuning at Saltmarsh Motor Speedway', items: [
+    'Stop in an amber bay beside the pit garages to fit parts, even when the race office is closed. The other lane stays open for traffic.',
+    'Highlight a part to preview your car’s rating before you pay. You can refit parts you own for free. Paint and bodywork stay at the body shop.',
+  ] },
   { id: 662, date: '2026-12-15', title: 'Smoother updates and mouse control in Bayhaven', items: [
     'Closing the map or phone now restores mouse look only if it was active before you opened it. If the cursor was free, click the game to resume mouse look.',
     'Jukebox covers, ground textures and the starter inventory icon now require less graphics work while joining and exploring Bayhaven.',

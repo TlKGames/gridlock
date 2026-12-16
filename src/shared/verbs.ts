@@ -12,6 +12,8 @@ export interface VerbTraits {
   pad?: boolean;
   /** The storefront is a wide garage door rather than a shop door. */
   garage?: boolean;
+  /** Parts fitting at a shop pad or a circuit's marked pit boxes. */
+  tunes?: 'shop' | 'pit';
   /** Works by being there (the server handles it); there's nothing to press E for. */
   automatic?: boolean;
   /** Its pad can be used from the driver's seat (and on foot, close up). */
@@ -27,7 +29,7 @@ export interface VerbTraits {
 export const VERBS: Record<ServiceVerb, VerbTraits> = {
   gunshop: { site: 'storefront', shop: true },
   dealer: { site: 'storefront', pad: true, garage: true, driveUp: true, shop: true },
-  respray: { site: 'storefront', pad: true, garage: true, automatic: true },
+  respray: { tunes: 'shop', site: 'storefront', pad: true, garage: true, automatic: true },
   // Drive onto the pad and choose what to fix (client hud/places.ts, server systems/mechanic.ts).
   mechanic: { site: 'storefront', pad: true, garage: true, driveUp: true },
   chopshop: { site: 'storefront', pad: true, garage: true, automatic: true },
@@ -74,7 +76,7 @@ export const VERBS: Record<ServiceVerb, VerbTraits> = {
   // A city works yard (world/worksGrounds.ts): its trucks come and go by the gate (ServiceSpec.roadCrew).
   yard: { site: 'grounds', automatic: true },
   // A racing circuit (world/circuit.ts): walk into the race office under the control tower.
-  raceway: { site: 'storefront', races: true },
+  raceway: { tunes: 'pit', site: 'storefront', races: true },
 };
 
 /** Traits of a place's verb; places that aren't services (ATMs, lifts, properties) have none. */

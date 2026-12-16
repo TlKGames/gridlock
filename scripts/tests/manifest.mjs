@@ -250,7 +250,7 @@ export const CHECKS = [
   { script: 'tow-yards', weight: 2, covers: TOWING },
   { script: 'burnout', covers: ['src/server/game/systems/{burnout,mechanic,overheat}.ts'] },
   { script: 'stalker', covers: ['src/server/game/systems/stalker.ts', ...CAMPS] },
-  { script: 'garage', weight: 1, covers: ['src/shared/garage.ts', 'src/shared/packs/garageTypes.ts', 'src/server/game/systems/{carMods,carDelivery,economy}.ts', 'src/server/{characters,reset}.ts', 'src/universes/*/garage.ts'] },
+  { script: 'garage', weight: 1, covers: ['src/client/hud/{garageMenu,paintGarage}.ts', 'src/client/game/interact.ts', 'src/shared/{race,verbs,world/circuit}.ts', 'src/universes/bayhaven/speedway.ts', 'src/shared/garage.ts', 'src/shared/packs/garageTypes.ts', 'src/server/game/systems/{carMods,carDelivery,economy}.ts', 'src/server/{characters,reset}.ts', 'src/universes/*/garage.ts'] },
   { script: 'garage-tires', weight: 1, covers: ['src/shared/sim/{tuning,snow,physics,kinds}.ts', 'src/shared/garage.ts', 'src/universes/*/garage.ts', 'src/server/game/systems/{carMods,movement,players}.ts'] },
   { script: 'garage-performance', weight: 1, covers: ['src/shared/sim/{tuning,physics,kinds}.ts', 'src/shared/garage.ts', 'src/universes/*/garage.ts', 'src/server/game/systems/{carMods,players}.ts', 'src/client/game/predict.ts'] },
   { script: 'garage-looks', weight: 1, covers: ['src/shared/garage.ts', 'src/shared/sim/tuning.ts', 'src/universes/*/garage.ts', 'src/server/game/combat/{damage,parts,fire}.ts', 'src/server/game/ai/dragOut.ts', 'src/server/game/systems/contacts.ts'] },

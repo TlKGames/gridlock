@@ -2,6 +2,9 @@
 // you drove in, paid for unless the car has it already. A player's own car keeps what's done to it,
 // paint included: it's saved with the character, one entry a car, and put back on that car in any
 // room they join (applyMods, from carDelivery.ts ensureOwned).
+import { VERBS } from '../../../shared/verbs';
+import { inPitBox, PIT_STOP_SPEED } from '../../../shared/world/circuit';
+import { tunable } from '../../../shared/sim/kinds';
 import { SERVICES } from '../../../shared/packs';
 import { fitted, has, partById, plain, takes, withPart } from '../../../shared/garage';
 import type { CarMods, CarModsOf, CarPart } from '../../../shared/packs/garageTypes';
@@ -10,12 +13,20 @@ import type { Place } from '../../../shared/world/cityTypes';
 import type { Ped, Player, Vehicle } from '../entities';
 import type { World } from '../world';
 
-/** Fits part `id` to the car `p` is driving in the body shop `place`. Null: done (or already on). */
+/** Fits part `id` to the car `p` is driving in the shop or pit boxes at `place`. Null: done (or already on). */
 export function fitPart(w: World, pl: Player, p: Ped, place: Place, id: string, pay: (price: number) => boolean): string | null {
   const v = p.vehicle ? w.vehicles.get(p.vehicle) : undefined;
-  if (SERVICES[place.spec].verb !== 'respray' || !v || p.seat !== 0) return 'Drive in first.';
+  const service = VERBS[SERVICES[place.spec].verb].tunes;
+  if (!service || !v || p.seat !== 0) return 'Drive in first.';
+  if (service === 'pit') {
+    const site = w.city.circuits?.find((c) => c.lot === place.lot && c.service === place.spec);
+    const { x, y, vx, vy } = v.body;
+    if (!site || !inPitBox(site, x, y) || Math.hypot(vx, vy) > PIT_STOP_SPEED) return 'Stop in a marked pit box.';
+    if (!tunable(v.spec)) return 'This vehicle cannot use the pits.';
+  }
   const part = partById(id);
   if (!part || !takes(v.spec, part)) return 'That does not fit this vehicle.';
+  if (service === 'pit' && part.slot === 'finish') return 'Paint is available at a body shop.';
   if (fitted(v.spec, v.mods, part.slot) === part) return part.nitro ? refill(w, pl, v, part.nitro, pay) : null;
   const free = has(v.mods, part);
   if (!free && !pay(part.price)) return 'Not enough money.';

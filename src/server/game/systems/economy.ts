@@ -1,5 +1,6 @@
 // Money: pickups, shops, dealers, garages, properties, respray (paint and bodywork), mechanics,
 // chop shop, business income.
+import { VERBS } from '../../../shared/verbs';
 import { counterClosed } from '../../../shared/shopHours';
 import { dist } from '../../../shared/math';
 import { newBody, emptyControls } from '../../../shared/sim/physics';
@@ -174,6 +175,10 @@ export class Economy {
     const isProperty = kind === 'property' || kind === 'garage';
     const place: Place | undefined = isProperty ? w.city.properties[placeId] : w.city.services[placeId];
     if (!place) return 'Nothing here.';
+    // Pit service checks the car against the boxes in fitPart and stays open
+    // after office hours. Other purchases still require the regular counter.
+    const pay = (price: number) => payCashFirst(pl, price);
+    if (kind === 'mod' && VERBS[SERVICES[place.spec].verb].tunes === 'pit') return fitPart(w, pl, p, place, id, pay);
     const pos = w.pedPos(p);
     const reach = Math.min(dist(pos.x, pos.y, place.x, place.y), place.pad ? dist(pos.x, pos.y, place.pad.x, place.pad.y) : Infinity,
       place.counter ? dist(pos.x, pos.y, place.counter.x, place.counter.y) : Infinity);
@@ -182,7 +187,6 @@ export class Economy {
       const closed = counterClosed(SERVICES[place.spec].counterHours, w.gameMinutes);
       if (closed) return closed;
     }
-    const pay = (price: number) => payCashFirst(pl, price);
 
     switch (kind) {
       case 'own': case 'till': return this.owned ? this.owned.act(pl, kind, place.id) : 'Not for sale.';

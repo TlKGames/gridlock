@@ -1,8 +1,10 @@
 // Finds the shop/property the player is standing at and drives its menu (hud/menuModal.ts).
+import { inPitBox, PIT_STOP_SPEED } from '../../shared/world/circuit';
+import { tunable } from '../../shared/sim/kinds';
 import { livestockMenu } from '../hud/livestock';
 import { stockStops, type StockStop } from '../../shared/livestock';
 import { counterClosed, HOURS_LABEL } from '../../shared/shopHours';
-import { PROPERTIES, RINK, SERVICES, SQUARES } from '../../shared/packs';
+import { PROPERTIES, RINK, SERVICES, SQUARES, VEHICLES } from '../../shared/packs';
 import { rinks } from '../../shared/world/rinks';
 import { type GearView, Mode, type Profile, type YouState } from '../../shared/protocol';
 import { VERBS, verbOf } from '../../shared/verbs';
@@ -162,14 +164,17 @@ export class Interact {
   /** Garage pad the menu last opened for; it opens once per visit, not again until you leave. */
   private visited = -1;
 
-  /** GTA-style garages: stopping your car on a paint shop's or a mechanic's pad opens its menu. */
+  /** Open once per stop at a garage pad or marked pit lane. */
   garagePads(x: number, y: number, speed: number, you: YouState, open: (place: Place) => void): void {
     const near = (s: Place) => (s.pad ? Math.hypot(s.pad.x - x, s.pad.y - y) : Math.hypot(s.x - x, s.y - y));
-    const place = you.mode === Mode.Driver
-      ? this.city.services.find((s) => PAD_GARAGES.includes(SERVICES[s.spec].verb) && near(s) < 6)
-      : undefined;
+    if (you.mode !== Mode.Driver) { this.visited = -1; return; }
+    const site = this.city.circuits?.find((c) => inPitBox(c, x, y));
+    if (site && !tunable(VEHICLES[you.vt])) { this.visited = -1; return; }
+    const place = site
+      ? this.city.services.find((s) => s.lot === site.lot && s.spec === site.service && verbOf(s.verb)?.tunes === 'pit')
+      : this.city.services.find((s) => PAD_GARAGES.includes(SERVICES[s.spec].verb) && near(s) < 6);
     if (!place) { this.visited = -1; return; }
-    if (this.menu.isOpen || speed > 3 || this.visited === place.id) return;
+    if (this.menu.isOpen || speed > (site ? PIT_STOP_SPEED : 3) || this.visited === place.id) return;
     this.visited = place.id;
     this.openSpot = { place, property: false };
     open(place);

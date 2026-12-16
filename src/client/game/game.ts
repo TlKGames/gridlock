@@ -31,6 +31,7 @@ import { mechanicShop } from '../hud/mechanicShop';
 import { gunShop } from '../hud/gunShop';
 import { Showroom } from '../hud/showroom';
 import { Gunsmith } from '../hud/gunsmith';
+import { inPitBox } from '../../shared/world/circuit';
 import { verbOf } from '../../shared/verbs';
 import { PlayerMarkers } from '../hud/playerMarkers';
 import { GRAVE_COLOR } from '../hud/graveIcon';
@@ -1489,7 +1490,7 @@ export class Game {
       : you.mode !== Mode.Foot ? null : prompt?.split(', ')[0] ?? (vehicleNear(this.store, own.x, own.y) ? 'Get in' : null);
     this.touch.update();
     this.interact.tick(own.x, own.y);
-    this.interact.garagePads(own.x, own.y, Math.hypot(own.vx, own.vy), you, (place) => SERVICES[place.spec].verb === 'respray' ? this.openPaint(place)
+    this.interact.garagePads(own.x, own.y, Math.hypot(own.vx, own.vy), you, (place) => verbOf(place.verb)?.tunes ? this.openPaint(place)
       : SERVICES[place.spec].verb === 'mechanic' ? this.openMechanic(place)
       : this.interact.openService(place, () => this.you!, (kind, id, at) => this.conn.send({ t: 'buy', kind, id, place: at }), () => this.bag));
     this.pane.refresh();
@@ -1626,7 +1627,11 @@ export class Game {
     this.view.hiddenVehicle = vid;
     this.input.enabled = false;
     this.input.release();
-    this.garage.open({ shop: place.name, type: you.vt, price: SERVICES[place.spec].price ?? 500, wanted: you.wl > 0,
+    const pit = verbOf(place.verb)?.tunes === 'pit';
+    const site = pit && this.map.city.circuits?.find((c) => c.lot === place.lot && c.service === place.spec);
+    this.garage.open({ pit, shop: pit ? 'Pit tuning' : place.name, type: you.vt, price: SERVICES[place.spec].price ?? 500, wanted: you.wl > 0,
+      // A race can move the driver to the starting grid while the garage is open.
+      stillHere: site ? () => this.you?.vid === vid && this.you.mode === Mode.Driver && inPitBox(site, this.you.body[0], this.you.body[1]) : undefined,
       color: () => this.store.all.get(vid)?.data[6] ?? 0, cash: () => (this.you?.cash ?? 0) + (this.you?.bank ?? 0), mods: () => this.you?.vmods,
       buy: (kind, id) => this.conn.send({ t: 'buy', kind, id, place: place.id }),
       close: () => { this.view.hiddenVehicle = 0; this.input.enabled = true; } });

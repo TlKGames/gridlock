@@ -4,6 +4,14 @@
 // behind and ahead of where it was; a lap counts when it comes over the line having been through
 // every sector gate in order since the last one, so cutting across the infield doesn't count.
 import type { CourseLine } from './world/circuitTrack';
+import type { CarMods, VehicleSpec } from './packs';
+import { tunedSpec } from './sim/tuning';
+
+/** Permanent performance, independent of weather, damage and temporary boosts. */
+export function rating(spec: VehicleSpec, mods?: CarMods): number {
+  const car = tunedSpec(spec, mods);
+  return Math.round(car.maxSpeed * 3.6 + 3 * car.accel + 10 * car.turnRate + 2 * car.grip);
+}
 
 /** Sector gates on a lap (the line itself closes the last sector). */
 export const SECTORS = 3;

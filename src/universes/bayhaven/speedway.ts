@@ -33,7 +33,7 @@ export const SPEEDWAYS: ServiceSpec[] = [
       ],
       wall: { gap: 2, h: 1.2, color: '#d9d9d4', fence: 4.5 },
       gaps: [[722, 778], [990, 1035]],
-      pit: { offset: 6, width: 12, wall: 1.0, run: 215 },
+      pit: { offset: 6, width: 12, wall: 1.0, run: 215, boxes: [-170, 160] },
       // The control tower, the race office in its base, at turn 4's end of pit road.
       office: { at: [186, 103], size: [34, 30], h: 24, wall: '#e8e6df', roof: '#1f5d63' },
       buildings: [

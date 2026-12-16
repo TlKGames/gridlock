@@ -4,7 +4,7 @@ The speedway on the east-country plot kept for it (country.ts RESERVES `speedway
 y 1317-1949). The user handed the design to Worker E ("Go with E, I won't check its design"), so these
 are E's calls. PLAN.md "A speedway, after the east expansion" has the ask.
 
-**Status at #639 (2026-12-15).** The Roadmap tracks pit tuning and rating-based classes separately from the original course and race work. Both remain pending.
+**Branch 01 · #663.** Stop in the amber bays on the garage side of pit road to fit parts and preview the rating. The through lane stays open. Pit service operates independently of the office hours. Race classes and loaner eligibility remain for Branch 02.
 
 **Delivery history.** Slices 1 (#478) and 2 (#481) shipped, and computer drivers pass cleanly since #517. Slice 3 is designed below but not
 started: the user put it in the backlog (PLAN.md speedway entry), with an art pass on the buildings.
@@ -81,17 +81,17 @@ Code for it was started and thrown away, so start from this plan.
    - The flag falls when every car is home or out, 45 s after the winner, or as soon as every player is home or out (the computer drivers don't race on alone). Whoever's still running then is placed by how far they got, behind the finishers. "Out" is only wrecked, off the course for 20 s, or gone.
    - Results: the first three are paid a purse ($400 a lap for the winner, half for second, a quarter for third), and the room is told the podium. Each course's five best laps (players' only) are the board, kept with the room's save. Nothing else of a race is saved.
    - Check: `scripts/races.ts`.
-3. **The tuning garage and classes** (backlog, not started):
+3. **The tuning garage and classes** (pit tuning implemented, classes pending):
    - The pit garages are a tuning stop. Pull into pit road in front of them and stop, and the tuning garage opens (the body shop's parts, fitted at the track: shared/garage.ts, server systems/carMods.ts).
      - Call: parts only, no paint. A new coat at the body shop also loses the cops, and the speedway shouldn't be a second place to do that.
      - Engine: a verb's `tunes` trait says where parts are fitted (the body shop and the raceway). The pit stop is `pit.boxes`, the stretch of pit road along the garages (shared/world/circuit.ts `inPitBox`). At a circuit the server fits parts only in the pit stop.
    - Classes. A car's rating comes from its tuned spec (shared/race.ts `rating`): top speed in km/h, plus 3× acceleration, plus 10× turning, plus 2× grip.
-     - A stock Brute rates 235, a Spyder 245, an Arrow GT 258, a supercar 298. An engine upgrade adds about 10-35.
+     - A stock Brute rates 235, a Spyder 246, an Arrow GT 258, a supercar 298. An engine upgrade adds about 10-35.
      - The race office's classes (`racing.classes`): Stock (up to 240), Sport (up to 265), Open (anything). Whoever starts a race picks one.
      - At the wheel of your own car when the grid forms, you race it if it's in the class; otherwise the speedway lends you one, and says why. The speedway's own cars are allowed in every class.
      - The tuning garage shows your car's rating and class as you fit parts.
    - Street races: not here. They're their own backlog item (docs/PLAN.md), open for the user to plan (how races are found and started, checkpoints, stakes, which universes). This slice leaves the engine ready for them: the tracker (shared/race.ts) takes any closed line, and the field, timing, purse and board are course-agnostic apart from the circuit lookup.
-   - Check: `scripts/race-classes.ts`.
+   - Pit checks run in `scripts/garage.ts`. Add class eligibility checks with Branch 02.
 
 ## Known limits
 - Snow lies on open ground but not on the track ribbon. The speedway is kept clear, which is a call, not a bug.

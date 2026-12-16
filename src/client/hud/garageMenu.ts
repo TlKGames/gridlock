@@ -21,8 +21,8 @@ export interface Row {
 export const money = (n: number): string => '$' + n.toLocaleString('en-US');
 
 /** The garage's headings this car has something under. */
-export function topRows(spec: VehicleSpec): Row[] {
-  return menuFor(spec).map((h) => ({ label: h.name, right: '›', heading: h }));
+export function topRows(spec: VehicleSpec, pit = false): Row[] {
+  return menuFor(spec).filter((h) => !pit || !h.paint).map((h) => ({ label: h.name, right: '›', heading: h }));
 }
 
 /** A heading's rows: a new coat (Paint), then its parts. */

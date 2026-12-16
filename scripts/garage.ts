@@ -80,6 +80,50 @@ pl.bank = 100000;
 // A new coat on your own car goes with it.
 const coat = room.econ.buy(pl, 'respray', '3', shop.id);
 check(coat === null && car.color === 3 && modsOf(pl.mods, 'sedan')?.color === 3, `a new coat (color 3) is kept with the car (${coat ?? 'ok'})`);
+// The pit boxes use the circuit frame, not the office counter or its hours.
+const { inPitBox, toWorld } = await import('../src/shared/world/circuit');
+const { rating } = await import('../src/shared/race');
+const { topRows } = await import('../src/client/hud/garageMenu');
+const { withPart } = await import('../src/shared/garage');
+const site = w.city.circuits![0];
+const raceway = w.city.services.find((s) => s.lot === site.lot && s.spec === site.service)!;
+const pitBuy = (id: string) => room.econ.buy(pl, 'mod', id, raceway.id);
+const movePit = (u: number, lateral: number) => {
+  const [x, y] = toWorld(site, u, lateral);
+  Object.assign(car.body, { x, y, vx: 0, vy: 0 });
+};
+for (const flip of [1, -1] as const) {
+  const shifted = { ...site, cx: 430, cy: 800, flip };
+  check(inPitBox(shifted, ...toWorld(shifted, 0, 125)) && !inPitBox(shifted, ...toWorld(shifted, 0, 130))
+    && !inPitBox(shifted, ...toWorld(shifted, 170, 125)), 'pit lane follows the site, flip ' + flip);
+}
+check(topRows(sedan, true).every((r) => !r.heading?.paint) && topRows(sedan).some((r) => r.heading?.paint), 'paint only appears at the body shop');
+check(['muscle', 'roadster', 'sports', 'supercar'].map((id) => rating(VEHICLES[vehicleIndex(id)])).join() === '235,246,258,298', 'stock ratings match the Speedway design');
+const engine = CAR_PARTS.find((p) => p.id === 'engine_1')!;
+const preview = rating(sedan, withPart(car.mods, engine));
+cash = money();
+Object.assign(car.body, raceway.counter ?? { x: raceway.x, y: raceway.y });
+check(!!pitBuy(engine.id), 'the office cannot sell parts');
+movePit(0, 130);
+check(!!pitBuy(engine.id), 'through lane cannot sell parts');
+movePit(0, 125);
+car.body.vy = -1;
+check(!!pitBuy(engine.id), 'moving vehicles cannot tune');
+car.body.vy = 0;
+seatPed(w, me, car, 1);
+check(!!pitBuy(engine.id), 'passengers cannot tune');
+seatPed(w, me, car, 0);
+check(!!pitBuy(matte.id) && !!room.econ.buy(pl, 'respray', '4', raceway.id) && car.color === 3, 'no paint or finish changes in the pits');
+check(money() === cash && rating(sedan, car.mods) < preview, 'refused requests cost nothing and preview alone does not fit parts');
+pl.bank = 0;
+check(pitBuy(engine.id) === 'Not enough money.', 'pit denies unaffordable parts');
+pl.bank = cash;
+w.gameMinutes = 3 * 60;
+check(pitBuy(engine.id) === null && rating(sedan, car.mods) === preview && money() === cash - engine.price, 'pit opens independently of the office and charges the previewed upgrade once');
+cash = money();
+check(!pitBuy(engine.id) && !pitBuy('engine_stock') && !pitBuy(engine.id) && money() === cash, 'duplicate and owned refits are free');
+w.gameMinutes = 12 * 60;
+
 const saved = progressOf(pl);
 check(modsOf(saved.mods, 'sedan')?.fit.finish === metallic.id && !!modsOf(saved.mods, 'sedan')?.own.includes(matte.id), 'the character\'s save has its finish and the parts it owns');
 check(saved.mods?.length === 1 && !!saved.mods[0].id && saved.mods[0].id === w.registry.get(car)?.car, 'one entry, for that car (the id its registration has)');
@@ -125,6 +169,7 @@ const rec = sedans.find((r) => finishOf(r) === metallic.id);
 check(!!rec && rec.color === 3, 'its registration in the new game has them');
 check(sedans.length === 2 && sedans.map(finishOf).sort().join() === [chrome.id, metallic.id].sort().join(), 'and the other sedan there is chrome');
 const again = room2.world.registry.show(rec!);
+check(rating(again.spec, again.mods) === preview && !sedans.find((r) => r !== rec)?.mods?.fit.engine, 'the pit upgrade follows only its own car into another game');
 check(again.color === 3 && fitted(again.spec, again.mods, 'finish') === metallic && lookCode(again.spec, again.mods) === look, 'called up, it\'s metallic in color 3');
 
 // Back in the first game (with the save from the second), then after a restart and a new city's

@@ -4,6 +4,7 @@
 // parts it takes); under a heading its parts, each shown on the car as you go through them, bought
 // once and swapped back for nothing after. Paint's Color is a new coat (the color chips): the booth
 // fills with mist and the car comes out of it in the new paint.
+import { rating } from '../../shared/race';
 import { type CarMods, type GarageHeading, PAINT_SHOP, PALETTE, PALETTE_NAMES, VEHICLES } from '../../shared/packs';
 import { lookCode, withPart } from '../../shared/garage';
 import type { NavCmd } from '../game/input';
@@ -12,6 +13,8 @@ import { headingRows, money, type Row, topRows } from './garageMenu';
 
 export interface GarageVisit {
   shop: string;
+  pit?: boolean;
+  stillHere?: () => boolean;
   type: number;            // vehicle type
   /** A new coat's price. */
   price: number;
@@ -146,7 +149,7 @@ export class PaintGarage {
 
   private rows(): Row[] {
     const v = this.visit!, spec = VEHICLES[v.type];
-    if (this.level === 'top') return topRows(spec);
+    if (this.level === 'top') return topRows(spec, v.pit);
     if (this.level === 'list' && this.heading) return headingRows(spec, this.heading, v.mods(), v.cash(), v.price);
     return [];
   }
@@ -213,6 +216,7 @@ export class PaintGarage {
   private refresh(): void {
     const v = this.visit;
     if (!v || this.busy) return;
+    if (v.stillHere && !v.stillHere()) { this.leave(); return; }
     const now = JSON.stringify([v.color(), v.cash(), v.mods()]);
     if (now !== this.seen) { this.seen = now; this.draw(); }
   }
@@ -230,15 +234,22 @@ export class PaintGarage {
     if (!v || !side) return;
     if (!this.busy) this.showCar();
     const rows = this.rows(), cash = v.cash();
-    const sub = this.level === 'top' ? (v.wanted ? 'Paint, parts and bodywork. A new coat and the cops lose you.' : 'Paint, parts and bodywork.')
+    const sub = v.pit ? (this.heading?.name ?? 'Parts only · Stop in a marked bay')
+      : this.level === 'top' ? (v.wanted ? 'Paint, parts and bodywork. A new coat and the cops lose you.' : 'Paint, parts and bodywork.')
       : this.level === 'colors' ? 'Paint · Color' : this.heading?.name ?? '';
     const note = this.level === 'colors' ? `${PALETTE_NAMES[this.chip] ?? ''}${this.chip === v.color() ? ' · current' : ''}` : rows[this.row]?.blurb ?? '';
     side.innerHTML = `<h2></h2><p class="garage-sub"></p>
       ${this.level === 'colors' ? '<div class="garage-chips"></div>' : '<div class="gm-list"></div>'}
-      <div class="garage-name"></div><div class="gs-cash">${money(cash)}</div>
+      <div class="garage-name"></div><div class="gs-cash">${v.pit ? '<span class="pit-rating"></span>' : ''}${money(cash)}</div>
       <div class="garage-actions">${this.level === 'colors'
         ? `<button class="primary spray">Spray <span class="garage-price">${money(v.price)}</span></button><button class="surprise">Surprise me</button>` : ''}
         <button class="out">${this.level === 'top' ? 'Drive out' : 'Back'}</button></div>`;
+    if (v.pit) {
+      const spec = VEHICLES[v.type], mods = v.mods(), part = rows[this.row]?.part;
+      const current = rating(spec, mods);
+      const preview = part ? rating(spec, withPart(mods, part)) : current;
+      side.querySelector('.pit-rating')!.textContent = 'Rating ' + current + (current === preview ? '' : ' → ' + preview);
+    }
     side.querySelector('h2')!.textContent = v.shop;
     side.querySelector('.garage-sub')!.textContent = sub;
     side.querySelector('.garage-name')!.textContent = note;

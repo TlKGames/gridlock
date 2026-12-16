@@ -1072,7 +1072,10 @@ export interface CircuitSpec {
   gaps: [number, number][];
   /** Pit road, inside the front stretch: out from the track's inner edge, its width, the pit wall's
    *  height, and how far along the front stretch it runs each way from the middle. */
-  pit: { offset: number; width: number; wall: number; run: number };
+  pit: { offset: number; width: number; wall: number; run: number;
+    /** Tuning bays along the garage-side lane, in local metres along the straight. */
+    boxes?: [number, number];
+  };
   /** The buildings, generated (the city builder draws them). `at`: [u, w] of the middle in the
    *  circuit's frame; `size`: along u, across; the race office is the service's own (its door on
    *  pit road's side, the front of its lot), the rest closed. */

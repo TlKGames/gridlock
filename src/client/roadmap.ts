@@ -52,10 +52,11 @@ export const ROADMAP: RoadmapItem[] = [
     ] },
   { id: 'speedway', group: 'Getting around', title: 'Speedway tuning and classes', state: 'In progress',
     summary: 'Tune your car in the pits and enter races based on its rating.',
-    details: 'A motorsport park in the new countryside: a banked oval with a pit road and grandstands, and road courses through the infield and around the outside. Start a race or join one, with lap times and computer drivers to fill out the field. Still to come: tune your car in the pit garages, and race classes, so the car you bring decides which races you can enter.',
+    details: 'A motorsport park in the new countryside: a banked oval with a pit road and grandstands, and road courses through the infield and around the outside. Start a race or join one, with lap times and computer drivers to fill out the field. Stop beside the pit garages to fit parts and preview your rating. Race classes based on that rating are still to come.',
     progress: [{ change: 478, line: 'Saltmarsh Motor Speedway opens out in the farmland: the banked oval, its road courses, pit road and grandstands, free to drive.' },
       { change: 481, line: 'Races at the race office: pick a course, laps and field, players enter within a minute, computer drivers fill the grid, lap timing, prize money and a best-laps board.' },
-      { change: 517, line: 'Computer drivers pass cleanly, checking for cars alongside before they move over.' }] },
+      { change: 517, line: 'Computer drivers pass cleanly, checking for cars alongside before they move over.' },
+      { change: 663, line: 'Tune your car in the marked pit boxes and preview its rating before buying parts.' }] },
   // Seasons and holidays
   { id: 'nicky-claus', group: 'Seasons and holidays', title: 'Nicky Claus over the city', state: 'Planned',
     summary: 'Nicky Claus over the city in December.',
