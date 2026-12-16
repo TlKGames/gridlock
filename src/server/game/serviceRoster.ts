@@ -9,6 +9,7 @@ import { SHIFT_LENGTH, SHOP_SHIFTS, workingShift } from '../../shared/shopHours'
 import { heavyImpound, impound } from '../../shared/world/impound';
 import { harbourCrew } from '../../shared/world/harbourCrew';
 import { assignFamilyNames } from './familyNames';
+import { assignHealth } from './residentHealth';
 import { setHabits } from './habits';
 import { canWork, scheduledLot, shiftsClash, type Census, type Job, type Resident } from './census';
 import type { Ped } from './entities';
@@ -347,6 +348,8 @@ export class ServiceRoster {
       if (!household) return;
       r = { id: this.census.residents.reduce((max, p) => Math.max(max, p.id), 0) + 1, household: household.id, job: null,
         age: 20 + (post.lot % 30), role: 'roommate', identity: { name: '', gender: gender ?? (post.lot % 2 ? 'male' : 'female') } };
+      // These hires can plan outings before the initial pool is built.
+      assignHealth(r, this.w.seed);
       r = appendResident(this.census, r);
       if (this.pool) assignFamilyNames(this.census, this.w.seed);
       const rect = this.w.city.lots[household.lot].rect;

@@ -1,7 +1,7 @@
 // Abbreviate the fixed resident, job and identity fields. Free-form maps,
 // ownership keys and the distinction between null and absent stay intact.
 const keys: Record<string, string> = {
-  household: 'h', identity: 'i', profession: 'p', archetype: 'a', haunt: 't',
+  conditions: 'c', household: 'h', identity: 'i', profession: 'p', archetype: 'a', haunt: 't',
   outings: 'o', occupiedLot: 'l', commuteVin: 'v', surname: 's', role: 'r',
   age: 'g', job: 'j', deceased: 'd', moved: 'm', pickupVin: 'u',
 };

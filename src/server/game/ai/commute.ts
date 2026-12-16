@@ -305,7 +305,7 @@ export function checkpointWalk(w: World, p: Ped): void {
   const route = routes.get(p);
   if (!p.resident || p.vehicle || p.dead || !route?.steps.length || route.goal !== p.commute || !w.map.hasLot(route.goal.lot) || p.ai?.task !== 'wander') return;
   p.resident.walk = { lot: route.goal.lot, minute: w.gameDay * 1440 + w.gameMinutes,
-    speed: p.spec.walkSpeed / RULES.gameMinutesPerSecond, points: [{ x: p.body.x, y: p.body.y }, ...route.steps] };
+    speed: p.spec.walkSpeed * (p.walkFactor ?? 1) / RULES.gameMinutesPerSecond, points: [{ x: p.body.x, y: p.body.y }, ...route.steps] };
 }
 
 export function walkPosition(w: World, walk: NonNullable<Resident['walk']>): (Point & { index: number }) | null {

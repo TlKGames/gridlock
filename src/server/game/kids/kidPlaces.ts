@@ -1,3 +1,4 @@
+import { assignHealth } from '../residentHealth';
 import { appendHousehold, appendResident } from '../../censusSnapshot';
 // Where the town's kids are, and when (docs/SPRINT.md 24). Kids of school age (KID_AGES) are out by
 // day: in class on school days (out front of the school at recess), after school, on weekends and all
@@ -72,6 +73,7 @@ export function seedCare(w: World, census: Census): void {
     const name = `${rng.pick(NAME_PARTS[gender])} ${rng.pick(NAME_PARTS.last)}`;
     const r: Resident = { id: ++id, household: h.id, job: null, age: rng.int(KID_AGES[0], KID_AGES[1]), role: 'child', haunt: null, outings: null, identity: { name, gender } };
     settleProfession(r, child);
+    assignHealth(r, w.seed);
     remember(r, `lives at ${h.surname}`, w.gameDay);
     const childResident = appendResident(census, r);
     w.services?.pool?.refresh(childResident);

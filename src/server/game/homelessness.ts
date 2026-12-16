@@ -13,6 +13,7 @@ import type { CampLife } from './campLife';
 import type { Census, Household, Resident } from './census';
 import { openJobSlots, outAlone } from './census';
 import { ADULT, RETIRE } from './families';
+import { healthEvent } from './residentHealth';
 import { remember } from './feelings';
 import type { HousingMarket } from './housing';
 import { assignJobs, idleLife, professionOf, settleProfession } from './professions';
@@ -108,6 +109,7 @@ export class Homelessness {
         r.haunt = null;
         r.outings = null;
         settleProfession(r, spec);
+        healthEvent(r, this.w.seed, day, 'eviction');
         const camp = this.w.city.camps?.find((c) => c.lot === spots[k].lot);
         remember(r, camp ? CAMPS[camp.kind].says.movedIn : 'lost their home', day);
       }

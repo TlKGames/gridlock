@@ -1,3 +1,5 @@
+import { assignHealth, healthEvent } from './residentHealth';
+import { setOutings } from './outings';
 import { aiNow } from './determinism';
 import { appendResident, householdResidents, residentView } from '../censusSnapshot';
 // Family life (PLAN M3). A year passes every RULES.yearDays game days: everyone's a year older,
@@ -128,7 +130,14 @@ export class LifeEvents {
         r.deceased = true;
         this.street.refresh(r);
         remember(r, `died, aged ${r.age}`, day);
-        for (const { r: kin } of relatives(this.census, r, family)) if (!kin.deceased) remember(kin, `${relation(this.census, kin, r) ?? 'relative'} ${r.identity?.name ?? ''} died, aged ${r.age}`, day);
+        for (const { r: kin } of relatives(this.census, r, family)) if (!kin.deceased) {
+          if (healthEvent(kin, this.w.seed, day, 'loss')) {
+            delete kin.outings;
+            setOutings(this.w.city, this.census, [kin]);
+            this.street.refresh(kin);
+          }
+          remember(kin, `${relation(this.census, kin, r) ?? 'relative'} ${r.identity?.name ?? ''} died, aged ${r.age}`, day);
+        }
       }
     }
     yield;
@@ -168,6 +177,7 @@ export class LifeEvents {
       const gender = rng.chance(0.5) ? 'male' : 'female';
       const baby: Resident = { id: ++id, household: h, job: null, age: 0, role: 'child', identity: { name: '', gender } };
       settleProfession(baby, PROFESSIONS.find(p => p.life === 'child'));
+      assignHealth(baby, this.w.seed);
       this.street.refresh(appendResident(this.census, baby));
       for (const p of pair) remember(p, `had a baby ${gender === 'male' ? 'boy' : 'girl'}`, this.w.gameDay);
       born = true;

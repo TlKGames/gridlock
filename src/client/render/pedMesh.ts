@@ -4,13 +4,14 @@
 import * as THREE from 'three';
 import { gaitPose, plantFoot } from './gaitPose';
 import type { Gait } from '../../shared/packs/gaits';
+import { PF } from '../../shared/protocol';
 import { ActorRoot } from './actorRoot';
 import { hash32 } from '../../shared/math';
 import { grownProgress, type SwingTimes } from '../../shared/meleeSwing';
 import { type CharLook, type VehicleSpec, PEDS, WEAPONS } from '../../shared/packs';
 import type { Slot } from '../../shared/packs/wardrobe';
 import { WORLD } from '../../shared/world/worldSpec';
-import { handOf, POLE_L, POLE_R, reach, relax, SHOULDER_L, SHOULDER_R, UPPER } from './armIk';
+import { FORE, handOf, POLE_L, POLE_R, reach, relax, SHOULDER_L, SHOULDER_R, UPPER } from './armIk';
 import { gunWithParts } from './gunBuild';
 import { weaponGlb } from './models';
 import { dressGeometry, dressOf, KNEE, piecesOf } from './pedDress';
@@ -170,9 +171,12 @@ const NECK_Y = 1.6;
 
 /** `head`: the head (with its hair, hat and glasses) as its own part that can turn and nod, `PedView.head`
  *  (the title screen's figure); everyone else's is one with the body. */
-export function makePed(id: number, arch: number, playerColor: string | null, chosen?: CharLook, opts: { head?: boolean } = {}): PedView {
+export function makePed(id: number, arch: number, playerColor: string | null, chosen?: CharLook, opts: { head?: boolean; traits?: number } = {}): PedView {
   const h = hash32(id);
   const dress = dressOf(id, arch, playerColor, chosen);
+  const traits = opts.traits ?? 0;
+  if (traits) dress.key += ':' + traits;
+  dress.eyePatch = !!(traits & PF.patch);
   const pieces = piecesOf(dress);
   // People in different outfits often share the exact same limbs. Key those by the
   // finished pieces (including fit and colors), keeping full outfits for heads and shadows.
@@ -185,7 +189,12 @@ export function makePed(id: number, arch: number, playerColor: string | null, ch
   // Each leg a thigh, and the shin and foot hung from its knee (KNEE down).
   const legGeo = part('thigh'), shinGeo = part('shin'), armGeo = part('upper');
   // The left forearm carries a watch, when there's one.
-  const foreGeo = part('fore'), foreLGeo = dress.watch.length ? part('fore', 'foreL') : foreGeo;
+  const foreGeo = part('fore');
+  // The stock hand is the skin block at the end of the forearm. Preserve
+  // the other hand and the geometry shared by everyone in the same outfit.
+  const foreLGeo = traits & PF.leftHandAbsent
+    ? cached('left:' + dress.key, () => dressGeometry(pieces.fore.filter(([p]) => p[5] !== -FORE), S))
+    : dress.watch.length ? part('fore', 'foreL') : foreGeo;
   const root = new ActorRoot();
   const body = new THREE.Group();
   root.add(body);
@@ -229,7 +238,7 @@ export function makePed(id: number, arch: number, playerColor: string | null, ch
   const build = (look.build ?? 1) * dress.body.build * size;
   body.scale.set(build, dress.height * size, build);
   const parts = [bodyGeo, legGeo, shinGeo, armGeo, foreGeo];
-  if (dress.watch.length) parts.push(foreLGeo);
+  if (foreLGeo !== foreGeo) parts.push(foreLGeo);
   // The far shadow: every part merged where it hangs standing (shared by everyone dressed the same).
   let shadow: PedView['shadow'];
   if (!opts.head) {

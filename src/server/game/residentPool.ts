@@ -18,6 +18,7 @@ import { setTask } from './ai/tasks';
 import { footDestination, destination, pickupDestination, walkingTrip, checkpointWalk, indoorSpot, resumeRoute, walkPosition, type Destination } from './ai/commute';
 import type { Ped, Vehicle } from './entities';
 import { obbVsCircle } from '../../shared/world/shapes';
+import { conditionFlags, walkFactor } from './residentHealth';
 import { assignFamilyNames } from './familyNames';
 import type { Census, Resident } from './census';
 import { workingShift } from '../../shared/shopHours';
@@ -231,7 +232,7 @@ export class ResidentPool {
       const trip = walkingTrip(this.w, start, ped.commute);
       if (Number.isFinite(trip.length)) {
         const remaining = ped.vehicle ? Math.hypot(groundOf(pos.x, pos.y).x - start.x, pos.y - start.y) / (ped.busTrip ? 8 : rail.spec.speed) : 0;
-        ped.resident.walk = { lot: ped.commute.lot, points: trip.points, speed: ped.spec.walkSpeed / RULES.gameMinutesPerSecond,
+        ped.resident.walk = { lot: ped.commute.lot, points: trip.points, speed: ped.spec.walkSpeed * (ped.walkFactor ?? 1) / RULES.gameMinutesPerSecond,
           minute: this.w.gameDay * 1440 + this.w.gameMinutes + remaining * RULES.gameMinutesPerSecond };
       }
     } else checkpointWalk(this.w, ped);
@@ -511,7 +512,7 @@ export class ResidentPool {
       const trip = walkingTrip(this.w, this.footGoal(r.occupiedLot).entrance, this.footGoal(lot));
       if (Number.isFinite(trip.length)) {
         r.walk = { lot, minute: this.w.gameDay * 1440 + this.w.gameMinutes,
-          speed: PEDS[r.archetype ? pedIndex(r.archetype) : pedWith('civilian')].walkSpeed / RULES.gameMinutesPerSecond,
+          speed: PEDS[r.archetype ? pedIndex(r.archetype) : pedWith('civilian')].walkSpeed * walkFactor(r) / RULES.gameMinutesPerSecond,
           points: trip.points };
         delete r.occupiedLot;
         this.occupants.delete(r);
@@ -625,7 +626,7 @@ export class ResidentPool {
       const trip = walkingTrip(this.w, origin.entrance, goal);
       if (Number.isFinite(trip.length)) {
         r.walk = { lot: target, points: trip.points, minute: this.w.gameDay * 1440 + this.w.gameMinutes,
-          speed: PEDS[r.archetype ? pedIndex(r.archetype) : pedWith('civilian')].walkSpeed / RULES.gameMinutesPerSecond };
+          speed: PEDS[r.archetype ? pedIndex(r.archetype) : pedWith('civilian')].walkSpeed * walkFactor(r) / RULES.gameMinutesPerSecond };
         this.walking.add(r);
         delete r.occupiedLot;
         this.occupants.delete(r);
@@ -783,6 +784,8 @@ export class ResidentPool {
     // what they were first seen as.
     if (!ped.duty && !resident.archetype) resident.archetype = ped.spec.id;
     ped.resident = resident;
+    ped.residentFlags = resident.conditions ? conditionFlags(resident) : 0;
+    ped.walkFactor = walkFactor(resident);
     ped.npcName = resident.identity!.name;
     ped.npcGender = resident.identity!.gender;
   }

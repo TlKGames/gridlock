@@ -81,7 +81,7 @@ export function reviveWork(p: Ped): number {
 }
 
 export function pedFlags(p: Ped): number {
-  let f = 0;
+  let f = p.residentFlags ?? 0;
   if (p.dead) f |= PF.dead;
   if (p.dead && revivable(p)) f |= PF.revivable;
   if (Math.hypot(p.body.vx, p.body.vy) > 3) f |= PF.fast;

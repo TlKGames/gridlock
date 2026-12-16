@@ -7,7 +7,7 @@ import type { Building } from '../../shared/world/cityTypes';
 import { carLevel } from './vehicleLocks';
 import { vehicleAccess } from './vehicleAccess';
 import { DISTRICTS, FIXTURES, PROPERTIES, RULES, SERVICES, VEHICLES, vehicleIndex } from '../../shared/packs';
-import type { Inspection } from '../../shared/protocol';
+import { PF, type Inspection } from '../../shared/protocol';
 import { activeJob, type Census, type Household, type Job, type Resident } from './census';
 import { feelingWords } from './feelings';
 import { firmOf, firmRows } from './firms';
@@ -83,6 +83,10 @@ function personRows(w: World, census: Census, p: Ped, viewer?: string): Inspecti
       : towOperator ? 'Tow operator' : r ? title ?? 'No assigned job' : p.spec.name],
     ...(r && other ? [['Second job', jobLine(w, census, r, other)]] as Inspection['rows'] : []),
   ];
+  const visible = p.residentFlags ?? 0;
+  if (visible & PF.limp) rows.push(['Walk', 'Limp']);
+  if (visible & PF.patch) rows.push(['Appearance', 'Eye patch']);
+  if (visible & PF.leftHandAbsent) rows.push(['Appearance', 'Missing left hand']);
   if (r?.arrived) rows.push(['Moved here', r.arrived]);
   const feeling = r && feelingWords(r, viewer);
   if (feeling) rows.push(['About you', feeling]);

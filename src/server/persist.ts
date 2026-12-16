@@ -24,7 +24,8 @@ import { type SavedGear, type SavedPlaced, UNIVERSE } from '../shared/packs';
  *  unread (what players bought is settled into their profiles: server/reset.ts). */
 // v21 changes only the disk spelling of common resident fields. Upgrade
 // v20 in memory before the city-layout checks, without resetting the world.
-export const SAVE_VERSION = 21;
+// v22 adds sparse health records. Both previous layouts retain their city.
+export const SAVE_VERSION = 22;
 
 export interface SavedProfile {
   hearing?: import('./game/systems/hearings').CourtCase;
@@ -104,8 +105,9 @@ export function parseSave(text: string): Partial<RoomSave> | null {
         || !Array.isArray(data.owners) || !data.profiles || typeof data.profiles !== 'object'
         || Array.isArray(data.profiles)) return null;
     if (data.version === 20) data.version = SAVE_VERSION;
-    else if (data.version === 21 && data.census?.residents) {
-      data.census.residents = data.census.residents.map(expandResident);
+    else if (data.version === 21 || data.version === SAVE_VERSION) {
+      if (data.census?.residents) data.census.residents = data.census.residents.map(expandResident);
+      data.version = SAVE_VERSION;
     }
     if (data.version === SAVE_VERSION && Array.isArray(data.vehicles)) {
       for (const r of data.vehicles) {

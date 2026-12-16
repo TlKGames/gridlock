@@ -92,6 +92,7 @@ import { Population } from './game/systems/population';
 import { breakout } from './game/systems/breakout';
 import { pursuit, updateWanted } from './game/systems/wanted';
 import { TickGuard } from './game/systems/tickGuard';
+import { seedHealth } from './game/residentHealth';
 import { createCensus, restoreHarbourWorkplaces, type Census } from './game/census';
 import { HousingMarket, homeDoor } from './game/housing';
 import { FirmBook } from './game/firmBook';
@@ -281,6 +282,7 @@ export class Room {
     if (save?.census) {
       relocateCircuitAddresses(w.city, this.census);
       restoreHarbourWorkplaces(w.city, this.census);
+      seedHealth(this.census, seed);
     }
     trackCensus(this.census);
     if (save) {

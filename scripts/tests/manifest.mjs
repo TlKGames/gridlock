@@ -226,6 +226,7 @@ export const CHECKS = [
   { script: 'npc-walking', covers: ['src/server/game/ai/{footNavigation,doors,pedCrossings}.ts', 'src/shared/world/{pavement,curbFurniture}.ts'] },
   { script: 'conversations', covers: ['src/server/{room,persist}.ts', 'src/server/game/{professions,firms,systems/conversations,systems/faceTalk,systems/meet}.ts', 'src/shared/{protocol,conversations,packs/chatter}.ts', 'src/universes/bayhaven/chatter.ts', 'src/client/hud/phone.ts'] },
   { script: 'migration', covers: [...LIFE, ...CAMPS, 'src/server/game/{census,inspection,sellestimate,systems/meet}.ts', 'src/server/roomSaver.ts', 'src/universes/bayhaven/rules.ts'] },
+  { script: 'resident-health', covers: [...LIFE, 'src/server/{persist,roomSaver,residentCodec}.ts', 'src/server/game/{residentHealth,residentPool,inspection,outings,systems/conversations,systems/snapshot,ai/tasks,ai/commute}.ts', 'src/universes/bayhaven/health.ts', 'src/client/render/{worldView,pedMesh,pedDress}.ts', 'src/client/hud/phone.ts'] },
   { script: 'npc-life', covers: LIFE },
   { script: 'family-life', covers: LIFE },
   { script: 'shop-staff', covers: ['src/server/game/shopStaff.ts', 'src/shared/shopHours.ts', 'src/server/game/systems/business.ts', ...LIFE] },

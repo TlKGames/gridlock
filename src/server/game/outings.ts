@@ -9,6 +9,7 @@ import { counterClosed, type ShopHours } from '../../shared/shopHours';
 import { type City, OPEN_AIR } from '../../shared/world/cityTypes';
 import type { Census, Resident } from './census';
 import { outAlone } from './census';
+import { leisurePlan } from './residentHealth';
 import { homeless } from './campCensus';
 
 export interface Outing { lot: number; at: number; stay: number }
@@ -97,8 +98,16 @@ export function setOutings(city: City, census: Census, people = census.residents
         near.set(key, options);
       }
       if (!options.length) return;
+      // Choose from a private subset. Never narrow the shared neighborhood cache.
+      const plan = kind === 'leisure' && r.conditions ? leisurePlan(r) : undefined;
+      if (plan?.quiet) {
+        const parks = options.filter(o => o.outdoor);
+        if (parks.length) options = parks;
+      }
+      if (plan?.familiar) options = options.slice(0, 1);
       const spot = options[(h >>> (k * 5 + 3)) % options.length];
-      const [hours, stay] = kind === 'errand' ? [ERRAND_HOURS, ERRAND_STAY] : spot.outdoor ? [OUTDOOR_HOURS, OUTDOOR_STAY] : [EVENING_HOURS, EVENING_STAY];
+      const [hours, normal] = kind === 'errand' ? [ERRAND_HOURS, ERRAND_STAY] : spot.outdoor ? [OUTDOOR_HOURS, OUTDOOR_STAY] : [EVENING_HOURS, EVENING_STAY];
+      const stay = normal - (plan?.reduction ?? 0);
       const fits = hours.map((x) => x * 60).filter((at) => open(spot, at, stay) && free(r, at, stay, [...taken, ...plans]));
       if (!fits.length) return;
       plans.push({ lot: spot.lot, at: fits[(h >>> (k * 7 + 1)) % fits.length], stay });

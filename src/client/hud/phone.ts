@@ -23,6 +23,7 @@ import { gridStep } from './phoneNav';
 import { faceOf } from '../render/faceThumbs';
 import type { SnotifyApp } from './snotify';
 
+const PERSONAL_TOPICS = [...TOPICS, 'Wellbeing'] as const;
 type Screen = 'grow' | 'chapters' | 'topics' | 'journal' | 'note' | 'resident' | 'home' | 'contacts' | 'messages' | 'read' | 'voicemail' | 'bank' | 'cars' | 'bag' | 'sellow' | 'keypad' | 'snotify' | 'ring' | 'talk' | 'player' | 'insure' | 'orders' | 'bail' | 'street' | 'ome';
 export interface Text { from: string; body: string; read: boolean; at: string }
 type Parts = [string, string, number][];
@@ -80,6 +81,7 @@ export class Phone {
   private voicemails: Voicemail[] = [];
   /** People whose number you have (the server's list). */
   private people: string[] = [];
+  private get questions() { return this.topics?.wellbeing ? PERSONAL_TOPICS : TOPICS; }
   private topics?: Extract<SocialReply, { t: 'topics' }>;
   private until = 0;
   private grow?: import('../../shared/grow').GrowReply;
@@ -383,7 +385,7 @@ export class Phone {
     switch (this.screen) {
       case 'grow': return this.grow?.rows.length ?? 0;
       case 'chapters': return this.chapters.length;
-      case 'topics': return TOPICS.length + this.topics!.firms.length + 1;
+      case 'topics': return this.questions.length + this.topics!.firms.length + 1;
       case 'journal': return (this.book?.entries.length ?? 0) + Number(!!this.book?.page) + Number(!!this.book?.more);
       case 'resident': return 2;
       case 'home': return apps().length;
@@ -426,7 +428,7 @@ export class Phone {
     if (c === 'back') this.back();
     else if (c === 'ok') this.choose();
     else if (n && this.screen === 'topics') {
-      const end = TOPICS.length + 1;
+      const end = this.questions.length + 1;
       if (c !== 'up' && c !== 'down' && c !== 'right' && c !== 'left') return;
       if (n > end && (this.sel >= end || c === 'down' && this.sel >= end - 2 || c === 'up' && this.sel < 2)) {
         const forward = c === 'down' || c === 'right';
@@ -474,7 +476,7 @@ export class Phone {
         break;
       }
       case 'topics': {
-        const { ped, firms } = this.topics!, topic = TOPICS[this.sel], firm = firms[this.sel - TOPICS.length - 1];
+        const { ped, firms } = this.topics!, topic = this.questions[this.sel], firm = firms[this.sel - this.questions.length - 1];
         if (topic) this.send({ t: 'ask', ped, topic });
         else if (firm) { this.send({ t: 'ask', ped, topic: 'Offer', firm: firm[0] }); this.close(); }
         else this.close();
@@ -610,8 +612,8 @@ export class Phone {
       const { name, firms } = this.topics!;
       box.innerHTML = head(name) + '<div class="ask-grid"></div>';
       const grid = box.lastElementChild!;
-      [...TOPICS, 'Goodbye'].forEach((label, i) => grid.appendChild(row(i, esc(label), () => this.choose())));
-      firms.forEach(([, f], i) => box.appendChild(row(TOPICS.length + 1 + i,
+      [...this.questions, 'Goodbye'].forEach((label, i) => grid.appendChild(row(i, esc(label), () => this.choose())));
+      firms.forEach(([, f], i) => box.appendChild(row(this.questions.length + 1 + i,
         `<span>${esc(f)}</span><em>Offer job</em>`, () => this.choose())));
     } else if (s === 'journal') {
       box.innerHTML = head('Conversation log');

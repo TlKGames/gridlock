@@ -10,6 +10,7 @@ import { FLOOR_H } from '../../shared/world/levels';
 import { ADULT, family, linkGrownChildren } from './families';
 import { createFirms, type Firm } from './firms';
 import { hauntAt } from './habits';
+import { seedHealth } from './residentHealth';
 import { outingAt } from './outings';
 import { assignJobs, professionOf } from './professions';
 import { addCampResidents, homeless } from './campCensus';
@@ -62,6 +63,7 @@ export interface Household {
 export type HouseRole = 'head' | 'partner' | 'child' | 'parent' | 'roommate';
 
 export interface Resident {
+  conditions?: import('./residentHealth').Condition[];
   id: number;
   household: number;
   identity?: { name: string; gender: 'male' | 'female' };
@@ -143,6 +145,8 @@ export function shiftsClash(a: Job, b: Job): boolean {
 }
 
 export interface Census {
+  /** Absence means a pre-health census that needs its initial draw. */
+  healthReady?: boolean;
   outsideMoveDay?: number;
   /** Regional applicant ID to permanent local ID. A move must never run twice. */
   settledOutside?: Record<number, number>;
@@ -242,6 +246,7 @@ export function createCensus(city: City, seed: number): Census {
   const census: Census = { addresses, households, residents };
   census.firms = createFirms(city, census, seed);
   addCampResidents(city, census, seed);
+  seedHealth(census, seed);
   relocateCircuitAddresses(city, census);
   return census;
 }

@@ -632,9 +632,10 @@ cards, including finished features and the remaining work on each system.
   not finished: leftovers of Swifty robots, horse country, the town square, the airport, keno, Sellow,
   the zoo, Herring Quay, the compass and the street audit, failing checks and repo chores (details: docs/BACKLOG-LEFTOVERS.md).
 
-- **Health conditions for every resident** (asked 2026-12-04; roadmap, not started). The user's
-  idea: residents can be diagnosed with mental disorders and physical ailments, such as mild
-  depression, anxiety or schizophrenia, or a missing toe or one blind eye.
+- **Health conditions for every resident** (asked 2026-12-04, implemented in [#683](HEALTH-683-AUDIT.md)).
+  The original design follows. Branch 21 keeps personal details in private Wellbeing replies.
+  Inspection shows observable traits. Health affects walking and leisure, with no automatic
+  criminal behavior or public diagnostic labels. The weights are fictional game tuning.
   - **Data (pack nouns):** a registry of conditions, each with a display name, a kind (mental,
     physical, addiction), a severity range, and a realistic base prevalence by age and sex. Starting
     set:

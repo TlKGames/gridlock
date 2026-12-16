@@ -1,3 +1,4 @@
+import { CONDITIONS } from './health';
 import type { CrimeKind, CrimeSpec, RoleCrew, ServiceCall, Squad, WantedLevel } from '../../shared/packs/types';
 import type { Respect, Rules } from '../../shared/packs/defaults';
 
@@ -76,6 +77,7 @@ export const RULES: Partial<Rules> = {
   startWeapons: [{ weapon: 'pistol', ammo: 60 }],
   citySeed: 1337,
   homeMoveOutPerHour: 0.25,
+  residentHealth: { conditions: CONDITIONS, campMental: 2, campAddiction: 4, lossChance: .08, evictionChance: .15 },
   regionalCommute: { car: 'sedan', settleDays: 7 },
   outsideTowns: [
     { name: 'Cedar Vale', entry: 'first', workers: 3 },

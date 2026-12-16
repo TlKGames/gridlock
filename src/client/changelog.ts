@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 683, date: '2026-12-16', title: 'Getting to know the neighbors', items: [
+    'Some residents walk with a limp, wear an eye patch or prefer shorter trips and quieter places. Their routines and health stay with them when you return.',
+    'Talk to an adult resident again and choose Wellbeing. They can share how they’re doing or keep it private. Bystanders won’t hear the reply.',
+  ] },
   { id: 682, date: '2026-12-16', title: 'Walk styles', items: [
     'Choose one of nine walk styles when creating or editing a character. Switch the preview between walking and sprinting, then drag to see it from another angle.',
     'Your style stays with your character and other players can see it. All styles travel at the same speed.',

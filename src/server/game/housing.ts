@@ -19,6 +19,7 @@ import { assignEmployers, employerBatch, wageOf } from './firms';
 import { family } from './families';
 import { flatLabel, flatPlace } from './flats';
 import { textTo } from './missions/cell';
+import { assignHealth } from './residentHealth';
 import { assignFamilyNames } from './familyNames';
 import { assignJobs, professionOf, settleProfession } from './professions';
 import { setTravelTimes } from './transit';
@@ -418,6 +419,7 @@ export class HousingMarket {
 
   /** New addresses and jobs are decided. Refresh travel times and the street's indexes. */
   private settle(moved: Resident[], newcomers: boolean): void {
+    if (newcomers) for (const r of moved) assignHealth(r, this.w.seed);
     for (const r of moved) if (r.job && !r.job.role) delete r.job.travelMinutes;
     setTravelTimes(this.w.city, this.census, moved);
     for (const r of moved) this.street.rehome(r, newcomers);

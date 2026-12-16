@@ -168,6 +168,9 @@ export interface Ped {
    *  a resident keeps it on the census, Resident.met). */
   metBy?: string[];
   resident?: import('./census').Resident;
+  /** Only visible traits and the walking multiplier, cached on binding. */
+  residentFlags?: number;
+  walkFactor?: number;
   /** Players: the seat they've sat down on (systems/seating.ts). */
   sitAt?: import('../../shared/world/interiors').Spot;
   /** Holding a box in both arms (a story delivery: game/story/verbs/deliver.ts). */

@@ -39,6 +39,7 @@ export function moveToward(w: World, p: Ped, tx: number, ty: number, speed: numb
   const dx = tx - p.body.x, dy = ty - p.body.y;
   const d = Math.hypot(dx, dy);
   if (d < 0.05) { stop(p); return d; }
+  if (speed <= p.spec.walkSpeed) speed *= p.walkFactor ?? 1;
   const { x: mx, y: my } = footDirection(w, p, { x: tx, y: ty }, speed);
   const k = speed / Math.max(speed, p.spec.runSpeed);
   p.ctl.mx = mx * k; p.ctl.my = my * k;

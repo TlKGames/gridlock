@@ -10,10 +10,10 @@ export interface Encounter {
   notes: Partial<Record<Topic | 'Greeting' | 'Offer', string>>;
   contact?: boolean;
 }
-export type Ask = { t: 'ask'; ped: number; topic: Topic | 'Offer'; firm?: number };
+export type Ask = { t: 'ask'; ped: number; topic: Topic | 'Wellbeing' | 'Offer'; firm?: number };
 export type SocialRequest = Ask | { t: 'journal'; page: number } | { t: 'reach'; id: number; via: 'call' | 'text' };
 export type SocialReply =
-  | { t: 'topics'; ped: number; name: string; firms: [number, string][] }
+  | { t: 'topics'; ped: number; name: string; wellbeing?: true; firms: [number, string][] }
   | { t: 'overheard'; ped: number; name: string; says: string }
   | { t: 'journal'; page: number; more: boolean; entries: Encounter[]; contacts: [number, string][] }
   | { t: 'callback'; name: string; says: string };

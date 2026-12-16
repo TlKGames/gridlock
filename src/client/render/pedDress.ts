@@ -24,6 +24,7 @@ export interface Dress {
   colours: Record<string, string>;
   body: BodyType; height: number;
   /** The head with its hair and hat against a grown-up's (a child's is bigger for its size). */
+  eyePatch?: boolean;
   head: number;
   /** A string naming all of it (geometry is cached under it). */
   key: string;
@@ -214,6 +215,10 @@ export function piecesOf(d: Dress, footwear?: [Piece, string][]): Record<Slot | 
   headPiece(['body', 0.011, 0.012, 0.052, 0.138, 1.66, 0, '#' + new THREE.Color(d.skin).multiplyScalar(0.48).getHexString()]); // mouth
   for (const p of visibleHair(d.hairStyle, d.hat.length > 0)) headPiece(['body', ...p, 'hair']);
   for (const p of [...d.hat, ...d.face]) headPiece(p);
+  if (d.eyePatch) {
+    headPiece(['body', .022, .075, .085, .151, PED_EYE_Y, -.056, '#211f22']);
+    headPiece(['body', .19, .018, .014, .051, PED_EYE_Y + .015, -.119, '#211f22']);
+  }
   add(['thigh', 0.17, KNEE + 0.02, 0.17, 0, -KNEE / 2, 0, bottom.thigh]);
   add(['shin', 0.16, 0.78 - KNEE, 0.16, 0, -(0.78 - KNEE) / 2, 0, bottom.shin]);
   const [fd, fh, fw, fx, fy] = shoes.foot;

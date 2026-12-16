@@ -1,7 +1,7 @@
 import { dateOf, formatDate } from '../../../shared/calendar';
 import { TOPICS, type Encounter, type SocialRequest, type Topic } from '../../../shared/conversations';
 import { formatGameTime, formatGameTimeRange } from '../../../shared/gameTime';
-import { CHATTER, DISTRICTS, SERVICES } from '../../../shared/packs';
+import { CHATTER, RULES, DISTRICTS, SERVICES } from '../../../shared/packs';
 import { Mode, type S2C } from '../../../shared/protocol';
 import { groundOf } from '../../../shared/world/levels';
 import { canWork, openJobSlots, type Census, type Resident } from '../census';
@@ -13,6 +13,7 @@ import { acceptOffer, professionOf, residentTitle } from '../professions';
 import type { ResidentPool } from '../residentPool';
 import { setTravelTimes } from '../transit';
 import type { World } from '../world';
+import { wellbeing } from '../residentHealth';
 import { TALK_REACH } from './faceTalk';
 import { cardOf, moodOf } from './meet';
 
@@ -77,7 +78,7 @@ function answer(w: World, c: Census, o: Ped, topic: Topic): string {
   return lines[topic].replace('{detail}', () => detail);
 }
 
-interface Session { person: Ped; entry: Encounter; until: number; next: number; offers: [number, string][] }
+interface Session { familiar: boolean; person: Ped; entry: Encounter; until: number; next: number; offers: [number, string][] }
 
 /** A book belongs to a player in this city. A live conversation also requires proximity. */
 export class Conversations {
@@ -118,8 +119,9 @@ export class Conversations {
         for (const f of owned) if (open.has(f.lot)) offers.push([f.id, f.name]);
       }
     }
-    this.sessions.set(pl, { person: o, entry, until: w.time + 9, next: w.time, offers });
-    pl.send({ t: 'topics', ped: o.id, name, firms: offers } satisfies S2C);
+    const familiar = !!(RULES.residentHealth && previous && r && !r.deceased && (r.age ?? 30) >= 18);
+    this.sessions.set(pl, { familiar, person: o, entry, until: w.time + 9, next: w.time, offers });
+    pl.send({ t: 'topics', ped: o.id, name, firms: offers, ...(familiar ? { wellbeing: true as const } : {}) } satisfies S2C);
     this.share(pl, o, name, says);
   }
 
@@ -171,11 +173,22 @@ export class Conversations {
         Math.hypot(p.body.x - o.body.x, p.body.y - o.body.y) > TALK_REACH) return false;
     if (msg.topic === 'Offer') {
       if (!live.offers.some(([id]) => id === msg.firm)) return false;
-    } else if (!TOPICS.includes(msg.topic) || w.time < live.next) return false;
+    } else if (w.time < live.next) return false;
+    else if (msg.topic === 'Wellbeing') {
+      if (!live.familiar || o.resident?.id !== live.entry.id) return false;
+    } else if (!TOPICS.includes(msg.topic)) return false;
     live.next = w.time + 0.3;
     live.until = w.time + 9;
     if (o.ai.post && o.ai.heed) o.ai.heed.until = live.until;
     else { o.ai.t = 0; o.ai.tx = 9; }
+    // Never broadcast or write a personal answer to the encounter journal.
+    if (msg.topic === 'Wellbeing') {
+      const willing = ['known', 'likes', 'friendly', 'saved'].includes(moodOf(o, pl.ownerKey));
+      const says = willing && o.resident && !o.resident.deceased ? wellbeing(o.resident, w.gameDay)
+        : "I'd rather keep that to myself.";
+      pl.send({ t: 'meet', ped: o.id, card: cardOf(w, o, pl.ownerKey), says } satisfies S2C);
+      return true;
+    }
     const entry = live.entry;
     const says = msg.topic === 'Offer' ? this.hire(pl, live, msg.firm) : answer(w, this.c, o, msg.topic);
     if (msg.topic === 'Offer') this.sessions.delete(pl);

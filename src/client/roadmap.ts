@@ -142,11 +142,6 @@ export const ROADMAP: RoadmapItem[] = [
       { change: 291, line: 'The terminal opened to walk through: check-in, security, the gates and a bar.' },
       { change: 305, line: 'Airliners land, park at the gates and take off on a timetable.' },
     ] },
-  // The people of Bayhaven
-  { id: 'residents-health', group: 'The people of Bayhaven', title: 'Residents\' health', state: 'Planned',
-    summary: 'Residents with conditions of their own, from a bad back to depression.',
-    details: 'Some people in town live with conditions of the body or the mind, or with an addiction, and it shows only where you\'d notice: a limp, an eye patch, a change in how they talk or where they go. You learn about it by talking to them, in plain and respectful words.',
-    progress: [] },
   // Story
   { id: 'garages-and-back-yards', group: 'Story', title: 'Garages and back yards', state: 'Planned',
     summary: 'Attached garages, back yard fences and gates, and cul-de-sacs.',

@@ -312,11 +312,12 @@ export class WorldView {
     const tag = tags.get(e.id);
     let v = this.peds.get(e.id);
     // A player's tag (color, saved look) can arrive after their ped first shows: rebuild then.
-    const want = tag ? `${tag.color}:${tag.look ? JSON.stringify(tag.look) : ''}` : '';
+    const traits = tag ? 0 : flags & (PF.patch | PF.leftHandAbsent);
+    const want = tag ? `${tag.color}:${tag.look ? JSON.stringify(tag.look) : ''}` : traits ? String(traits) : '';
     if (v && v.lookKey !== want) { v.dispose(); this.peds.delete(e.id); this.dropTag(e.id); v = undefined; }
     if (tag && this.tagged.has(e.id) && this.tagged.get(e.id) !== !!tag.down) this.dropTag(e.id);
     if (!v) {
-      v = makePed(d[10] || e.id, d[2], tag?.color ?? null, tag?.look);
+      v = makePed(d[10] || e.id, d[2], tag?.color ?? null, tag?.look, traits ? { traits } : undefined);
       v.lookKey = want;
       this.peds.set(e.id, v);
       this.scene.add(v.root);
@@ -375,7 +376,8 @@ export class WorldView {
     setPedGear(v, d[PED_WORN] || (flags & PF.player ? 0 : npcWorn(d[10] || e.id, d[2])), PED_S);
     const speed = isMe ? Math.hypot(own!.vx, own!.vy) : Math.hypot(e.vx, e.vy);
     const stance = isMe ? own!.pose ?? rowPose(d) : e.pose ?? rowPose(d);
-    const gait = tag && !mv && !stance.crouch && !stance.side && !stance.hug ? GAITS[gaitKey(tag.look?.gait)] : undefined;
+    const gait = mv || stance.crouch || stance.side || stance.hug ? undefined
+      : tag ? GAITS[gaitKey(tag.look?.gait)] : flags & PF.limp ? GAITS.limp : undefined;
     animatePed(v, dt, speed, !!(flags & PF.aim) || (!!isMe && (this.myAim || this.myFire)), !!(flags & PF.down), !!(flags & PF.dead), !!(flags & PF.busy), !!(flags & PF.hands),
       flags & PF.grief ? 'grief' : flags & PF.candle ? 'candle' : flags & PF.dance ? 'dance' : flags & PF.pole ? 'pole' : flags & PF.lap ? 'lap' : flags & PF.lie ? 'lie' : flags & PF.sit ? 'sit' : flags & PF.carry ? 'carry' : flags & PF.pee ? 'pee' : flags & PF.skate ? 'skate' : null,
       isMe ? this.myAim : !!(flags & PF.sight), gait);
