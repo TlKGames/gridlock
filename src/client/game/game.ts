@@ -151,7 +151,7 @@ import { FpWeapon, type FpState } from '../render/fpWeapon';
 import { seatLook, type ViewMode, viewSpot } from './viewMode';
 import { CHASE_ZOOM, TOP_ZOOM } from './cameraZoom';
 import { nextAllowedView, pickView } from './viewChoice';
-import { headroom } from './headroom';
+import { headroom, onRoomFloor } from './headroom';
 import { StairEye } from './stairEye';
 import { DoorLeaves } from '../render/doorLeaves';
 import { cabinBox } from './carEye';
@@ -1138,9 +1138,12 @@ export class Game {
     // A passenger looks out from their own seat: where the vehicle's seats have you (net/entities.ts
     // occ), else where your figure's sent (on a saddle, leaning out).
     const seat = own?.vid && !own.driving ? ownSeat(this.store.all.get(own.vid)?.occ, own.pid) ?? this.store.all.get(own.pid)?.data[9] ?? 1 : 0;
-    const walkIn = own && up && up.f === 0 ? this.seats.roomAt(own.x, own.y) : undefined;
+    // Roofs share the street coordinates of the room below. Use the same
+    // elevation check for the camera and the building cutaway.
+    const grounded = !!own && onRoomFloor(own);
+    const walkIn = grounded && up?.f === 0 ? this.seats.roomAt(own.x, own.y) : undefined;
     // A chase camera stops under the ceiling or the floor above (game/headroom.ts).
-    const ceil = own && up ? headroom(this.map.city, up, upH, own.vid ? undefined : walkIn) : undefined;
+    const ceil = own && up ? headroom(this.map.city, up, upH, walkIn) : undefined;
     // On stairs your eyes climb with the treads under you, eased (game/stairEye.ts).
     // (Mid-move your eyes go with you at once, not eased as up stairs.)
     const stood = !own ? 0 : own.vid ? upH + own.alt : this.stairEye.step(myMove ? 60 : dt, upH + own.alt + this.statics.stairs.liftAt(own.x, own.y));
@@ -1261,7 +1264,7 @@ export class Game {
     // The rinks' ice or roller court (render/rinkView.ts).
     this.rinks.update(season.month);
     // Up on a roof you're outside: the building stays whole under you.
-    if (own && up) this.interiors.update(up.x, up.y, !own.vid && own.alt < 0.5, isWayStrip(up.f) ? 0 : up.f);
+    if (own && up) this.interiors.update(up.x, up.y, grounded, isWayStrip(up.f) ? 0 : up.f);
     if (own) this.doorLeaves.update(dt, own.x, own.y, now / 1000);
     this.interiors.putGlows(this.fx.glow, lit);
     this.placed.show(this.interiors.openIndex);

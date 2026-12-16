@@ -64,6 +64,8 @@ function layOut(city: City): FireEscape[] {
         // roof at its top.
         if (all.some((s) => inside(s.r, foot.x, foot.y, -CLEAR))) continue;
         if (topAt(ms, top.x, top.y, CLEAR) !== roof || walled(all, roof, top.x, top.y)) continue;
+        // Leave the climber outside the solid stair housing, clear of its overhang.
+        if (inside(d.house, top.x, top.y, -CLEAR)) continue;
         if (Math.hypot(top.x - d.step.x, top.y - d.step.y) < 1.5) continue; // not on top of the door
         out.push({ k: d.k, bi: d.bi, at, out: o, foot, top, h: roof.h });
         break found;

@@ -3,6 +3,12 @@
 // the open (on the street, on a roof), none.
 import type { City } from '../../shared/world/cityTypes';
 import { FLOOR_H, isWayStrip } from '../../shared/world/levels';
+import { ROOF_MIN } from '../../shared/sim/roofWalk';
+
+/** Altitude is relative to the level, independent of the camera's eased stair height. */
+export function onRoomFloor(own: { vid: number; alt: number }): boolean {
+  return !own.vid && own.alt < ROOF_MIN;
+}
 
 let last = -1;
 

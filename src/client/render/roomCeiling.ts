@@ -31,6 +31,16 @@ const STYLE: Record<Interior['layout'], Style> = {
   shop: { ceil: TILE, fit: 'panel' }, kiosk: { ceil: TILE, fit: 'panel' }, office: { ceil: '#cfcfca', fit: 'panel' },
   showroom: { ceil: '#e2e5e7', fit: 'panel' }, bank: { ceil: '#ddd7c8', fit: 'panel' }, precinct: { ceil: '#cbcece', fit: 'panel' },
   hospital: { ceil: '#dde3e1', fit: 'panel' },
+  // Public counters and offices. Keep fixtures flush above queues and security arches.
+  courthouse: { ceil: '#ded5bf', fit: 'down' }, city_hall: { ceil: '#e1daca', fit: 'panel' },
+  post_office: { ceil: '#d2d4ce', fit: 'panel' }, newsroom: { ceil: '#c7c9c5', fit: 'panel' },
+  bail_bonds: { ceil: '#bfb8a6', fit: 'panel' }, law_office: { ceil: '#d8d0bd', fit: 'panel' },
+  race_office: { ceil: '#c4cbd0', fit: 'panel' }, vet: { ceil: '#dbe4e1', fit: 'panel' },
+  jail: { ceil: '#a3a59f', fit: 'panel' }, prison: { ceil: '#929993', fit: 'panel' },
+  seafood: { ceil: '#a2b2b4', fit: 'tube' },
+  // Leave the stages as the main light source. No pendants over the performers.
+  stripclub_dive: { ceil: '#181115', fit: 'pin' }, stripclub: { ceil: '#15101d', fit: 'pin' },
+  stripclub_vip: { ceil: '#20121d', fit: 'pin' },
   // An airport terminal: a high white ceiling of panels, the bar's tables under pendants.
   terminal: { ceil: '#e4e6e6', fit: 'panel', over: ['bar'], shade: '#2f3b4c' },
   warehouse: { ceil: '#46484b', fit: 'tube', beams: '#2c2e31' }, workshop: { ceil: '#46484b', fit: 'tube', beams: '#2c2e31' },
@@ -57,8 +67,7 @@ const hex = (r: number, g: number, b: number) => '#' + tmp.setRGB(r, g, b, THREE
 
 /** The ceiling and its fittings for a ground-floor room, as one mesh. */
 export function roomCeiling(i: Interior): THREE.Mesh | null {
-  const st = WORLD.modern ? STYLE[i.layout] : OLD;
-  if (!st) return null;
+  const st = WORLD.modern ? STYLE[i.layout] ?? STYLE.office : OLD;
   const parts: THREE.BufferGeometry[] = [];
   const box = (x0: number, z0: number, x1: number, z1: number, y0: number, y1: number, color: string) => {
     if (x1 - x0 < 0.001 || z1 - z0 < 0.001 || y1 - y0 < 0.001) return;

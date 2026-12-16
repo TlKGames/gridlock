@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 652, date: '2026-12-15', title: 'Finished ceilings and clearer rooftop views', items: [
+    'Added ceilings and light fixtures to 25 rooms, including City Hall, the courthouse and the post office. Clubs keep their dim lighting.',
+    'Fixed an indoor ceiling that could block the sky after climbing onto a roof in first person or chase view.',
+    'Moved fire escape ladders that led into rooftop stairwells or too close to their walls.',
+  ] },
   { id: 651, date: '2026-12-15', title: 'See other players farther down the street', items: [
     'On clear streets, players on foot now stay visible as far away as pedestrians and cars.',
     'Fixed a brief duplicate name label when another player comes back into view.',
