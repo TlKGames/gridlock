@@ -139,6 +139,9 @@ export const ROAD_SNOW_GLSL = /* glsl */ `
       float b = smoothstep(0.0, 0.06, r.berm);
       vec3 tone = r.sun < 1.0 ? mix(vec3(0.62, 0.68, 0.84), vec3(1.0), (r.sun - 0.45) / 0.55) : vec3(r.sun);
       vec3 heap = SNOW * (1.0 + 0.1 * snNoise(vec2(r.along * 0.7, r.across * 1.3))) * tone;
+      // Cool the road-facing slope of the berm. Preserve the crest and
+      // leave completely cleared surfaces and the plow coverage alone.
+      heap *= mix(vec3(0.56, 0.65, 0.78), vec3(1.0), 1.0 - r.on * (1.0 - smoothstep(0.35, 1.0, b)));
       col = mix(col, heap, b);
     }
     return col;

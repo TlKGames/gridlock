@@ -4,7 +4,7 @@
 
 ## Decision
 
-The five art variants are pending review. This commit contains the audit and regression checks only. It leaves the renderer, simulation, collision, district generation and player-facing release notes unchanged.
+All five reviewed variants were approved for update 661. The release uses the same five source changes measured below. Simulation, collision and district generation remain unchanged.
 
 | Preview | Finding |
 | --- | --- |

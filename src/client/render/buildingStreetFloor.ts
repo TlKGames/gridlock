@@ -99,11 +99,14 @@ export const STREET_FLOOR = /* glsl */ `
         vec3 dark = vec3(0.05, 0.06, 0.07);
         col = mix(col, dark, leaf);
         col = mix(col, dark * 1.5, transom);
-        col = mix(col, vec3(0.16, 0.17, 0.18), min(1.0, frame + tframe + stile));
+        col = mix(col, vec3(0.36, 0.39, 0.41), min(1.0, frame + tframe + stile));
         col = mix(col, vec3(0.72, 0.74, 0.76), bar);
         // Dimmer than the display windows, so the doors still read as doors at night.
         lit = mix(lit, (leaf - stile - bar) * 0.4 + transom * 0.5, max(leaf, transom));
-        lit *= 1.0 - min(1.0, frame + tframe);
+        // A warm lintel and two short downlit returns outline the opening at night.
+        float reveal = frame * step(h - 0.55, v);
+        col = mix(col, vec3(0.88, 0.67, 0.32), reveal);
+        lit = mix(lit, 0.0, min(1.0, frame + tframe)) + reveal * 0.9;
       }
     }
   }
