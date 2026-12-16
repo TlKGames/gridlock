@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 661, date: '2026-12-15', title: 'Finding your way around Bayhaven', items: [
+    'Brighter frames highlight glass entrances after dark. White edge lines mark rural roads, and blue shading helps outline snowbanks along the curb.',
+    'Look for distinctive tower colors in Crown Center, Exchange Row, Midtown and Lantern Square.',
+    'Dogs now have more expressive faces, lighter chests and raised tails with pale tips.',
+  ] },
   { id: 660, date: '2026-12-15', title: 'Watch passengers board the feeder bus', items: [
     'At nearby stops, commuters walk to the nearest bus door and step aboard one at a time. Bus schedules and passenger counts stay the same.',
   ] },

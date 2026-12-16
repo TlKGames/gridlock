@@ -107,6 +107,7 @@ export const CHECKS = [
   { script: 'display-units', engine: false, covers: ['src/client/game/{units,settingsRegistry,mirrorSettings}.ts', 'src/client/hud/**', 'src/client/render/dashFace.ts'] },
   { script: 'seasonal-scenery', engine: false, covers: ['src/client/render/{farmCrops,farmCropArt,seasonLook,holidayLights,holidayView}.ts', 'src/shared/world/{rinks,parkLayout}.ts'] },
   { script: 'camera-switch', engine: false, covers: ['src/client/game/{game,viewMode,cameraZoom,viewSettings}.ts', 'src/client/render/{seatView,camera}.ts'] },
+  { script: 'bayhaven-readability', engine: false, covers: ['src/client/models/*.glb', 'src/universes/bayhaven/{pets,zones}.ts', 'src/client/render/{buildingStreetFloor,cityMeshes,roadMarkings,roadSnowLook}.ts'] },
   { script: 'exterior-doorways', covers: [...INDOORS, 'src/client/render/{buildingMaterial,cityMeshes,doorLeaves,hideable,interiors}.ts', 'src/client/game/game.ts'] },
   { script: 'interior-ceilings', covers: [...INDOORS, 'src/client/render/{roomCeiling,interiors,seatView,stairFlights}.ts', 'src/client/game/{game,viewMode,headroom}.ts', 'src/shared/world/fireEscapes.ts'] },
   { script: 'vehicle-chase', engine: false, covers: ['src/client/game/{viewMode,vehicleChase,chaseOrbit}.ts', 'src/client/render/seatView.ts', 'src/universes/bayhaven/vehicles.ts'] },

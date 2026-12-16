@@ -1,3 +1,4 @@
+import { DISTRICTS } from '../../shared/packs';
 import { addAtms } from './atms';
 import { addPhoneKiosks } from './booths';
 import { gangSpots } from '../../shared/world/gangSpots';
@@ -143,6 +144,18 @@ export class CityMeshes {
       glass: new Batch(UNIT.box(), playerFade.wrap(glassMat)),
       flat: new Batch(UNIT.box(), playerFade.wrap(withSnow(lambert())), { cast: false, receive: true }),
     };
+    // Give each central skyline one recognizable facade using the existing
+    // tallest tower. Keep the world and the decoration RNG untouched.
+    const colors = new Map([['Crown Center', '#c7ac78'], ['Exchange Row', '#4f888a'],
+      ['Midtown', '#9b604e'], ['Lantern Square', '#cc8543']]);
+    const towers = new Map<number, number>();
+    for (const [i, b] of city.buildings.entries()) {
+      if (b.kind !== 'tower' || b.gen) continue;
+      const district = city.blocks[city.lots[b.lot]?.block]?.district;
+      if (!colors.has(DISTRICTS[district]?.name)) continue;
+      const prev = towers.get(district);
+      if (prev === undefined || b.h > city.buildings[prev].h) towers.set(district, i);
+    }
     const masses: CityMass[] = [];
     // Walk-in buildings can be hidden (the cutaway): their instances are tagged with the building.
     const open = new Set(city.interiors.map((i) => i.building));
@@ -157,6 +170,11 @@ export class CityMeshes {
       const owner = open.has(bi) ? bi : -1;
       const ms = massesFor(b, city.seed, bi);
       const lot = city.lots[b.lot];
+      const district = city.blocks[lot?.block]?.district;
+      if (towers.get(district) === bi) {
+        const color = colors.get(DISTRICTS[district].name)!;
+        for (const mass of ms) mass.wall = color;
+      }
       if (homes.draw(b, lot, bi, ms[0].base, owner)) continue; // a trailer home (houseModels.ts)
       masses.push(...ms.map((m) => ({ ...m, lot: b.lot, owner, front: lot?.front ?? -1, wallBases: wallBases(m, ms), door: doorAlong(m, lot) })));
       // A turned building (a hand-made map): a house gets its pitched roof (and often a stovepipe),

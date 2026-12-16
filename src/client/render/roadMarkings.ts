@@ -1,3 +1,4 @@
+import { ZONES } from '../../shared/packs';
 import { paintedCurbs } from '../../shared/world/driveway';
 import { heavyImpound, impound, impoundAt } from '../../shared/world/impound';
 // Road paint in world meters. Each stripe is a lit quad, batched by map tile.
@@ -106,6 +107,15 @@ export function buildRoadMarkings(scene: THREE.Scene, map: CityMap, overview?: C
         } else strip(from, stop, side, width, color);
       }
     };
+    // Fog lines share the lane paint batch and its normal snow burial.
+    if (!s.parking && !s.bridge) {
+      const zone = ZONES[map.zoneAt((s.x0 + s.x1) / 2, (s.y0 + s.y1) / 2)]?.id;
+      if (zone === 'farmland' || zone === 'countryside') {
+        const edge = s.width / 2 - 0.28;
+        line(-edge, 0.14, WHITE);
+        line(edge, 0.14, WHITE);
+      }
+    }
     if (s.lanes > 1) {
       line(-0.2, 0.15, YELLOW);
       line(0.2, 0.15, YELLOW);
