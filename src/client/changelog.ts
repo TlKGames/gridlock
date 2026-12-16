@@ -4,6 +4,7 @@ export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
   { id: 696, date: '2026-12-16', title: 'Charter and cargo flights', items: [
+    'Planes and helicopters keep their chase distance above rooftops. The overhead view follows your altitude, and planes dip the inside wing when turning.',
     'At the gold airplane circle outside Bayhaven International, take a passenger on a $450 coastal charter or fly three crates on a $600 cargo circuit. Both include a company plane.',
     'Fly through the three gold map targets in order at 100 feet or higher. Follow the turn cues and return to the runway within five minutes.',
     'Land and brake to a stop on the clear runway to get paid. Use Flight options to cancel without pay.',

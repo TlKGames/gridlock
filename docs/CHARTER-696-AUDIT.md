@@ -34,3 +34,11 @@ Bayhaven has one airport. Both jobs use return circuits, with the load delivered
 The 14-check regression run passed, covering scheduled flights, staffing, deliveries, payroll, trainer and hangar use, ground crew, vehicle rendering and streaming, network motion, snapshots and persistence. Type checking, the audit command and production build passed.
 
 A live two-player flight is still useful to judge turn guidance, runway waits and payout balance under real network latency.
+
+## Aircraft camera and bank follow-up
+
+The chase view probed for walls at street height even above a building. Crossing the seed 1337 hangar at 30 m/s cut the camera distance to 9.6% of its intended value. The probe now includes the aircraft's clearance above terrain. Looking up at the aircraft also uses the actual ground clearance. A low pass beside a hangar still lets the wall shorten the camera distance.
+
+The overhead camera now applies its zoom and height limit relative to the aircraft. The previous 115 m world height limit could put the camera below a trainer climbing to 120 m. Positive yaw now lowers the right wing, and negative yaw lowers the left wing.
+
+The [aircraft camera regression](../scripts/aircraft-camera.ts) covered all seven flyable aircraft at 30, 60 and 144 FPS. All 4,914 crossing frames held full chase distance with the pivot centered. Additional checks covered low orbits, a wall at aircraft height, three overhead zoom settings through 120 m and banking both ways at four headings. A Chromium software WebGL replay rendered 175 frames with the aircraft models and camera rig. All 13 follow-up regression checks passed.

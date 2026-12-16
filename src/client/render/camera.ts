@@ -71,14 +71,16 @@ export class ChaseCamera {
   /** `scoped`: Aim held, the camera closes in (quickly, and back out quickly on letting go), but
    *  never further than `scopeFloor` (the zoom that keeps the spot you're aiming at in view).
    *  `centered`: touch play, where a car led to the edge of a phone screen is hard to steer. */
-  update(dt: number, tx: number, ty: number, vx: number, vy: number, alt: number, aimX: number, aimY: number, driving: boolean, scoped = false, scopeFloor = 0, centered = false): void {
+  update(dt: number, tx: number, ty: number, vx: number, vy: number, alt: number, aimX: number, aimY: number, driving: boolean, scoped = false, scopeFloor = 0, centered = false, flightAlt = 0): void {
     const speed = Math.hypot(vx, vy);
     const dev = window as unknown as { __camHeight?: number; __camAt?: { x: number; y: number } }; // dev hooks
     if (dev.__camAt) { tx = dev.__camAt.x; ty = dev.__camAt.y; vx = 0; vy = 0; aimX = tx; aimY = ty; }
     const forced = dev.__camHeight;
     // GTA2: height grows with speed (about 2x at top speed), zooms out fast and creeps back in.
     const zoom = driving ? 1 + Math.min(1.2, Math.max(0, speed - 3) / 40) : 1;
-    const want = Math.min(MAX_HEIGHT, (driving ? DRIVE_HEIGHT : footHeight()) * zoom + alt * 0.9);
+    // Ease and cap the distance above a flying craft, not its world height.
+    // A trainer can climb higher than MAX_HEIGHT even at normal zoom.
+    const want = Math.min(MAX_HEIGHT, (driving ? DRIVE_HEIGHT : footHeight()) * zoom + (alt - flightAlt) * 0.9);
     this.base += (want - this.base) * Math.min(1, dt * (want > this.base ? 2.2 : 0.45));
     // Aiming closes in at its own steady pace, however the height is moving.
     const target = scoped ? Math.min(1, Math.max(this.optic || SCOPE_ZOOM, scopeFloor)) : 1;
@@ -94,9 +96,10 @@ export class ChaseCamera {
     const leads = driving ? (centered ? 0 : LEAD_DRIVING) : LEAD_ON_FOOT;
     let h = Math.min(MAX_HEIGHT, this.base * this.zoomNow);
     if (this.zoomNow > 1) h = Math.min(h, Math.max(this.base, this.clearOfTraffic(leads)));
-    this.height = forced ?? h * this.scope * (1 + ARRIVE_LIFT * fall);
+    this.height = forced ?? flightAlt + h * this.scope * (1 + ARRIVE_LIFT * fall);
+    const distance = Math.max(0, this.height - flightAlt);
     // Big lead along travel in vehicles (capped to part of the view); on foot, toward the aim point.
-    const half = this.height * Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2));
+    const half = distance * Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2));
     const lead = driving && centered ? 0 : 1.1;
     let lx = driving ? vx * lead : (aimX - tx) * 0.22;
     let ly = driving ? vy * lead : (aimY - ty) * 0.22;
@@ -116,11 +119,11 @@ export class ChaseCamera {
     this.shakeT += dt;
     const s = this.trauma * this.trauma;
     const t = this.shakeT;
-    const amp = s * this.height * 0.045;
+    const amp = s * distance * 0.045;
     const sx = amp * (Math.sin(t * 37) * 0.6 + Math.sin(t * 61 + 1.3) * 0.4);
     const sy = amp * (Math.sin(t * 43 + 2.1) * 0.6 + Math.sin(t * 71 + 0.4) * 0.4);
     const roll = s * 0.06 * Math.sin(t * 29 + 0.7);
-    const dip = s * this.height * 0.06;
+    const dip = s * distance * 0.06;
     this.cam.up.set(Math.sin(roll), 0, -Math.cos(roll));
     this.cam.position.set(this.x + sx, this.height - dip, this.y + sy);
     this.cam.lookAt(this.x + sx, 0, this.y + sy);

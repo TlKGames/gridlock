@@ -52,6 +52,8 @@ export interface SeatSpot {
   x: number; y: number; floor: number; angle: number; room?: Pick<Interior, 'room' | 'wallH' | 'stairs'>;
   eye?: number; pitch?: number; back?: number; ceiling?: number; smooth?: boolean;
   /** A hitch change swaps the body without changing the vehicle ID. */
+  /** Aircraft clearance above terrain. The pivot floor already includes it. */
+  flightAlt?: number;
   vehicle?: number; body?: string; rail?: boolean; rear?: number; roof?: number;
   fwd?: number; side?: number; turn?: number; clear?: boolean;
   /** The lens: under 1 sees wider than the game's own (a driver's seat, to take in the road past the dash). */
@@ -174,8 +176,11 @@ export class SeatView {
     const side = (chase ? this.side : this.spot.side ?? 0) + this.lean.side;
     let dx = Math.cos(h) * Math.cos(p), dy = -Math.sin(p), dz = Math.sin(h) * Math.cos(p);
     if (chase) {
-      // Probe above the rail deck, clear of the columns and street below.
-      const z = this.spot.rail ? floor + (this.spot.eye ?? EYE_H) : this.spot.vehicle ? 1.6 : this.spot.eye ?? EYE_H;
+      // Collision heights are relative to terrain. Probe at the lower end of
+      // an aircraft boom so orbiting below it still respects nearby rooftops.
+      const eye = this.spot.eye ?? EYE_H;
+      const z = this.spot.flightAlt !== undefined ? this.spot.flightAlt + eye - Math.max(0, dy * back)
+        : this.spot.rail ? floor + eye : this.spot.vehicle ? 1.6 : eye;
       const reach = this.clearBack(x, y, back, dx, dz, side, head, z, dt);
       if (this.spot.rail && reach < back) {
         // A building beside the track leaves no space to pull in behind
@@ -187,7 +192,7 @@ export class SeatView {
     } else this.reach = -1;
     const fwd = chase ? 0 : this.spot.fwd ?? EYE_FWD;
     // Looking up from behind, the camera comes in under your head rather than into the ground.
-    if (chase && dy > 0) back = Math.min(back, Math.max(MIN_BACK, ((this.spot.eye ?? EYE_H) - FLOOR_GAP) / dy));
+    if (chase && dy > 0) back = Math.min(back, Math.max(MIN_BACK, ((this.spot.flightAlt ?? 0) + (this.spot.eye ?? EYE_H) - FLOOR_GAP) / dy));
     if (chase && dy < 0 && this.spot.ceiling !== undefined) {
       const headroom = this.spot.ceiling - FLOOR_GAP - (this.spot.eye ?? EYE_H) + HUG_DROP * this.lean.hug;
       back = Math.min(back, Math.max(0, headroom / -dy));
@@ -200,7 +205,8 @@ export class SeatView {
     );
     // When a wall shortens the boom, lift over the roof instead of entering
     // the cargo. Fade this floor away beyond the tail for low bumper orbits.
-    if (this.spot.roof !== undefined && this.spot.rear !== undefined) {
+    if (this.spot.roof !== undefined && this.spot.rear !== undefined &&
+        (!this.spot.flightAlt || back < this.spot.back!)) {
       const past = Math.max(0, back * Math.cos(p) - this.spot.rear);
       const safe = Math.min(this.spot.roof + 0.25, (this.spot.ceiling ?? Infinity) - FLOOR_GAP);
       this.eye.y = Math.max(this.eye.y, floor + safe - past * 0.5);

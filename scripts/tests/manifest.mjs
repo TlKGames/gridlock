@@ -113,6 +113,7 @@ export const CHECKS = [
   { script: 'interior-ceilings', covers: [...INDOORS, 'src/client/render/{roomCeiling,interiors,seatView,stairFlights}.ts', 'src/client/game/{game,viewMode,headroom}.ts', 'src/shared/world/fireEscapes.ts'] },
   { script: 'launch-surfaces', covers: ['src/shared/sim/{physics,launch}.ts', 'src/shared/world/{launchSurfaces,pavement,collision}.ts', 'src/client/render/{water,instancing,loadingDock,vehicleRide,worldView}.ts'] },
   { script: 'ramp-physics', covers: ['src/shared/sim/physics.ts', 'src/shared/world/{practiceRamp,circuit,collision}.ts', 'src/server/game/systems/{players,movement,snapshot}.ts', 'src/client/game/predict.ts', 'src/client/net/entities.ts', 'src/client/render/{vehicleRide,practiceRamp,worldView}.ts'] },
+  { script: 'aircraft-camera', covers: ['src/client/game/{game,viewMode,vehicleChase}.ts','src/client/render/{airportView,camera,seatView,worldView}.ts'] },
   { script: 'vehicle-chase', engine: false, covers: ['src/client/game/{viewMode,vehicleChase,chaseOrbit}.ts', 'src/client/render/seatView.ts', 'src/universes/bayhaven/vehicles.ts'] },
   { script: 'render-streaming', engine: false, covers: ['src/client/render/**', 'src/client/game/{game,input,mirrorSettings}.ts', 'src/client/hud/performancePanel.ts', 'src/client/hud/drivingFrames.ts', 'vite.config.ts'] },
   { script: 'starter-kit', covers: ['src/server/room.ts', 'src/server/characters.ts', 'src/server/game/systems/players.ts', 'src/server/game/items/{gearGuns,gearSave,gear}.ts'] },

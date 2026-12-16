@@ -3,7 +3,7 @@
 // the top-down view. On foot in either, the mouse (or the right stick) turns you and W/A/S/D walk the
 // way you look (game/input.ts, steering.ts); in a vehicle you sit at the driver's eyes and turn your
 // head (game/carEye.ts). Where the camera goes is render/seatView.ts.
-import { onRails } from '../../shared/sim/kinds';
+import { flies, onRails } from '../../shared/sim/kinds';
 import { stanceDrop } from '../../shared/sim/combatStance';
 import type { VehicleSpec } from '../../shared/packs';
 import type { OwnState } from '../render/worldView';
@@ -49,7 +49,9 @@ export function viewSpot(mode: ViewMode, own: OwnState, at: { x: number; y: numb
   if (own.vid) {
     if (chase) {
       // The right stick or the mouse swings it round the vehicle (game/chaseOrbit.ts).
-      return vehicleChase(at.x, at.y, floor, heading, own.vid, riding, zoom, ceil, orbit, input, Math.hypot(own.vx, own.vy));
+      const spot = vehicleChase(at.x, at.y, floor, heading, own.vid, riding, zoom, ceil, orbit, input, Math.hypot(own.vx, own.vy));
+      if (riding && flies(riding) && own.alt > 0) spot.flightAlt = own.alt;
+      return spot;
     }
     const e = riding ? eyePoint(riding, seat) : { x: 0.12, y: 0, z: 1.3 };
     // A passenger looks out through the nearest window, clear of the next car.

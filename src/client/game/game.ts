@@ -58,7 +58,7 @@ import { FrameQueue } from '../render/frameQueue';
 import { warmShaders } from '../render/shaderWarm';
 import { gearItems } from '../hud/inventory/view';
 import { Builder } from './build';
-import { floats } from '../../shared/sim/kinds';
+import { flies, floats } from '../../shared/sim/kinds';
 import { eyeClear, obstacleLead, propagateVehicleKicks, vehicleObstacles } from './obstacles';
 import { MAP_H, MAP_W, type Place } from '../../shared/world/cityTypes';
 import { BigMap } from '../hud/bigMap';
@@ -1185,7 +1185,8 @@ export class Game {
       // GTA2: centered on you on foot; leads along travel in vehicles. In the top view, as high as
       // the wheel's put it (game/cameraZoom.ts).
       this.cam.zoom = this.viewMode === 'top' ? TOP_ZOOM.now() : 1;
-      this.cam.update(dt, disp.x, disp.y, own.vx, own.vy, own.alt + upH, disp.x, disp.y, !!own.vid, this.input.scoped, zoomFloor(this.input), this.touch.active);
+      this.cam.update(dt, disp.x, disp.y, own.vx, own.vy, own.alt + upH, disp.x, disp.y, !!own.vid, this.input.scoped, zoomFloor(this.input), this.touch.active,
+        riding && flies(riding) ? own.alt : 0);
       this.sound.listenerX = disp.x; this.sound.listenerY = disp.y; this.sound.listenerZ = upH;
     }
     // Sat down, the view comes down to your eyes until you stand (render/seatView.ts); \ (or L3)

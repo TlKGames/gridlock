@@ -46,7 +46,7 @@ import type { BridgeFade } from './bridgeFade';
 import type { RailFade } from './railFade';
 import { LampLight } from './lampLight';
 import { floatBoat } from './boats';
-import { forgetJet, jetPitch } from './airportView';
+import { forgetJet, jetPitch, planeBank } from './airportView';
 import { HealthBars } from './healthBars';
 import { RoverViews } from './roverView';
 import { righting } from '../game/righting';
@@ -627,7 +627,7 @@ export class WorldView {
     if (plane) {
       const blend = Math.min(1, dt * 6);
       const airborne = (mine ? own!.alt : e.alt) > 0;
-      const roll = airborne ? Math.atan((d[15] ?? 0) * -1.15) : 0;
+      const roll = airborne ? planeBank(d[15] ?? 0) : 0;
       const nose = airborne ? Math.atan2(d[14] ?? 0, Math.max(18, Math.hypot(e.vx, e.vy))) : 0;
       v.root.rotation.x = v.bank = (v.bank ?? 0) + (roll - (v.bank ?? 0)) * blend;
       v.root.rotation.z = v.nose = (v.nose ?? 0) + (nose - (v.nose ?? 0)) * blend;

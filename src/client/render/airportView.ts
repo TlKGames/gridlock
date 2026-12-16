@@ -11,6 +11,12 @@ import type { City } from '../../shared/world/cityTypes';
 import { EK } from '../../shared/protocol';
 import type { EntityStore } from '../net/entities';
 
+// Positive yaw turns right (+Z when facing +X). A positive rotation
+// around the fuselage lowers that wing in Three's Y-up coordinates.
+export function planeBank(turnRate: number): number {
+  return Math.atan(turnRate * 1.15);
+}
+
 /** The tunnel's floor and size (m), its rotunda's radius; folded, its length (m). */
 const FLOOR = 2.4, TUBE_W = 2.6, TUBE_H = 2.6, ROTUNDA = 1.8, FOLDED = 7;
 /** How fast it runs out (m/s) and swings (rad/s). */
