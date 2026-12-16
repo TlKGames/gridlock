@@ -279,6 +279,7 @@ export const CHECKS = [
   { script: 'census', weight: 2, covers: ['src/server/game/{census,serviceRoster}.ts'] },
   { script: 'airliners', weight: 2, covers: ['src/server/game/systems/airliners.ts', 'src/shared/world/**'] },
   { script: 'ranch-business', weight: 3, covers: ['src/server/game/**/ranch*.ts'] },
+  { script: 'sellow-frontage', covers: ['src/client/render/listingPhotos.ts', 'src/client/hud/phoneSellow.ts', 'src/server/game/sellow.ts'] },
   { script: 'sellow-occupancy', weight: 3, covers: ['src/server/room.ts', 'src/server/game/{housing,rentals,sellow,sellowDeals}.ts',
     'src/client/hud/{phoneSellow,phoneSellowActions}.ts', 'src/shared/protocol.ts'] },
   { script: 'apartment-stashes', covers: ['src/server/game/items/{stashes,inventory}.ts', 'src/server/game/{housing,rentals,movingOut}.ts', 'src/client/hud/inventory/**', 'src/shared/gearView.ts'] },

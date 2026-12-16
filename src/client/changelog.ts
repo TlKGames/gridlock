@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 654, date: '2026-12-15', title: 'Clearer property photos and prices in Sellow', items: [
+    'Listing photos now look for a clear view of the property. Zoo and ranch photos show the entrance gates.',
+    'Long property names now wrap so you can see the full price on each listing.',
+  ] },
   { id: 653, date: '2026-12-15', title: 'Street doors open from both sides', items: [
     'Fixed a closed door that stayed visible from the sidewalk after someone opened it. You can now see other players walk through the doorway.',
     'Fixed entrances where part of a wall blocked the view through an open door.',
