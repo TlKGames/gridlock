@@ -177,7 +177,11 @@ export class SellowApp {
       FILTERS.forEach((k, i) => box.appendChild(row(i, `<span>‹ ${esc(this.value(k))} ›</span>`)));
       const list = this.shown();
       if (!list.length) box.insertAdjacentHTML('beforeend', '<p class="ph-empty">Nothing matches.</p>');
-      list.forEach((it, i) => box.appendChild(row(FILTERS.length + i, this.line(it))));
+      list.forEach((it, i) => {
+        const button = row(FILTERS.length + i, this.line(it));
+        button.classList.add('ph-property');
+        box.appendChild(button);
+      });
       const on = list[this.sel - FILTERS.length];
       if (on) this.photo(on); // ready by the time it's opened
       return;

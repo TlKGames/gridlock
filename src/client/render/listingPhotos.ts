@@ -9,7 +9,7 @@
 // listing for the session: the phone never renders live.
 import * as THREE from 'three';
 import { RULES } from '../../shared/packs';
-import { DIR_VEC, type City } from '../../shared/world/cityTypes';
+import { DIR_VEC, type City, type Dir } from '../../shared/world/cityTypes';
 import type { Rect } from '../../shared/math';
 import { groundAt } from '../../shared/world/terrain';
 import type { Ground } from './ground';
@@ -82,27 +82,8 @@ export class ListingPhotos {
       console.warn('Sellow listing has no city lot', ask.key, ask.lot);
       return null;
     }
-    const r = lot.building?.rect ?? lot.rect, h = lot.building?.h ?? 8;
-    const cx = (r.x0 + r.x1) / 2, cy = (r.y0 + r.y1) / 2;
-    // Out of the front: its street side, or toward its door.
-    let [nx, ny] = lot.front >= 0 ? DIR_VEC[lot.front] : [ask.x - cx, ask.y - cy];
-    const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
-    const tx = -ny, ty = nx;
-    const halfW = Math.abs(tx) * (r.x1 - r.x0) / 2 + Math.abs(ty) * (r.y1 - r.y0) / 2;
-    const halfD = Math.abs(nx) * (r.x1 - r.x0) / 2 + Math.abs(ny) * (r.y1 - r.y0) / 2;
-    const fx = cx + nx * halfD, fy = cy + ny * halfD;
-    // Far enough back for the whole of it, three-quarters round to one side.
-    const vfov = THREE.MathUtils.degToRad(FOV), hfov = 2 * Math.atan(Math.tan(vfov / 2) * ASPECT);
-    const fit = Math.max((halfW * 1.25) / Math.tan(hfov / 2), (h * 0.7) / Math.tan(vfov / 2));
-    const dist = THREE.MathUtils.clamp(fit + halfD * 0.4, 9, 150);
-    const side = hash(ask.key) & 1 ? 1 : -1, a = THREE.MathUtils.degToRad(32) * side;
-    const dx = nx * Math.cos(a) + tx * Math.sin(a), dy = ny * Math.cos(a) + ty * Math.sin(a);
-    const px = fx + dx * dist, py = fy + dy * dist;
-    const eye = groundAt(px, py) + 1.7 + Math.min(8, h * 0.12);
-    const cam = new THREE.PerspectiveCamera(FOV, ASPECT, 0.5, 1200);
-    cam.up.set(0, 1, 0);
-    cam.position.set(px, eye, py);
-    cam.lookAt(cx - nx * halfD * 0.2, groundAt(cx, cy) + Math.min(h * 0.42, 14), cy - ny * halfD * 0.2);
+    const { cam, cx, cy, nx, dist, halfW } = listingView(this.city, ask);
+    const { x: px, z: py } = cam.position;
     // The light: dusk for the dearest; else bright day or golden hour, the sun round on its front.
     const dusk = ask.price >= (RULES.listings.bands.at(-1) ?? Infinity);
     const golden = (hash(ask.key) >> 1) & 1;
@@ -118,7 +99,7 @@ export class ListingPhotos {
     // The canvas's own shape: shot to fill it, the photo's 3:2 cut from the middle.
     const cw = canvas.width, ch = canvas.height, aspect = cw / ch;
     s.cam.aspect = aspect;
-    if (aspect < ASPECT) s.cam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(FOV) / 2) * ASPECT / aspect));
+    if (aspect < ASPECT) s.cam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(s.cam.fov) / 2) * ASPECT / aspect));
     s.cam.updateProjectionMatrix();
     const hidden: THREE.Object3D[] = [], night = this.uNight.value;
     try {
@@ -135,4 +116,85 @@ export class ListingPhotos {
       this.uNight.value = night;
     }
   }
+}
+
+/** Try the preferred angle, its reflection, then progressively closer street views.
+ *  No extra renders. Keep a margin around neighboring walls for awnings and trim. */
+export function listingView(city: City, ask: PhotoAsk) {
+  const lot = city.lots[ask.lot];
+  const grounds = city.grounds?.find(g => g.lot === lot.id);
+  const r = grounds?.rect ?? lot.building?.rect ?? lot.rect;
+  const w = r.x1 - r.x0, depth = r.y1 - r.y0;
+  // A park can have no street side on the lot. Its public gate identifies the edge.
+  const gate = grounds?.gate;
+  let front = lot.front;
+  if (gate) {
+    const edges = [gate.y - r.y0, r.x1 - gate.x, r.y1 - gate.y, gate.x - r.x0];
+    front = edges.indexOf(Math.min(...edges)) as Dir;
+  }
+  const [nx, ny] = DIR_VEC[front < 0 ? 2 : front];
+  const tx = -ny, ty = nx;
+  const width = nx ? depth : w;
+  // Frame the public entrance of a large site, not the whole park or airport.
+  const entry = gate ?? (width > 75 ? lot.door : undefined);
+  const cx = entry?.x ?? (r.x0 + r.x1) / 2, cy = entry?.y ?? (r.y0 + r.y1) / 2;
+  const halfW = entry ? (gate ? 8 : 15) : width / 2;
+  const halfD = entry ? 0 : (nx ? w : depth) / 2;
+  const h = lot.building?.h ?? 7;
+  const slope = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+  const fit = Math.max(halfW * 1.25 / (slope * ASPECT), h * 0.7 / slope);
+  const dist = THREE.MathUtils.clamp(fit + halfD * 0.4, 9, 150);
+  const fx = cx + nx * halfD, fy = cy + ny * halfD;
+  const side = hash(ask.key) & 1 ? 1 : -1;
+  const cam = new THREE.PerspectiveCamera(FOV, ASPECT, 0.5, 1200);
+  const base = groundAt(fx, fy);
+  const target = new THREE.Vector3();
+  const nearby = (city.buildings ?? []).filter(b => b.lot !== lot.id &&
+    b.rect.x0 < fx + dist + 3 && b.rect.x1 > fx - dist - 3 &&
+    b.rect.y0 < fy + dist + 3 && b.rect.y1 > fy - dist - 3);
+  const box = new THREE.Box3(), ray = new THREE.Ray(), hit = new THREE.Vector3();
+  const point = new THREE.Vector3();
+  function clear(pad: number) {
+    ray.origin.copy(cam.position);
+    for (const b of nearby) {
+      const q = b.rect;
+      box.min.set(q.x0 - pad, 0, q.y0 - pad);
+      box.max.set(q.x1 + pad, b.h + pad, q.y1 + pad);
+      if (box.containsPoint(ray.origin)) return false;
+      // Check the center and both sides of the frontage.
+      for (const offset of [0, -0.55, 0.55]) {
+        point.copy(target);
+        if (offset) point.set(fx + tx * halfW * offset, target.y, fy + ty * halfW * offset);
+        ray.direction.subVectors(point, ray.origin).normalize();
+        if (ray.intersectBox(box, hit) && hit.distanceToSquared(ray.origin) < point.distanceToSquared(ray.origin)) return false;
+      }
+    }
+    return true;
+  }
+  // A narrow street may force a closer camera. Widen the lens and keep the
+  // entrance in the lower half, even when the roof is too tall to fit.
+  const finish = (distance: number) => {
+    cam.lookAt(target);
+    return { cam, cx, cy, nx, dist: distance, halfW };
+  };
+  for (const pad of [2, 0]) {
+    for (const scale of [1, 0.8, 0.6, 0.4, 0.25]) {
+      const distance = dist * scale;
+      const close = scale < 1;
+      const rise = Math.min(0.92, slope / scale);
+      cam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(rise));
+      target.set(close ? fx : cx, base + Math.min(h * 0.42, 14, distance * rise * 0.73), close ? fy : cy);
+      for (const angle of entry || close ? [0, 16, -16] : [32, -32, 16, -16, 0]) {
+        const a = THREE.MathUtils.degToRad(angle * side);
+        const px = fx + (nx * Math.cos(a) + tx * Math.sin(a)) * distance;
+        const py = fy + (ny * Math.cos(a) + ty * Math.sin(a)) * distance;
+        cam.position.set(px, groundAt(px, py) + 1.7 + Math.min(8, h * 0.12), py);
+        if (clear(pad)) return finish(distance);
+      }
+    }
+  }
+  // An enclosed site may have no clear approach across its full width.
+  cam.position.set(fx + nx * 4, base + 1.7, fy + ny * 4);
+  target.set(fx, base + 1.7, fy);
+  return finish(4);
 }

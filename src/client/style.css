@@ -172,6 +172,10 @@ button:disabled { opacity: 0.4; cursor: default; }
 .ph-face { width: 34px; height: 34px; border-radius: 50%; flex: none; object-fit: cover; background: radial-gradient(circle at 50% 35%, #3a4350, #1b2028); border: 2px solid #5a6470; }
 .ph-dot { width: 12px; height: 12px; border-radius: 50%; flex: none; box-shadow: 0 0 0 2px rgba(0,0,0,0.5); }
 .ph-row .ph-from { display: flex; justify-content: space-between; width: 100%; font-size: 13px; font-weight: 600; color: #aeb7c2; }
+/* Sellow keeps the entire price inside the same clickable listing. */
+.ph-row.ph-property { display: grid; grid-template-columns: minmax(0, 1fr) max-content; flex-shrink: 0; }
+.ph-property .ph-from { flex-direction: column; gap: 3px; overflow-wrap: anywhere; }
+.ph-property em { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ph-row .ph-from.new { color: #fff; }
 .ph-row .ph-from small { font-weight: 400; color: #7f8b98; }
 .ph-row:has(.ph-preview) { flex-direction: column; align-items: stretch; gap: 2px; }
