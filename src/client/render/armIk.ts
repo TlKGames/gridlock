@@ -20,17 +20,18 @@ const q = new THREE.Quaternion();
 
 /** Bends the arm so its hand lands on `target` (body space, life size), or as near as the arm
  *  reaches. `upper` pivots at `shoulder`; `forearm` is its child, pivoting at the elbow. */
-export function reach(upper: THREE.Object3D, forearm: THREE.Object3D, shoulder: THREE.Vector3, target: THREE.Vector3, pole: THREE.Vector3): void {
+export function reach(upper: THREE.Object3D, forearm: THREE.Object3D, shoulder: THREE.Vector3, target: THREE.Vector3, pole: THREE.Vector3,
+  first = UPPER, second = FORE): void {
   dir.subVectors(target, shoulder);
-  const d = THREE.MathUtils.clamp(dir.length(), 0.08, UPPER + FORE - 1e-3);
+  const d = THREE.MathUtils.clamp(dir.length(), 0.08, first + second - 1e-3);
   dir.normalize();
   // The law of cosines gives the angle at the shoulder; the pole says which way the elbow goes.
-  const cosA = (UPPER * UPPER + d * d - FORE * FORE) / (2 * UPPER * d);
+  const cosA = (first * first + d * d - second * second) / (2 * first * d);
   const sinA = Math.sqrt(Math.max(0, 1 - cosA * cosA));
   side.copy(pole).addScaledVector(dir, -pole.dot(dir));
   if (side.lengthSq() < 1e-6) side.set(-1, 0, 0).addScaledVector(dir, -dir.x);
   side.normalize();
-  elbow.copy(dir).multiplyScalar(UPPER * cosA).addScaledVector(side, UPPER * sinA);
+  elbow.copy(dir).multiplyScalar(first * cosA).addScaledVector(side, first * sinA);
   fore.copy(dir).multiplyScalar(d).sub(elbow).normalize();
   upper.quaternion.setFromUnitVectors(DOWN, elbow.normalize());
   q.setFromUnitVectors(DOWN, fore);

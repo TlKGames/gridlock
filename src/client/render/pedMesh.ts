@@ -18,6 +18,7 @@ import { reviving, RISE_S, rising } from './revivePose';
 import { grieving } from './griefPose';
 import { animatedPedMaterial, standingBody, type PedestrianBody } from './pedestrianBody';
 import { SHADOW_ONLY } from './shadowLayer';
+import { CALF, fitStirrups, joinBoots, type RidingBoots } from './riderPose';
 import { skating } from './skatePose';
 import { weaponModel } from './weaponMesh';
 import { blowBody, blowPose, fistGuard, punchPose } from './meleePose';
@@ -69,6 +70,8 @@ export interface PedView {
   /** Thighs, hung from the hips; each shin (with its foot) hangs from its knee, bending back (z < 0). */
   legL: THREE.Mesh; legR: THREE.Mesh;
   shinL: THREE.Mesh; shinR: THREE.Mesh;
+  boots?: RidingBoots;
+  splitBoots(): RidingBoots;
   /** Upper arms, hung from the shoulders; each forearm (with its hand) hangs from its elbow. */
   armL: THREE.Mesh; armR: THREE.Mesh;
   foreL: THREE.Mesh; foreR: THREE.Mesh;
@@ -253,6 +256,26 @@ export function makePed(id: number, arch: number, playerColor: string | null, ch
   }
   return { root, body, torso, head, shadow, legL, legR, shinL, shinR, armL, armR, foreL, foreR, gun, pack, weapon: -1, phase: (h % 100) / 16, deadT: 0,
     stride: 1 / size, child: !!PEDS[arch].child, bag: Math.sqrt(1 / size),
+    // Only a mounted rider needs ankle joints. Ordinary pedestrians retain their merged shins.
+    splitBoots() {
+      const shoes: typeof pieces.shin = [];
+      const calves = piecesOf(dress, shoes).shin;
+      const calf = cached(JSON.stringify(calves), () => dressGeometry(calves, S));
+      const boot = cached('boot:' + JSON.stringify(shoes), () => dressGeometry(shoes, S).translate(0, CALF * S, 0));
+      parts.push(calf, boot);
+      const attach = (shin: THREE.Mesh) => {
+        const m = new THREE.Mesh(boot.geometry, mat);
+        m.castShadow = true;
+        m.position.y = -CALF * S;
+        shin.add(m);
+        return m;
+      };
+      if (!boot.geometry.boundingBox) boot.geometry.computeBoundingBox();
+      const bounds = boot.geometry.boundingBox!;
+      const sole = bounds.getCenter(new THREE.Vector3());
+      sole.y = bounds.min.y;
+      return { left: attach(shinL), right: attach(shinR), calf: calf.geometry, combined: shinGeo.geometry, sole };
+    },
     dispose() { root.removeFromParent(); shadow?.skin?.skeleton.dispose(); for (const part of parts.splice(0)) release(part); } };
 }
 
@@ -295,17 +318,21 @@ export const HIP_H = 0.86 * S;
 
 /** Place the rider on the saddle. In an open car, keep their hips on the cushion across
  *  character heights and stretch their legs forward into the footwell. */
-export function ridePed(v: PedView, saddle: NonNullable<VehicleSpec['saddles']>[number], aiming: boolean, footwell: boolean): void {
+export function ridePed(v: PedView, saddle: NonNullable<VehicleSpec['saddles']>[number], aiming: boolean, footwell: boolean, tread?: THREE.Vector3): void {
   const b = v.body, lean = saddle.lean;
-  const hip = v.root.scale.y * HIP_H * (footwell ? b.scale.y : 1);
+  const hip = v.root.scale.y * HIP_H * (footwell || tread ? b.scale.y : 1);
   v.root.position.set(saddle.x - hip * Math.sin(lean), saddle.z - hip * Math.cos(lean), saddle.y ?? 0);
   v.deadT = 0;
-  b.position.y = 0;
+  b.position.set(0, 0, 0);
   b.rotation.set(0, 0, -lean);
-  v.legL.rotation.z = v.legR.rotation.z = (footwell ? 1.65 : 1.3) + lean * 0.6;
-  v.legL.rotation.x = -0.12; v.legR.rotation.x = 0.12;
-  const knee = footwell ? -0.48 : -1.25; // feet forward to the pedals, or down to the pegs
-  v.shinL.rotation.set(0, 0, knee); v.shinR.rotation.set(0, 0, knee);
+  if (tread) fitStirrups(v, tread);
+  else {
+    joinBoots(v);
+    const angle = (footwell ? 1.65 : 1.3) + lean * 0.6;
+    v.legL.rotation.set(-0.12, 0, angle); v.legR.rotation.set(0.12, 0, angle);
+    const knee = footwell ? -0.48 : -1.25;
+    v.shinL.rotation.set(0, 0, knee); v.shinR.rotation.set(0, 0, knee);
+  }
   relax(v.armL, v.foreL); relax(v.armR, v.foreR);
   v.armL.rotation.set(0.25, 0, 1.0 + lean * 0.8);
   v.armR.rotation.set(-0.25, 0, 1.0 + lean * 0.8);
@@ -382,6 +409,7 @@ export const GUN_GRIPS = new Set(['pistol', 'long', 'hip', 'shoulder']);
  *  `sight`: aiming down the sights, the only time a handgun takes both hands (weaponPose.ts). */
 export function animatePed(v: PedView, dt: number, speed: number, aiming: boolean, down: boolean, dead: boolean, busy: boolean, hands = false,
   pose: 'dance' | 'pole' | 'sit' | 'lap' | 'lie' | 'carry' | 'pee' | 'grief' | 'candle' | 'skate' | null = null, sight = aiming): void {
+  joinBoots(v);
   const b = v.body;
   // A hit pause: the blow and the one it landed on hang a beat before going on.
   if (v.holdT) { v.holdT = Math.max(0, v.holdT - dt); dt = 0; }

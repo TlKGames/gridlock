@@ -184,7 +184,7 @@ function fittedFront(detail: Piece, body: BodyType, surface: Piece[]): Piece[] {
 }
 
 /** Every box of the dressed figure, slot by slot, with its color. */
-export function piecesOf(d: Dress): Record<Slot | 'head', [Piece, string][]> {
+export function piecesOf(d: Dress, footwear?: [Piece, string][]): Record<Slot | 'head', [Piece, string][]> {
   const { top, bottom, shoes } = d;
   const out: Record<Slot | 'head', [Piece, string][]> = { body: [], head: [], upper: [], fore: [], foreL: [], thigh: [], shin: [] };
   const add = (p: Piece, color = tint(d, p[7])) => out[p[0]].push([shaped(p, d.body), color]);
@@ -217,11 +217,14 @@ export function piecesOf(d: Dress): Record<Slot | 'head', [Piece, string][]> {
   add(['thigh', 0.17, KNEE + 0.02, 0.17, 0, -KNEE / 2, 0, bottom.thigh]);
   add(['shin', 0.16, 0.78 - KNEE, 0.16, 0, -(0.78 - KNEE) / 2, 0, bottom.shin]);
   const [fd, fh, fw, fx, fy] = shoes.foot;
-  add(['shin', fd, fh, fw, fx, fy, 0, 'shoes']);
+  const shoe = (p: Piece) => (footwear ?? out.shin).push([shaped(p, d.body), tint(d, p[7])]);
+  shoe(['shin', fd, fh, fw, fx, fy, 0, 'shoes']);
   add(['upper', 0.13, UPPER + 0.02, 0.13, 0, -UPPER / 2, 0, top.upper]);
   add(['fore', 0.12, FORE - 0.06, 0.12, 0, -(FORE - 0.06) / 2, 0, top.fore]);
   add(['fore', 0.11, 0.13, 0.11, 0, -FORE, 0, 'skin']);           // hand
-  for (const p of [...d.body.pieces, ...top.pieces, ...bottom.pieces, ...shoes.pieces, ...d.watch]) add(p);
+  for (const p of [...d.body.pieces, ...top.pieces, ...bottom.pieces]) add(p);
+  for (const p of shoes.pieces) shoe(p);
+  for (const p of d.watch) add(p);
   const fit = (details: Piece[]) => {
     for (const p of details) {
       const panels = fittedFront(p, d.body, out.body.map(([piece]) => piece));
