@@ -89,4 +89,5 @@ export const ITEMS: ItemSpec[] = ([
   { id: 'bouquet', name: 'Wildflower bouquet', weight: 0.3, sold: ['market:1'], price: 8, value: 2 },
   { id: 'loaf', name: 'Fresh loaf', weight: 0.5, use: { heal: 14 }, sold: ['market:2'], price: 5 },
   { id: 'cheese', name: 'Farmhouse cheese', weight: 0.3, use: { heal: 18 }, sold: ['market:2'], price: 7 },
+  { id: 'pickgun', name: 'Lock pick gun', weight: 0.4, sold: ['verb:chopshop'], price: 600, contraband: true },
 ]);

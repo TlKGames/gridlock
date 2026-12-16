@@ -229,6 +229,7 @@ export const CHECKS = [
   { script: 'npc-rail', covers: ['src/server/game/systems/trains.ts', 'src/server/game/transit.ts'] },
   { script: 'bus-boarding', covers: ['src/client/render/{busBoarding,seated,worldView}.ts', 'src/client/net/entities.ts', 'src/server/game/systems/{buses,occupants,snapshot}.ts', 'art/specs/vehicles.json'] },
   { script: 'npc-bus', covers: ['src/server/game/systems/{buses,trains}.ts', 'src/server/game/transit.ts', 'src/shared/world/busRoute.ts'] },
+  { script: 'vehicle-skills', covers: ['src/server/game/{vehicleAccess,vehicleLocks,vehicleRegistry,inspection}.ts', 'src/server/game/systems/{carSkills,players}.ts', 'src/server/{roomSaver,characters}.ts', 'src/universes/bayhaven/items.ts', 'src/client/hud/itemRows.ts'] },
   { script: 'vehicle-access', covers: ['src/server/game/{vehicleAccess,vehicleRegistry,residentPool,inspection}.ts', 'src/server/game/systems/{players,carDelivery,valet,raceGrid,population}.ts', 'src/server/game/story/{story,verbs/cast}.ts', 'src/server/game/items/trunks.ts', 'src/server/resume.ts'] },
   { script: 'stolen-vehicles', covers: [...POLICE, 'src/server/game/vehicleRegistry.ts', 'src/server/game/systems/insurance.ts', 'src/server/resume.ts'] },
   { script: 'walker-visibility', covers: ['src/server/game/systems/{snapshot,population,sightLines}.ts', 'src/server/game/residentPool.ts'] },

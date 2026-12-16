@@ -2,6 +2,7 @@
 // server only checks what it's handed is sane before playing it, and sends progress back.
 import { CALLERS, type CharacterLast, type CharacterProgress, type CharacterSave, CRIMES, cleanLook, cleanName, FRIENDS, GANGS, MENTOR_REMINDER_DISMISSED, PALETTE, RULES, STORY, UNIVERSE, VEHICLES } from '../shared/packs';
 import { xpFor } from '../shared/levels';
+import { CAR_SKILLS, MAX_PRACTICE } from './game/vehicleLocks';
 import { BAR_SKILLS, SKILL_MAX, skillXpFor } from '../shared/games/barSkill';
 import { onMap } from '../shared/world/cityTypes';
 import { cleanRules, cleanSentence, hasRules } from '../shared/hardcore';
@@ -67,7 +68,7 @@ export function sanitizeCharacter(raw: unknown): CharacterSave | null {
       : { felonies: tally(c.felonies, Object.keys(CRIMES), 0, 1_000_000), crimes: tally(c.crimes, Object.keys(CRIMES), 0, 1_000_000) }),
     deaths: int(c.deaths, 0, 1_000_000),
     xp: int(c.xp, 0, xpFor(RULES.maxLevel)),
-    skills: tally(c.skills, BAR_SKILLS, 0, skillXpFor(SKILL_MAX)),
+    skills: { ...tally(c.skills, BAR_SKILLS, 0, skillXpFor(SKILL_MAX)), ...tally(c.skills, CAR_SKILLS, 0, MAX_PRACTICE) },
     respect: tally(c.respect, GANGS, -100, 100),
     met: (Array.isArray(c.met) ? c.met : []).map(String).filter((id) => CALLERS.some((k) => k.id === id) || id === MENTOR_REMINDER_DISMISSED || cardContact(id)),
     // None saved (browsers didn't keep gear before 2026-12-03): the room's copy is used (room.ts join).

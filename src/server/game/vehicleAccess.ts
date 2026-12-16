@@ -1,6 +1,7 @@
 // Seat permissions for a known VIN. Probing an unloaded registration must never
 // materialize it, release its bay, consume a key or alter a theft report.
 import type { Ped, Player, Vehicle } from './entities';
+import { initialLock, type CarSkill } from './vehicleLocks';
 import { holdsKey } from './items/gear';
 import type { Registration } from './vehicleRegistry';
 import type { World } from './world';
@@ -13,6 +14,7 @@ export interface Access {
   enter: boolean;
   ignition: boolean;
   reason?: string;
+  challenge?: CarSkill;
 }
 
 export function keeper(p: Ped): string | undefined {
@@ -98,6 +100,15 @@ export function vehicleAccess(w: World, p: Ped, target: Target, seat = 0): Acces
   if (owner) return permit('owner');
   if (v?.authorizedDriver === p.id) return permit('service');
   if (p.player && holdsKey(p.player.gear, target.vin)) return permit('key');
-  // Ordinary unassigned cars stay stealable until the lock/skill rollout.
+  // A returning driver keeps the same stolen vehicle. A key never erases its report.
+  if (p.player && !v?.publicService && !(r ? r.taken && r.lastDriver === keeper(p) : v?.stolenBy === p.player.id)) {
+    const lock = r ? r.lock : v && (v.lock ?? initialLock(v.vin, v.spec.id));
+    if (lock === 'locked') {
+      return { role: 'stranger', enter: false, ignition: false, challenge: 'lockpicking', reason: 'Locked' };
+    }
+    if (lock && !driver) {
+      return { role: 'stranger', enter: true, ignition: false, challenge: 'hotwiring', reason: 'Hot-wiring required' };
+    }
+  }
   return permit('stranger');
 }

@@ -13,6 +13,7 @@ export function useItem(w: World, pl: Player, p: Ped, u: number): string {
   const spec = s && ITEMS[s.i];
   const use = spec?.use;
   if (!s || !spec) return 'Nothing there.';
+  if (spec.id === 'pickgun') return 'Carry it to pick car locks twice as fast. Use Enter vehicle beside a stopped car.';
   if (!use) return spec.key ? 'Walk up to its car: the key opens the trunk, and it\'s yours to drive.' : spec.container ? `${spec.name}: wear it to carry more.` : `${spec.name}: worth something to a fence.`;
   if ('heal' in use) {
     if (p.hp >= p.spec.hp) return "You're not hurt.";

@@ -1,20 +1,20 @@
 # Gridlock roadmap health
 
-**December 16, 2026 · TlKGames/gridlock · [original audit at c0e149c](https://github.com/TlKGames/gridlock/tree/c0e149cd4efeef6c593be208032dbe3e909a7614) · Branch review through #667**
+**December 16, 2026 · TlKGames/gridlock · [original audit at c0e149c](https://github.com/TlKGames/gridlock/tree/c0e149cd4efeef6c593be208032dbe3e909a7614) · Branch review through #668**
 
-## What players see on Branch 05 at #667
+## What players see on Branch 06 at #668
 
-The [in-game roadmap](../src/client/roadmap.ts) has **34 planned cards** and **one in progress**. Locked cars now tracks driver permissions in #667. Street races moved to What’s New with five selectable Bayhaven routes in #666. The separate Speedway follow-up from #639 moves to What’s New. Pit tuning arrived in #663. Update #664 adds class selection, rating checks and temporary loaners. See the [Speedway design](SPEEDWAY.md) and [class checks](../scripts/race-classes.ts). The original backlog below counts Speedway only once.
+The [in-game roadmap](../src/client/roadmap.ts) has **34 planned cards** and **none in progress**. Locked cars moved to What’s New with access rules in #667 and both skills in #668. Street races moved to What’s New with five selectable Bayhaven routes in #666. The separate Speedway follow-up from #639 moves to What’s New. Pit tuning arrived in #663. Update #664 adds class selection, rating checks and temporary loaners. See the [Speedway design](SPEEDWAY.md) and [class checks](../scripts/race-classes.ts). The original backlog below counts Speedway only once.
 
 ## Original backlog
 
-Of the 56 cards on the [original roadmap](https://github.com/TlKGames/gridlock/blob/c0e149cd4efeef6c593be208032dbe3e909a7614/src/client/roadmap.ts), **21 meet their original goals and 35 still need work**. The original list tracked upcoming work, so these counts measure only that backlog. Each card counts once regardless of size. They cannot tell us the percentage of the whole game built or how many weeks remain.
+Of the 56 cards on the [original roadmap](https://github.com/TlKGames/gridlock/blob/c0e149cd4efeef6c593be208032dbe3e909a7614/src/client/roadmap.ts), **22 meet their original goals and 34 still need work**. The original list tracked upcoming work, so these counts measure only that backlog. Each card counts once regardless of size. They cannot tell us the percentage of the whole game built or how many weeks remain.
 
 | Stage | Cards | Evidence required | In-game location |
 |---|---:|---|---|
-| Shipped | 21 | The original player experience works, even if follow-ups remain | What’s New |
+| Shipped | 22 | The original player experience works, even if follow-ups remain | What’s New |
 | Close | 0 | One specific behavior remains to finish or verify | In progress |
-| Partial | 1 | A promised part works, with substantial gameplay still missing | In progress |
+| Partial | 0 | A promised part works, with substantial gameplay still missing | In progress |
 | Foundation | 21 | A relevant asset, setting or related system exists | Planned |
 | Planned | 13 | No dedicated implementation found on main | Planned |
 
@@ -90,13 +90,13 @@ Branch counts below describe each release at the time. Use the live totals above
 | Getting around | 3 | 0 | 0 | 3 | 1 | 7 |
 | Seasons and holidays | 3 | 0 | 0 | 2 | 3 | 8 |
 | The city | 5 | 0 | 0 | 4 | 1 | 10 |
-| Crime and the law | 1 | 0 | 1 | 3 | 1 | 6 |
+| Crime and the law | 2 | 0 | 0 | 3 | 1 | 6 |
 | Work and money | 3 | 0 | 0 | 4 | 1 | 8 |
 | You and your phone | 1 | 0 | 0 | 1 | 2 | 4 |
 | The people of Bayhaven | 2 | 0 | 0 | 1 | 1 | 4 |
 | Story | 2 | 0 | 0 | 1 | 1 | 4 |
 | Game modes | 0 | 0 | 0 | 2 | 2 | 4 |
-| Total | 21 | 0 | 1 | 21 | 13 | 56 |
+| Total | 22 | 0 | 0 | 21 | 13 | 56 |
 
 ### Menus
 
@@ -153,7 +153,7 @@ Branch counts below describe each release at the time. Use the live totals above
 | A casino heist | Foundation | Casino rooms and the separate bank system in `systems/vaults.ts` exist. | Build the casino-specific crew job, objectives and payout. |
 | Police sweeps of the camps | Foundation | 331, 344 · Camps and residents persist. | Add a police event, dispersal and repopulation over several days. |
 | Street workers | Planned | No dedicated street-worker schedule found. | Implement district schedules, off-screen interactions, affiliations and stings. |
-| Locked cars | Partial | [Access checks](VEHICLE-667-AUDIT.md) follow the registered car, driver and temporary assignment. | Apply locks to occupied and parked vehicles and connect entry attempts to skills. |
+| Locked cars | Shipped | 667–668 · [Driver access](VEHICLE-667-AUDIT.md), VIN locks, two skills and a chop shop tool. | [Skill and persistence checks](VEHICLE-668-AUDIT.md). Playtest the timings in traffic. |
 
 ### Work and money
 

@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 668, date: '2026-12-16', title: 'Locked cars and driving skills', items: [
+    'Pricier cars are more likely to be locked. Inspect a vehicle to check access and both skill levels. Owners and matching keys skip the timers.',
+    'Use the vehicle button beside a stopped car. Stay close through lockpicking and, for parked cars, hot-wiring. Press again to cancel.',
+    'Every three completed stages raise that skill one level, up to level 5. Carry a $600 lock pick gun from the chop shop to halve lockpicking time.',
+  ] },
   { id: 667, date: '2026-12-16', title: 'Who can drive this car?', items: [
     'Inspect a road vehicle to check driver access. A mission car or race loaner can be reserved for one driver.',
     'Wait for the tow truck to finish. Only the registered owner can collect a car from the impound yard, even if someone else has a key.',

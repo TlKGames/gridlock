@@ -15,6 +15,7 @@ export const dealsIn = (tag: string): boolean => RULES.fenceAt.includes(tag) || 
 
 /** What an item does, in a few words. */
 export function itemNote(it: ItemSpec): string {
+  if (it.id === 'pickgun') return 'Halves car lock time while carried · Reusable';
   if (it.part) return partNote(it);
   const u = it.use, c = it.container;
   const holds = c ? `${c.wear === 'rig' ? 'Rig' : 'Backpack'}: holds ${c.grids.reduce((n, [w, h]) => n + w * h, 0)} cells` : '';

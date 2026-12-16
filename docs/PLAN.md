@@ -473,14 +473,10 @@ cards, including finished features and the remaining work on each system.
   a fence at speed knocks that run down (panels and posts fall, with debris) instead of stopping dead, and
   the car loses some speed and takes a little damage. Check which fences are solid today (yards, the zoo,
   the airside fence, farm fences) and whether a few should stay solid (a prison or a heavy security fence).
-- **Locked cars, lockpicking and hot-wiring** (the user's ask, 2026-12-04): parked and driven cars can be
-  locked, and the dearer the car the likelier: the cheapest locked 35% of the time, the dearest 95%,
-  scaled by value between. Players can learn to pick locks and to hot-wire (a skill learned, not just
-  owned), and a lock pick gun is for sale. Update #667 checks owners, keys, temporary drivers and impound access.
-  Ordinary cars remain stealable. Branch 06 will address lock odds and skills, including how a player
-  learns each skill (practice, the XP unlocks in xp.ts, a teacher), how long picking and hot-wiring take
-  and how they can fail, car alarms and witnesses calling the police, smashing a window as the crude way
-  in, and keys (an owner's car, a stolen key fob).
+- **Locked cars, lockpicking and hot-wiring** (completed in #667–668). Priced road cars have a
+  persistent 35–95% lock chance based on value. Owners, keys and assigned drivers use the
+  [access rules](VEHICLE-667-AUDIT.md). Players practice two separate skills. The chop shop sells
+  a reusable tool. See the [skill audit](VEHICLE-668-AUDIT.md) for tuning and interruption checks.
 - **O-Me: a cash-transfer app** (the user's ask, 2026-12-04): a phone app for sending money to other
   players, in the style of the peer-to-payment apps but our own name (O-Me) and look. Pay a player
   from your bank balance, request money from one, a feed of payments with a short note each. Today

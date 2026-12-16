@@ -22,7 +22,8 @@ import { toggleHitch } from './hitching';
 import { reinIn } from './spook';
 import { mounted, reinByTack } from './tack';
 import { onAttacked } from '../ai/reactions';
-import { vehicleAccess } from '../vehicleAccess';
+import { beginAttempt, cancelAttempt, stepAttempt } from './carSkills';
+import { vehicleAccess, type Access } from '../vehicleAccess';
 import { reload, tickWeapon, tryFire } from '../combat/fire';
 import { swingFacing, swingPace } from '../combat/melee';
 import { holdsMelee } from '../combat/meleeGuard';
@@ -53,6 +54,7 @@ export function processPlayers(w: World, dt: number, pendingTicks = 0): void {
       if (station !== undefined) pl.send({ t: 'radio', vid: p.vehicle, station } satisfies S2C);
     }
     if (pl.mode === Mode.Dead || pl.mode === Mode.Busted) {
+      delete pl.carAttempt;
       resetInputBudget(pl);
       // Nothing moves them, but the action key still counts: held while down, it's giving up
       // (systems/revive.ts). With no input this tick it stays as it was.
@@ -108,6 +110,10 @@ export function processPlayers(w: World, dt: number, pendingTicks = 0): void {
         applyInput(w, pl, p, inp, dt);
       }
     }
+    if (pl.carAttempt) {
+      const car = stepAttempt(w, pl, p, dt);
+      if (car) takeWheel(w, pl, p, car, 'stranger');
+    }
     climbStairs(w, pl, p);
     helpUp(w, pl, p, dt); // the action key held over someone down (systems/revive.ts)
     pl.bustT = Math.max(0, pl.bustT - dt);
@@ -132,7 +138,8 @@ function applyPlayerInput(w: World, pl: Player, p: Ped, inp: InputMsg, dt: numbe
   pl.actHeld = (btn & BTN.act) !== 0;
   // The action key: a door in front of you on foot (systems/doorways.ts), else in or out of a car;
   // over someone down it's for getting them up (systems/revive.ts), not a car.
-  if (btn & BTN.enter && (p.vehicle || !downedNear(w, p)) && (p.vehicle || !w.useDoor(p))) toggleVehicle(w, pl, p);
+  if (btn & BTN.enter && pl.carAttempt) cancelAttempt(w, pl);
+  else if (btn & BTN.enter && (p.vehicle || !downedNear(w, p)) && (p.vehicle || !w.useDoor(p))) toggleVehicle(w, pl, p);
   if (p.vehicle) p.sitAt = undefined;
   const v = p.vehicle ? w.vehicles.get(p.vehicle) : undefined;
   const stanceLock = !!v || !!p.sitAt || !!p.move || p.down > 0 || !!pl.reviving || isRighting(pl) || !!p.skating;
@@ -277,10 +284,16 @@ function toggleVehicle(w: World, pl: Player, p: Ped): void {
     return;
   }
   const access = vehicleAccess(w, p, v);
+  if (access.challenge) return beginAttempt(w, pl, p, v, access.challenge);
   if (!access.enter || !access.ignition) {
     w.notify('info', access.reason ?? 'Cannot start this vehicle.', pl);
     return;
   }
+  takeWheel(w, pl, p, v, access.role);
+}
+
+function takeWheel(w: World, pl: Player, p: Ped, v: Vehicle, role: Access['role']): void {
+  const driver = v.seats[0] ? w.peds.get(v.seats[0]) : undefined;
   if (driver) {
     unseatPed(w, driver, true);
     driver.down = 1;
@@ -291,11 +304,11 @@ function toggleVehicle(w: World, pl: Player, p: Ped): void {
       const o = sid ? w.peds.get(sid) : undefined;
       if (o && !o.player) { unseatPed(w, o, true); onAttacked(w, o, p); }
     }
-  } else if (access.role === 'stranger' && v.stolenBy !== pl.id) {
+  } else if (role === 'stranger' && v.stolenBy !== pl.id) {
     crime(w, p, 'vehicleTheft', v.body.x, v.body.y);
   }
-  if (access.role === 'stranger' || access.role === 'key') v.stolenBy = pl.id;
-  else if (access.role === 'owner') v.stolenBy = 0;
+  if (role === 'stranger' || role === 'key') v.stolenBy = pl.id;
+  else if (role === 'owner') v.stolenBy = 0;
   v.spot = -1;
   seatPed(w, p, v, 0);
   v.ctl.throttle = 0; v.ctl.steer = 0;

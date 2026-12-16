@@ -36,7 +36,7 @@ const players = Array.from({ length: RULES.maxPlayers }, (_, i) => {
   return pl;
 });
 const ped = (i: number) => w.peds.get(players[i].pid)!;
-const truck = spawnVehicle(w, type, ped(0).body.x + 6, ped(0).body.y, 0);
+const truck = spawnVehicle(w, type, ped(0).body.x + 6, ped(0).body.y, 0, -1, { owner: 'player:' + players[0].ownerKey });
 check(truck.seats.length === seatCount(spec) && seatCount(spec) === cab + beds, `its seats: the cab's and the bed's (${truck.seats.length})`);
 
 // Everyone else fills the cab and no more.

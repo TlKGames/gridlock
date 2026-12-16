@@ -4,6 +4,7 @@ import { activity } from './activity';
 import { counterClosed, HOURS_LABEL } from '../../shared/shopHours';
 import { groundOf } from '../../shared/world/levels';
 import type { Building } from '../../shared/world/cityTypes';
+import { carLevel } from './vehicleLocks';
 import { vehicleAccess } from './vehicleAccess';
 import { DISTRICTS, FIXTURES, PROPERTIES, RULES, SERVICES, VEHICLES, vehicleIndex } from '../../shared/packs';
 import type { Inspection } from '../../shared/protocol';
@@ -98,8 +99,11 @@ export function inspectEntity(w: World, census: Census, id: number, viewer?: str
     const ped = me && w.peds.get(me.pid);
     if (ped) {
       const access = vehicleAccess(w, ped, v);
+      if (me && v.spec.price > 0) {
+        rows.push(['Your skills', 'Lockpicking ' + carLevel(me.skills.lockpicking) + ' · Hot-wiring ' + carLevel(me.skills.hotwiring)]);
+      }
       rows.push(['Driver access', access.reason ?? (access.role === 'owner' ? 'Registered owner' :
-        access.role === 'key' ? 'Matching key' : access.role === 'stranger' ? 'No permission' : 'Assigned driver')]);
+        access.role === 'key' ? 'Matching key' : access.role === 'stranger' ? 'Unauthorized' : 'Assigned driver')]);
     }
   }
   if (driver && !driver.player) rows.push(...personRows(w, census, driver, viewer));

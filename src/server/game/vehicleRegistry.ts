@@ -1,3 +1,4 @@
+import { initialLock } from './vehicleLocks';
 import { assigned, keeper, reservedAtTrack, VehicleGrants } from './vehicleAccess';
 import { fitsFlatbed } from '../../shared/sim/wheelLift';
 import { parks } from '../../shared/sim/kinds';
@@ -21,6 +22,7 @@ import type { ParkSpot } from '../../shared/world/cityTypes';
 
 type Spot = { x: number; y: number };
 export interface Registration {
+  lock?: import('./vehicleLocks').DoorLock;
   vin: string; model: string; color: number; hp: number; angle: number; at: Spot;
   owner: string; parked: Spot; taken: boolean; reported: boolean; disguised: boolean;
   stored?: boolean; slot?: string; parkingSpaces?: number[]; parkedLot?: number;
@@ -162,6 +164,7 @@ export class VehicleRegistry {
   }
 
   private index(r: Registration): void {
+    if (r.lock !== 'open' && r.lock !== 'locked' && r.lock !== 'picked') r.lock = initialLock(r.vin, r.model);
     if (r.slot) this.slots.set(r.slot, r);
     for (const i of r.parkingSpaces ?? []) this.slots.set('parking:'+i,r);
     this.records.set(r.vin, r);
@@ -201,7 +204,7 @@ export class VehicleRegistry {
     }
     const placement = slot?.startsWith('parking:') ? this.availableParking(v.spec,Number(slot.slice(8)),v.vin) : undefined;
     if (slot?.startsWith('parking:') && !placement) slot = undefined;
-    this.index({ vin: v.vin, owner, slot, parkingSpaces: placement && placement.spaces.length > 1 ? placement.spaces : undefined, model: v.spec.id, at: { x, y }, parked: { x, y }, angle,
+    this.index({ vin: v.vin, lock: v.lock, owner, slot, parkingSpaces: placement && placement.spaces.length > 1 ? placement.spaces : undefined, model: v.spec.id, at: { x, y }, parked: { x, y }, angle,
       hp: v.hp, color: v.color, taken: false, reported: false, disguised: false });
     this.live.set(v.vin, v);
   }
@@ -212,6 +215,7 @@ export class VehicleRegistry {
     this.clearParking(r);
     r.holder = (assigned(this.w, v)?.driver ?? v.authorizedDriver) === p.id ? r.owner : keeper(p);
     r.lastDriver = r.holder;
+    if (r.lock === 'picked' && keeper(p) === r.owner) r.lock = 'locked';
     if (r.holder === r.owner) {
       r.reported = r.taken = r.disguised = false;
     } else r.taken = true;

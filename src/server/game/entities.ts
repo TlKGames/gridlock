@@ -222,6 +222,7 @@ export interface Vehicle {
   recoveryDriver?: number;
   feeder?: { next: number; dwell: number };
   vin: string;
+  lock?: import('./vehicleLocks').DoorLock; // dealer stock before registration
   authorizedDriver?: number;
   departureBay?: number;
   parkingTarget?: { index?: number; spaces?: number[]; x: number; y: number; angle: number; lot: number };
@@ -417,7 +418,8 @@ export interface Player {
   sentOcc?: Map<number, number[]>;
   /** The road snow's version this player has (systems/roadSnow.ts snowWire). */
   snowSeen?: number;
-  /** XP at the bar games, by game (shared/games/barSkill.ts; saved with the character). */
+  carAttempt?: import('./systems/carSkills').CarAttempt;
+  /** Bar and vehicle skills saved with the character. */
   skills: Record<string, number>;
   respect: Record<string, number>;
   /** Callers who've introduced themselves (packs/calls.ts; saved with the character). */
