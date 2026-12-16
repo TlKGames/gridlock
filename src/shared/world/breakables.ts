@@ -16,14 +16,14 @@ import { obbVsCircle } from './collision';
 
 /** One piece of street furniture: its kind (STREET_PROPS index), spot, and the way over the road
  *  (a lamp's arm reaches out that way). A traffic light also has its arm's `reach` (m) and
- *  `signal`: its place in signalPosts() order (the live lights drawn over its head). */
+ *  `signal`: its index in Breakables.signals (the live lights drawn over its head). */
 export interface StreetProp { kind: number; x: number; y: number; ox: number; oy: number; reach?: number; signal?: number }
 
 /** Every traffic light at a lit junction: one per approach, in a fixed order. `lanes`: how far out
  *  along the arm each approaching lane's middle is (m), the renderer hanging a head over each;
  *  `head` is the one furthest out. */
-export function signalPosts(city: City): { x: number; y: number; rx: number; ry: number; reach: number; lanes: number[]; head: { x: number; y: number }; node: RoadNode; axis: 'h' | 'v' }[] {
-  const out: ReturnType<typeof signalPosts> = [];
+function initialSignals(city: City): { x: number; y: number; rx: number; ry: number; reach: number; lanes: number[]; head: { x: number; y: number }; node: RoadNode; axis: 'h' | 'v' }[] {
+  const out: ReturnType<typeof initialSignals> = [];
   for (const n of city.nodes) {
     if (!n.lights) continue;
     for (const si of n.segs) {
@@ -54,13 +54,16 @@ export class Breakables {
   readonly list: StreetProp[] = [];
   private cells = new Map<number, number[]>();
 
+  /** One layout for collision, live heads, street names and holiday decorations. */
+  readonly signals: ReturnType<typeof initialSignals>;
   readonly towSigns: ReturnType<CurbFurniture['towSigns']>;
 
   constructor(city: City) {
+    this.signals = STREET_PROPS.some(s => s.along === 'signal') ? initialSignals(city) : [];
     STREET_PROPS.forEach((spec, kind) => {
       if (spec.along === 'road') this.alongRoads(city, kind, spec.every ?? 34);
       if (spec.along === 'signal') {
-        signalPosts(city).forEach((s, k) => this.list.push({ kind, x: s.x, y: s.y, ox: -s.rx, oy: -s.ry, reach: s.reach, signal: k }));
+        this.signals.forEach((s, k) => this.list.push({ kind, x: s.x, y: s.y, ox: -s.rx, oy: -s.ry, reach: s.reach, signal: k }));
       }
     });
     this.onKerbs(city);
@@ -99,6 +102,27 @@ export class Breakables {
         curb.reserve(p.x,p.y);
       }
       this.towSigns = curb.towSigns();
+      // Work after normal allocation so old prop indices and unrelated placements stay put.
+      // towSigns() has already reserved its own positions.
+      for (const p of this.list) {
+        if (p.signal !== undefined) {
+          const s = this.signals[p.signal];
+          // Concrete footing (signalPole.ts). Move out along the mast axis only, extending
+          // the arm by the same amount so every head stays over its original lane.
+          if (!curb.overlapsDrive(p.x, p.y, 0.28)) continue;
+          const shift = curb.besideDrive(p, s.rx, s.ry, 0.28, 12, false);
+          if (!shift) continue;
+          s.x += s.rx * shift; s.y += s.ry * shift;
+          s.reach += shift;
+          s.lanes = s.lanes.map(d => d + shift);
+          p.x = s.x; p.y = s.y; p.reach = s.reach;
+        } else if (STREET_PROPS[p.kind].id === 'hydrant' && curb.overlapsDrive(p.x, p.y, 0.3)) {
+          // Include the nozzle and cap (art/street.py). Wide tow yards can exceed the
+          // usual 16 m curb search on one side and have a stop sign on the other.
+          const shift = curb.besideDrive(p, p.oy, -p.ox, 0.3, 32, true);
+          p.x += shift * p.oy; p.y -= shift * p.ox;
+        }
+      }
     }
     this.list.forEach((p, i) => {
       const k = this.key(Math.floor(p.x / CELL), Math.floor(p.y / CELL));
@@ -185,3 +209,6 @@ export class Breakables {
     });
   }
 }
+
+/** Standalone lookup. Renderers with a furniture layout share its resolved signals. */
+export function signalPosts(city: City) { return new Breakables(city).signals; }

@@ -7,8 +7,8 @@
 import * as THREE from 'three';
 import { STREET_PROPS } from '../../shared/packs';
 import type { SignalHeadSpec } from '../../shared/packs/types';
-import { signalPosts } from '../../shared/world/breakables';
-import type { City, RoadNode } from '../../shared/world/cityTypes';
+import type { Breakables } from '../../shared/world/breakables';
+import type { RoadNode } from '../../shared/world/cityTypes';
 import { groundAt } from '../../shared/world/terrain';
 import { CYCLE, lightState } from '../../shared/world/traffic';
 import { atEyeLevel } from './eyeLevel';
@@ -72,7 +72,7 @@ export class SignalHeads {
   private lenses: BatchSlot[][] = [];
 
   /** Asks `batches` for its heads' places, and places them once it's built. */
-  constructor(scene: THREE.Scene, city: City, batches: TileBatches) {
+  constructor(scene: THREE.Scene, posts: Breakables['signals'], batches: TileBatches) {
     const prop = STREET_PROPS.find((p) => p.along === 'signal' && p.head);
     this.spec = prop?.head;
     if (!prop || !this.spec) return;
@@ -95,7 +95,7 @@ export class SignalHeads {
     const pedTodo: { k: number; x: number; y: number; m: THREE.Matrix4 }[] = [];
     const todo: { slot: BatchSlot; m: THREE.Matrix4; c: THREE.Color }[] = [];
     const base = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), sc = new THREE.Vector3();
-    for (const s of signalPosts(city)) {
+    for (const s of posts) {
       const fx = -s.ry, fy = s.rx, ox = -s.rx, oy = -s.ry, g = groundAt(s.x, s.y), k = this.signals.length;
       // Over each lane, its top just under the arm; then on the post's road side, a step ahead of it.
       const heads: Head[] = s.lanes.map((d) => ({ x: s.x + ox * d, y: s.y + oy * d, z: g + armY - 0.15 - H / 2, fx, fy, g }));

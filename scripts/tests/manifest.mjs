@@ -229,6 +229,7 @@ export const CHECKS = [
   { script: 'vehicle-streaming', covers: ['src/server/game/systems/population.ts', 'src/server/game/{vehicleRegistry,factory,ai/roadObstruction}.ts', 'src/shared/world/city.ts'] },
   { script: 'seen-in-cars', covers: ['src/server/game/systems/{occupants,snapshot}.ts', 'src/client/net/entities.ts'] },
   { script: 'seen-in-cars', via: 'redrock', covers: ['src/server/game/systems/{occupants,snapshot}.ts', 'src/client/net/entities.ts'] },
+  { script: 'driveway-fixtures', engine: false, covers: ['src/shared/world/{breakables,curbFurniture,driveway,municipalSigns,pavement}.ts', 'src/client/render/{cityMeshes,streetProps,signalHeads,holidayStreet}.ts', 'src/universes/bayhaven/streetProps.ts'] },
   { script: 'garage-parking', covers: [...PARKING, 'src/server/game/systems/{valet,economy}.ts', 'src/server/game/rentals.ts'] },
   { script: 'family-names', covers: ['src/server/game/familyNames.ts', 'src/shared/packs/characters.ts'] },
   { script: 'family-names', via: 'redrock', covers: ['src/server/game/familyNames.ts', 'src/shared/packs/characters.ts'] },

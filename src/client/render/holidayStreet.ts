@@ -198,7 +198,7 @@ export function buildHolidayStreets(
   }
 
   // 2. Traffic-light mast-arm garlands, fairy lights & cleanly bracketed pole wreaths/starbursts.
-  for (const s of signalPosts(city)) {
+  for (const s of props?.signals ?? signalPosts(city)) {
     const zi = map.zoneAt(s.x, s.y);
     if (!ZONES[zi]?.busy) continue;
     const g = groundAt(s.x, s.y), ox = -s.rx, oy = -s.ry, turn = Math.atan2(-oy, ox), reach = s.reach ?? 3;

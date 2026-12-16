@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ZONES } from '../../shared/packs';
 import type { Rng } from '../../shared/rng';
+import type { Breakables } from '../../shared/world/breakables';
 import type { City } from '../../shared/world/cityTypes';
 import { groundAt } from '../../shared/world/terrain';
 import { WORLD } from '../../shared/world/worldSpec';
@@ -62,10 +63,10 @@ export class StreetProps {
   private heads: SignalHeads | null = null;
 
   /** `batches`: the street props' tile batches (render/tileBatches.ts), where the heads & kiosks go. */
-  constructor(scene: THREE.Scene, private city: City, rng: Rng, batches: TileBatches) {
+  constructor(scene: THREE.Scene, private city: City, rng: Rng, batches: TileBatches, props: Breakables) {
     if (!WORLD.modern) return; // an older era: no modern street furniture
     const box = new Batch(UNIT.box(), lambert());
-    this.heads = new SignalHeads(scene, city, batches);
+    this.heads = new SignalHeads(scene, props.signals, batches);
     this.sidewalkClutter(box, rng, batches);
     // Parks' and plazas' benches, lamps and fountains: render/parkView.ts.
     box.build(scene);
