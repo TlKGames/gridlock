@@ -112,3 +112,12 @@ export const TRAINER: VehicleSpec = {
     b(.48,.5,-.045,.045,.36,.44,'#e2502f'),
   ],
 };
+
+// Job fleet only. Keep these at the tail of the catalogue to preserve saved indices.
+export const FLIGHT_PLANES: VehicleSpec[] = [
+  {...TRAINER,id:'charter-plane',name:'Skylark Sightseer',seats:2,
+    model:[...TRAINER.model!, ...pair(-.1,.11,1.7,2.12,.705,.755,'#2274aa')]},
+  {...TRAINER,id:'cargo-plane',name:'Skylark Courier',
+    model:[...TRAINER.model!, ...pair(-.1,.11,1.7,2.12,.705,.755,'#f3af26'),
+      ...[-.24,-.13,-.02].map(x=>b(x,x+.10,-.24,.24,.14,.31,'#be8645'))]},
+];

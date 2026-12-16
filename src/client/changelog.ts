@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 696, date: '2026-12-16', title: 'Charter and cargo flights', items: [
+    'At the gold airplane circle outside Bayhaven International, take a passenger on a $450 coastal charter or fly three crates on a $600 cargo circuit. Both include a company plane.',
+    'Fly through the three gold map targets in order at 100 feet or higher. Follow the turn cues and return to the runway within five minutes.',
+    'Land and brake to a stop on the clear runway to get paid. Use Flight options to cancel without pay.',
+  ] },
   { id: 695, date: '2026-12-16', title: 'Fly your own plane', items: [
     'At the gold airplane circle outside Bayhaven International, buy a Skylark Trainer for $120,000 or try a free practice flight first.',
     'Your plane has its own registration and a reserved spot in a hangar in this world. Take it out from the same desk for a five-minute runway slot.',

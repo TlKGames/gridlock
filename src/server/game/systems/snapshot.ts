@@ -1,4 +1,4 @@
-import { hangarView } from './airliners';
+import { hangarView, flightView } from './airliners';
 import { recordHitFrame } from '../combat/hitHistory';
 import { actionWire } from '../combat/weaponActions';
 import { packPose } from '../../../shared/sim/combatPose';
@@ -363,7 +363,9 @@ function youState(w: World, pl: Player, p: Ped | undefined, stalls: YouState['st
   const b = v && p!.seat === 0 ? v.body : p?.body;
   const ramp = rampView(w, pl);
   const hangar = p && hangarView(w,pl,p);
+  const flightJob = v?.spec.movement==='plane' && flightView(w,pl);
   return {
+    ...(flightJob ? {flightJob} : {}),
     ...(hangar ? {hangar} : {}),
     ...(v?.spec.movement==='plane' && w.registry.get(v)?.hangar ? {ownPlane:true} : {}),
     towTruck: recoveryMarker(w,'regular'), heavyTowTruck: recoveryMarker(w,'heavy'), yardTractor: recoveryMarker(w,'tractor'),

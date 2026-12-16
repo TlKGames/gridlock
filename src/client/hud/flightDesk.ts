@@ -1,9 +1,9 @@
-import type { C2S, YouState } from '../../shared/protocol';
+import { FLIGHT_PAY, type C2S, type YouState } from '../../shared/protocol';
 import { TRAINER_PRICE } from '../../shared/sim/trainer';
 import type { MenuContent, MenuModal, MenuRow } from './menuModal';
 
 export function flightMenu(you: YouState, pane: MenuModal, practice: () => void,
-    send: (m: Extract<C2S,{t:'hangar'}>) => void): MenuContent {
+    send: (m: Extract<C2S,{t:'hangar'|'flight'}>) => void): MenuContent {
   const desk = you.hangar;
   const rows: MenuRow[] = [];
   for (const plane of desk?.planes ?? []) {
@@ -18,6 +18,11 @@ export function flightMenu(you: YouState, pane: MenuModal, practice: () => void,
   }
   rows.push({name:'Practice flight', sub:'Borrow a trainer for five minutes', price:'Free',
     onClick: () => { pane.close(); practice(); }});
+  for (const op of desk?.flights ?? []) {
+    rows.push({name:op==='charter' ? 'Coastal charter' : 'Cargo circuit',
+      sub:op==='charter' ? 'One passenger · Company plane' : 'Three crates · Company plane',
+      price:'+$'+FLIGHT_PAY[op], onClick:()=>send({t:'flight',op})});
+  }
   if (desk?.available && !desk.planes.length) {
     const price = '$'+TRAINER_PRICE.toLocaleString('en-US');
     const affordable = you.cash+you.bank>=TRAINER_PRICE;
@@ -25,5 +30,5 @@ export function flightMenu(you: YouState, pane: MenuModal, practice: () => void,
       onClick: () => pane.ask('Buy a Skylark for '+price+' using cash first, then your bank balance?', 'Buy plane',
         () => send({t:'hangar',op:'buy'}))});
   }
-  return {title:'Flight school & hangars',subtitle:'Five-minute runway slots. Stop on the runway to store your plane.',rows};
+  return {title:'Flight school & hangars',subtitle:'Five-minute slots. Land and stop to finish a job or store your plane.',rows};
 }

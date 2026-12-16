@@ -5,7 +5,8 @@
 // back and it taxis out, waits at the holding point for a clear runway, takes off and climbs away
 // over the far edge. Like a train's cars they're vehicles set where they are each tick (movement
 // 'jet': no physics step, nobody gets in, nothing stops them).
-import type { C2S, YouState } from '../../../shared/protocol';
+import { advanceFlight, clearFlight, flightProgress, loadFlight, planFlight, type FlightJob } from './flightJobs';
+import { FLIGHT_PAY, Mode, type C2S, type YouState } from '../../../shared/protocol';
 import { payCashFirst } from './economy';
 import { newVin, type Registration } from '../vehicleRegistry';
 import { assignHangar, hangars } from '../hangars';
@@ -45,7 +46,7 @@ interface Flight {
   mark: number;
   finished?: boolean;
 }
-interface Lesson { owned?: boolean; vid: number; pilot: number; start: number; warned?: boolean }
+interface Lesson { job?: FlightJob; owned?: boolean; vid: number; pilot: number; start: number; warned?: boolean }
 interface Field { lesson?: Lesson; ap: Airport; fr: Frame; spec: AirTraffic; fleet: { type: number; weight: number }[]; flights: Flight[]; next: number; crew: GroundCrew }
 
 const fields = new WeakMap<World, Field[]>();
@@ -260,6 +261,42 @@ export function airlinerStates(w: World): { vid: number; phase: string; stand: n
   return (fields.get(w) ?? []).flatMap((f) => f.flights.map((fl) => ({ vid: fl.vid, phase: fl.phase, stand: fl.stand, alt: fl.alt, until: fl.until, ready: f.crew.ready(fl.stand) })));
 }
 
+function stripObstructed(w: World, ap: Airport, except?: number) {
+  for (const v of w.vehicles.values()) {
+    if (v.id!==except && v.body.alt < 12 && onStrip(ap,v.body.x,v.body.y,v.spec.length/2)) return true;
+  }
+  for (const ped of w.peds.values()) {
+    if (!ped.vehicle && !ped.dead && ped.body.alt < 6 && onStrip(ap,ped.body.x,ped.body.y,1)) return true;
+  }
+  return false;
+}
+
+export function flightView(w: World, pl: Player) {
+  const f = fields.get(w)?.find(field=>field.lesson?.pilot===pl.id);
+  const l = f?.lesson;
+  if (!f || !l?.job) return;
+  const v = w.vehicles.get(l.vid);
+  if (v) return flightProgress(l.job,f.ap,v,w.time-l.start);
+}
+
+export function handleFlight(w: World, pl: Player, msg: Extract<C2S,{t:'flight'}>) {
+  if (w.players.get(pl.id)!==pl) return;
+  if (msg.op==='cancel') {
+    const f = fields.get(w)?.find(field=>field.lesson?.pilot===pl.id);
+    if (f?.lesson?.job && f.lesson.vid===msg.vid) releaseLesson(w,f,'Flight cancelled. No pay.');
+    return;
+  }
+  if (msg.op!=='charter' && msg.op!=='cargo') return;
+  const p = w.peds.get(pl.pid);
+  if (!p || pl.gone || pl.jailed || pl.down || pl.mode!==Mode.Foot || p.vehicle || p.dead) return;
+  if (pl.mission || pl.storyRun) return w.notify('info','Finish your current job first.',pl);
+  const ap = atDesk(w.city,p.body.x,p.body.y);
+  if (!ap) return;
+  const job = planFlight(w,ap,dayEnd(w),msg.op);
+  if (!job) return w.notify('info','Route unavailable at this airport.',pl);
+  beginLesson(w,pl,p,undefined,job);
+}
+
 function titles(w: World, pl: Player) {
   return [...w.registry.owned('player:'+pl.ownerKey) ?? []].filter(r=>r.hangar && r.model==='trainer');
 }
@@ -272,7 +309,8 @@ export function hangarView(w: World, pl: Player, p: Ped): YouState['hangar'] {
   if (p.vehicle || p.dead || p.down) return;
   const ap = atDesk(w.city,p.body.x,p.body.y);
   if (!ap || !ZONES[ap.zone]?.airport?.traffic || vehicleIndex('trainer')<0) return;
-  return {available: facilities(w,ap).length>0, planes:titles(w,pl).map(r=>{
+  const flights = (['charter','cargo'] as const).filter(kind=>planFlight(w,ap,dayEnd(w),kind));
+  return {flights,available: facilities(w,ap).length>0, planes:titles(w,pl).map(r=>{
     const h = hangars(w.city).find(h=>h.key===r.hangar!.key);
     return {vin:r.vin, home:h ? (h.ap===ap ? h.name : h.ap.name+' · '+h.name) : 'Awaiting assignment',
       state:!r.stored ? 'deployed' : r.hangar!.recover ? 'recoverable' : 'stored'};
@@ -323,22 +361,13 @@ export function handleHangar(w: World, pl: Player, msg: Extract<C2S,{t:'hangar'}
 
 // A practice loan owns one local runway slot. Existing flights keep priority.
 // Hold subsequent departures at their usual line and leave arrivals queued.
-export function beginLesson(w: World, pl: Player, p: Ped, title?: Registration): boolean {
+export function beginLesson(w: World, pl: Player, p: Ped, title?: Registration, job?: FlightJob): boolean {
   if (p.vehicle || p.dead || p.down || p.body.alt > .2 || p.move) return false;
   const ap = atDesk(w.city,p.body.x,p.body.y);
   if (!ap) return false;
-  const f = setup(w).find(field => field.ap === ap), type = vehicleIndex('trainer');
+  const f = setup(w).find(field => field.ap === ap), type = job?.type ?? vehicleIndex('trainer');
   if (!f || type < 0) return false;
-  const blocked = () => {
-    for (const v of w.vehicles.values()) {
-      if (v.body.alt < 12 && onStrip(ap,v.body.x,v.body.y,v.spec.length/2)) return true;
-    }
-    for (const ped of w.peds.values()) {
-      if (!ped.vehicle && !ped.dead && ped.body.alt < 6 && onStrip(ap,ped.body.x,ped.body.y,1)) return true;
-    }
-    return false;
-  };
-  if (runwayBusy(f,undefined,40) || blocked()) {
+  if (runwayBusy(f,undefined,40) || stripObstructed(w,ap)) {
     w.notify('info','Runway occupied. Try again when traffic clears.',pl);
     return true;
   }
@@ -353,7 +382,12 @@ export function beginLesson(w: World, pl: Player, p: Ped, title?: Registration):
   const v = title ? w.registry.show(title) : spawnVehicle(w,type,x,y,angle,0,{publicService:true});
   v.persistent = true;
   seatPed(w,p,v,0);
-  f.lesson = { vid:v.id, pilot:pl.id, start:w.time, owned:!!title };
+  f.lesson = { vid:v.id, pilot:pl.id, start:w.time, owned:!!title, job };
+  if (job) {
+    loadFlight(w,job,v);
+    w.notify('info','Runway '+e.num+' clear. Fly through the gold markers above 100 ft, then land and stop.',pl);
+    return true;
+  }
   if (title) {
     w.onCars(pl);
     w.notify('info','Runway '+e.num+' clear. Five-minute slot. Land and stop to store your plane.',pl);
@@ -366,10 +400,11 @@ export function beginLesson(w: World, pl: Player, p: Ped, title?: Registration):
 function releaseLesson(w: World, f: Field, message?: string, store = false) {
   const l = f.lesson!;
   delete f.lesson;
+  if (l.job) clearFlight(w,l.job);
   const pl = w.players.get(l.pilot), v = w.vehicles.get(l.vid);
   const ped = pl && w.peds.get(pl.pid);
-  if (ped && ped.vehicle === l.vid) {
-    unseatPed(w,ped,false);
+  if (ped && (ped.vehicle === l.vid || (l.job && !ped.vehicle && !ped.dead && !pl?.jailed))) {
+    if (ped.vehicle) unseatPed(w,ped,false);
     const desk = flightDesk(w.city,f.ap)!;
     Object.assign(ped.body,desk,{alt:0,vx:0,vy:0,av:0});
   }
@@ -395,6 +430,7 @@ export function pilotReturn(w: World, pl: Player) {
 
 export function endLesson(w: World, pl: Player, leaving = false) {
   const f = fields.get(w)?.find(field => field.lesson?.pilot === pl.id);
+  if (f?.lesson?.job && !leaving) return; // Flight options confirms cancellation.
   if (f) releaseLesson(w,f,leaving ? undefined : 'Trainer returned. Practice flight complete.',!leaving);
 }
 
@@ -404,9 +440,21 @@ function updateLesson(w: World, f: Field, l: Lesson) {
   if (!v || !p || p.dead || p.vehicle !== l.vid || v.seats[0] !== p.id) {
     releaseLesson(w,f);
   } else if (v.body.crashed || v.wrecked || v.burning >= 0 || v.hp <= 0) {
+    if (l.job) return releaseLesson(w,f,'Flight lost. No pay.');
     releaseLesson(w,f,'Trainer crashed. Back at flight school for another try.');
   } else if (w.time-l.start >= TRAINING_TIME || (pl.starved ?? 0) > 150) {
+    if (l.job) return releaseLesson(w,f,'Flight ended. No pay.');
     releaseLesson(w,f,'Practice flight ended. The runway is clear again.',w.time-l.start>=TRAINING_TIME);
+  } else if (l.job) {
+    const result = advanceFlight(w,l.job,f.ap,v,pl,()=>stripObstructed(w,f.ap,v.id));
+    if (result==='cancel') return releaseLesson(w,f,'Flight cancelled. No pay.');
+    if (result==='complete') {
+      const pay = FLIGHT_PAY[l.job.kind];
+      releaseLesson(w,f);
+      w.earn(pl,pay);
+      w.onRampPaid(pl);
+      w.notify('money',(l.job.kind==='cargo' ? 'Cargo delivered' : 'Charter complete')+' · +$'+pay,pl);
+    }
   } else if (!l.warned && w.time-l.start > TRAINING_TIME-30) {
     l.warned = true;
     w.notify('info',l.owned ? '30 seconds until automatic hangar storage.' : '30 seconds until the trainer returns to flight school.',pl);

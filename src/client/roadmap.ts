@@ -99,15 +99,6 @@ export const ROADMAP: RoadmapItem[] = [
     summary: 'Cruise ships and cargo ships, with work aboard and voyages out to sea.',
     details: 'Container ships and a cruise liner come and go on a schedule. Load a cargo ship in port and crew it at sea, take a job aboard the cruise ship, or sail as a passenger. While you\'re at sea the ship is a small world of its own, and you\'re back in the city when it docks.',
     progress: [] },
-  { id: 'airport-work', group: 'Work and money', title: 'Work at the airport', state: 'In progress',
-    summary: 'Run baggage and fuel on the apron, and fly charter and cargo flights.',
-    details: 'Drive baggage and fuel out to the airliners on the apron, or fly charters and cargo in a small plane. The airport gets its own people too: controllers in the tower, gate agents, screeners, ramp crews and mechanics on their shifts.',
-    progress: [
-      { change: 679, line: 'Airport staff work rotating shifts at security, gates, the tower, hangars and stands. Charter and cargo flights remain open.' },
-      { change: 678, line: 'Drive baggage tractors and fuel trucks to parked airliners for pay.' },
-      { change: 291, line: 'The terminal opened to walk through: check-in, security, the gates and a bar.' },
-      { change: 305, line: 'Airliners land, park at the gates and take off on a timetable.' },
-    ] },
   // Game modes
   { id: 'dallas-1930', group: 'Game modes', title: 'Dallas, 1930', state: 'Planned',
     summary: 'A new world: Depression-era Dallas, with period cars and its own story.',

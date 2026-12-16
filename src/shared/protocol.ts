@@ -5,6 +5,8 @@ import type { StoryMarker, StoryPanel } from './story/types';
 
 /** A story bubble: who's named on it ('' you), what they say, the ped it hangs over (0: beside
  *  you), and their color. */
+export type FlightKind = 'charter' | 'cargo';
+export const FLIGHT_PAY = { charter: 450, cargo: 600 };
 export type StoryBubble = [name: string, text: string, ped: number, color: string];
 /** Someone you've walked up and talked to (server systems/meet.ts): their name, what they do
  *  ('' nothing to say), how they feel about you, and what they're up to (on shift, off work...). */
@@ -145,6 +147,7 @@ export type C2S =
   | { t: 'callcar'; model?: number }      // have one of your cars (a vehicle type you own) brought to you
   | { t: 'cheat'; number: string }        // a number dialed on the phone's keypad (cheat codes)
   | { t: 'console'; line: string; host?: boolean; words?: boolean } // a line typed at the ` console (host: set by the lobby, never the client's; words: send what Tab completes)
+  | { t: 'flight'; op: FlightKind | 'cancel'; vid?: number }
   | { t: 'hangar'; op: 'buy' | 'deploy' | 'recover'; vin?: string }
   | { t: 'rink'; op: 'rent' | 'buy' | 'return'; rink: number } // at a rink's skate hut (server systems/rinks.ts)
   | { t: 'radio'; station: number; unlessTuned?: boolean } // retune the radio of the car you're in (-1 off); unlessTuned: your station for getting in, kept only if nobody's tuned it yet
@@ -332,7 +335,8 @@ export interface YouState {
   st: number;              // the mount's wind (stamina) 0..1; -1 when not riding something with gaits
   ml: number;              // your mount: VF.rearing (no control) | VF.lame (no faster than a trot) | VF.reined (a halter: no gallop)
   mp?: number;             // your mount's gallop under its saddle (× its breed's; shared/tack.ts), absent: as bred
-  hangar?: { available: boolean; planes: { vin: string; home: string; state: 'stored' | 'deployed' | 'recoverable' }[] };
+  hangar?: { flights: FlightKind[]; available: boolean; planes: { vin: string; home: string; state: 'stored' | 'deployed' | 'recoverable' }[] };
+  flightJob?: {kind:FlightKind; vid:number; x:number; y:number; label:string; step:number; remaining:number};
   ownPlane?: boolean;
   climbRate?: number;      // fixed-wing vertical velocity in m/s
   flight?: number;         // car vertical velocity, including zero at the apex

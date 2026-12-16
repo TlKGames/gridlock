@@ -729,7 +729,12 @@ export class Game {
             break;
           }
           if (this.you.mode === Mode.Driver && VEHICLES[this.you.vt]?.movement === 'plane') {
-            this.input.pressEnter();
+            const job = this.you.flightJob;
+            if (job) {
+              this.pane.open(() => ({title:'Flight in progress',subtitle:'The plane keeps moving. Cancelling returns you to the desk without pay.',
+                rows:[{name:'Continue flying',onClick:()=>this.pane.close()},
+                  {name:'Cancel flight',onClick:()=>{ this.pane.close(); this.conn.send({t:'flight',op:'cancel',vid:job.vid}); }}]}));
+            } else this.input.pressEnter();
             break;
           }
         }
@@ -1541,9 +1546,20 @@ export class Game {
         : `Hold ${key('climb')} at 52 mph to lift off · Brake to stop`;
       flight = `${phase}   ·   ${Math.round(airspeed*2.23694)} mph   ·   ${Math.round(own.alt*3.28084)} ft\n${hint}`;
     }
+    const sortie = you.flightJob;
+    if (flight && sortie) {
+      const dx = sortie.x-own.x, dy = sortie.y-own.y;
+      const angle = Math.atan2(dy,dx)-own.angle;
+      const turn = Math.round(Math.atan2(Math.sin(angle),Math.cos(angle))*180/Math.PI);
+      const course = Math.abs(turn)<6 ? 'Ahead' : (turn<0 ? 'Left ' : 'Right ')+Math.abs(turn)+'°';
+      const target = sortie.step<3 ? (sortie.step+1)+'/3 '+sortie.label+' · 100 ft minimum' : sortie.label;
+      const load = sortie.kind==='charter' ? 'Charter · 1 passenger' : 'Cargo · 3 crates';
+      flight += '\n'+load+' · '+sortie.remaining+' s left\n'+target+' · '+course+' · '+Math.round(Math.hypot(dx,dy)*3.28084)+' ft';
+    }
     this.hud.setFlight(flight);
     const prompt = this.pane.isOpen || righting.body(you.pid) !== null ? null // (helping a robot up: game/righting.ts)
       : this.downNear ? revivePrompt(this.downNear, you)
+      : trainer && sortie ? 'Flight options'
       : trainer ? (own.alt <= 0 && airspeed < 1 ? (you.ownPlane ? 'Store Skylark' : 'Return trainer') : null)
       : you.mode === Mode.Foot && atDesk(this.map.city,own.x,own.y) ? 'Flight school & hangars'
       : this.builder.active ? build
@@ -1577,6 +1593,7 @@ export class Game {
     const job = this.jobRoute;
     job.update(you.mt ? { x: you.mt[0], y: you.mt[1] } : null, disp);
     const marks = this.waypointMarks(wp, disp, you.vid);
+    if (sortie) marks.push({point:{x:sortie.x,y:sortie.y},route:[],color:'#ffbe38'});
     const race = currentRace(), driver = race?.street && race.cars.find(c => c.pid === this.myId);
     if (race?.street && driver && !driver.done && (race.phase === "grid" || race.phase === "racing")) {
       const gate = race.street.gates[driver.gate ?? 0];
