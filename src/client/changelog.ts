@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 672, date: '2026-12-16', title: 'Order Swiftbox at the counter', items: [
+    'At a diner, corner store or Gas & Go kiosk, buy items to carry or choose Deliver for eligible stock. Select a home and check the fee and total before you pay.',
+    'Track the same robot on your phone. You can have one order out at a time. A shop closing after checkout won’t cancel your delivery.',
+    'Meet the robot outside within 90 seconds of arrival. If the handoff fails, the item price and delivery fee go back to your bank.',
+  ] },
   { id: 671, date: '2026-12-16', title: 'Swiftbox at your doorstep', items: [
     'Pick an item in Swiftbox, then choose Find me or a home you own or rent. Check the destination and delivery fee before placing your order.',
     'A home delivery stays at the selected entrance. Meet the robot outside on foot within 90 seconds of its arrival text.',

@@ -15,6 +15,8 @@ import { atmsOf } from '../../shared/world/atms';
 import { tablePrompt } from '../../shared/world/tables';
 import type { City, Place } from '../../shared/world/cityTypes';
 import type { MenuContent, MenuModal } from '../hud/menuModal';
+import { CounterOrders } from '../hud/counterOrders';
+import type { OrdersApp } from '../hud/phoneOrders';
 import { type Buy, propertyContent, serviceContent } from '../hud/places';
 
 // Respray and chop shop work like GTA2 garages: just drive in (handled by the server). Gas kiosks
@@ -34,7 +36,7 @@ export class Interact {
   private atms: Place[];
   private stock: StockStop[];
 
-  constructor(private city: City, private menu: MenuModal, private minutes: () => number, private day: () => number) {
+  constructor(private city: City, private menu: MenuModal, private minutes: () => number, private day: () => number, private orders?: OrdersApp) {
     this.stock = stockStops(city);
     this.atms = atmsOf(city).map((a) => ({ id: -1 - a.id, lot: -1, verb: 'atm', spec: -1, x: a.x, y: a.y, name: 'ATM' }));
     // Every elevator stop (lobby and each floor, in world coords): id the interior, lot the floor, spec
@@ -141,9 +143,15 @@ export class Interact {
     }
     this.openSpot = s;
     this.menu.onClose = () => { this.openSpot = null; };
-    this.menu.open(() => s.property
-      ? propertyContent(s.place, you(), profile(), owners.get(s.place.id) ?? null, buy, bag(), this.minutes(), !!s.desk)
-      : serviceContent(s.place, you(), buy, this.minutes(), bag()));
+    const checkout = this.orders && !s.desk && s.place.counter
+      ? new CounterOrders(this.orders, s.place, s.property, this.menu) : undefined;
+    this.menu.open(() => {
+      const minute = this.minutes();
+      const content = s.property
+        ? propertyContent(s.place, you(), profile(), owners.get(s.place.id) ?? null, buy, bag(), minute, !!s.desk)
+        : serviceContent(s.place, you(), buy, minute, bag());
+      return checkout?.render(content, you(), minute) ?? content;
+    });
   }
 
   /** Opens (or, open, closes) a menu of its own for the place you're at (a rink's skate hut). */

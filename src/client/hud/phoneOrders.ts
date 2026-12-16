@@ -1,6 +1,5 @@
-// Swiftbox checkout. Only a home ID crosses the wire. The room resolves the step and the price.
-import { ITEMS, itemIndex, SERVICES } from '../../shared/packs';
-import type { RoverShop } from '../../shared/packs/types';
+// Swiftbox checkout. Send identifiers for the item, home and optional counter. The room resolves the step and the price.
+import { deliveryProduct, orderShop, type OrderCounter } from '../../shared/delivery';
 import { HOME_HANDOFF_SECONDS, type C2S, type S2C } from '../../shared/protocol';
 import type { NavCmd } from '../game/input';
 
@@ -10,27 +9,40 @@ type Address = { id?: string; label: string };
 const instructions = `Meet the robot outside on foot within ${HOME_HANDOFF_SECONDS} seconds of arrival.`;
 type Product = { id: string; name: string; total: number };
 
-export const orderShop = (): RoverShop | undefined => SERVICES.find(s => s.rovers?.shop)?.rovers?.shop;
+export { orderShop };
 
 export class OrdersApp {
   private sel = 0;
   private actions: (() => void)[] = [];
   private product?: Product;
-  private homes?: Address[];
+  homes?: { id: string; label: string }[];
+  pending = false;
   private address?: Address;
-  private status?: Status;
+  status?: Status;
 
   constructor(private send: (m: OrderSend) => void) {}
 
-  receive(m: Extract<S2C, { t: 'orderOut' | 'orderHomes' }>) {
-    if (m.t === 'orderHomes') this.homes = m.homes;
-    else {
+  receive(m: Extract<S2C, { t: 'orderOut' | 'orderHomes' | 'orderError' }>) {
+    if (m.t === 'orderHomes') { this.homes = m.homes; return; }
+    this.pending = false;
+    if (m.t === 'orderOut') {
       this.status = m.robot ? m : undefined;
       this.reset();
     }
   }
 
-  reset() { this.sel = 0; this.product = this.address = this.homes = undefined; }
+  requestHomes() {
+    this.homes = undefined;
+    this.send({ t: 'orderHomes' });
+  }
+
+  place(item: string, home?: string, counter?: OrderCounter) {
+    if (this.pending || this.status) return;
+    this.pending = true;
+    this.send({ t: 'order', item, home, ...(counter ? { counter } : {}) });
+  }
+
+  reset() { this.sel = 0; this.product = this.address = undefined; }
   tick() { return false; }
 
   nav(c: NavCmd): boolean {
@@ -72,6 +84,7 @@ export class OrdersApp {
     };
     const product = this.product, address = this.address, status = this.status;
     line(shop.app, 'ph-title');
+    if (this.pending) { line('Checking order…'); return; }
     if (status) {
       line(status.waiting ? status.robot + ' is waiting outside' : 'On its way with ' + status.robot);
       line(status.destination ?? 'Find me');
@@ -81,14 +94,13 @@ export class OrdersApp {
     if (!product) {
       line('Prices include $' + shop.fee + ' delivery');
       for (const id of shop.items) {
-        const spec = ITEMS[itemIndex(id)];
-        if (!spec?.price) continue;
-        const total = spec.price + shop.fee;
-        row(spec.name, () => {
-          this.product = { id, name: spec.name, total };
+        const product = deliveryProduct(id, undefined, shop);
+        if (!product) continue;
+        row(product.name, () => {
+          this.product = product;
           this.sel = 0;
-          this.send({ t: 'orderHomes' });
-        }, total);
+          this.requestHomes();
+        }, product.total);
       }
       return;
     }
@@ -102,7 +114,7 @@ export class OrdersApp {
       line(address.label);
       line(address.id ? instructions + ' Miss it and you get a full refund.' : 'The robot will follow you. Meet it on foot.');
       row('Place order', () => {
-        this.send({ t: 'order', item: product.id, home: address.id });
+        this.place(product.id, address.id);
         this.reset();
       }, product.total);
     }

@@ -63,7 +63,7 @@
 .mm-ask { margin: 40px auto 20px; max-width: 520px; padding: 26px 28px; text-align: center; background: #14171c; border: 1px solid var(--line); border-radius: 8px; }
 .mm-ask p { margin: 0 0 22px; font-size: 18px; font-weight: 600; color: #fff; }
 .mm-ask div { display: flex; justify-content: center; gap: 12px; }
-.mm-ask .mm-slot { width: 160px; padding: 10px 8px; font-size: 15px; font-weight: 600; }
+.mm-ask .mm-slot { flex: 0 1 160px; min-width: 0; white-space: normal; padding: 10px 8px; font-size: 15px; font-weight: 600; }
 .mm-ask .mm-slot.yes { color: var(--accent); }
 .menu-modal .tr-leave.mm-x { width: 40px; padding: 0; font-size: 18px; }
 .mm-nm small { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--dim); }

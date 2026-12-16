@@ -1,5 +1,7 @@
 // Buying items over a counter (packs ITEMS `sold`: a service's verb or a property's id) and selling
 // goods to a fence (RULES.fenceAt). Cash first, then the bank, like every shop.
+import type { OrderCounter } from '../../../shared/delivery';
+import { roomAt } from '../ai/doors';
 import { counterClosed } from '../../../shared/shopHours';
 import { ITEMS, itemIndex, PROPERTIES, RULES, SERVICES } from '../../../shared/packs';
 import { Mode } from '../../../shared/protocol';
@@ -20,6 +22,19 @@ function counterTag(w: World, pl: Player, property: boolean, placeId: number): {
   const closed = counterClosed(spec.counterHours, w.gameMinutes);
   if (closed) return closed;
   return { tag: property ? `property:${PROPERTIES[place.spec].id}` : `verb:${SERVICES[place.spec].verb}`, place };
+}
+
+// Recheck the live counter at confirmation. A nearby entrance or business desk is insufficient.
+export function deliveryCounter(w: World, pl: Player, counter: OrderCounter): { tag: string } | string {
+  if (!counter || typeof counter.property !== 'boolean' || !Number.isSafeInteger(counter.place) || counter.place < 0) return 'Invalid counter.';
+  const at = counterTag(w, pl, counter.property, counter.place);
+  if (typeof at === 'string') return at;
+  const p = w.peds.get(pl.pid)!, spot = at.place.counter;
+  const spec = (counter.property ? PROPERTIES : SERVICES)[at.place.spec];
+  if (!spot || !spec?.counterHours || p.down > 0 || pl.mode !== Mode.Foot ||
+      Math.hypot(spot.x - p.body.x, spot.y - p.body.y) >= 3.2 ||
+      roomAt(w, p.body.x, p.body.y)?.place !== at.place) return 'Stand at the shop counter to order.';
+  return at;
 }
 
 /** Buys one of item `id` at a service (`property` false) or a property's counter. Error or null. */

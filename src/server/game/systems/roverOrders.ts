@@ -14,7 +14,9 @@
 // (a spot it can't find its way to, a cell) is given up and refunded after a while. One order at a
 // time; the app is told while one's out (S2C orderOut).
 import { dist } from '../../../shared/math';
-import { ITEMS, itemIndex, SERVICES } from '../../../shared/packs';
+import { deliveryProduct, orderShop as shopOf, type OrderCounter } from '../../../shared/delivery';
+import { deliveryCounter } from '../items/shop';
+import { ITEMS, itemIndex } from '../../../shared/packs';
 import { HOME_HANDOFF_SECONDS, Mode, type S2C } from '../../../shared/protocol';
 import { PED_RADIUS } from '../../../shared/sim/physics';
 import { footDestination, footSteps, interruptCommute, resumeRoute, type Waypoint } from '../ai/commute';
@@ -73,7 +75,6 @@ const ordersOf = (w: World): Map<Player, Order> => {
   return m;
 };
 
-const shopOf = () => SERVICES.find((s) => s.rovers?.shop)?.rovers?.shop;
 const nameOf = (id: string) => (ITEMS[itemIndex(id)]?.name ?? id).toLowerCase();
 /** The app's told: an order's out with `robot`, or (''), it's over. */
 const tellApp = (pl: Player, robot: string, destination?: string, waiting?: boolean) => pl.send({ t: 'orderOut', robot, destination, waiting } satisfies S2C);
@@ -108,15 +109,18 @@ export function cancelOrder(w: World, pl: Player): void {
   letGo(w, robot);
 }
 
-/** `pl` orders item `id` off the app. An error to show, or null. */
-export function orderRover(w: World, pl: Player, id: string, homeId?: string, market?: HousingMarket): string | null {
+/** Shared checkout for phone and counter orders. Validate everything before dispatch and payment. */
+export function orderRover(w: World, pl: Player, id: string, homeId?: string, market?: HousingMarket, counter?: OrderCounter): string | null {
   const shop = shopOf(), p = w.peds.get(pl.pid);
   if (!shop) return 'Nothing to order here.';
   if (!p || p.dead || pl.mode >= Mode.Dead) return 'Not now.';
-  const spec = ITEMS[itemIndex(id)];
-  if (!spec?.price || !shop.items.includes(id)) return 'Not on the app.';
+  const at = counter === undefined ? undefined : deliveryCounter(w, pl, counter);
+  if (typeof at === 'string') return at;
+  if (at && !homeId) return 'Choose a home for counter delivery.';
+  const spec = deliveryProduct(id, at?.tag, shop);
+  if (!spec) return at ? 'Not available for delivery here.' : 'Not on the app.';
   if (ordersOf(w).has(pl)) return 'You already have an order on its way.';
-  const price = spec.price + shop.fee;
+  const price = spec.total;
   if (pl.cash + pl.bank < price) return 'Not enough money.';
   const home = homeId === undefined ? undefined : deliveryStop(w, pl, market, homeId);
   if (homeId !== undefined && !home) return 'Home unavailable or entrance blocked. Choose another destination.';

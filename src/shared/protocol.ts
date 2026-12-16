@@ -135,7 +135,7 @@ export type C2S =
   | { t: 'giveUp' }                       // down (server systems/revive.ts): WASTED now
   | { t: 'cover'; op: 'buy' | 'claim'; n: number } // Insurance app: cover a car type (n), or claim open claim n
   | { t: 'orderHomes' }
-  | { t: 'order'; item: string; home?: string }          // delivery app: a sidewalk robot brings you this item (server systems/roverOrders.ts)
+  | { t: 'order'; item: string; home?: string; counter?: import('./delivery').OrderCounter }          // delivery app: a sidewalk robot brings you this item (server systems/roverOrders.ts)
   // Posts bail for player `who` (yourself from the charge sheet; another at a bail bonds counter,
   // `place`, or by phone): in full, or through a bondsman (`bond`). Server systems/bail.ts.
   | { t: 'bail'; who: number; bond: boolean; place?: number }
@@ -503,7 +503,8 @@ export type S2C =
   /** A text message to the phone. */
   | { t: 'text'; from: string; body: string }
   | { t: 'orderHomes'; homes: { id: string; label: string }[] }
-  /** Your phone order (systems/roverOrders.ts): on its way with `robot` (its name), or '' once it's
+  | { t: 'orderError'; reason: string }
+  /** Your phone or counter order (systems/roverOrders.ts): on its way with `robot` (its name), or '' once it's
    *  handed over, refunded or gone (the app's rows can be picked again). */
   | { t: 'orderOut'; robot: string; destination?: string; waiting?: boolean }
   /** A spoken exchange on the phone (packs/calls.ts): each part is [caller, situation, exchange

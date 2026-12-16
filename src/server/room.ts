@@ -889,9 +889,12 @@ export class Room {
         if (RULES.cellPhone) pl.send({ t: 'orderHomes', homes: orderHomes(this.world, pl, this.housing) } satisfies S2C);
         break;
       case 'order': {
-        // The phone's delivery app (systems/roverOrders.ts): a robot brings it to you.
-        const err = RULES.cellPhone ? orderRover(this.world, pl, String(msg.item), msg.home, this.housing) : null;
-        if (err) pl.send({ t: 'msg', kind: 'info', text: err } satisfies S2C);
+        const err = RULES.cellPhone && typeof msg.item === 'string'
+          ? orderRover(this.world, pl, msg.item, msg.home, this.housing, msg.counter) : 'Delivery unavailable.';
+        if (err) {
+          pl.send({ t: 'orderError', reason: err } satisfies S2C);
+          pl.send({ t: 'msg', kind: 'info', text: err } satisfies S2C);
+        }
         break;
       }
       case 'giveUp': giveUp(this.world, pl); break; // down: WASTED now (systems/revive.ts)

@@ -153,14 +153,6 @@ export const ROADMAP: RoadmapItem[] = [
       { change: 305, line: 'Airliners land, park at the gates and take off on a timetable.' },
     ] },
   // You and your phone
-  { id: 'swiftbox-to-your-door', group: 'You and your phone', title: 'Swiftbox to your door', state: 'In progress',
-    summary: 'Order at shop counters too, and have the robot bring it to your door.',
-    details: 'Order at a shop\'s counter as well as on the phone, and a Swifty brings it to your home\'s front door instead of to wherever you happen to be standing.',
-    progress: [
-      { change: 313, line: 'Order food and supplies on the Swiftbox app, brought to you by robot.' },
-      { change: 349, line: 'Watch the robot bringing your order on the map and the radar.' },
-      { change: 671, line: 'Choose a home on the phone and meet the robot at its entrance. Shop counters are next.' },
-    ] },
   { id: 'walk-styles', group: 'You and your phone', title: 'Walk styles', state: 'Planned',
     summary: 'Choose how your character walks, from brisk to a swagger to a waddle.',
     details: 'Pick a walk in the character builder and watch it as you choose: casual, brisk or relaxed, a swagger or a slow roll, a strut, a waddle, a bounce, or a limp. Walking and running both follow it, and everyone else sees it.',

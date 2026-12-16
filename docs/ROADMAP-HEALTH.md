@@ -1,20 +1,20 @@
 # Gridlock roadmap health
 
-**December 16, 2026 · TlKGames/gridlock · [original audit at c0e149c](https://github.com/TlKGames/gridlock/tree/c0e149cd4efeef6c593be208032dbe3e909a7614) · Branch review through #671**
+**December 16, 2026 · TlKGames/gridlock · [original audit at c0e149c](https://github.com/TlKGames/gridlock/tree/c0e149cd4efeef6c593be208032dbe3e909a7614) · Branch review through #672**
 
-## What players see on Branch 09 at #671
+## What players see on Branch 10 at #672
 
-The [in-game roadmap](../src/client/roadmap.ts) has **32 planned cards** and **one in progress**. Swiftbox delivers phone orders to selected homes in #671. Shop counters remain open. Send cash moved to What’s New with server settlement in #669 and O-Me in #670. Locked cars moved to What’s New with access rules in #667 and both skills in #668. Street races moved to What’s New with five selectable Bayhaven routes in #666. The separate Speedway follow-up from #639 moves to What’s New. Pit tuning arrived in #663. Update #664 adds class selection, rating checks and temporary loaners. See the [Speedway design](SPEEDWAY.md) and [class checks](../scripts/race-classes.ts). The original backlog below counts Speedway only once.
+The [in-game roadmap](../src/client/roadmap.ts) has **32 planned cards** and **none in progress**. Swiftbox moved to What’s New with doorstep deliveries in #671 and shop counters in #672. Send cash moved to What’s New with server settlement in #669 and O-Me in #670. Locked cars moved to What’s New with access rules in #667 and both skills in #668. Street races moved to What’s New with five selectable Bayhaven routes in #666. The separate Speedway follow-up from #639 moves to What’s New. Pit tuning arrived in #663. Update #664 adds class selection, rating checks and temporary loaners. See the [Speedway design](SPEEDWAY.md) and [class checks](../scripts/race-classes.ts). The original backlog below counts Speedway only once.
 
 ## Original backlog
 
-Of the 56 cards on the [original roadmap](https://github.com/TlKGames/gridlock/blob/c0e149cd4efeef6c593be208032dbe3e909a7614/src/client/roadmap.ts), **23 meet their original goals and 33 still need work**. The original list tracked upcoming work, so these counts measure only that backlog. Each card counts once regardless of size. They cannot tell us the percentage of the whole game built or how many weeks remain.
+Of the 56 cards on the [original roadmap](https://github.com/TlKGames/gridlock/blob/c0e149cd4efeef6c593be208032dbe3e909a7614/src/client/roadmap.ts), **24 meet their original goals and 32 still need work**. The original list tracked upcoming work, so these counts measure only that backlog. Each card counts once regardless of size. They cannot tell us the percentage of the whole game built or how many weeks remain.
 
 | Stage | Cards | Evidence required | In-game location |
 |---|---:|---|---|
-| Shipped | 23 | The original player experience works, even if follow-ups remain | What’s New |
+| Shipped | 24 | The original player experience works, even if follow-ups remain | What’s New |
 | Close | 0 | One specific behavior remains to finish or verify | In progress |
-| Partial | 1 | A promised part works, with substantial gameplay still missing | In progress |
+| Partial | 0 | A promised part works, with substantial gameplay still missing | In progress |
 | Foundation | 20 | A relevant asset, setting or related system exists | Planned |
 | Planned | 12 | No dedicated implementation found on main | Planned |
 
@@ -92,11 +92,11 @@ Branch counts below describe each release at the time. Use the live totals above
 | The city | 5 | 0 | 0 | 4 | 1 | 10 |
 | Crime and the law | 2 | 0 | 0 | 3 | 1 | 6 |
 | Work and money | 3 | 0 | 0 | 4 | 1 | 8 |
-| You and your phone | 2 | 0 | 1 | 0 | 1 | 4 |
+| You and your phone | 3 | 0 | 0 | 0 | 1 | 4 |
 | The people of Bayhaven | 2 | 0 | 0 | 1 | 1 | 4 |
 | Story | 2 | 0 | 0 | 1 | 1 | 4 |
 | Game modes | 0 | 0 | 0 | 2 | 2 | 4 |
-| Total | 23 | 0 | 1 | 20 | 12 | 56 |
+| Total | 24 | 0 | 0 | 20 | 12 | 56 |
 
 ### Menus
 
@@ -174,7 +174,7 @@ Branch counts below describe each release at the time. Use the live totals above
 |---|---|---|---|
 | Shop at the market | Shipped | 314, 583 · Staffed tables sell produce, flowers, pots, bread and cheese. | Purchases use the standard inventory and payment rules. Sales end at closing time. |
 | Send cash | Shipped | [O-Me audit](PAYMENT-670-AUDIT.md) covers confirmations, requests, notes and private receipts. | Playtest with two characters in the same room. |
-| Swiftbox to your door | Partial | [Phone checkout and doorstep handoff](SWIFTBOX-671-AUDIT.md) in #671. | Add shop counter orders in Branch 10. |
+| Swiftbox to your door | Shipped | [Phone and doorstep handoff](SWIFTBOX-671-AUDIT.md) and [counter checkout](SWIFTBOX-672-AUDIT.md). | Playtest at closing time in a busy room. |
 | Walk styles | Planned | No selectable gait found in character creation. | Preview, save and replicate distinct walk and run styles. |
 
 ### The people of Bayhaven

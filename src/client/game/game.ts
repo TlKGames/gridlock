@@ -477,7 +477,7 @@ export class Game {
     };
     // Previous / Next weapon skip songs whenever Snotify is what's playing (not over a station).
     this.input.skipsSongs = () => this.radio.onPhoneSlot || this.snotify.playing;
-    this.interact = new Interact(city, this.pane, () => this.gameMinutes, () => this.gameDay);
+    this.interact = new Interact(city, this.pane, () => this.gameMinutes, () => this.gameDay, this.phone.orders);
     this.hud.onChat = (text) => conn.send({ t: 'chat', text });
     this.input.onUi = (a) => this.ui(a);
     // The inventory (hud/inventory): the game's keys are its own while it's open; 1-5 are its gun slots.
