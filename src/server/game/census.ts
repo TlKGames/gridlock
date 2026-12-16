@@ -143,6 +143,8 @@ export function shiftsClash(a: Job, b: Job): boolean {
 }
 
 export interface Census {
+  /** Separate from residents and households. No local home or vehicle entitlement. */
+  outside?: import('./outsideWorkers').OutsideWorker[];
   householdParkingSeeded?: boolean;
   addresses: Address[];
   households: Household[];
@@ -249,6 +251,9 @@ export function openJobSlots(census: Census): number[] {
     if (deceased) continue;
     if (job && !job.post?.startsWith('airport/')) workers.set(job.lot, (workers.get(job.lot) ?? 0) + 1);
     if (side) workers.set(side.lot, (workers.get(side.lot) ?? 0) + 1);
+  }
+  for (const r of census.outside ?? []) {
+    if (r.job && !r.deceased) workers.set(r.job.lot, (workers.get(r.job.lot) ?? 0) + 1);
   }
   const slots: number[] = [];
   for (const a of census.addresses) for (let n = workers.get(a.lot) ?? 0; n < a.jobs - (a.airportShifts ?? 0); n++) slots.push(a.lot);

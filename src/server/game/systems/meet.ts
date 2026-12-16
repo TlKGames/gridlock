@@ -57,6 +57,7 @@ export function moodOf(o: Ped, key: string): Mood {
 export function stateOf(w: World, o: Ped): string {
   // A resident's census life says it (a postal worker's 'guard' behavior just keeps them at a post).
   const r = o.resident;
+  if (o.outside) return o.commute?.lot === -1 ? 'Heading home' : o.arrivedAt !== undefined ? 'On shift' : 'Heading to work';
   if (!r) return BEHAVIOUR_STATE[o.spec.behaviour] ?? '';
   const job = activeJob(r, w.gameMinutes);
   if (job) return onShift(job, w.gameMinutes, false) ? 'On shift' : 'Off work';
@@ -67,7 +68,7 @@ export function cardOf(w: World, o: Ped, key: string): MeetCard {
   const name = o.npcName ?? o.spec.name;
   // Nobody's resident: what kind of person they are, unless that's just a passer-by or a bum.
   const plain = o.spec.behaviour === 'civilian' || o.spec.behaviour === 'vagrant';
-  const title = o.resident ? residentTitle(o.resident) ?? '' : o.npcName && !plain ? o.spec.name : '';
+  const title = o.outside ? residentTitle(o.outside) + ' · from ' + o.outside.origin : o.resident ? residentTitle(o.resident) ?? '' : o.npcName && !plain ? o.spec.name : '';
   const feeling = (o.resident && feelingWords(o.resident, key)) ?? (hasMet(o, key) ? 'Knows you' : "Doesn't know you");
   return [name, title, feeling, stateOf(w, o)];
 }

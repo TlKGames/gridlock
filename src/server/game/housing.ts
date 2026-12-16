@@ -118,6 +118,7 @@ export interface Street { refresh(r: Resident): void; live(r: Resident): unknown
 
 export class HousingMarket {
   /** Listings or player homes changed: tell the players, save. */
+  afterLocalHiring?: (vacancies: number[]) => boolean;
   onChange: (ownership?: boolean) => void = () => {};
   /** A player no longer lives in a home (sold it, moved out, evicted): what they kept there goes to
    *  their safe deposit box (game/movingOut.ts). */
@@ -243,6 +244,7 @@ export class HousingMarket {
         changed = true;
       }
     }
+    if (newDay && this.afterLocalHiring) changed = this.afterLocalHiring(jobs()) || changed;
     if (changed) this.onChange();
   }
 

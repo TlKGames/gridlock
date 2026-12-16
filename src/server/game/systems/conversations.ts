@@ -33,7 +33,8 @@ function answer(w: World, c: Census, o: Ped, topic: Topic): string {
   const range = (x: number, y: number) => (x - p.x) ** 2 + (y - p.y) ** 2;
   let detail: string;
   switch (topic) {
-    case 'Work': detail = r ? work(c, r) : "I'm just passing through."; break;
+    case 'Work': detail = o.outside ? "I'm from " + o.outside.origin + '. I come in through ' + o.outside.entry +
+      '. ' + work(c, o.outside) : r ? work(c, r) : "I'm just passing through."; break;
     case 'Family': {
       const kin = r && relatives(c, r).filter(k => !k.r.deceased && k.r.identity).slice(0, 3);
       detail = kin?.length ? kin.map(k => 'My ' + k.as + ' is ' + k.r.identity!.name + '.').join(' ') : "It's just me around here.";
@@ -91,7 +92,7 @@ export class Conversations {
     this.sessions.delete(pl);
     const book = pl.journal ??= [], r = o.resident;
     // Temporary actors have no persistent census identity. Never recycle a ped ID after reload.
-    let id = r?.id ?? this.visitors.get(o)?.get(pl);
+    let id = r?.id ?? o.outside?.id ?? this.visitors.get(o)?.get(pl);
     if (id === undefined) {
       id = book.reduce((n, e) => Math.min(n, e.id - 1), -1);
       const ids = this.visitors.get(o) ?? new WeakMap<Player, number>();

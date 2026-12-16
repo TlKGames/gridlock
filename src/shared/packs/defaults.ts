@@ -96,6 +96,8 @@ export const DEFAULT_RULES = {
   homeVacancy: 0.04,
   homeSaleQuietPerHour: 0.004,
   homeMoveOutPerHour: 1,
+  /** Towns beyond the map, their entry end of the line and worker limit. */
+  outsideTowns: [] as { name: string; entry: 'first' | 'last'; workers: number }[],
   /** Local job search, rent budget and household departure pressures per game day. */
   migration: null as null | { turnover: number; search: number; jobPull: number; rentShare: number; joblessDays: number; leaveJobless: number;
     crimeHeat: number; roughDays: number; leaveRough: number },

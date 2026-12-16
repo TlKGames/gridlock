@@ -87,6 +87,7 @@ import { updateTrailers } from './game/systems/trailers';
 import { updateMounts } from './game/systems/mounts';
 import { updateStalkers } from './game/systems/stalker';
 import { buildSnapshot, playerList, SnapshotRows } from './game/systems/snapshot';
+import { OutsideWorkers } from './game/outsideWorkers';
 import { Population } from './game/systems/population';
 import { breakout } from './game/systems/breakout';
 import { pursuit, updateWanted } from './game/systems/wanted';
@@ -148,6 +149,7 @@ export class Room {
   private payments = new Payments();
   readonly world: World;
   readonly census: Census;
+  private outside?: OutsideWorkers;
   private pop: Population;
   private conversations: Conversations;
   private dispatch: Dispatch;
@@ -317,6 +319,10 @@ export class Room {
     this.conversations = new Conversations(w, this.census, this.pop.residents);
     if (this.pop.residents) {
       this.housing = new HousingMarket(w, this.census, this.pop.residents);
+      if (RULES.outsideTowns.length) {
+        const outside = this.outside = new OutsideWorkers(w, this.census);
+        this.housing.afterLocalHiring = vacancies => outside.hire(vacancies);
+      }
       this.housing.onChange = ownership => ownership ? this.checkpoint() : this.saveSoon();
       this.rentals = new Rentals(w, this.census, this.housing, (key, amount) => this.deals.credit(key, amount),
         (key, body) => this.movingOut.text(key, RULES.listings.name, body));
@@ -1731,6 +1737,7 @@ export class Room {
     if (slot === 0) g.run('Housing', () => this.housing?.update());
     g.run('Rentals', () => this.rentals?.update());
     g.run('Firms', () => this.firms.update());
+    if (this.outside && slot === 1) g.run('Outside workers', () => this.outside!.update());
     g.run('Estimates', () => this.estimates.update());
     g.run('Deals', () => this.deals.update());
     mark?.('Economy and housing');

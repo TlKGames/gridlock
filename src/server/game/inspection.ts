@@ -62,6 +62,13 @@ function jobLine(w: World, census: Census, r: Resident, job: Job): string {
 }
 
 function personRows(w: World, census: Census, p: Ped, viewer?: string): Inspection['rows'] {
+  const visitor = p.outside;
+  if (visitor?.job) {
+    const r = visitor, job = visitor.job;
+    return [['Activity', p.commute?.lot === -1 ? 'Returning home' : p.arrivedAt === job.lot ? 'At work' : 'Walking to work'],
+      ['Job', jobLine(w, census, r, job)], ['Home', r.origin], ['Entry', r.entry],
+      ['Age', String(r.age)], ['Gender', r.identity?.gender === 'female' ? 'Female' : 'Male']];
+  }
   const r = p.resident, house = r && census.households[r.household - 1];
   const gender = r?.identity?.gender ?? p.npcGender;
   // Two jobs: the one they're at (or on their way to) now, then the other.
@@ -86,7 +93,7 @@ function personRows(w: World, census: Census, p: Ped, viewer?: string): Inspecti
 
 export function inspectEntity(w: World, census: Census, id: number, viewer?: string): Inspection | null {
   const p = w.peds.get(id);
-  if (p) return p.player ? null : { title: p.npcName ?? p.spec.name, rows: personRows(w, census, p, viewer) };
+  if (p) return p.player ? null : { title: p.outside ? [p.npcName, p.outside.job?.title, 'from ' + p.outside.origin].join(' · ') : p.npcName ?? p.spec.name, rows: personRows(w, census, p, viewer) };
   const v = w.vehicles.get(id);
   if (!v) return null;
   const reg = w.registry.get(v), driver = w.peds.get(v.seats[0]);
@@ -181,6 +188,15 @@ export function inspectBuilding(w: World, census: Census, id: number, observer: 
     }
     const role = job.title ?? (job.role === 'clerk' ? 'Clerk' : undefined);
     shift.people.push(role ? name + ' (' + role + ')' : name);
+  }
+  for (const visitor of census.outside ?? []) {
+    const job = visitor.job;
+    if (!job || job.lot !== id || visitor.deceased) continue;
+    employees++; filled++;
+    const hours = formatGameTimeRange(job.start, job.start + job.duration);
+    const shift = shifts.get(hours) ?? { start: job.start, current: (w.gameMinutes - job.start + 1440) % 1440 < job.duration, people: [] as string[] };
+    shift.people.push(visitor.identity!.name + ' (' + job.title + ', from ' + visitor.origin + ')');
+    shifts.set(hours, shift);
   }
   for (const home of homes) {
     const label = homes.length === 1 ? 'Residents' : 'Unit ' + home.unit;

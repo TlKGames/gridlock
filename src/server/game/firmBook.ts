@@ -65,7 +65,7 @@ export class FirmBook {
         // Can't make payroll: a share of the staff walk out.
         const people = staff.get(f.id) ?? [], quit = people.slice(0, Math.ceil(people.length * RULES.firmUnpaidQuit));
         const idle = PROFESSIONS.find(p => p.life === 'unemployed');
-        for (const r of quit) { r.job = null; settleProfession(r, idle); this.w.services?.pool?.refresh(r); }
+        for (const r of quit) { r.job = null; settleProfession(r, idle); if (r.household) this.w.services?.pool?.refresh(r); }
         textTo(pl, 'Payroll', `${f.name}: ${$(ledger.wages)} in wages you couldn't pay. ${quit.length} of your staff walked out.`);
       }
       this.onChange(pl);

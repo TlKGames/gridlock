@@ -104,6 +104,9 @@ export function staffOf(census: Census, firms = census.firms ?? []): Map<number,
     const { job, deceased } = residentView(census, r);
     if (job?.firm && !deceased && onBooks(job) && firms[job.firm - 1]?.lot === job.lot) staff.get(job.firm)?.push(r);
   }
+  for (const r of census.outside ?? []) {
+    if (r.job?.firm && !r.deceased && firms[r.job.firm - 1]?.lot === r.job.lot) staff.get(r.job.firm)?.push(r);
+  }
   return staff;
 }
 

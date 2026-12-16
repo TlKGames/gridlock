@@ -924,6 +924,9 @@ cards, including finished features and the remaining work on each system.
 - **Out-of-town commuters (asked 2026-12-04).** The user: "another way to get more population is
   commuters from different towns cities that aren't on our map". To build after the failing-check
   fixes, and after census homes scale with floor area (both touch census.ts).
+  - [#680](OUTSIDE-680-AUDIT.md) adds a separate roster for two towns, local hiring priority,
+    firm wages, station walks, NPC inspection and hometown conversations. Regional vehicles,
+    transit and settlement remain open for Branch 19.
   - An outside census: a few named towns per universe beyond the map edge, each with households
     and residents, the same records as the city census but with no lot.
   - They fill the jobs the city's own residents leave open in firms, shops and services: hired,

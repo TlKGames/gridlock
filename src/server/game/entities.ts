@@ -161,6 +161,7 @@ export interface Ped {
   duty?: string;
   collectingVin?: string;
   arrivedAt?: number;
+  outside?: import('./outsideWorkers').OutsideWorker;
   npcName?: string;
   npcGender?: 'male' | 'female';
   /** Players (room profile keys) who've talked with someone who's nobody's resident (systems/meet.ts;
