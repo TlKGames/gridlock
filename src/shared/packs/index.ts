@@ -178,7 +178,7 @@ export function installUniverse(u: Universe): void {
     for (const c of p.cars ?? []) if (!INDEX.vehicle.has(c.id)) throw new Error(`universe ${u.id}: profession ${p.id} drives unknown vehicle ${c.id}`);
   }
   for (const c of CARS_BY_MEANS.flat()) if (!INDEX.vehicle.has(c.id)) throw new Error(`universe ${u.id}: carsByMeans names unknown vehicle ${c.id}`);
-  refill(GANGS, FACTIONS.filter((f) => f.gang).map((f) => f.id));
+  refill(GANGS, FACTIONS.filter((f) => f.gang && !f.noContracts).map((f) => f.id));
   PLAYER_ARCHETYPE = PEDS.findIndex((p) => p.behaviour === 'player');
   UNARMED = WEAPONS.findIndex((w) => w.kind === 'melee' && w.price === 0);
   LAWFUL_FACTIONS.clear(); for (const f of FACTIONS) if (f.lawful) LAWFUL_FACTIONS.add(f.id);

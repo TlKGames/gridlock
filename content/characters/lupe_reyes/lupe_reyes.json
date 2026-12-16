@@ -4,7 +4,7 @@
   "fullName": "Lupe Reyes",
   "who": "woman",
   "crew": "v22",
-  "role": "Varrio 22, Nico's sister, the mechanic",
+  "role": "Los Reyes, Nico's sister, the mechanic",
   "about": "Dry, careful, the brains. Level voice, humour so dry it barely shows; a little Spanish slips out. Cleans up her brother's messes.",
   "voice": { "model": "model/lupe.wav", "exaggeration": 0.45, "cfg": 0.5 },
   "glossary": {

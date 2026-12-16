@@ -3,7 +3,7 @@
   "name": "Danny",
   "fullName": "Danny Keogh",
   "crew": "d9",
-  "role": "Local 9, Declan's number two",
+  "role": "Sixty Block Kings contact, Declan's number two",
   "about": "A South Boston motor-mouth: wired, talks too fast and too much, laughs at his own jokes. Nervous energy underneath (he's the leak).",
   "voice": { "model": "model/danny.wav", "exaggeration": 0.75, "cfg": 0.35 },
   "calls": {

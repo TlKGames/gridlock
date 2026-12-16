@@ -206,6 +206,7 @@ export const CHECKS = [
   { script: 'dragout', covers: POLICE },
   { script: 'witnesses', covers: POLICE },
   { script: 'ped-crossings', covers: ['src/server/game/ai/{pedCrossings,crossings,footNavigation}.ts'] },
+  { script: 'gang-territories', covers: ['src/shared/world/{gangTurf,gangSpots,tables}.ts', 'src/universes/bayhaven/{zones,peds,missions}.ts', 'src/server/game/missions/**', 'src/server/game/systems/population.ts', 'content/characters/**'] },
   { script: 'npc-interactions', covers: ['src/server/game/ai/{reactions,junctionPass}.ts', 'src/server/game/feelings.ts'] },
   { script: 'npc-driving', serial: true, weight: 4, covers: [...PARKING, 'src/server/game/ai/{junctionPass,crossings}.ts', 'src/server/game/systems/{ways,breakables}.ts', 'src/shared/world/{ways,wayTypes,breakables,curbFurniture}.ts'] },
   { script: 'junction-queue', weight: 10, covers: [...PARKING, 'src/server/game/ai/{driving,junctions,junctionPass,manoeuvres}.ts'] },

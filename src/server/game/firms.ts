@@ -7,7 +7,7 @@ import { DISTRICTS, FACTIONS, FIRMS, NAME_PARTS, RULES, type FirmSpec } from '..
 import { residentView } from '../censusSnapshot';
 import { Rng } from '../../shared/rng';
 import type { City } from '../../shared/world/cityTypes';
-import { turfGang } from '../../shared/world/gangTurf';
+import { turfDistrict, turfGang } from '../../shared/world/gangTurf';
 import type { Census, Resident } from './census';
 import { professionOf, workplaceTags } from './professions';
 
@@ -44,7 +44,7 @@ export function createFirms(city: City, census: Census, seed: number): Firm[] {
     let options = own.length ? own : FIRMS.filter(f => f.at.some(t => t !== 'any' && general.includes(t)));
     if (!options.length) options = FIRMS.filter(f => f.at.includes('any'));
     if (!options.length) continue;
-    const district = city.blocks[lot.block].district, gang = turfGang(district);
+    const district = city.blocks[lot.block].district, gang = turfGang(city, turfDistrict(city.blocks[lot.block]));
     const suites = own.length || a.jobs <= 5 ? 1 : Math.min(4, 1 + Math.floor(a.jobs / 8));
     for (let suite = 1; suite <= suites; suite++) {
       const spec = rng.weighted(options.map(f => ({ ...f, weight: f.weight ?? 1 })));

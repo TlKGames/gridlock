@@ -10,14 +10,14 @@ import { parkingFits } from '../ai/parking';
 import { dist2 } from '../../../shared/math';
 import { flies, onSkis } from '../../../shared/sim/kinds';
 import { sledRider } from './sledYards';
-import { type PedArchetype, PEDS, PROFESSIONS, ROLE_CREWS, RULES, SERVICES, VEHICLES, ZONES, pedIndex, pedWith, vehicleIndex } from '../../../shared/packs';
+import { type PedArchetype, PEDS, PROFESSIONS, ROLE_CREWS, RULES, SERVICES, VEHICLES, ZONES, faction, pedIndex, pedWith, vehicleIndex } from '../../../shared/packs';
 import { WORLD } from '../../../shared/world/worldSpec';
 import type { PostPose } from '../../../shared/packs/types';
 import type { Ped, Vehicle } from '../entities';
 import { removePed, removeVehicle, seatPed, spawnPed, spawnVehicle } from '../factory';
 import { setTask } from '../ai/tasks';
 import type { World } from '../world';
-import { gangCarColor, gangMember, pedPool, turfGang } from '../../../shared/world/gangTurf';
+import { gangCarColor, gangMember, pedPool, turfDistrict, turfGang } from '../../../shared/world/gangTurf';
 import { laneSpawn, pedSpawn } from './spawnPoints';
 import { inSight, SIGHT } from './sightLines';
 import { HOLD_S, LET_GO, LOAD_IN, npcObserved, trafficAhead, type Point, Watch } from './streamIn';
@@ -422,10 +422,11 @@ export class Population {
       if (k && attempts !== undefined && aiNow() >= until) return count - k;
       const s = pedSpawn(w, x, y, RULES.spawnRadius[0], RULES.spawnRadius[1]);
       if (!s) continue;
-      const arch = pedIndex(w.rng.weighted(pedPool(s.block.zone, s.block.district)).id);
+      const arch = pedIndex(w.rng.weighted(pedPool(w.city, s.block.zone, turfDistrict(s.block))).id);
       const spec = PEDS[arch];
       if (w.services && emergencyBehaviour(spec.behaviour)) continue;
-      const group = spec.behaviour === 'gang' ? w.rng.int(2, 4) : 1;
+      const groupSize = spec.behaviour === 'gang' ? faction(spec.faction).street?.group ?? [2, 4] : null;
+      const group = groupSize ? w.rng.int(groupSize[0], groupSize[1]) : 1;
       for (let g = 0; g < group; g++) {
         const resident = spec.behaviour === 'civilian' ? this.residents?.nearby(s.spot.x, s.spot.y) : undefined;
         if (this.residents && spec.behaviour === 'civilian' && !resident) continue;
@@ -439,7 +440,7 @@ export class Population {
   private initNpc(p: Ped, spec: PedArchetype, spot: { x: number; y: number; angle: number }, block: number): void {
     const ai = p.ai!;
     ai.block = block;
-    if (STANDERS.has(spec.behaviour) && this.w.rng.chance(0.75)) {
+    if (STANDERS.has(spec.behaviour) && this.w.rng.chance(faction(spec.faction).street?.standChance ?? 0.75)) {
       ai.post = { x: p.body.x, y: p.body.y, angle: spot.angle };
       setTask(p, 'stand');
     } else {
@@ -485,8 +486,9 @@ export class Population {
       if (sz < 0 && z.rural) continue;
       const zone = sz < 0 ? zi : sz;
       // On gang turf the gang's own rides cruise too, in the gang's colors.
-      const gang = turfGang(w.map.districtAt(s.x, s.y));
-      const pool = gang ? [...ZONES[zone].traffic, ...GANG_CARS] : ZONES[zone].traffic;
+      const gang = turfGang(w.city, w.map.turfDistrictAt(s.x, s.y));
+      const ride = gang && faction(gang).street?.ride;
+      const pool = gang ? [...ZONES[zone].traffic, ...(ride ? GANG_CARS.filter(c => c.id === ride) : GANG_CARS)] : ZONES[zone].traffic;
       let type = vehicleIndex(w.rng.weighted(pool).id);
       let sp = VEHICLES[type];
       if (w.services && (sp.roles.some(role => role === 'police' || role === 'military') ||
@@ -657,7 +659,7 @@ export class Population {
       if (s.lot === undefined && restrictedCurb(w.map, s.x, s.y, VEHICLES[type].length)) continue;
       const pose = w.registry.availableParking(VEHICLES[type],si);
       if (!pose || !parkingFits(w,VEHICLES[type],pose)) continue;
-      const gang = turfGang(w.map.districtAt(s.x, s.y));
+      const gang = turfGang(w.city, w.map.turfDistrictAt(s.x, s.y));
       const tint = gang && VEHICLES[type].roles.includes('gang') ? gangCarColor(gang) ?? -1 : -1;
       const v = spawnVehicle(w, type, pose.x, pose.y, pose.angle, tint, { slot });
       v.spot = si;

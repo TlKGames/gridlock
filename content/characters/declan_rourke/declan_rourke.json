@@ -4,21 +4,21 @@
   "fullName": "Declan Rourke",
   "crew": "d9",
   "boss": true,
-  "role": "Runs Local 9",
+  "role": "Union contact for the Sixty Block Kings",
   "about": "Old-school Irish-American union boss. Deep, slow, few words; never raises his voice, threatens by understating. A Boston-Irish edge, not a brogue.",
   "voice": { "model": "model/declan.wav", "exaggeration": 0.4, "cfg": 0.55 },
   "calls": {
     "intro": [
       [
         {
-          "say": ["So you're the one Benny keeps going on about.", "My name's Declan Rourke.", "I run Local Nine.", "I don't usually call people I haven't met."],
+          "say": ["So you're the one Benny keeps going on about.", "My name's Declan Rourke.", "I handle union business for the Sixty Block Kings.", "I don't usually call people I haven't met."],
           "tone": "flat, weighing you up"
         },
         { "you": "why_call_me" },
         {
           "say": [
             "Because I need somebody nobody knows yet.",
-            "You work for the Local, you work hard, you keep your mouth shut, and you never, ever talk to cops.",
+            "You work for the Kings, you work hard, you keep your mouth shut, and you never, ever talk to cops.",
             "We understand each other?"
           ],
           "tone": "slow, laying down the law; heaviest on \"never, ever\""

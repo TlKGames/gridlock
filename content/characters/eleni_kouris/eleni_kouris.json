@@ -5,7 +5,7 @@
   "who": "woman",
   "crew": "oro7",
   "boss": true,
-  "role": "Argo 7, the old man's niece and his voice",
+  "role": "Vescari dock contact, the old man's niece and his voice",
   "about": "Polished and controlled, never raises her voice; dry amusement and a little warmth for the useful, menace underneath. Polite full sentences that flow. Family first.",
   "voice": { "model": "model/eleni.wav", "exaggeration": 0.65, "cfg": 0.35 },
   "glossary": { "yiayia": "grandmother" },
@@ -15,7 +15,7 @@
         {
           "say": [
             "Hello.",
-            "My name is Eleni Kouris, and I speak for Argo Seven, and for my uncle, Mr. Andreou.",
+            "My name is Eleni Kouris, and I speak for the Vescari family, and for my uncle, Mr. Andreou.",
             "Benny tells me you're new in town, and looking for work.",
             "Benny is usually right about these things."
           ],

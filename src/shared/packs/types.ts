@@ -549,7 +549,11 @@ export interface FactionSpec {
   lawful?: boolean;       // reports/punishes crime
   /** Its members report crimes they see (at half the heat a lawful unit adds). */
   witness?: boolean;
-  gang?: boolean;         // has respect, payphones and missions
+  gang?: boolean;         // territory, street population and graffiti
+  noContracts?: boolean;  // excluded from respect, contacts and jobs
+  /** Each entry requests one district. First entries take precedence over expansion. */
+  turf?: { zones: string[]; preferred?: string[] }[];
+  street?: { group: [number, number]; standChance: number; ride?: string };
   carColor?: number;      // palette index gang cars are painted on their turf
   /** Gang brand: the symbol they spray (a kind the renderer knows how to draw) and a second color. */
   brand?: { symbol: string; accent: string };

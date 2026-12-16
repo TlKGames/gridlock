@@ -16,7 +16,7 @@ import { roofDoors } from '../../shared/world/roofDoors';
 import { addFireEscapes } from './fireEscapes';
 import { BuildingTrim } from './buildingTrim';
 import { buildingMaterial, type BuildingUniforms } from './buildingMaterial';
-import { turfGang } from '../../shared/world/gangTurf';
+import { turfDistrict, turfGang } from '../../shared/world/gangTurf';
 import { decorate, type DetailBatches, type Mass, massesFor } from './buildingDetail';
 import { type GraffitiSpot, graffitiSpots } from './buildingSpots';
 import { markBuilding } from './buildingPicking';
@@ -193,7 +193,7 @@ export class CityMeshes {
       for (const batch of Object.values(out)) { batch.owner = owner; batch.lot = b.lot; }
       const deco = decorate(b, lot, ms, rng, out, doors.get(bi), this.trim, owner);
       // Gang turf: the model's paintable spots, for the graffiti layer.
-      const gang = lot ? turfGang(city.blocks[lot.block]?.district ?? -1) : null;
+      const gang = lot ? turfGang(city, turfDistrict(city.blocks[lot.block])) : null;
       if (gang) for (const s of graffitiSpots(b, lot, ms, deco)) this.graffitiSpots.push({ ...s, gang });
     }
     for (const batch of Object.values(out)) batch.owner = -1;

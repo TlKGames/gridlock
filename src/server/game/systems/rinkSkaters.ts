@@ -97,9 +97,9 @@ export class RinkSkaters {
 
   /** A grown-up from around the rink's part of town (a civilian), else any. */
   private adult(r: Rink): number {
-    const w = this.w, zi = w.map.zoneAt(r.x, r.y), district = w.map.districtAt(r.x, r.y);
+    const w = this.w, zi = w.map.zoneAt(r.x, r.y), district = w.map.turfDistrictAt(r.x, r.y);
     const civil = (id: string) => { const i = PEDS.findIndex((s) => s.id === id); return i >= 0 && PEDS[i].behaviour === 'civilian' && !PEDS[i].child ? i : -1; };
-    const pool = zi >= 0 ? pedPool(zi, district).filter((e) => civil(e.id) >= 0) : [];
+    const pool = zi >= 0 ? pedPool(w.city, zi, district).filter((e) => civil(e.id) >= 0) : [];
     if (pool.length) return civil(w.rng.weighted(pool).id);
     return PEDS.findIndex((s) => s.behaviour === 'civilian' && !s.child);
   }

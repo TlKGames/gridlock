@@ -3,7 +3,7 @@
 import { dist2 } from '../math';
 import { FACTIONS, GANGS, RESPECT } from '../packs';
 import { Rng } from '../rng';
-import { turfGang } from './gangTurf';
+import { turfDistrict, turfGang } from './gangTurf';
 import type { Block, City } from './cityTypes';
 
 export interface Booth { id: number; x: number; y: number; angle: number; gang: string }
@@ -40,7 +40,7 @@ export function gangSpots(city: City): { booths: Booth[]; crates: CrateSpot[] } 
   const booths: Booth[] = [];
   for (const gang of GANGS) {
     // Phones stand on the gang's own turf.
-    const blocks = city.blocks.filter((b) => turfGang(b.district) === gang);
+    const blocks = city.blocks.filter((b) => turfGang(city, turfDistrict(b)) === gang);
     const spots = blocks.map((b) => ({ ...curbPoint(rng, b), b }));
     for (const s of spread(rng, spots, RESPECT.phonesPerGang)) booths.push({ id: booths.length, x: s.x, y: s.y, angle: s.angle, gang });
   }

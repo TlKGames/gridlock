@@ -149,10 +149,6 @@ export const ROADMAP: RoadmapItem[] = [
     progress: [
       { change: 185, line: 'Suburban homes have driveways, hedges and back yard pools.' },
     ] },
-  { id: 'new-gangs', group: 'Story', title: 'New gangs', state: 'Planned',
-    summary: 'New gangs take over the city\'s turf.',
-    details: 'A new set of gangs moves in on Bayhaven\'s neighborhoods, each with its own turf, look and way of doing business, and its own enemies.',
-    progress: [] },
   // Game modes
   { id: 'dallas-1930', group: 'Game modes', title: 'Dallas, 1930', state: 'Planned',
     summary: 'A new world: Depression-era Dallas, with period cars and its own story.',

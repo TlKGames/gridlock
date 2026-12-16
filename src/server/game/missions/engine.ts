@@ -3,6 +3,7 @@ import { dist } from '../../../shared/math';
 import { CALLS, faction, GANG_CALLERS, GANGS, MENTOR_CALLER, MISSIONS, RESPECT, RULES, weaponIndex, YOU } from '../../../shared/packs';
 import { type MissionInfo, Mode, PK, type S2C } from '../../../shared/protocol';
 import { type Booth, type CrateSpot, gangSpots } from '../../../shared/world/gangSpots';
+import { turfOf } from '../../../shared/world/gangTurf';
 import type { MissionState, Pickup, Ped, Player } from '../entities';
 import { giveGun, gunsIn, takeGuns } from '../items/gearGuns';
 import { dropThings } from '../items/loot';
@@ -66,7 +67,7 @@ export class Missions {
     const pool = this.jobsFrom(booth.gang);
     if (!pool.length) return 'Nobody on the line. Try again later.';
     const i = pool[Math.floor(w.rng.next() * pool.length)];
-    const rivals = faction(booth.gang).hostile.filter((f) => GANGS.includes(f));
+    const rivals = this.rivals(booth.gang);
     pl.boothCd.set(boothId, w.time + RESPECT.phoneCooldown);
     this.begin(pl, i, booth.gang, rivals[Math.floor(w.rng.next() * rivals.length)] ?? '', booth, 1, 'payphone', [[YOU, 'payphone']]);
     return null;
@@ -78,7 +79,7 @@ export class Missions {
     if (i < 0 || !p) return `No job "${id}".`;
     if (pl.mission) this.drop(pl);
     const gang = GANGS.includes(MISSIONS[i].giver) ? MISSIONS[i].giver : GANGS[0];
-    const rival = faction(gang).hostile.find((f) => GANGS.includes(f)) ?? '';
+    const rival = this.rivals(gang)[0] ?? '';
     this.begin(pl, i, gang, rival, this.w.pedPos(p));
     return null;
   }
@@ -93,9 +94,13 @@ export class Missions {
     const pool = this.jobsFrom(gang, face?.who);
     if (!pool.length) return false;
     const i = pool[Math.floor(w.rng.next() * pool.length)];
-    const rivals = faction(gang).hostile.filter((f) => GANGS.includes(f));
+    const rivals = this.rivals(gang);
     this.begin(pl, i, gang, rivals[Math.floor(w.rng.next() * rivals.length)] ?? '', w.pedPos(p), payMul, 'cell', lead, face);
     return true;
+  }
+
+  private rivals(gang: string): string[] {
+    return faction(gang).hostile.filter(id => GANGS.includes(id) && turfOf(this.w.city, id).length > 0);
   }
 
   /** The jobs a gang gives (its own and any gang's, by MISSIONS index), less those nobody would
@@ -103,9 +108,11 @@ export class Missions {
    *  A gang or speaker with no voice at all (a universe without calls) gives every job, unvoiced,
    *  as ever. */
   jobsFrom(gang: string, who?: string): number[] {
-    const voiced = who ? !!CALLS[who] : GANGS.includes(gang) && !!GANG_CALLERS[gang]?.length;
+    if (!GANGS.includes(gang)) return [];
+    const voiced = who ? !!CALLS[who] : !!GANG_CALLERS[gang]?.length;
     const briefs = (kind: (typeof MISSIONS)[number]['kind']) => !voiced || (who ? !!CALLS[who]?.[kind]?.length : canBrief(gang, kind));
-    return MISSIONS.flatMap((m, i) => (m.giver === gang || m.giver === 'gang') && briefs(m.kind) ? [i] : []);
+    return MISSIONS.flatMap((m, i) => (m.giver === gang || m.giver === 'gang') && briefs(m.kind)
+      && (m.kind !== 'frenzy' || this.rivals(gang).length) ? [i] : []);
   }
 
   /** `via`: how the job was given, if by phone: the giver's voice briefs you down that line

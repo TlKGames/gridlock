@@ -4,12 +4,12 @@
   "fullName": "Nico Reyes",
   "crew": "v22",
   "boss": true,
-  "role": "Runs Varrio 22",
+  "role": "Runs Los Reyes",
   "about": "Young, cocky, quick. Chicano street talk; the Spanish comes out faster the more excited he gets. Calls you \"homie\", never \"ese\" or \"vato\".",
   "voice": { "model": "model/nico.wav", "exaggeration": 0.65, "cfg": 0.45 },
   "glossary": {
     "qué onda": "what's up",
-    "puro Varrio": "all Varrio, nothing but",
+    "puro Reyes": "all Reyes, nothing but",
     "órale": "alright, right on",
     "simón": "yeah",
     "jale": "a job, work",
@@ -30,8 +30,8 @@
           "say": [
             "Qué onda.",
             "So you're the one Benny keeps talking about.",
-            "I'm Nico, Varrio Twenty-Two.",
-            "The Pits, Ashgrove, San Isidro, all of that is puro Varrio, homie, and everybody out there knows it."
+            "I'm Nico, Los Reyes.",
+            "The body shops, the lowriders, all of that is Los Reyes, homie, and everybody out there knows it."
           ],
           "tone": "laid-back greeting, then chest out"
         },
@@ -124,7 +124,7 @@
         },
         { "you": "being_nice" },
         {
-          "say": ["Ha!", "Okay, okay, you got me.", "But now I'm really not.", "Go remind them whose streets these are.", "Puro Varrio!"],
+          "say": ["Ha!", "Okay, okay, you got me.", "But now I'm really not.", "Go remind them whose streets these are.", "¡Puro Reyes!"],
           "tone": "laughs at himself, then rallies"
         }
       ]

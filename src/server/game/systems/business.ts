@@ -7,7 +7,7 @@
 import { dist } from '../../../shared/math';
 import { GANGS, PROPERTIES, RESPECT, RULES } from '../../../shared/packs';
 import type { Place } from '../../../shared/world/cityTypes';
-import { turfGang } from '../../../shared/world/gangTurf';
+import { turfDistrict, turfGang } from '../../../shared/world/gangTurf';
 import { setTask } from '../ai/tasks';
 import type { Player, Vehicle } from '../entities';
 import { removeVehicle, spawnPed, unseatPed } from '../factory';
@@ -92,7 +92,7 @@ export class Business {
       touched.add(pl);
       if (before < cap && now >= cap) textTo(pl, this.place(propId).name, `The safe's full (${$(now)}). Come collect, or it waits for the night pickup.`);
       // Now and then the local gang leans on a place, if it doesn't think much of you.
-      const gang = turfGang(w.city.blocks[w.city.lots[this.place(propId).lot].block].district);
+      const gang = turfGang(w.city, turfDistrict(w.city.blocks[w.city.lots[this.place(propId).lot].block]));
       if (gang && GANGS.includes(gang) && !this.trouble.has(propId) && (pl.respect[gang] ?? 0) < RULES.troubleBelow
         && w.rng.next() < RULES.troubleChance / 24) this.startTrouble(propId, gang, pl);
     }

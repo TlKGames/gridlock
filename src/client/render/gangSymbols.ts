@@ -96,7 +96,48 @@ const dollar: Draw = (ctx, s, color, _accent, outlineOnly) => {
   ctx.restore();
 };
 
-const SYMBOLS: Record<string, Draw> = { skull, pitchfork, hook, dollar };
+const wheel: Draw = (ctx, s, color, accent, outline) => {
+  for (const r of [0.43, 0.29]) {
+    ctx.beginPath();
+    ctx.arc(0, 0, r * s, 0, Math.PI * 2);
+    paint(ctx, s, r > 0.3 ? color : accent, outline);
+  }
+  ctx.save();
+  for (let i = 0; i < 5; i++) {
+    ctx.rotate(Math.PI * 2 / 5);
+    shape(ctx, s, [[0, 0], [-0.05, -0.28], [0.05, -0.28]]);
+    paint(ctx, s, color, outline, 0.025);
+  }
+  ctx.restore();
+};
+
+const crown: Draw = (ctx, s, color, accent, outline) => {
+  shape(ctx, s, [[-0.35, 0.29], [-0.46, -0.28], [-0.2, -0.06], [0, -0.42],
+    [0.2, -0.06], [0.46, -0.28], [0.35, 0.29]]);
+  paint(ctx, s, color, outline);
+  shape(ctx, s, [[-0.36, 0.22], [0.36, 0.22], [0.36, 0.34], [-0.36, 0.34]]);
+  paint(ctx, s, accent, outline, 0.04);
+};
+
+const diamond: Draw = (ctx, s, color, accent, outline) => {
+  shape(ctx, s, [[-0.46, -0.12], [-0.25, -0.35], [0.25, -0.35], [0.46, -0.12], [0, 0.43]]);
+  paint(ctx, s, color, outline);
+  shape(ctx, s, [[0, -0.35], [0.2, -0.12], [0, 0.43], [-0.2, -0.12]]);
+  paint(ctx, s, accent, outline, 0.035);
+};
+
+// A dented mailbox for the lodge's newsletter.
+const mailbox: Draw = (ctx, s, color, accent, outline) => {
+  shape(ctx, s, [[-0.07, 0.45], [-0.14, 0.1], [0.03, 0.1], [0.1, 0.45]]);
+  paint(ctx, s, accent, outline);
+  shape(ctx, s, [[-0.43, 0.13], [-0.43, -0.2], [-0.35, -0.3], [-0.18, -0.31],
+    [-0.09, -0.22], [0.04, -0.32], [0.37, -0.32], [0.44, 0.1]]);
+  paint(ctx, s, color, outline);
+  shape(ctx, s, [[-0.42, 0.12], [-0.18, 0.12], [-0.22, 0.26], [-0.48, 0.26]]);
+  paint(ctx, s, accent, outline, 0.04);
+};
+
+const SYMBOLS: Record<string, Draw> = { skull, pitchfork, hook, dollar, wheel, crown, diamond, mailbox };
 
 /** Draws a symbol kind with the current strokeStyle as its outline; unknown kinds draw a ringed
  *  dot so a pack typo shows up. */

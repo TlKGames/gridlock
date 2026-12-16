@@ -4,7 +4,7 @@ import { FACTIONS, FIXTURES, ZONES } from '../../shared/packs';
 import { fixtureRect } from '../../shared/world/fixtures';
 import type { CityMap } from '../../shared/world/city';
 import { MAP_H, MAP_W } from '../../shared/world/cityTypes';
-import { turfGang } from '../../shared/world/gangTurf';
+import { turfDistrict, turfGang } from '../../shared/world/gangTurf';
 import { drawAuthoredMap } from './mapArtAuthored';
 import { paintSpeedways } from '../render/speedwayPaint';
 
@@ -119,7 +119,7 @@ export function bakeCityMap(map: CityMap, scale: number): HTMLCanvasElement {
   // Gang turf: hatched in the gang's color with a solid edge.
   const patterns = new Map(FACTIONS.filter((f) => f.gang).map((f) => [f.id, hatch(ctx, `${f.color}66`, scale)]));
   for (const b of city.blocks) {
-    const gang = turfGang(b.district);
+    const gang = turfGang(city, turfDistrict(b));
     if (!gang) continue;
     const r = { x: b.rect.x0 * scale, y: b.rect.y0 * scale, w: (b.rect.x1 - b.rect.x0) * scale, h: (b.rect.y1 - b.rect.y0) * scale };
     ctx.fillStyle = patterns.get(gang)!;

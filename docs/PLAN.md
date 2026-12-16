@@ -1067,7 +1067,7 @@ story work such as travel, voice production and new chapters.
        Sounds still to do: waiting on the user's OK to fetch three CC0 recordings.
     Nouns (personalities, lines, cargo, the look) in Bayhaven's pack; verbs (sidewalk driving,
     delivery jobs, self-awareness spreading, the kill count's attitude, the respawn) in the engine.
-  - **New gangs** (docs/STORY.md, The city): Los Reyes, the Sixty Block Kings, the Vescari family
+  - **New gangs** (docs/STORY.md, The city, implemented in [#684](TURF-684-AUDIT.md)). Los Reyes, the Sixty Block Kings, the Vescari family
     and the Bayhaven Heritage Society (neo-Nazis, rebranded from the KKK; everyone's enemy) replace
     Varrio 22, Local 9 and Argo 7.
   - **Character builds**: every cast member gets a well-made model and a profile image (phone

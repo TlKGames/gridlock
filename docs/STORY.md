@@ -16,9 +16,9 @@ Acts 2-3 are an earlier draft, likely to change. Nothing below is a real company
 ## The city
 Bayhaven is a port town on an island, about two kilometers across, that's been running down for
 twenty years. The yards closed, the shipping went to bigger ports, and what's left is split
-between four crews (the user, 2026-12-02; they replace Varrio 22, Local 9 and Argo 7, which stay in
-the game until the new ones are built). A few people each to start; more as we go. Names are
-working names.
+between four crews. [Branch 22](TURF-684-AUDIT.md) introduces their territories. Existing
+callers still give jobs. Declan and Danny work with the Kings through the union, and Eleni
+speaks for Vescari dock interests. Later story drafts below still use the former crew names.
 
 - **Los Reyes** (the Latin gang): the barrio, San Isidro, and its body shops and lowriders. Car
   people. Run by a family, the Reyes, who the street is named after in everyone's mouth.

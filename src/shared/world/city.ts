@@ -26,6 +26,7 @@ import { PlaceBuilder } from './placegen';
 import { genGraph, genLayout } from './roadgen';
 import { buildRailway } from './railgen';
 import { placeCamps } from './camps';
+import { turfDistrict } from './gangTurf';
 import { placeTables } from './tables';
 import { buildTerrain, clearLand } from './terrainGen';
 import { groundOf } from './terrain';
@@ -173,7 +174,7 @@ export function generateCity(seed: number, options: { harbourInfill?: boolean; c
   if (terrain) { city.terrain = terrain; clearLand(city, terrain); }
   for (const p of city.parking) if (p.zone < 0) p.zone = map.zoneAt(p.x, p.y);
   // Card and casino tables (world/tables.ts): the floors laid out for them, gangs' back rooms, friends' yards.
-  placeTables(city, (x, y) => map.districtAt(x, y));
+  placeTables(city, (x, y) => map.turfDistrictAt(x, y));
   layoutCountry(city);
   // Append infill after all saved lot and building indexes have been allocated.
   if (options.harbourInfill !== false) completeHarbour(lotBuilder, city, places);
@@ -247,6 +248,13 @@ export class CityMap {
     if (this.city.authored) return this.areaAt(x, y).district;
     const c = this.cellAt(x, y);
     return c < 0 ? -1 : this.city.cellDistrict[c];
+  }
+
+  /** Use the same whole blocks as the turf overlay, including on merged parcels.
+   * Streets without a block keep their local district. */
+  turfDistrictAt(x: number, y: number): number {
+    const b = this.city.authored ? this.blockAt(x, y) : this.city.blocks[this.city.cellBlock[this.cellAt(x, y)]];
+    return b ? turfDistrict(b) : this.districtAt(x, y);
   }
 
   blockAt(x: number, y: number): Block | null {

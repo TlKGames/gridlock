@@ -2,21 +2,21 @@
 
 **December 16, 2026 · TlKGames/gridlock · [original audit at c0e149c](https://github.com/TlKGames/gridlock/tree/c0e149cd4efeef6c593be208032dbe3e909a7614) · Branch review through #680**
 
-## What players see on Branch 21 at #683
+## What players see on Branch 22 at #684
 
-The [in-game roadmap](../src/client/roadmap.ts) has **26 planned cards** and **one in progress**. [Residents’ health](HEALTH-683-AUDIT.md) moved to What’s New in #683. [Walk styles](GAITS-682-AUDIT.md) moved to What’s New in #682. [Rush hour](REGIONAL-681-AUDIT.md) moves regional commuting to What’s New in #681. [Outside hires](OUTSIDE-680-AUDIT.md) began filling business vacancies in #680. Airport work now includes [paid ramp shifts](RAMP-678-AUDIT.md) in #678 and [airport staff](AIRPORT-679-AUDIT.md) in #679. The court card moves to What’s New with ordinary fines in #675, hearings in #676 and good behavior and parole in #677. Overdue fine enforcement remains a separate follow-up. Gas station extras moved to What’s New with kiosks in #673 and fuel gauges and pump reactions in #674. Swiftbox moved to What’s New with doorstep deliveries in #671 and shop counters in #672. Send cash moved to What’s New with server settlement in #669 and O-Me in #670. Locked cars moved to What’s New with access rules in #667 and both skills in #668. Street races moved to What’s New with five selectable Bayhaven routes in #666. The separate Speedway follow-up from #639 moves to What’s New. Pit tuning arrived in #663. Update #664 adds class selection, rating checks and temporary loaners. See the [Speedway design](SPEEDWAY.md) and [class checks](../scripts/race-classes.ts). The original backlog below counts Speedway only once.
+The [in-game roadmap](../src/client/roadmap.ts) has **25 planned cards** and **one in progress**. [New gangs](TURF-684-AUDIT.md) moved to What’s New in #684. [Residents’ health](HEALTH-683-AUDIT.md) moved to What’s New in #683. [Walk styles](GAITS-682-AUDIT.md) moved to What’s New in #682. [Rush hour](REGIONAL-681-AUDIT.md) moves regional commuting to What’s New in #681. [Outside hires](OUTSIDE-680-AUDIT.md) began filling business vacancies in #680. Airport work now includes [paid ramp shifts](RAMP-678-AUDIT.md) in #678 and [airport staff](AIRPORT-679-AUDIT.md) in #679. The court card moves to What’s New with ordinary fines in #675, hearings in #676 and good behavior and parole in #677. Overdue fine enforcement remains a separate follow-up. Gas station extras moved to What’s New with kiosks in #673 and fuel gauges and pump reactions in #674. Swiftbox moved to What’s New with doorstep deliveries in #671 and shop counters in #672. Send cash moved to What’s New with server settlement in #669 and O-Me in #670. Locked cars moved to What’s New with access rules in #667 and both skills in #668. Street races moved to What’s New with five selectable Bayhaven routes in #666. The separate Speedway follow-up from #639 moves to What’s New. Pit tuning arrived in #663. Update #664 adds class selection, rating checks and temporary loaners. See the [Speedway design](SPEEDWAY.md) and [class checks](../scripts/race-classes.ts). The original backlog below counts Speedway only once.
 
 ## Original backlog
 
-Of the 56 cards on the [original roadmap](https://github.com/TlKGames/gridlock/blob/c0e149cd4efeef6c593be208032dbe3e909a7614/src/client/roadmap.ts), **29 meet their original goals and 27 still need work**. The original list tracked upcoming work, so these counts measure only that backlog. Each card counts once regardless of size. They cannot tell us the percentage of the whole game built or how many weeks remain.
+Of the 56 cards on the [original roadmap](https://github.com/TlKGames/gridlock/blob/c0e149cd4efeef6c593be208032dbe3e909a7614/src/client/roadmap.ts), **30 meet their original goals and 26 still need work**. The original list tracked upcoming work, so these counts measure only that backlog. Each card counts once regardless of size. They cannot tell us the percentage of the whole game built or how many weeks remain.
 
 | Stage | Cards | Evidence required | In-game location |
 |---|---:|---|---|
-| Shipped | 29 | The original player experience works, even if follow-ups remain | What’s New |
+| Shipped | 30 | The original player experience works, even if follow-ups remain | What’s New |
 | Close | 0 | One specific behavior remains to finish or verify | In progress |
 | Partial | 1 | A promised part works, with substantial gameplay still missing | In progress |
 | Foundation | 16 | A relevant asset, setting or related system exists | Planned |
-| Planned | 10 | No dedicated implementation found on main | Planned |
+| Planned | 9 | No dedicated implementation found on main | Planned |
 
 ## What to tackle next
 
@@ -94,9 +94,9 @@ Branch counts below describe each release at the time. Use the live totals above
 | Work and money | 3 | 0 | 1 | 3 | 1 | 8 |
 | You and your phone | 4 | 0 | 0 | 0 | 0 | 4 |
 | The people of Bayhaven | 4 | 0 | 0 | 0 | 0 | 4 |
-| Story | 2 | 0 | 0 | 1 | 1 | 4 |
+| Story | 3 | 0 | 0 | 1 | 0 | 4 |
 | Game modes | 0 | 0 | 0 | 2 | 2 | 4 |
-| Total | 29 | 0 | 1 | 16 | 10 | 56 |
+| Total | 30 | 0 | 1 | 16 | 9 | 56 |
 
 ### Menus
 
@@ -192,7 +192,7 @@ Branch counts below describe each release at the time. Use the live totals above
 |---|---|---|---|
 | Story missions | Shipped | 69, 76, 118, 590 · Act 1 has giver portraits, synchronized scenes, shared retries, rewards and phone replay. | Playtest the six missions with a crew. Cross-map travel and later acts remain separate work. |
 | Garages and back yards | Foundation | 185 · Suburban yards, hedges and driveways exist. | Connect attached garages, gates, rear entrances and cul-de-sacs to navigation. |
-| New gangs | Planned | The current gangs and missions predate this proposal. | Define and place the new factions, turf, rivalries and distinct behaviors. |
+| New gangs | Shipped | 684 · [Four crews](TURF-684-AUDIT.md) have distinct turf, symbols, street behavior and rivals. | New story arcs remain separate. |
 | Swiftbox secrets | Shipped | 303, 378, 592 · Shared story state, courier variants, deliveries and radio rotation. | Check a late join and revisit the yard. Keep outcomes out of the menu. |
 
 ### Game modes
