@@ -409,6 +409,9 @@ export class Room {
     // Story missions ask crewmates along by phone (game/story/join.ts).
     this.story.mates = (pl) => this.crews.mates(pl);
     this.story.ring = (pl, id, name, sub, answered) => this.cell.ringFrom(pl, id, name, sub, answered);
+    this.missions.mates = this.story.mates;
+    this.missions.ring = this.story.ring;
+    this.missions.cancelRing = (pl, id) => { if (pl.cell.ringing === id) this.cell.answer(pl, false); };
     this.story.job = { what: (pl) => this.missions.title(pl), drop: (pl, why) => this.missions.abandon(pl, why) };
     for (const [id, amount] of save?.safes ?? []) this.business.safes.set(id, amount);
     this.rounds = new Rounds(save?.mode ?? mode);

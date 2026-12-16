@@ -560,7 +560,7 @@ export interface FactionSpec {
   tags?: string[];        // words they spray on their turf
 }
 
-export type MissionKind = 'hit' | 'torch' | 'steal' | 'courier' | 'frenzy' | 'meet';
+export type MissionKind = 'hit' | 'torch' | 'steal' | 'courier' | 'frenzy' | 'meet' | 'casino';
 
 /** Someone hired for a job (MissionSpec.target.crew): their profession (PROFESSIONS id), and
  *  whether they're on duty in the rival's colors (else their profession's clothes). */
@@ -1179,6 +1179,8 @@ export interface PlanJob { profession?: string; night?: false; held?: true }
  *  street), `d` in from the front wall. Rects are [a0, a1, d0, d1]. The shell (with the street door)
  *  is added around it. */
 export interface InteriorPlan {
+  /** Casino strongroom fixture and the standing spot in front of it. */
+  casinoVault?: { box: [number, number, number, number]; at: [number, number] };
   w: number; d: number;
   /** The floor's and walls' colors (default: the renderer's for the layout, or a neutral one). */
   floor?: string; wall?: string;
@@ -1538,7 +1540,7 @@ export type LookPart = 'skin' | 'hair' | 'hairStyle' | 'top' | 'bottom' | 'hat';
  *  `rumour` what they've heard (sometimes said after a greeting); `scared` when you're wanted or
  *  have a gun out. A gang's people brief their work with the job kinds, and use `busy`, `nothing`
  *  and `refuse` as on the phone. */
-export type CallSituation = 'intro' | 'hit' | 'torch' | 'steal' | 'courier' | 'frenzy' | 'meet' | 'pass' | 'fail' | 'busy' | 'nothing'
+export type CallSituation = 'intro' | 'hit' | 'torch' | 'steal' | 'courier' | 'frenzy' | 'meet' | 'casino' | 'pass' | 'fail' | 'busy' | 'nothing'
   | 'answer' | 'refuse' | 'nudge' | 'tip' | 'hello' | 'voicemail' | 'greet' | 'rumour' | 'scared';
 /** What you say on your own in a call the server puts together: `pickup` answering your cell,
  *  `payphone` picking up a ringing payphone, `ask` asking for work when you ring someone, `on_it`

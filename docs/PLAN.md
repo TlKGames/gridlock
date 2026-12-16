@@ -73,7 +73,7 @@ Not yet: riders other than players.
 ## Casino (asked 2026-11-26)
 A walk-in casino (world/interiors.ts layout): gaming floor, cashier cage, security; games to play with
 your money (cards, wheel, slots, kept simple and readable from the top-down view), house edge in the
-pack's numbers; a heist hook later (the cage and the vault, like the bank).
+pack's numbers. [House Money](CASINO-688-AUDIT.md) added the cage, vault and crew escape in #688.
 Built (2026-11-27): rules in shared/games (cards, poker + pokerAi, house), tables placed by
 world/tables.ts from packs TABLES / VENUES / FRIENDS, run by server systems/cardTables.ts,
 cardPoker.ts (seated NPC players, cheats, call-outs), cardInvites.ts (gang invites, friends), shown in

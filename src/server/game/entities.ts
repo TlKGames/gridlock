@@ -503,6 +503,7 @@ export interface Player {
 }
 
 export interface MissionState {
+  casino?: import('./missions/casino').CasinoRun;
   spec: number;                   // MISSIONS index
   giver: string;
   rival: string;

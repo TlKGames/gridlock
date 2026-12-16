@@ -176,6 +176,12 @@ export class Interiors {
     this.scene.add(group);
     // A building on grounds is all its model's (render/zooView.ts): only its roof comes off.
     if (i.model) return group;
+    if (i.casinoVault) {
+      const d = i.casinoVault.box;
+      const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.055, 6, 16).rotateX(Math.PI / 2), this.dark);
+      wheel.position.set((d.x0 + d.x1) / 2, 2.06, (d.y0 + d.y1) / 2);
+      group.add(wheel);
+    }
     if (i.vault) {
       const d = i.vault.door, g = new THREE.Group();
       const slab = new THREE.Mesh(this.unit, this.steel);

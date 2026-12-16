@@ -102,6 +102,15 @@
         }
       ]
     ],
+    "casino": [
+      [
+        { "say": [
+          "You feeling lucky, homie? I got a job at the casino.",
+          "You're on the cage. First one to pick up gets the vault. Flying solo? Both are yours.",
+          "Get everybody to the phone on your map. Then we split the money."
+        ], "tone": "quick, excited" }
+      ]
+    ],
     "courier": [
       [
         {

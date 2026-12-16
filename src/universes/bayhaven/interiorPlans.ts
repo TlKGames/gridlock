@@ -33,6 +33,7 @@ export const INTERIOR_PLANS: Partial<Record<InteriorLayout, InteriorPlan>> = {
   // (roulette, craps, two blackjack, two hold'em), the bar on the right, the cashier's cage at the
   // back behind its counter. world/tables.ts gives each table and machine its game, in this order.
   casino: {
+    casinoVault: { box: [1.3, 3.7, 18.4, 19.5], at: [2.5, 17.55] },
     w: 24, d: 20,
     walls: [
       { r: [0.3, 2.2, 15.4, 15.7], h: 2.8 }, { r: [7.95, 8.4, 15.4, 15.7], h: 2.8 }, { r: [8.1, 8.4, 15.7, 19.7], h: 2.8 }, // staff opening beside the cashier window

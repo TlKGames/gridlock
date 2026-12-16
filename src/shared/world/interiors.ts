@@ -83,6 +83,7 @@ export interface Interior {
   desk?: Spot;
   /** A gun shop's workbench: where customers work on their guns (hud/gunsmith.ts). */
   bench?: Spot;
+  casinoVault?: { box: Rect; at: Spot };
   /** A strongroom (the bank): its steel door is a gate in the collision world that explosions open. */
   vault?: { door: Rect; room: Rect; cash: { x: number; y: number }[] };
   /** Locked cells (InteriorPlan.cells): where Jail Time sentences are served (server/fate.ts). */
@@ -197,6 +198,9 @@ function buildRoom(place: Place, property: boolean, building: number, lot: Lot, 
       wall(lo, hi, backOffset + r[2], end, h ?? WALL_H);
     }
     for (const p of plan.props) props.push({ kind: p.kind, rect: R(p.r), h: p.h, ...(p.color ? { color: p.color } : {}) });
+    // The casino fixture is solid furniture. It never participates in public bank gate or loot state.
+    const casinoVault = plan.casinoVault && { box: R(plan.casinoVault.box), at: P(plan.casinoVault.at, F.inward) };
+    if (casinoVault) props.push({ kind: 'shelf', rect: casinoVault.box, h: 2, color: '#53606a' });
     /** Facing from one plan point toward another, as a world angle. */
     const facing = (from: [number, number], to: [number, number]) => {
       const a = F.point(left + from[0], backOffset + from[1]), b = F.point(left + to[0], backOffset + to[1]);
@@ -204,6 +208,7 @@ function buildRoom(place: Place, property: boolean, building: number, lot: Lot, 
     };
     return {
       place, property, building, layout, room: F.rect(ia0, ia1, T, iD), wallH: WALL_H, walls, props,
+      ...(casinoVault ? { casinoVault } : {}),
       counter: P(plan.counter, F.inward), clerk: P(plan.clerk, front), clerkArch: plan.clerkArch ?? RULES.clerk,
       ...(plan.clerkJob ? { clerkJob: plan.clerkJob } : {}),
       guards: (plan.guards ?? []).map((g) => ({ spot: P(g.at, g.look ? facing(g.at, g.look) : front), arch: g.arch, ...(g.pose ? { pose: g.pose } : {}), ...(g.job ? { job: g.job } : {}) })),

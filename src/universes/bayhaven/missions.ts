@@ -1,6 +1,6 @@
 import type { GameMode, MissionSpec } from '../../shared/packs/types';
 
-// Jobs offered on gang payphones and by kill-frenzy crates. The engine knows the six kinds;
+// Jobs offered on gang payphones and by kill-frenzy crates. The engine knows the job kinds;
 // everything a job says, pays and asks for lives here.
 export const MISSIONS: MissionSpec[] = [
   // Any gang's phone.
@@ -64,6 +64,9 @@ export const MISSIONS: MissionSpec[] = [
     brief: 'A cop cruiser is parked up in {place}. Make it a bonfire. ${reward}.',
     reward: [3000, 4500], respect: 14, rivalRespect: 0, time: 200, distance: [250, 600], target: { vehicle: 'police' } },
 
+  { id: 'casino_crew', kind: 'casino', giver: 'v22', title: 'House Money',
+    brief: 'Meet at {place}. Lead takes the cage, runner takes the vault. Bring everyone to the marked phone for a cut of ${reward}.',
+    reward: [6000, 8500], respect: 16, rivalRespect: 0, time: 480, distance: [140, 650] },
   // Kill-frenzy crates.
   { id: 'frenzy_flame', kind: 'frenzy', giver: 'crate', title: 'Kill Frenzy',
     brief: 'Flamethrower. {count} kills in {time}. Go!', reward: [3000, 3000], respect: 0, rivalRespect: 0,

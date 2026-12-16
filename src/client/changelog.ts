@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 688, date: '2026-12-16', title: 'House Money', items: [
+    'Los Reyes can offer a casino job at the Golden Anchor. Take it solo or have your crew answer the call before you finish at the cashier cage.',
+    'The first crewmate to answer takes the vault. Get everyone inside, then regroup at the marked payphone to split the payout.',
+  ] },
   { id: 687, date: '2026-12-16', title: 'Igloos under the L', items: [
     'When a foot of snow settles in Bayhaven, dome and ridge tents give way to igloos. Tents return when the snow melts down to six inches.',
     'Residents keep their spots through the thaw. A camp cleared by police still rebuilds over three mornings, even in deep snow.',

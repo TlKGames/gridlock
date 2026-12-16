@@ -9,6 +9,7 @@ import type { World } from '../world';
 import { findCurb, findSpot, gangCar, placeName, spawnEscorts, spawnMark, spawnRide } from './helpers';
 import { castTarget } from './crew';
 import { findIndoors, floorHint, type Indoors } from './indoors';
+import { casino } from './casino';
 import { meet } from './meet';
 import { postStash, stashTick } from './stash';
 import { postWatch, watchTick } from './watch';
@@ -168,7 +169,7 @@ const frenzy: KindDef = {
   progress: (st) => `${st.kills} / ${spec(st).target?.count}`,
 };
 
-export const KINDS: Record<MissionKind, KindDef> = { hit, torch, steal, courier, frenzy, meet };
+export const KINDS: Record<MissionKind, KindDef> = { hit, torch, steal, courier, frenzy, meet, casino };
 
 /** Where the HUD arrow and radar point right now (null = nowhere in particular). */
 export function objectivePoint(w: World, st: MissionState): { x: number; y: number; f: number } | null {

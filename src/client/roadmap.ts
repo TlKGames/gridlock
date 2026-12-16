@@ -88,10 +88,6 @@ export const ROADMAP: RoadmapItem[] = [
     details: 'Set one up in your yard, on a roof or in a park and look at the Moon\'s craters, the planets and the brighter stars, seeing more with a bigger telescope and a darker sky. Point it down a street instead and it\'s a spyglass for windows and rooftops, but neighbors who catch you at it may call the police. Keep it at your place, or sell it on.',
     progress: [] },
   // Crime and the law
-  { id: 'casino-heist', group: 'Crime and the law', title: 'A casino heist', state: 'Planned',
-    summary: 'Take the casino\'s cashier cage and vault, the way you can take the bank.',
-    details: 'The casino keeps its money in the cashier cage and a vault behind it. Plan your way in past security with your crew, get the cash out, and get away.',
-    progress: [] },
   // Work and money
   { id: 'fishing', group: 'Work and money', title: 'Fishing', state: 'Planned',
     summary: 'Fish from the shore, a pier or your own boat, and sell the catch.',

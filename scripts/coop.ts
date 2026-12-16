@@ -74,7 +74,9 @@ for (const gang of gangs) {
 check(gangs.every((g) => room.missions.jobsFrom(g).length > 0), `every booth's gang still has work to give (${gangs.map((g) => `${g} ${room.missions.jobsFrom(g).length}`).join(', ')})`);
 check(!unbriefed.length, `every job the booths' gangs give is briefed on the line (${given} calls; ${held} gang jobs not offered, nobody there can brief them)${unbriefed.length ? `: ${unbriefed.join(', ')}` : ''}`);
 room.missions.drop(a);
-answerBooth();
+// Exercise the ordinary passenger split with a known courier job. House Money pays
+// only invited participants, checked separately in casino-crew.ts.
+begin(MISSIONS.findIndex(m => m.id === 'courier_package'), booth.gang);
 
 // 3. Shared waypoints: the player list says who's in which vehicle and where their waypoint is.
 const car = spawnVehicle(w, vehicleIndex('sedan'), pa.body.x + 5, pa.body.y, 0);

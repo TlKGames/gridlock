@@ -11,6 +11,8 @@ import type { World } from '../world';
 import { gainXp } from '../xp';
 import { factionName, fill, markName, release } from './helpers';
 import { KINDS, objectivePoint } from './kinds';
+import type { Ring } from '../story/join';
+import { casinoSite, ready, type CasinoRun } from './casino';
 import { briefCall, canBrief, gangCaller, type Part, talk } from './talk';
 
 const clampR = (v: number) => Math.max(RESPECT.min, Math.min(RESPECT.max, v));
@@ -19,6 +21,27 @@ const clampR = (v: number) => Math.max(RESPECT.min, Math.min(RESPECT.max, v));
 export interface Face { who: string; ped: number }
 
 export class Missions {
+  mates: (pl: Player) => Player[] = () => [];
+  ring: Ring | null = null;
+  cancelRing: (pl: Player, id: string) => void = () => {};
+  private casino?: MissionState;
+  private callNumber = 0;
+  private retry = new WeakMap<Player, { spec: number; until: number }>();
+
+  private pick(pl: Player, pool: number[]): number {
+    const retry = this.retry.get(pl);
+    if (retry && this.w.time <= retry.until && pool.includes(retry.spec)) return retry.spec;
+    return pool[Math.floor(this.w.rng.next() * pool.length)];
+  }
+
+  private offerRetry(st: MissionState, leaving?: Player): void {
+    for (const p of st.casino!.team) {
+      if (p === leaving) continue;
+      this.retry.set(p, { spec: st.spec, until: this.w.time + 180 });
+      this.w.notify('info', `Try ${factionName(st.giver)} again within three minutes to restart House Money.`, p);
+    }
+  }
+
   readonly booths: Booth[];
   readonly crates: CrateSpot[];
   private crateState: { pickup: number; readyAt: number }[];
@@ -66,7 +89,7 @@ export class Missions {
     if ((pl.boothCd.get(boothId) ?? 0) > w.time) return 'Nobody on the line. Try again later.';
     const pool = this.jobsFrom(booth.gang);
     if (!pool.length) return 'Nobody on the line. Try again later.';
-    const i = pool[Math.floor(w.rng.next() * pool.length)];
+    const i = this.pick(pl, pool);
     const rivals = this.rivals(booth.gang);
     pl.boothCd.set(boothId, w.time + RESPECT.phoneCooldown);
     this.begin(pl, i, booth.gang, rivals[Math.floor(w.rng.next() * rivals.length)] ?? '', booth, 1, 'payphone', [[YOU, 'payphone']]);
@@ -77,6 +100,7 @@ export class Missions {
   devJob(pl: Player, id: string): string | null {
     const i = MISSIONS.findIndex((m) => m.id === id), p = this.w.peds.get(pl.pid);
     if (i < 0 || !p) return `No job "${id}".`;
+    if (MISSIONS[i].kind === 'casino' && (this.casino || !casinoSite(this.w, this.booths, MISSIONS[i].distance))) return 'Casino job unavailable.';
     if (pl.mission) this.drop(pl);
     const gang = GANGS.includes(MISSIONS[i].giver) ? MISSIONS[i].giver : GANGS[0];
     const rival = this.rivals(gang)[0] ?? '';
@@ -93,7 +117,7 @@ export class Missions {
     if (!p || pl.mission || pl.storyRun) return false;
     const pool = this.jobsFrom(gang, face?.who);
     if (!pool.length) return false;
-    const i = pool[Math.floor(w.rng.next() * pool.length)];
+    const i = this.pick(pl, pool);
     const rivals = this.rivals(gang);
     this.begin(pl, i, gang, rivals[Math.floor(w.rng.next() * rivals.length)] ?? '', w.pedPos(p), payMul, 'cell', lead, face);
     return true;
@@ -112,6 +136,7 @@ export class Missions {
     const voiced = who ? !!CALLS[who] : !!GANG_CALLERS[gang]?.length;
     const briefs = (kind: (typeof MISSIONS)[number]['kind']) => !voiced || (who ? !!CALLS[who]?.[kind]?.length : canBrief(gang, kind));
     return MISSIONS.flatMap((m, i) => (m.giver === gang || m.giver === 'gang') && briefs(m.kind)
+      && (m.kind !== 'casino' || (!this.casino && casinoSite(this.w, this.booths, m.distance)))
       && (m.kind !== 'frenzy' || this.rivals(gang).length) ? [i] : []);
   }
 
@@ -125,6 +150,12 @@ export class Missions {
       spec: specIndex, giver, rival, stage: 0, ends: spec.time ? w.time + spec.time : 0, targets: [], focus: 0,
       point: null, dest: null, kills: 0, reward: Math.round(r / 50) * 50, place: '', name: markName(w), weapon: -1, sentKey: '',
     };
+    if (spec.kind === 'casino') {
+      const site = casinoSite(w, this.booths, spec.distance);
+      if (!site || this.casino) return;
+      st.casino = { ...site, team: [pl], invited: [], call: `casino:${pl.id}:${++this.callNumber}` };
+      this.casino = st;
+    }
     KINDS[spec.kind].start(w, pl, st, from);
     if (spec.target?.weapon) {
       const p = w.peds.get(pl.pid)!;
@@ -136,11 +167,34 @@ export class Missions {
       if (got.wi >= 0) p.wi = got.wi;
       if (!had) st.weapon = wi;
     }
+    this.retry.delete(pl);
     pl.mission = st;
     this.send(pl, true);
+    if (st.casino) this.invite(pl, st, st.casino);
     // In person: what you asked, their brief, and you taking it.
     if (face) talk(w, pl, 'face', [...lead, [face.who, spec.kind], [YOU, 'take']], face.ped);
     else if (via && GANGS.includes(giver)) briefCall(w, pl, giver, spec.kind, via, lead);
+  }
+
+  private invite(host: Player, st: MissionState, run: CasinoRun): void {
+    for (const mate of this.mates(host)) {
+      if (!ready(this.w, mate) || mate.mission || mate.storyRun || mate.storyGuide?.hold) continue;
+      if (this.ring?.(mate, run.call, host.name, 'Join House Money at the casino?', yes => {
+        if (!yes || this.casino !== st || st.stage !== 0 || this.w.time >= st.ends ||
+            !ready(this.w, mate) || mate.mission || mate.storyRun || mate.storyGuide?.hold || !this.mates(host).includes(mate)) return;
+        run.team.push(mate);
+        mate.mission = st;
+        this.w.notify('info', run.team.length === 2 ? 'You are the vault runner.' : 'Back up the runner inside the casino.', mate);
+        this.send(host, true);
+      })) run.invited.push(mate);
+    }
+  }
+
+  private closeInvites(run: CasinoRun): void {
+    for (const mate of run.invited) {
+      if (this.w.players.get(mate.id) === mate) this.cancelRing(mate, run.call);
+    }
+    run.invited.length = 0;
   }
 
   private info(st: MissionState): MissionInfo {
@@ -159,7 +213,16 @@ export class Missions {
     const key = `${m.objective}|${m.progress ?? ''}`;
     if (!force && key === st.sentKey) return;
     st.sentKey = key;
-    pl.send({ t: 'mission', m } satisfies S2C);
+    const msg = { t: 'mission', m } satisfies S2C;
+    if (st.casino) for (const member of st.casino.team) member.send(msg);
+    else pl.send(msg);
+  }
+
+  /** Release the reservation and everyone's shared state before sending results. */
+  private clearCasino(run: CasinoRun): void {
+    this.casino = undefined;
+    for (const member of run.team) member.mission = null;
+    this.closeInvites(run);
   }
 
   private end(pl: Player, passed: boolean): void {
@@ -167,6 +230,16 @@ export class Missions {
     if (!st) return;
     const w = this.w;
     const spec = MISSIONS[st.spec];
+    // Detach the complete roster before any reward, notification or later player tick.
+    const run = st.casino;
+    if (run) {
+      pl = run.team[0];
+      this.clearCasino(run);
+      if (!passed) this.offerRetry(st);
+      for (const mate of run.team.slice(1)) {
+        mate.send({ t: 'mission', m: null, result: passed ? 'passed' : 'failed' } satisfies S2C);
+      }
+    }
     pl.mission = null;
     release(w, st);
     if (st.weapon >= 0) {
@@ -176,9 +249,10 @@ export class Missions {
     if (passed) {
       // Done with company: whoever rode with you or was close by splits the pay with you evenly
       // (the gang's respect is yours: it was your job).
-      const crew = this.crewOf(pl);
+      const crew = run ? run.team.slice(1) : this.crewOf(pl);
       const share = Math.floor(st.reward / (crew.length + 1));
-      w.earn(pl, share);
+      const leadPay = run ? st.reward - share * crew.length : share;
+      w.earn(pl, leadPay);
       // The pay's split; the XP isn't: everyone on it gets it all.
       gainXp(w, pl, RULES.xp.job);
       for (const c of crew) {
@@ -189,7 +263,7 @@ export class Missions {
       if (st.giver) this.adjust(pl, st.giver, spec.respect);
       if (st.rival && spec.rivalRespect) this.adjust(pl, st.rival, -spec.rivalRespect);
       w.notify('money', crew.length
-        ? `+$${share.toLocaleString('en-US')} · ${spec.title} passed (split ${crew.length + 1} ways)`
+        ? `+$${leadPay.toLocaleString('en-US')} · ${spec.title} passed (split ${crew.length + 1} ways)`
         : `+$${st.reward.toLocaleString('en-US')} · ${spec.title} passed`, pl);
     } else {
       if (st.giver) this.adjust(pl, st.giver, -Math.ceil(spec.respect / 3));
@@ -261,9 +335,18 @@ export class Missions {
     for (const pl of w.players.values()) {
       const st = pl.mission;
       if (!st) continue;
+      if (st.casino) {
+        const run = st.casino;
+        if (run.team[0] !== pl) continue;
+        if (run.team.length > 1) {
+          const mates = this.mates(pl);
+          if (run.team.some(p => p !== pl && !mates.includes(p))) { this.end(pl, false); continue; }
+        }
+      }
       if ((st.ends && w.time > st.ends) || pl.mode === Mode.Busted) { this.end(pl, false); continue; }
       const out = KINDS[MISSIONS[st.spec].kind].tick(w, pl, st);
       if (out !== 'run') { this.end(pl, out === 'pass'); continue; }
+      if (st.casino && st.stage > 0 && st.casino.invited.length) this.closeInvites(st.casino);
       this.send(pl);
     }
     this.crateState.forEach((c, i) => {
@@ -297,7 +380,15 @@ export class Missions {
 
   /** Cancels a job (player left the room). */
   drop(pl: Player): void {
-    if (pl.mission) release(this.w, pl.mission);
-    pl.mission = null;
+    const st = pl.mission;
+    if (!st) return;
+    if (st.casino) {
+      this.clearCasino(st.casino);
+      this.offerRetry(st, pl);
+      for (const mate of st.casino.team) if (mate !== pl) {
+        mate.send({ t: 'mission', m: null, result: 'failed' } satisfies S2C);
+      }
+    } else pl.mission = null;
+    release(this.w, st);
   }
 }
