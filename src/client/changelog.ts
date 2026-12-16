@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 659, date: '2026-12-15', title: 'Better footing on the ground and in the saddle', items: [
+    'Fixed shoes sinking through the ground while crouching, skating and dancing.',
+    'Riders now rest their feet on the stirrups of Western, English and racing saddles across all six horse breeds. The fit adjusts to the rider’s height and build.',
+  ] },
   { id: 658, date: '2026-12-15', title: 'Clearer driveway entrances in Bayhaven', items: [
     'Moved a traffic light pole and a fire hydrant out of two driveways so buses, fire trucks and heavy wreckers can get in and out. The signal still hangs over the same lane.',
   ] },

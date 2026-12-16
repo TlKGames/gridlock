@@ -399,6 +399,7 @@ export interface VehicleView {
    *  buckles and irons as they are), shown by the tack code it's sent (render/tackView.ts). */
   tackParts?: Map<string, THREE.Mesh>;
   tackCode?: number;
+  stirrup?: THREE.Vector3;
   /** Pivot at the hitch; rotate it by (trailer angle - vehicle angle). */
   trailer: THREE.Group | null;
   key: string;

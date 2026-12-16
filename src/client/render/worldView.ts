@@ -441,7 +441,7 @@ export class WorldView {
     if (!saddle) { v.root.visible = false; return true; }
     v.root.quaternion.identity();
     v.root.visible = bike.root.visible;
-    ridePed(v, saddle, !!(d[6] & PF.aim), spec.movement === 'wheels' && !!spec.openTop);
+    ridePed(v, saddle, !!(d[6] & PF.aim), spec.movement === 'wheels' && !!spec.openTop, seat === 0 ? bike.stirrup : undefined);
     const tag = tags.get(e.id);
     if (tag && !this.tagged.has(e.id)) this.addTag(e.id, v, tag, false);
     return true;

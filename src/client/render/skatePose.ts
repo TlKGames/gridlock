@@ -3,6 +3,7 @@
 // out to the side and back while the other leg glides under the body, the weight rocking over the
 // gliding foot and the arms swinging across with it. Slow, it's short choppy pushes; standing, the
 // knees just soft. Anything held (a gun, a blow) poses the arms over this afterward.
+import { clearFloor } from './footContact';
 import type { PedView } from './pedMesh';
 
 /** Strides a second standing and per m/s more; the crouch (thigh forward, rad) slow and at speed. */
@@ -33,4 +34,5 @@ export function skating(v: PedView, dt: number, speed: number, scale: number): v
   v.armL.rotation.set(0.25 * go * s, 0, -0.55 * go * s);
   v.armR.rotation.set(0.25 * go * s, 0, 0.55 * go * s);
   v.foreL.rotation.z = v.foreR.rotation.z = 0.25 + 0.2 * go;
+  clearFloor(v);
 }
