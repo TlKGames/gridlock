@@ -4,9 +4,23 @@ import { rectContains } from '../math';
 import { feederRoute } from './busRoute';
 import { gangSpots } from './gangSpots';
 import type { CityMap } from './city';
-import { curbZones, openings } from './driveway';
+import { SIDEWALK_W } from './cityTypes';
+import { streetLift } from './pavement';
+import { curbZones, openings, type Apron } from './driveway';
 
 interface Point { x: number; y: number }
+
+/** Test the whole base against the paved trapezoid, including the two flared edges.
+ *  Expand each edge along its normal by the footprint radius (conservative at corners). */
+export function touchesApron(a: Apron, x: number, y: number, radius: number): boolean {
+  const dx = x - a.x, dy = y - a.y;
+  const depth = dx * a.fx + dy * a.fy;
+  if (depth < -radius || depth > a.span + radius) return false;
+  const across = dy * a.fx - dx * a.fy;
+  const slope = a.flare / a.span;
+  const extra = depth * slope + radius * Math.sqrt(1 + slope * slope);
+  return across >= a.left - extra && across <= a.right + extra;
+}
 
 export class CurbFurniture {
   private cells = new Map<string, Point[]>();
@@ -23,6 +37,32 @@ export class CurbFurniture {
     const cell = this.cells.get(key);
     if (cell) cell.push({x,y});
     else this.cells.set(key, [{x,y}]);
+  }
+
+  overlapsDrive(x: number, y: number, radius: number): boolean {
+    return this.gates.some(g => touchesApron(g, x, y, radius));
+  }
+
+  /** Only search the same raised sidewalk. Leave room for trees and other furniture. */
+  besideDrive(p: Point, dx: number, dy: number, radius: number, limit: number, both: boolean): number {
+    const block = this.map.blockAt(p.x, p.y);
+    if (!block) return 0;
+    const r = block.rect, signs = both ? [1, -1] : [1];
+    // A search perpendicular to this curb could put the post inside the lot.
+    const inset = dx ? Math.min(p.y - r.y0, r.y1 - p.y) : Math.min(p.x - r.x0, r.x1 - p.x);
+    if (inset < radius || inset + radius > SIDEWALK_W) return 0;
+    for (let step = 1; step <= limit * 4; step++) {
+      for (const sign of signs) {
+        const shift = sign * step / 4, x = p.x + shift * dx, y = p.y + shift * dy;
+        if (x - radius < r.x0 || x + radius > r.x1 || y - radius < r.y0 || y + radius > r.y1) continue;
+        if (!this.available(x, y)) continue;
+        if (streetLift(this.map, x, y) < -0.001) continue;
+        if (this.map.city.trees.some(t => Math.hypot(t.x - x, t.y - y) < t.r + radius)) continue;
+        this.reserve(x, y);
+        return shift;
+      }
+    }
+    return 0;
   }
 
   available(x: number, y: number) {

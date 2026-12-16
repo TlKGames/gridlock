@@ -225,11 +225,12 @@ export class CityMeshes {
     // The street props' meshes, one per shape, drawn by map tile (render/tileBatches.ts): the traffic lights'
     // heads go in with their posts.
     const batches = new TileBatches();
-    this.props = new StreetProps(scene, city, rng, batches);
+    const breakables = new Breakables(city);
+    yield;
+    this.props = new StreetProps(scene, city, rng, batches, breakables);
     this.hedges = new HedgeView(new Hedges(city), batches);
     yield;
     // Lamp posts, hydrants, trash cans and boxes: knockable (shared/world/breakables.ts).
-    const breakables = new Breakables(city);
     addTowSigns(batches, breakables.towSigns);
     addBusStopSigns(batches, feederRoute(city)?.stops ?? []);
     addBusShelters(batches, city, this.cityMap);

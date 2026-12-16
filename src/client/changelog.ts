@@ -3,6 +3,9 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 658, date: '2026-12-15', title: 'Clearer driveway entrances in Bayhaven', items: [
+    'Moved a traffic light pole and a fire hydrant out of two driveways so buses, fire trucks and heavy wreckers can get in and out. The signal still hangs over the same lane.',
+  ] },
   { id: 657, date: '2026-12-15', title: 'A gentler lightning setting', items: [
     'Choose Softened under Accessibility → Lightning flashes for a single glow that rises and fades smoothly during storms. Full keeps the original double flash.',
   ] },

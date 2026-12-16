@@ -6,6 +6,7 @@ import { DrivingFrames } from '../src/client/hud/drivingFrames';
 import assert from 'node:assert/strict';
 import './actor-visibility';
 import * as THREE from 'three';
+import { signalPosts } from '../src/shared/world/breakables';
 import { CityMap, generateCity } from '../src/shared/world/city';
 import { GroundAtlas } from '../src/client/render/groundAtlas';
 import { loadStart, loadToward } from '../src/client/front/loadBar';
@@ -271,7 +272,7 @@ const signalCity = generateCity(1337), junction = signalCity.nodes.find(n => n.l
   console.log('Kiosk detail and return', { high, low });
 }
 const trafficScene = new THREE.Scene(), signalBatches = new TileBatches();
-const signals = new SignalHeads(trafficScene, { ...signalCity, nodes: [junction] }, signalBatches);
+const signals = new SignalHeads(trafficScene, signalPosts(signalCity).filter(s => s.node === junction), signalBatches);
 signalBatches.build(trafficScene);
 const away = { x0: 0, x1: 1, y0: 0, y1: 1 }, signal = signals.signals[0], lens = signal.heads[0];
 const approach = new THREE.PerspectiveCamera(60, 1, 0.1, 900);

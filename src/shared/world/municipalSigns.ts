@@ -4,7 +4,7 @@
 import { dateOf } from '../calendar';
 import { weekday } from '../gameTime';
 import { SERVICES, STREET_NAMES, ZONES } from '../packs';
-import { type Breakables, signalPosts } from './breakables';
+import type { Breakables } from './breakables';
 import { CityMap } from './city';
 import { type City, DIR_VEC } from './cityTypes';
 import { CurbFurniture } from './curbFurniture';
@@ -86,7 +86,7 @@ export function municipalSigns(city: City, existing: Breakables): MunicipalSignL
   };
 
   // 1. Traffic-light mast-arm street-name lightboxes (hung cleanly below the arm between pole & inner head).
-  const posts = signalPosts(city);
+  const posts = existing.signals;
   posts.forEach((s, k) => {
     const crossAxis = s.axis === 'h' ? 'v' : 'h';
     const crossIdx = s.axis === 'h' ? s.node.i : s.node.j;
