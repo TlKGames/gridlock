@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 655, date: '2026-12-15', title: 'Full rig previews and easier pickup at Prestige Motors', items: [
+    'Prestige Motors now shows the Hauler Rig and both horse rigs with their trailers in the preview.',
+    'If a new rig cannot fit at the usual pickup spot, the dealer checks for room a few meters along the same curb before turning down the purchase.',
+    'Fixed the Earthshaker’s tire treads sinking into flat roads.',
+  ] },
   { id: 654, date: '2026-12-15', title: 'Clearer property photos and prices in Sellow', items: [
     'Listing photos now look for a clear view of the property. Zoo and ranch photos show the entrance gates.',
     'Long property names now wrap so you can see the full price on each listing.',

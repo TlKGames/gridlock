@@ -98,7 +98,7 @@ export const CHECKS = [
   { script: 'trade-parts', covers: ['src/server/game/items/{inventory,trade,gear,gearGuns,gearSave}.ts'] },
   { script: 'insurance-claims', covers: ['src/server/characters.ts', 'src/server/game/systems/{insurance,carDelivery}.ts', 'src/shared/cover.ts', 'src/client/hud/phoneCover.ts', 'src/client/lobby/{characterStore,characterPersistence}.ts'] },
   { script: 'character-alias', engine: false, covers: ['src/client/front/builder/builder.ts', 'src/server/game/story/story.ts', 'content/story/act1/1.6.json'] },
-  { script: 'vehicle-cabins', engine: false, covers: ['art/{car,cabin,cabin_seats,parts,build}.py', 'art/specs/{cabins,vehicles}.json', 'src/client/{models/vehicles.glb,game/carEye.ts,render/seated.ts}'] },
+  { script: 'vehicle-cabins', engine: false, covers: ['art/{car,cabin,cabin_seats,parts,monster,build}.py', 'art/specs/{cabins,vehicles}.json', 'src/client/{models/vehicles.glb,game/carEye.ts,render/seated.ts}'] },
   { script: 'wardrobe-fit', engine: false, covers: ['src/client/render/{pedDress,pedMesh,pedGear}.ts', 'src/shared/packs/{wardrobe,hairstyles}.ts'] },
   { script: 'driving-visuals', engine: false, covers: ['src/client/render/{glassTint,roadMarkings,coastalWater,beaches,water,parkBenches,instancedLevels}.ts', 'art/park.py', 'src/client/models/park.glb'] },
   { script: 'hud-layout', engine: false, covers: ['src/client/hud/{hudLayout,objectiveBadge,missionHud,performancePanel,raceHud,menu,compass}.ts', 'src/client/hud/{raceHud,hotbar}.css', 'src/client/style.css'] },
@@ -203,6 +203,7 @@ export const CHECKS = [
   { script: 'head-on-queue', covers: [...PARKING, 'src/server/game/ai/driving.ts'] },
   { script: 'delivery-siren', covers: ['src/server/game/ai/{brain,driving}.ts', 'src/server/game/systems/{stationFleet,deliveryRounds}.ts'] },
   { script: 'semi', covers: ['src/shared/sim/{physics,trailer}.ts', 'src/server/game/systems/trailers.ts'] },
+  { script: 'dealer-rigs', covers: [...TOWING, 'src/client/render/vehicleThumbs.ts', 'src/client/hud/dealerShop.ts', 'src/server/game/systems/economy.ts'] },
   { script: 'semi-recovery', weight: 4, covers: TOWING },
   // Trailers: honest backing, off-tracking, walls (shared/sim/trailer.ts), and the horse trailers.
   { script: 'trailer-backing', covers: ['src/shared/sim/{trailer,trailerBody}.ts', 'src/server/game/systems/trailers.ts', 'src/universes/bayhaven/{vehicles,horseTrailers}.ts'] },
