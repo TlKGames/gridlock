@@ -1,3 +1,4 @@
+import { onRelease } from '../../../shared/hearing';
 import { type FineCase, caseLabel, fineBalance } from '../../../shared/fines';
 import { RULES, SERVICES, UNIVERSE } from '../../../shared/packs';
 import { Mode } from '../../../shared/protocol';
@@ -38,7 +39,7 @@ export function restoreFines(w: World, saved?: FineCase[]): FineCase[] | undefin
 export function issueFine(w: World, pl: Player): string {
   const cashFine = Math.floor(pl.cash * RULES.bustedFine);
   // Jail Time keeps its existing cash penalty, including host-enforced sentences.
-  if (pl.character && (pl.hard?.rules.jailTime || w.settings.jailTime)) {
+  if (pl.character && (pl.hard?.rules.jailTime || w.settings.jailTime || onRelease(pl.hearing))) {
     pl.cash -= cashFine;
     return `Fine $${cashFine}`;
   }
@@ -54,15 +55,19 @@ export function issueFine(w: World, pl: Player): string {
     `$${collected} collected, $${fineBalance(f)} due at ${f.jurisdiction}`);
 }
 
-export function payFine(w: World, pl: Player, id: string, place: number): { error: string } | { receipt: string; changed: boolean } {
+export function clerkError(w: World, pl: Player, place: number): string | undefined {
   const p = w.peds.get(pl.pid);
   const s = Number.isSafeInteger(place) && place >= 0 ? w.city.services[place] : undefined;
   if (!p || p.dead || p.down > 0 || p.vehicle || pl.jailed || pl.mode !== Mode.Foot ||
       !s?.counter || !clerk(w, s) || roomAt(w, p.body.x, p.body.y)?.place !== s ||
       Math.hypot(s.counter.x - p.body.x, s.counter.y - p.body.y) >= 3.2)
-    return { error: 'Visit the courthouse clerk on foot.' };
-  const closed = counterClosed(SERVICES[s.spec].counterHours, w.gameMinutes);
-  if (closed) return { error: closed };
+    return 'Visit the courthouse clerk on foot.';
+  return counterClosed(SERVICES[s.spec].counterHours, w.gameMinutes);
+}
+
+export function payFine(w: World, pl: Player, id: string, place: number): { error: string } | { receipt: string; changed: boolean } {
+  const error = clerkError(w, pl, place);
+  if (error) return { error };
   const f = pl.fines?.find(row => row.id === id);
   if (!f) return { error: 'No such fine on your record.' };
   const label = `Case #${caseLabel(f)}`;

@@ -71,6 +71,7 @@ export function withProgress(c: CharacterSave, p: CharacterProgress, now = Date.
   const out: CharacterSave = { ...c, cash: p.cash, bank: p.bank, garage: p.garage, felonies: p.felonies, crimes: p.crimes ?? c.crimes, deaths: p.deaths,
     xp: p.xp ?? c.xp, skills: p.skills ?? c.skills, respect: p.respect, met: p.met ?? c.met, cover: p.cover ?? c.cover, gear: p.gear ?? c.gear,
     robots: p.robots ?? c.robots, mods: p.mods ?? c.mods, lastPlayed: now };
+  if (p.courtNotice !== undefined) out.courtNotice = p.courtNotice;
   if (p.fineNotice !== undefined) out.fineNotice = p.fineNotice;
   if (p.tack !== undefined) out.tack = p.tack.map((t) => ({ ...t }));
   if (p.groom !== undefined) out.groom = p.groom;

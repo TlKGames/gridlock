@@ -321,7 +321,7 @@ export function bust(w: World, pl: Player, p: Ped): void {
   pl.bustT = 0;
   // The stars they were caught at (a Jail Time sentence's length) and this bust's charges (its
   // charge sheet): server/fate.ts.
-  if (pl.hard) { pl.hard.caught = pl.wanted; pl.hard.charged = { ...pl.pending }; }
+  if (pl.hard) { pl.hard.reports = pl.reports; pl.hard.caught = pl.wanted; pl.hard.charged = { ...pl.pending }; }
   pl.mode = Mode.Busted;
   pl.respawnT = 4;
   const fine = issueFine(w, pl);
@@ -356,6 +356,7 @@ function respawn(w: World, pl: Player, old: Ped): void {
   if (!p.weapons.some((h) => h.w === UNARMED)) p.weapons.unshift({ w: UNARMED, ammo: 0, clip: 0 });
   p.wi = p.weapons.length - 1;
   pl.mode = Mode.Foot;
+  pl.reports = 0;
   clearHeat(pl);
   if (busted) w.afterBust(pl, p);
 }

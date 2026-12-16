@@ -70,6 +70,7 @@ export function crime(w: World, offender: Ped, kind: CrimeKind, x: number, y: nu
   if (seen) { add = heat; pl.seenT = 0; }
   else if (civilianWitness(w, x, y, offender, RULES.witnessRange * k)) add = heat * 0.5;
   if (add <= 0) return;
+  if (spec.felony) pl.reports = (pl.reports ?? 0) + 1;
   addHeat(pl, add);
   // Riding together makes you accomplices: whoever did it, every player in the vehicle gets the
   // heat (the felony stays on the record of the one who did it). Anyone not in it, none.
@@ -99,7 +100,7 @@ export function addHeat(pl: Player, add: number): void {
 
 // A prison escape starts a one-minute pursuit, followed by normal heat decay.
 export function pursuit(pl: Player, now: number): boolean {
-  if (!pl.hard?.kept?.pursuitUntil || pl.hard.kept.pursuitUntil <= now || pl.jailed || pl.mode >= Mode.Dead) return false;
+  if ((pl.hearing?.status !== 'warrant' && (pl.hard?.kept?.pursuitUntil ?? 0) <= now) || pl.jailed || pl.mode >= Mode.Dead) return false;
   if (pl.heat < CRIMES.escape.heat) addHeat(pl, CRIMES.escape.heat - pl.heat);
   return true;
 }
@@ -127,7 +128,7 @@ export function updateWanted(w: World, dt: number): void {
     const p = w.peds.get(pl.pid);
     if (!p || p.dead) continue;
     const until = pl.hard?.kept?.pursuitUntil;
-    if (until && pursuit(pl, Date.now())) pl.seenT = 0;
+    if ((until || pl.hearing?.status === 'warrant') && pursuit(pl, Date.now())) pl.seenT = 0;
     pl.seenCheckT -= dt;
     if (pl.seenCheckT <= 0) {
       pl.seenCheckT = 0.5;

@@ -38,6 +38,8 @@ export interface Fate {
 export interface Breakout { mask: number; left: number; revision: number; retry?: number }
 
 export interface Sentence {
+  final?: boolean;
+  remand?: string;
   breakout?: Breakout;
   until: number; days: number; at?: [number, number]; jail?: number; cell?: number;
   charges?: Record<string, number>; stars?: number;
@@ -70,7 +72,7 @@ export function cleanSentence(raw: unknown, now = Date.now()): Sentence | null {
 /** Bail on a sentence (RULES.bail), to the nearest $50; null where there's no bail. */
 export function bailFor(s: Sentence): number | null {
   const b = RULES.bail;
-  if (!b) return null;
+  if (!b || s.final) return null;
   let sum = b.base + b.perDay * s.days;
   for (const [k, n] of Object.entries(s.charges ?? {})) {
     const c = CRIMES[k as keyof typeof CRIMES];
@@ -95,7 +97,7 @@ export const HARD_RULES: { key: keyof HardRules; label: string; about: string }[
   { key: 'oneLife', label: 'One Life',
     about: 'A death is the end. The character can\'t be played again; their card stays as a memorial.' },
   { key: 'jailTime', label: 'Jail Time',
-    about: 'A bust is a sentence in game days, longer the hotter you were and the longer your record. They can\'t be played until they\'re out.' },
+    about: 'After arrest, play from your cell. Where there is a courthouse, answer your charges the next game day from jail or at the clerk after bail.' },
 ];
 
 export const cleanRules = (raw: unknown): HardRules => {

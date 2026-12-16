@@ -1,3 +1,4 @@
+import { hearingRows } from './hearingRows';
 import { caseLabel, fineBalance, finesDue } from '../../shared/fines';
 import { SERVICES } from '../../shared/packs';
 import type { Profile, YouState } from '../../shared/protocol';
@@ -13,7 +14,7 @@ export function fineClerk(place: Place, you: YouState, profile: Profile, minute:
   const closed = counterClosed(SERVICES[place.spec].counterHours, minute);
   if (closed) return { title, subtitle: closed, rows: [] };
   const cases = profile.fines ?? [], total = finesDue(cases), available = you.cash + you.bank;
-  const rows: MenuRow[] = [];
+  const rows: MenuRow[] = profile.hearing ? hearingRows(profile.hearing, place.id, menu, buy) : [];
   for (const f of cases) {
     const due = fineBalance(f);
     if (!due) continue;

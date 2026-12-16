@@ -68,7 +68,7 @@ export class JailCard {
     this.shown = '';
     if (!this.sentence) return;
     this.root.querySelector('b')!.textContent = this.jailName();
-    this.root.querySelector('.js-days')!.textContent = `Sentence ${days(this.sentence.days)}`;
+    this.root.querySelector('.js-days')!.textContent = (this.sentence.remand ? 'Remand limit ' : 'Sentence ') + days(this.sentence.days);
   }
 
   /** Every frame: the time left (true when it's moved on a second). */
@@ -126,7 +126,7 @@ export class JailCard {
 
   /** The charge sheet, in the menu box; your bail on it, paid from `bank` (hud/bailRows.ts), and
    *  checking out early, asked once. */
-  sheet(bank: number): MenuContent {
+  sheet(bank: number, court: MenuRow[] = []): MenuContent {
     const s = this.sentence;
     if (!s) return { title: 'Charge sheet', subtitle: 'Time served', rows: [] };
     if (this.asking) return { title: 'Check out early?', subtitle: this.jailName(), closeText: '✕', rows: [
@@ -142,7 +142,8 @@ export class JailCard {
       : [{ name: 'No felonies charged', group: 'Charges', disabled: true }];
     if (s.stars) rows.push({ name: 'Wanted when caught', fixed: '★'.repeat(s.stars), group: 'Charges' });
     rows.push(
-      { name: 'Sentence', fixed: days(s.days), group: 'Time' },
+      ...court,
+      { name: court.length ? 'Remand limit' : 'Sentence', fixed: days(s.days), group: 'Time' },
       { name: 'Time left', ticking: () => timeLeft(s.until), tickingSub: () => realLeft(s.until), group: 'Time' },
     );
     if (canEscape) rows.push({ name: s.breakout?.left ? 'Resume breakout' : 'Attempt breakout',

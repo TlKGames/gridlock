@@ -38,6 +38,7 @@ function profile(c: CharacterSave): HTMLElement {
   return card(c.name, [
     ...(jailed ? [`Inside: ${c.fate!.jail!.days} day${c.fate!.jail!.days === 1 ? '' : 's'}. ${outLine(c.fate!.jail!.until)}. They play their time out in their cell.`] : []),
     `Level ${levelOf(c.xp ?? 0)} · ${(c.xp ?? 0).toLocaleString('en-US')} XP`,
+    ...(c.courtNotice ? [c.courtNotice] : []),
     ...(c.fineNotice ? [`Fines due in ${c.fineNotice.room} · ${money(c.fineNotice.due)}`] : []),
     `${money(c.cash)} on hand · ${money(c.bank)} in the bank`,
     `${c.garage.length} car${c.garage.length === 1 ? '' : 's'} · ${c.deaths} death${c.deaths === 1 ? '' : 's'}`,

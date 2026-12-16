@@ -98,6 +98,7 @@ export const ROADMAP: RoadmapItem[] = [
     summary: 'A court date or a fine after a bust, and parole for good behavior.',
     details: 'For Jail Time characters, a bust books a court date at the courthouse: pay bail and walk free until then, plead guilty for a lighter sentence, or take your chances at trial. Skip it and a warrant follows you around. Every other bust ends in a fine you have to pay, at the clerk\'s window if you\'re short. Good behavior inside can earn early release, with check-ins at the parole officer\'s.',
     progress: [
+      { change: 676, line: 'Attend your Jail Time hearing, take a plea or stand trial. Missing court brings a warrant.' },
       { change: 675, line: 'Pay outstanding fines at the court clerk and review recent receipts.' },
       { change: 302, line: 'The courthouse opened on the square, with a courtroom and holding cells.' },
       { change: 304, line: 'Judges, clerks, bailiffs and parole officers work at the courthouse.' },

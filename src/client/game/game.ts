@@ -138,6 +138,8 @@ import { CandleLights } from '../render/candles';
 import { ChoirSongs } from '../audio/choirSong';
 import { FaceTalk } from './faceTalk';
 import { MeetCard } from '../hud/meetCard';
+import { hearingRows } from '../hud/hearingRows';
+import { courtNotice } from '../../shared/hearing';
 import { JailCard } from '../hud/chargeSheet';
 import { finesDue } from '../../shared/fines';
 import { setBailSend, setInside } from '../hud/bailRows';
@@ -730,7 +732,12 @@ export class Game {
           break;
         }
         if (this.interact.current.place.verb === 'bench') { this.openSmith(this.interact.current.place.name); break; } // a gun shop's workbench (hud/gunsmith.ts)
-        if (this.interact.current.place.verb === 'cell') { this.jailCard.opened(); this.pane.open(() => this.jailCard.sheet(this.you?.bank ?? 0)); break; } // your charge sheet (hud/chargeSheet.ts)
+        if (this.interact.current.place.verb === 'cell') {
+          this.jailCard.opened();
+          this.pane.open(() => this.jailCard.sheet(this.you?.bank ?? 0, this.profile.hearing?.status === 'remand'
+            ? hearingRows(this.profile.hearing, -1, this.pane, (kind, id, place) => this.conn.send({ t: 'buy', kind, id, place })) : []));
+          break;
+        }
         if (this.you) this.interact.toggle(() => this.you!, () => this.profile, this.owners, (kind, id, place) => this.conn.send({ t: 'buy', kind, id, place }), () => this.bag);
         break;
       // The action held on foot, and let go (game/actionHold.ts): its card, which then goes a little later.
@@ -886,9 +893,9 @@ export class Game {
         break;
       case 'profile':
         this.profile = m.p;
-        this.hud.setFines(finesDue(m.p.fines));
+        this.hud.setFines(finesDue(m.p.fines), courtNotice(m.p.hearing));
         setTackRoom(m.p.tack, m.p.groom);
-        if (this.interact.current?.place.verb === 'court') this.pane.refresh();
+        if (this.interact.current?.place.verb === 'court' || this.interact.current?.place.verb === 'cell') this.pane.refresh();
         break;
       case 'jukebox':
         setJukebox(m.table, { now: m.now, queue: m.queue });

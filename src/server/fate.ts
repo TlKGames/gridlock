@@ -3,6 +3,7 @@
 // One Life has ended it, and a jail sentence (served in a cell: game/systems/jail.ts). The lobby reads
 // it before a join (db/types.ts JoinPass) and the room holds it on the player (`hard.kept`); every
 // change here comes back as the record to keep, which the room hands to the store (Room.keepFate).
+import { onRelease } from '../shared/hearing';
 import { type Fate, GAME_DAY_MS, type HardRules, inside, lockedBy, type Memorial, rulesIn, type Sentence, sentenceDays } from '../shared/hardcore';
 import { gateOf, nearestJail, pickCell } from './game/systems/jail';
 import type { CharacterSave } from '../shared/packs';
@@ -41,7 +42,7 @@ const keptOf = (pl: Player): CharacterFate => pl.hard?.kept ?? {};
  *  (game/systems/jail.ts), and the record to keep. Null if a bust here isn't time (no Jail Time, an
  *  unsaved player, or a town with nowhere to keep them). */
 export function sendDown(w: World, pl: Player, now = Date.now()): { jail: NonNullable<Fate['jail']>; keep: CharacterFate } | null {
-  if (!pl.character || !rulesOf(w, pl).jailTime) return null;
+  if (!pl.character || (!rulesOf(w, pl).jailTime && !onRelease(pl.hearing))) return null;
   const p = w.peds.get(pl.pid), pos = p ? w.pedPos(p) : { x: 0, y: 0 };
   const stars = pl.hard?.caught ?? pl.wanted;
   const days = sentenceDays(stars, Object.values(pl.felonies).reduce((a, n) => a + n, 0));

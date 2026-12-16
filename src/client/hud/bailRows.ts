@@ -1,7 +1,6 @@
 // Bail (server systems/bail.ts): who in the game is doing time with bail on it (S2C 'inside'), and
 // the rows that post it: at a bail bonds counter (cash first, then the bank), in the phone's Bail
-// app (the bank) and on your own charge sheet (the bank). In full, it comes back when the sentence
-// would have ended; through a bondsman, a cut that's kept.
+// app (the bank) and on your own charge sheet (the bank). Full bail returns on appearance or legacy release; through a bondsman, a cut that's kept.
 import { RULES } from '../../shared/packs';
 import { bondFor } from '../../shared/hardcore';
 import type { Inmate, YouState } from '../../shared/protocol';
@@ -33,7 +32,7 @@ const pct = () => `${Math.round((RULES.bail?.bond ?? 0.1) * 100)}%`;
 export function bailRows(i: Inmate, money: number, group: string, place?: number): MenuRow[] {
   const [who, , bail] = i, bond = bondFor(bail);
   return [
-    { name: 'Post bail', sub: 'Back to you when the sentence would have ended', price: $(bail), affordable: money >= bail, group, onClick: () => send(who, false, place) },
+    { name: 'Post bail', sub: i[4] ? 'Refunded on appearance. Forfeited if skipped or rearrested.' : 'Back to you when the sentence would have ended', price: $(bail), affordable: money >= bail, group, onClick: () => send(who, false, place) },
     { name: 'Through a bondsman', sub: `${pct()} of the bail, not refunded`, price: $(bond), affordable: money >= bond, group, onClick: () => send(who, true, place) },
   ];
 }

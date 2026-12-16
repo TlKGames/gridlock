@@ -354,6 +354,8 @@ export interface Fire {
 }
 
 export interface Player {
+  hearing?: import('./systems/hearings').CourtCase;
+  reports?: number;
   fines?: import('../../shared/fines').FineCase[];
   ownerKey: string;
   id: number;
@@ -480,7 +482,7 @@ export interface Player {
   look?: CharLook;
   /** A character's hardcore rules (their own; the room's settings add to them), the seconds they'd
    *  played before this game and when (epoch ms) they joined it, and how they died (server/fate.ts). */
-  hard?: { rules: import('../../shared/hardcore').HardRules; played: number; joined: number; diedOf?: { cause: string; cash: number }; caught?: number; charged?: Record<string, number>;
+  hard?: { rules: import('../../shared/hardcore').HardRules; played: number; joined: number; diedOf?: { cause: string; cash: number }; reports?: number; caught?: number; charged?: Record<string, number>;
     /** Their fate as the store keeps it (server/fate.ts), changed only through Room.keepFate. */
     kept?: import('../db/types').CharacterFate };
   /** Cuts this player's connection (their story over: server/fate.ts). */

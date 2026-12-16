@@ -64,7 +64,7 @@ Moved verbatim out of docs/PLAN.md section O on 2026-12-06; PLAN.md keeps a shor
      Townsfolk spend time on the square (benches, the fountain, lunch) through census
      outings/haunts, more in fine weather; a market of stalls on market days (a game-day
      schedule), stalls and their holders from the census.
-  4. **Court dates** (engine verbs; needs 2. Ordinary fines shipped in #675. Hearings are next. Bail for Jail Time sentences shipped separately as #408, not tied to a court date). A bust books a court date: a game day and hour at the
+  4. **Court dates** ([#676 implementation and checks](COURT-676-AUDIT.md), following bail in #408 and ordinary fines in #675). The following describes the original design. A bust books a court date: a game day and hour at the
      nearest courthouse, the charge, and a bail figure from the charge and record. At the precinct
      desk: pay bail and walk out until the date, or stay remanded until it. On the day, in the
      courtroom: plead guilty (the lighter sentence) or not guilty (a trial: the weight of the
@@ -80,7 +80,7 @@ Moved verbatim out of docs/PLAN.md section O on 2026-12-06; PLAN.md keeps a shor
      - **Fines for every other bust, and they must be paid.** The fine comes out on the spot as
        today. What the player can't cover becomes an owed fine, paid at the courthouse clerk's
        window. The owed amount shows on the card and HUD. Bought gear is never taken for it.
-       Still planned with the court calendar, overdue fines lead to a warrant. Police recognize
+       Overdue fine warrants remain planned separately from missed hearings. Police recognize
        the player on sight and the next bust adds the arrears.
      - **Release on good behavior (Jail Time).** Time inside with no fights, contraband or escape
        attempts can earn early release. The more times the character has been inside (their

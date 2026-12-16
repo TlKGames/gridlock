@@ -109,9 +109,9 @@ export class Hud {
     apply(value);
   }
 
-  setFines(due: number): void {
-    this.fine.hidden = !due;
-    this.fine.textContent = due ? `Fines due $${due.toLocaleString('en-US')}` : '';
+  setFines(due: number, court = ''): void {
+    this.fine.hidden = !due && !court;
+    this.fine.textContent = [court, due ? `Fines due $${due.toLocaleString('en-US')}` : ''].filter(Boolean).join(' · ');
   }
 
   /** A trade offer waiting for you in the inventory (hud/inventory). */

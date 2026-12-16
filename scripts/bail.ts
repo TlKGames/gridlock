@@ -26,6 +26,9 @@ type Sent = { t: string; [k: string]: unknown };
 const room = new Room('BAIL', RULES.citySeed);
 room.stop();
 const w = room.world;
+// Preserve timer-based bail coverage for towns without a clerk. See court-calendar for Bayhaven.
+const clerk = w.city.services.find(s => s.verb === 'court');
+if (clerk) clerk.counter = undefined;
 const make = (id: string, name: string, cash: number, bank: number) => sanitizeCharacter({ id, universe: UNIVERSE.id, name, look: {}, created: 1, lastPlayed: 1, cash, bank, garage: [], felonies: {}, crimes: {}, deaths: 0, respect: {}, rules: { jailTime: true } })!;
 const join = (id: string, name: string, cash = 0, bank = 0) => {
   const sent: Sent[] = [];

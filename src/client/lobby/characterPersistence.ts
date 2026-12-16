@@ -26,6 +26,7 @@ export function carryOver(storage: CharacterStorage, clean: (c: CharacterSave) =
  *  Room-list bookkeeping remains in characterStore.ts. */
 export function mergeProgress(c: CharacterSave, p: CharacterProgress, now = Date.now()): void {
   Object.assign(c, { cash: p.cash, bank: p.bank, crapsReceipt: p.crapsReceipt, garage: p.garage, felonies: p.felonies, crimes: p.crimes ?? c.crimes, deaths: p.deaths, xp: p.xp ?? c.xp, skills: p.skills ?? c.skills, respect: p.respect, met: p.met ?? c.met, cover: p.cover ?? c.cover, gear: p.gear ?? c.gear, robots: p.robots ?? c.robots, mods: p.mods ?? c.mods, lastPlayed: now });
+  if (p.courtNotice !== undefined) c.courtNotice = p.courtNotice;
   if (p.fineNotice !== undefined) c.fineNotice = p.fineNotice;
   if (p.tack !== undefined) c.tack = p.tack.map((t) => ({ ...t }));
   if (p.groom !== undefined) c.groom = p.groom;

@@ -1,10 +1,10 @@
 # Gridlock roadmap health
 
-**December 16, 2026 · TlKGames/gridlock · [original audit at c0e149c](https://github.com/TlKGames/gridlock/tree/c0e149cd4efeef6c593be208032dbe3e909a7614) · Branch review through #675**
+**December 16, 2026 · TlKGames/gridlock · [original audit at c0e149c](https://github.com/TlKGames/gridlock/tree/c0e149cd4efeef6c593be208032dbe3e909a7614) · Branch review through #676**
 
-## What players see on Branch 13 at #675
+## What players see on Branch 14 at #676
 
-The [in-game roadmap](../src/client/roadmap.ts) has **30 planned cards** and **one in progress**. Ordinary fines shipped in #675. Hearings and parole remain on the court card. Gas station extras moved to What’s New with kiosks in #673 and fuel gauges and pump reactions in #674. Swiftbox moved to What’s New with doorstep deliveries in #671 and shop counters in #672. Send cash moved to What’s New with server settlement in #669 and O-Me in #670. Locked cars moved to What’s New with access rules in #667 and both skills in #668. Street races moved to What’s New with five selectable Bayhaven routes in #666. The separate Speedway follow-up from #639 moves to What’s New. Pit tuning arrived in #663. Update #664 adds class selection, rating checks and temporary loaners. See the [Speedway design](SPEEDWAY.md) and [class checks](../scripts/race-classes.ts). The original backlog below counts Speedway only once.
+The [in-game roadmap](../src/client/roadmap.ts) has **30 planned cards** and **one in progress**. Ordinary fines shipped in #675. Branch 14 adds hearings in #676. Parole and overdue fine enforcement remain open. Gas station extras moved to What’s New with kiosks in #673 and fuel gauges and pump reactions in #674. Swiftbox moved to What’s New with doorstep deliveries in #671 and shop counters in #672. Send cash moved to What’s New with server settlement in #669 and O-Me in #670. Locked cars moved to What’s New with access rules in #667 and both skills in #668. Street races moved to What’s New with five selectable Bayhaven routes in #666. The separate Speedway follow-up from #639 moves to What’s New. Pit tuning arrived in #663. Update #664 adds class selection, rating checks and temporary loaners. See the [Speedway design](SPEEDWAY.md) and [class checks](../scripts/race-classes.ts). The original backlog below counts Speedway only once.
 
 ## Original backlog
 
@@ -149,7 +149,7 @@ Branch counts below describe each release at the time. Use the live totals above
 | Original card | Stage | Evidence through #594 | Remaining work or follow-up |
 |---|---|---|---|
 | A state prison | Shipped | 408, 458, 482, 586 · Long sentences route to Coldwater. Players can post bail or solve a puzzle to escape with a felony and pursuit. | A jail timeskip is tracked separately. |
-| Court dates, fines and parole | Partial | 302, 304, 408, 675 · Staffed court, bail and [ordinary fines](FINES-675-AUDIT.md). | Schedule hearings, handle pleas, trials and warrants, then track good behavior and parole. |
+| Court dates, fines and parole | Partial | 302, 304, 408, 675, 676 · Staffed court, bail, [ordinary fines](FINES-675-AUDIT.md) and [hearings](COURT-676-AUDIT.md) with pleas, trials and bench warrants. | Track good behavior, parole and overdue fines. |
 | A casino heist | Foundation | Casino rooms and the separate bank system in `systems/vaults.ts` exist. | Build the casino-specific crew job, objectives and payout. |
 | Police sweeps of the camps | Foundation | 331, 344 · Camps and residents persist. | Add a police event, dispersal and repopulation over several days. |
 | Street workers | Planned | No dedicated street-worker schedule found. | Implement district schedules, off-screen interactions, affiliations and stings. |

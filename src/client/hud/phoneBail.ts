@@ -1,6 +1,6 @@
 // The phone's Bail app (hud/phone.ts; server systems/bail.ts): everyone else in the game doing
-// time, their bail and when they're out. Post it from your bank, in full (it comes back when the
-// sentence would have ended) or through a bondsman (a cut, kept). The one bailed is told who paid.
+// time, their bail and when they're out. Post it from your bank, in full (refunded on appearance or
+// legacy release) or through a bondsman (a cut, kept). The one bailed is told who paid.
 import { bondFor } from '../../shared/hardcore';
 import type { NavCmd } from '../game/input';
 import { others, postBail } from './bailRows';
@@ -19,8 +19,8 @@ export class BailApp {
 
   /** Two rows a prisoner: in full, through a bondsman. */
   private rows(): { who: number; bond: boolean; name: string; sub: string; price: number }[] {
-    return others().flatMap(([who, name, bail, until]) => [
-      { who, bond: false, name: `${name}`, sub: `Out in ${timeLeft(until)} (${realLeft(until)}) · bail, back to you later`, price: bail },
+    return others().flatMap(([who, name, bail, until, court]) => [
+      { who, bond: false, name: `${name}`, sub: court ? 'Refunded on appearance only' : `Out in ${timeLeft(until)} (${realLeft(until)}) · bail, back to you later`, price: bail },
       { who, bond: true, name: `${name}`, sub: 'Through a bondsman, not refunded', price: bondFor(bail) },
     ]);
   }

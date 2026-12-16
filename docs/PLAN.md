@@ -911,8 +911,8 @@ cards, including finished features and the remaining work on each system.
   the engine.
 - **Town square and courthouse** (asked 2026-12-04). One or more town squares and a
   courthouse, with everything that goes with them. Slices 1–3 shipped in #292, #302, #304 and #314.
-  [Ordinary fines and clerk payments](FINES-675-AUDIT.md) shipped in #675. Court dates, warrants,
-  early release and parole remain in [the court plan](TOWN-SQUARE.md).
+  [Ordinary fines and clerk payments](FINES-675-AUDIT.md) shipped in #675. [Hearings and bench warrants](COURT-676-AUDIT.md) follow in #676.
+  Overdue fines, early release and parole remain in [the court plan](TOWN-SQUARE.md).
 - **City builder mode** (asked 2026-12-04; DESIGN WITH THE USER, NOT ASSIGNED). A SimCity-style
   game mode on a shared region map of player cities, plus cities in the cloud joined by a shared highway.
   Don't start it until it has a full design and the user says go (details: docs/CITY-BUILDER.md).

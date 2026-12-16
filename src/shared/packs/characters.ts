@@ -76,6 +76,7 @@ export interface CharacterLast {
 /** What playing changes on a character; the server sends it back for the browser to save. */
 export interface CharacterProgress {
   /** Display only. Only the issuing room can assess or settle cases. */
+  courtNotice?: string | null;
   fineNotice?: { room: string; due: number } | null;
   /** Name history belongs to this character across rooms. A story keeps the name it knew
    *  when completed, if the character subsequently changes it. */

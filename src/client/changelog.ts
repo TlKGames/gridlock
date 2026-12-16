@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 676, date: '2026-12-16', title: 'Your day in court', items: [
+    'Jail Time arrests in Bayhaven now book a hearing the next game day from 9 AM to 5 PM. Check your HUD or character card.',
+    'Use your charge sheet in custody or visit the County Courthouse clerk in Lantern Square on bail. Plead guilty for less time or risk trial based on your record and witnessed incidents. In custody, trial starts automatically at closing.',
+    'Full bail returns to whoever paid when you appear. Miss court and you lose bail, face a warrant and serve extra time when caught. A new arrest also revokes bail.',
+  ] },
   { id: 675, date: '2026-12-16', title: 'Settle fines at the courthouse', items: [
     'In Bayhaven, an ordinary bust costs 20% of your cash, with a $100 minimum. Police take only cash on hand. Your bank balance stays safe.',
     'Short on cash? Check the HUD for what you owe. Visit the County Courthouse in Lantern Square from 9 AM to 5 PM and choose a case to pay with cash and bank funds.',
