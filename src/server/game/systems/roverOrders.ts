@@ -1,3 +1,5 @@
+// Doorstep orders hold the selected address until pickup or refund. The original Find me
+// option follows the buyer and has its own vehicle and inventory timers.
 // Ordering by phone (ServiceSpec.rovers.shop: Bayhaven's Swiftbox app; client hud/phoneOrders.ts):
 // pick something off the app, pay its price and the delivery fee (cash first, then the bank), and a
 // robot rolls out of sight with it in its lid and comes to wherever you are on foot, the way anyone
@@ -13,7 +15,7 @@
 // time; the app is told while one's out (S2C orderOut).
 import { dist } from '../../../shared/math';
 import { ITEMS, itemIndex, SERVICES } from '../../../shared/packs';
-import { Mode, type S2C } from '../../../shared/protocol';
+import { HOME_HANDOFF_SECONDS, Mode, type S2C } from '../../../shared/protocol';
 import { PED_RADIUS } from '../../../shared/sim/physics';
 import { footDestination, footSteps, interruptCommute, resumeRoute, type Waypoint } from '../ai/commute';
 import { roomAt } from '../ai/doors';
@@ -23,6 +25,8 @@ import { carried, stowItem } from '../items/gear';
 import { textTo } from '../missions/cell';
 import type { World } from '../world';
 import { roverSays } from './roverTalk';
+import type { HousingMarket } from '../housing';
+import { clearApproach, deliveryStop, type HomeStop } from './roverHomes';
 import { nearbyDoors, endErrand, launchErrand, outsideRoverArea, roverCargo, roverOpen, roverOpenedBy } from './rovers';
 
 /** How near it hands over (m); how far you move before it's set a new course for you (m), and how
@@ -58,7 +62,7 @@ interface Order {
   placed: number; best: number; stuck: number; last: number; pid: number; fresh?: boolean; car?: number; asked?: boolean;
   spot?: { x: number; y: number }; idle: number; sides: number; aside?: number; then?: { x: number; y: number };
   ahead?: Waypoint[]; round?: { x: number; y: number };
-  full?: number;
+  full?: number; home?: HomeStop; arrived?: number;
 }
 /** Each world's orders, by who placed them: the player, not their ped, so an order follows them
  *  through a death or a bust (respawning gives them a new ped). */
@@ -72,7 +76,7 @@ const ordersOf = (w: World): Map<Player, Order> => {
 const shopOf = () => SERVICES.find((s) => s.rovers?.shop)?.rovers?.shop;
 const nameOf = (id: string) => (ITEMS[itemIndex(id)]?.name ?? id).toLowerCase();
 /** The app's told: an order's out with `robot`, or (''), it's over. */
-const tellApp = (pl: Player, robot: string) => pl.send({ t: 'orderOut', robot } satisfies S2C);
+const tellApp = (pl: Player, robot: string, destination?: string, waiting?: boolean) => pl.send({ t: 'orderOut', robot, destination, waiting } satisfies S2C);
 
 /** An order's over: off the book, its robot back on its rounds, the app free again. */
 function close(w: World, pl: Player, robot: Ped | undefined): void {
@@ -99,12 +103,13 @@ export function cancelOrder(w: World, pl: Player): void {
   const o = ordersOf(w).get(pl);
   if (!o) return;
   ordersOf(w).delete(pl);
-  pl.bank += o.price;
-  letGo(w, w.peds.get(o.robot));
+  const robot = w.peds.get(o.robot);
+  if (!collected(pl, robot)) pl.bank += o.price;
+  letGo(w, robot);
 }
 
 /** `pl` orders item `id` off the app. An error to show, or null. */
-export function orderRover(w: World, pl: Player, id: string): string | null {
+export function orderRover(w: World, pl: Player, id: string, homeId?: string, market?: HousingMarket): string | null {
   const shop = shopOf(), p = w.peds.get(pl.pid);
   if (!shop) return 'Nothing to order here.';
   if (!p || p.dead || pl.mode >= Mode.Dead) return 'Not now.';
@@ -113,7 +118,9 @@ export function orderRover(w: World, pl: Player, id: string): string | null {
   if (ordersOf(w).has(pl)) return 'You already have an order on its way.';
   const price = spec.price + shop.fee;
   if (pl.cash + pl.bank < price) return 'Not enough money.';
-  const pos = w.pedPos(p);
+  const home = homeId === undefined ? undefined : deliveryStop(w, pl, market, homeId);
+  if (homeId !== undefined && !home) return 'Home unavailable or entrance blocked. Choose another destination.';
+  const pos = home ?? w.pedPos(p);
   if (outsideRoverArea(w, pos.x, pos.y)) return 'Robot delivery ends at the suburbs.';
   const robot = launchErrand(w, pos.x, pos.y, id, pl.pid);
   if (!robot) return 'No robot free just now. Try again in a moment.';
@@ -121,16 +128,19 @@ export function orderRover(w: World, pl: Player, id: string): string | null {
   pl.cash -= fromCash;
   pl.bank -= price - fromCash;
   w.notify('money', `${shop.app} · ${spec.name} · -$${price}`, pl);
-  ordersOf(w).set(pl, { robot: robot.id, item: id, price, at: -REPLAN, placed: w.time, best: Infinity, stuck: 0, last: w.time, pid: pl.pid, idle: 0, sides: 0 });
-  textTo(pl, shop.app, shop.placed.replace('{item}', nameOf(id)).replace('{robot}', robot.npcName ?? 'a robot'));
-  tellApp(pl, robot.npcName ?? 'a robot');
+  ordersOf(w).set(pl, { robot: robot.id, item: id, home, price, at: -REPLAN, placed: w.time, best: Infinity, stuck: 0, last: w.time, pid: pl.pid, idle: 0, sides: 0 });
+  textTo(pl, shop.app, home
+    ? `Your ${nameOf(id)} is going to ${home.label}. Meet the robot outside within ${HOME_HANDOFF_SECONDS}s of arrival.`
+    : shop.placed.replace('{item}', nameOf(id)).replace('{robot}', robot.npcName ?? 'a robot'));
+  tellApp(pl, robot.npcName ?? 'a robot', home?.label);
   return null;
 }
 
 /** Sets it off toward `to`: by the street to the door nearest you, then over to where you stand. */
-function steer(w: World, robot: Ped, to: { x: number; y: number }): void {
+function steer(w: World, robot: Ped, to: { x: number; y: number }, lotId?: number): void {
   let best: { id: number; d: number } | undefined;
-  for (const { lot, x, y } of nearbyDoors(w.city, to.x, to.y)) {
+  if (lotId !== undefined) best = { id: lotId, d: 0 };
+  else for (const { lot, x, y } of nearbyDoors(w.city, to.x, to.y)) {
     const d = dist(x, y, to.x, to.y);
     if (d < NEAR_DOOR && (!best || d < best.d)) best = { id: lot.id, d };
   }
@@ -199,8 +209,27 @@ function walkTo(robot: Ped, at: Point): void {
   setTask(robot, 'stand');
 }
 
-/** Each population tick: robots on an order head for whoever ordered, hand it over when they reach
- *  them, and an order that can't be delivered is refunded. */
+function collected(pl: Player, robot?: Ped): boolean {
+  return !!robot && roverOpen(robot) && roverOpenedBy(robot) === pl.pid;
+}
+
+// A sale followed by a buyback between population ticks still ends this delivery.
+export function vacateOrders(w: World, key: string, id: string): void {
+  for (const [pl, o] of ordersOf(w)) {
+    if (pl.ownerKey === key && o.home?.id === id) refundHome(w, pl, o, 'Home changed.');
+  }
+}
+
+function refundHome(w: World, pl: Player, o: Order, why: string): void {
+  const robot = w.peds.get(o.robot);
+  if (!collected(pl, robot)) {
+    pl.bank += o.price;
+    textTo(pl, shopOf()!.app, why + ' $' + o.price + ' refunded to your bank.');
+  }
+  close(w, pl, robot);
+}
+
+/** Each population tick, route to the buyer or their chosen doorstep and settle one order. */
 export function runOrders(w: World): void {
   const book = ordersOf(w), shop = shopOf();
   if (!shop) return;
@@ -213,22 +242,47 @@ export function runOrders(w: World): void {
     // Out too long, or getting no nearer (it can't find its way to you, or you're in a cell): it
     // gives up, as if it were lost.
     const you = w.peds.get(pl.pid), pos = you && w.pedPos(you);
-    const gaveUp = (pos && outsideRoverArea(w, pos.x, pos.y)) || w.time - o.placed >= MAX_ORDER || o.stuck >= STUCK;
+    const gaveUp = (!o.home && pos && outsideRoverArea(w, pos.x, pos.y)) ||
+      (o.arrived === undefined && (w.time - o.placed >= MAX_ORDER || o.stuck >= STUCK));
     if (gaveUp || !robot || robot.dead || roverOpen(robot) || roverCargo(robot) !== o.item) {
       // Broken open by whoever ordered it: it's theirs already (out of its lid), so no refund.
-      const own = !!robot && roverOpen(robot) && roverOpenedBy(robot) === pl.pid;
+      const own = collected(pl, robot);
       if (!own) pl.bank += o.price;
       textTo(pl, shop.app, (own ? shop.opened : o.full !== undefined ? shop.full : shop.lost).replace('{item}', nameOf(o.item)));
       close(w, pl, robot);
       continue;
     }
-    if (!you || you.dead) continue;
+    const home = o.home;
+    if (home && !home.valid()) { refundHome(w, pl, o, 'Home changed.'); continue; }
+    if (home && o.arrived !== undefined && w.time - o.arrived >= HOME_HANDOFF_SECONDS) {
+      refundHome(w, pl, o, 'Missed the handoff.'); continue;
+    }
+    if (!home && (!you || you.dead)) continue;
     // Back from a death or a bust (a new ped, likely across town): it sets off for you afresh,
     // whatever the fight left it doing, and how near it's come counts from here.
-    if (o.pid !== pl.pid) { o.pid = pl.pid; o.fresh = true; o.best = Infinity; o.stuck = 0; }
+    if (!home && o.pid !== pl.pid) { o.pid = pl.pid; o.fresh = true; o.best = Infinity; o.stuck = 0; }
     if (robot.down > 0) continue;
-    const at = w.pedPos(you), d = dist(at.x, at.y, robot.body.x, robot.body.y);
-    if (d < HAND && !you.vehicle) {
+    const at = home ?? pos!, d = dist(at.x, at.y, robot.body.x, robot.body.y);
+    const inCar = !home && you?.vehicle;
+    if (home && d < HAND) {
+      const b = robot.body;
+      if (o.arrived === undefined) {
+        if (!clearApproach(w, home)) { refundHome(w, pl, o, 'Entrance blocked.'); continue; }
+        o.arrived = w.time;
+        textTo(pl, shop.app, `Outside ${home.label}. Meet me on foot within ${HOME_HANDOFF_SECONDS}s.`);
+        tellApp(pl, robot.npcName ?? 'a robot', home.label, true);
+      }
+      if (robot.ai?.task !== 'stand' || robot.ai.post?.x !== home.x || robot.ai.post?.y !== home.y) {
+        interruptCommute(robot); delete robot.commute;
+        robot.ai!.post = { x: home.x, y: home.y, angle: b.angle, doing: 'Waiting for pickup', straight: true };
+        setTask(robot, 'stand');
+      }
+      if (!you || you.dead || you.vehicle || !pos || dist(pos.x, pos.y, home.x, home.y) >= HAND ||
+          dist(pos.x, pos.y, b.x, b.y) >= HAND || roomAt(w, pos.x, pos.y) ||
+          w.statics.raycast(b.x, b.y, pos.x, pos.y, 0.6)) continue;
+      if (!clearApproach(w, home)) { refundHome(w, pl, o, 'Entrance blocked.'); continue; }
+    }
+    if (d < HAND && !inCar) {
       if (handOver(w, pl, robot, o)) { close(w, pl, undefined); continue; }
       // You don't have room for it: it says so once, keeps it and stays with you till it fits.
       if (o.full === undefined) {
@@ -236,7 +290,8 @@ export function runOrders(w: World): void {
         textTo(pl, shop.app, shop.makeRoom.replace('{robot}', robot.npcName ?? 'your robot').replace('{item}', nameOf(o.item)));
       }
     }
-    if (o.full !== undefined) {
+    if (home && d < HAND) continue;
+    if (!home && o.full !== undefined) {
       if (w.time - o.full >= FULL_WAIT) {
         pl.bank += o.price;
         textTo(pl, shop.app, shop.full.replace('{item}', nameOf(o.item)));
@@ -255,7 +310,7 @@ export function runOrders(w: World): void {
     }
     // In a vehicle it can't hand over: once it's caught up it asks you out, and after long enough
     // in one it gives up and you're refunded.
-    if (you.vehicle) {
+    if (inCar) {
       o.car ??= w.time;
       if (!o.asked && d < ASK) { o.asked = true; textTo(pl, shop.app, shop.stepOut.replace('{robot}', robot.npcName ?? 'your robot')); }
       if (w.time - o.car >= CAR_WAIT) {
@@ -269,7 +324,7 @@ export function runOrders(w: World): void {
     } else delete o.car;
     const busy = robot.ai?.task === 'flee' || robot.ai?.task === 'chat' || robot.ai?.task === 'attack';
     if (d < o.best - PROGRESS) { o.best = d; o.stuck = 0; }
-    else if (!busy && !you.vehicle) o.stuck += dt;
+    else if (!busy && !inCar) o.stuck += dt;
     // Standing still while it's free to come for you (something across its way it can't find a
     // way round on the sidewalk): it goes round, out to the side and on, and picks up its route again
     // from there.
@@ -278,7 +333,7 @@ export function runOrders(w: World): void {
     if (walking && o.then && dist(post.x, post.y, robot.body.x, robot.body.y) <= 1) { walkTo(robot, o.then); delete o.then; o.aside = w.time + ASIDE; }
     const aside = walking && dist(robot.ai!.post!.x, robot.ai!.post!.y, robot.body.x, robot.body.y) > 1;
     if (!aside) { delete o.aside; delete o.then; }
-    if (!busy && !aside && !you.vehicle && d >= HAND) {
+    if (!busy && !aside && !inCar && d >= HAND) {
       if (!o.spot || dist(o.spot.x, o.spot.y, robot.body.x, robot.body.y) > STILL) { o.spot = { x: robot.body.x, y: robot.body.y }; o.idle = 0; }
       else if ((o.idle += dt) >= STALL && !o.fresh) {
         o.idle = 0;
@@ -306,7 +361,7 @@ export function runOrders(w: World): void {
       delete o.fresh;
       o.at = w.time;
       if (resume) pickUp(robot, o.ahead!);
-      else { o.to = { x: at.x, y: at.y }; steer(w, robot, o.to); }
+      else { o.to = { x: at.x, y: at.y }; steer(w, robot, o.to, home?.lot); }
       delete o.ahead;
     }
   }

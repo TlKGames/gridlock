@@ -12,6 +12,7 @@ export type MeetCard = [name: string, title: string, feeling: string, state: str
 /** A player doing time with bail on it: their player id, name, the bail, when they're out (epoch ms). */
 export type Inmate = [id: number, name: string, bail: number, until: number];
 
+export const HOME_HANDOFF_SECONDS = 90;
 export const TICK_HZ = 30;
 /** Elapsed-time target, independent of the fixed simulation step. */
 export const TICK_BUDGET_MS = 33;
@@ -133,7 +134,8 @@ export type C2S =
   | { t: 'sit' }                          // sit on the nearest free seat, or get up off yours
   | { t: 'giveUp' }                       // down (server systems/revive.ts): WASTED now
   | { t: 'cover'; op: 'buy' | 'claim'; n: number } // Insurance app: cover a car type (n), or claim open claim n
-  | { t: 'order'; item: string }          // delivery app: a sidewalk robot brings you this item (server systems/roverOrders.ts)
+  | { t: 'orderHomes' }
+  | { t: 'order'; item: string; home?: string }          // delivery app: a sidewalk robot brings you this item (server systems/roverOrders.ts)
   // Posts bail for player `who` (yourself from the charge sheet; another at a bail bonds counter,
   // `place`, or by phone): in full, or through a bondsman (`bond`). Server systems/bail.ts.
   | { t: 'bail'; who: number; bond: boolean; place?: number }
@@ -500,9 +502,10 @@ export type S2C =
   | { t: 'call'; gang: string; state: 'ring' | 'missed' | 'end'; text?: string; name?: string; sub?: string }
   /** A text message to the phone. */
   | { t: 'text'; from: string; body: string }
+  | { t: 'orderHomes'; homes: { id: string; label: string }[] }
   /** Your phone order (systems/roverOrders.ts): on its way with `robot` (its name), or '' once it's
    *  handed over, refunded or gone (the app's rows can be picked again). */
-  | { t: 'orderOut'; robot: string }
+  | { t: 'orderOut'; robot: string; destination?: string; waiting?: boolean }
   /** A spoken exchange on the phone (packs/calls.ts): each part is [caller, situation, exchange
    *  index], played in order; `via` sets how it sounds (a payphone's line, or a cell's), or
    *  `face`: in person with `ped`, whose bubbles are drawn over them (systems/faceTalk.ts). */

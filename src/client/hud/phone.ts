@@ -273,7 +273,7 @@ export class Phone {
       if (this.isOpen && this.screen === 'sellow') { this.draw(); if (m.open) this.showSel('ok', true); }
       return true;
     }
-    if (m.t === 'orderOut') { this.orders.out = m.robot; if (this.isOpen && this.screen === 'orders') this.draw(); return true; }
+    if (m.t === 'orderOut' || m.t === 'orderHomes') { this.orders.receive(m); if (this.isOpen && this.screen === 'orders') this.draw(); return true; }
     if (m.t === 'people') { this.people = m.ids; if (this.isOpen && this.screen === 'contacts') this.draw(); return true; }
     if (m.t === 'crew') { this.crew.set(m.list); if (this.isOpen && (this.screen === 'contacts' || this.screen === 'player')) this.draw(); return true; }
     if (m.t === 'crewAsk') {

@@ -53,7 +53,8 @@ import { tickSledYards } from './game/systems/sledYards';
 import { playerPlows } from './game/systems/plowBlade';
 import { coverOp, devWreck, loadCover, tickInsurance } from './game/systems/insurance';
 import { devDown } from './game/ai/gurney';
-import { cancelOrder, orderRover } from './game/systems/roverOrders';
+import { orderHomes } from './game/systems/roverHomes';
+import { cancelOrder, orderRover, vacateOrders } from './game/systems/roverOrders';
 import { callCar, ensureOwned, updateDeliveries } from './game/systems/carDelivery';
 import { updateBuses } from './game/systems/buses';
 import { updateTrains } from './game/systems/trains';
@@ -328,8 +329,10 @@ export class Room {
       for (const p of w.players.values()) if (p.ownerKey === key) { this.items.send(p); this.sendSave(p); }
       this.saveSoon();
     };
-    if (this.housing) this.housing.onVacate = (key, h) => this.movingOut.vacate(key, `${key}|h${h.id}`, h.lot,
-      `your home ${homeArea(w.city, h.lot)}`);
+    if (this.housing) this.housing.onVacate = (key, h) => {
+      vacateOrders(w, key, 'h' + h.id);
+      this.movingOut.vacate(key, `${key}|h${h.id}`, h.lot, `your home ${homeArea(w.city, h.lot)}`);
+    };
     this.zoos = new ZooBook(w, save?.zoos, (key) => this.ownerName(key));
     this.zoos.onChange = (pl) => { if (pl) { this.sendSave(pl); this.checkpoint(); } };
     this.squareMarkets = new SquareMarkets(w);
@@ -882,9 +885,12 @@ export class Room {
         if (op && RULES.cellPhone) pl.send({ t: 'msg', kind: 'info', text: coverOp(this.world, pl, op, Number(msg.n) | 0) } satisfies S2C);
         break;
       }
+      case 'orderHomes':
+        if (RULES.cellPhone) pl.send({ t: 'orderHomes', homes: orderHomes(this.world, pl, this.housing) } satisfies S2C);
+        break;
       case 'order': {
         // The phone's delivery app (systems/roverOrders.ts): a robot brings it to you.
-        const err = RULES.cellPhone ? orderRover(this.world, pl, String(msg.item)) : null;
+        const err = RULES.cellPhone ? orderRover(this.world, pl, String(msg.item), msg.home, this.housing) : null;
         if (err) pl.send({ t: 'msg', kind: 'info', text: err } satisfies S2C);
         break;
       }
@@ -1042,7 +1048,10 @@ export class Room {
           if (p.ownerKey === to && !p.owned.includes(id)) p.owned.push(id);
         }
         const pr = this.world.city.properties[id];
-        if (from && from !== to) this.movingOut.vacate(from, `${from}|p${id}`, pr.lot, pr.name);
+        if (from && from !== to) {
+          vacateOrders(this.world, from, 'p' + id);
+          this.movingOut.vacate(from, `${from}|p${id}`, pr.lot, pr.name);
+        }
         this.econ.onChange();
       } };
   }

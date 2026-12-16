@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 671, date: '2026-12-16', title: 'Swiftbox at your doorstep', items: [
+    'Pick an item in Swiftbox, then choose Find me or a home you own or rent. Check the destination and delivery fee before placing your order.',
+    'A home delivery stays at the selected entrance. Meet the robot outside on foot within 90 seconds of its arrival text.',
+    'Miss the pickup, sell your home or move out before delivery and the item price and fee go back to your bank.',
+  ] },
   { id: 670, date: '2026-12-16', title: 'O-Me payments on your phone', items: [
     'Open O-Me to send bank money or request it from another player in your room. Review their name, character ID and amount before confirming.',
     'Open Requests to approve or decline. Add an optional note and browse private receipts in Payment history.',

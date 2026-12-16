@@ -1049,7 +1049,8 @@ story work such as travel, voice production and new chapters.
        the texts), client hud/phoneOrders.ts (the phone app), systems/roverOrders.ts (pay, a robot
        sets out from out of sight, follows you to where you stand on foot, hands it over bought;
        robbed, wrecked or gone and you're refunded; one order at a time), scripts/rover-orders.ts.
-       Changelog #313; then #336, #340, #349, #360.
+       Changelog #313; then #336, #340, #349, #360. Update #671 adds [doorstep orders](SWIFTBOX-671-AUDIT.md)
+       for owned and rented homes. Branch 10 will share this checkout with shop counters.
        Sounds still to do: waiting on the user's OK to fetch three CC0 recordings.
     Nouns (personalities, lines, cargo, the look) in Bayhaven's pack; verbs (sidewalk driving,
     delivery jobs, self-awareness spreading, the kill count's attitude, the respawn) in the engine.
