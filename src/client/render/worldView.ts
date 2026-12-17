@@ -73,7 +73,7 @@ import { showCabin, type CabinLive } from './cabinView';
 /** At eye level, lamp pools are drawn this far round you (m). */
 const POOLS = 160;
 
-export interface OwnState { roll?: number; flight?: number; drop?:number; diveRate?:number; pid: number; vid: number; x: number; y: number; angle: number; alt: number; driving: boolean; vx: number; vy: number; trailer?: number; crouched?: boolean; pose?: CombatPose }
+export interface OwnState { pitch?: number; roll?: number; flight?: number; drop?:number; diveRate?:number; pid: number; vid: number; x: number; y: number; angle: number; alt: number; driving: boolean; vx: number; vy: number; trailer?: number; crouched?: boolean; pose?: CombatPose }
 /** `me`: your own character (drawn in your colors and look, never with a name over it); `down`:
  *  waiting to be got up (server systems/revive.ts), said on their tag. */
 export interface PlayerTag { name: string; color: string; look?: CharLook; me?: boolean; down?: boolean }
@@ -332,7 +332,8 @@ export class WorldView {
     const d = e.data;
     const robot = PEDS[d[2]]?.rover;
     if (robot) { this.rover(e, robot, dt); return; }
-    const flags = d[6];
+    const preview = e.preview;
+    const flags = preview ? d[6] | PF.down : d[6];
     const tag = tags.get(e.id);
     let v = this.peds.get(e.id);
     // A player's tag (color, saved look) can arrive after their ped first shows: rebuild then.
@@ -372,18 +373,18 @@ export class WorldView {
     if (isMe && !this.firstPerson) xray.mark(v.root);
     // A jump, climb, vault, hood slide or drop under way (game/moves.ts): its height, facing its way.
     const mv = flags & PF.sit ? null : moves.at(e.id, !!isMe);
-    const x = mine ? own!.x : e.x, y = mine ? own!.y : e.y, a = mv?.heading ?? (mine ? own!.angle : e.angle);
+    const x = mine ? own!.x : preview?.x ?? e.x, y = mine ? own!.y : preview?.y ?? e.y, a = mv?.heading ?? (mine ? own!.angle : preview?.angle ?? e.angle);
     // Upstairs (world/levels.ts): over the building, at the floor's height; on a train's viaduct,
     // over its corridor at the track's height.
     const g = groundOf(x, y);
     // Up on a roof (out of a helicopter, the roof door, or climbed onto a crate): at its height.
     const fallen = !!(flags & (PF.down | PF.dead)) && !(flags & (PF.stretcher | PF.sit));
-    const thrown = fallen && d[REVIVE_SLOT] < -5000;
+    const thrown = fallen && (!!preview || d[REVIVE_SLOT] < -5000);
     const roof = isMe ? own!.alt : e.alt;
     const stairs = this.stairUnder(x, y), floor = heightAt(x, y) + stairs;
     // Wading through deep snow (render/roadSnowMap.ts): sunk in it a little.
     const sink = mv || roof > 0.5 || stairs > 0 || flags & (PF.sit | PF.skate) ? 0 : Math.min(0.25, snowUnder(x, y) * 0.6);
-    v.root.position.set(g.x, thrown ? floor + e.alt : mv ? floor + mv.z : roof > 0.5 ? roof : floor - sink, g.y);
+    v.root.position.set(g.x, thrown ? floor + (preview?.alt ?? e.alt) : mv ? floor + mv.z : roof > 0.5 ? roof : floor - sink, g.y);
     const depth=this.swimMap && (flags&PF.player) && !mv && roof<=.3 && !(flags&(PF.sit|PF.stretcher)) ? depthAt(this.swimMap,x,y):0;
     const surface=depth>0&&this.swimMap?waterLevel(this.swimMap,x,y):0;
     if(depth>0)v.root.position.y=surface-Math.min(depth,SWIM_DEPTH);
@@ -436,7 +437,8 @@ export class WorldView {
         this.anglers.receive({pid:e.id,rod:this.heldRod,angle:a,distance:0,idle:true,wind:false,lift:false,tension:0},this.time);
       if(!isMe || (this.heldRod!==undefined && !this.firstPerson))this.anglers.draw(v,e.id,this.time,dt);
     }
-    impactPose(v,dt,PED_S,fallen,thrown ? (d[REVIVE_SLOT]+10000)/100 : undefined,e.alt,e.vx,e.vy);
+    impactPose(v,dt,PED_S,fallen,preview?.tumble ?? (thrown ? (d[REVIVE_SLOT]+10000)/100 : undefined),
+      preview?.alt ?? e.alt,preview?.vx ?? e.vx,preview?.vy ?? e.vy);
     pedShadowLod(v, !!own && (x - own.x) ** 2 + (y - own.y) ** 2 > SHADOW_NEAR ** 2);
     showPedestrianBody(v.shadow, v.root.position, v.root.visible && atEyeLevel() && !(flags & PF.player) && !isMe ? eyeCamera() : null);
     if (flags & PF.pee && v.root.visible) this.fx.pee(x, y, a, PED_S, dt);
@@ -703,10 +705,10 @@ export class WorldView {
       v.bank = Math.atan2(Math.sin(bank),Math.cos(bank));
       v.root.rotation.x += v.bank;
       v.root.position.y += Math.abs(Math.sin(bank))*spec.width*.5 + Math.max(0,-Math.cos(bank))*spec.height;
-      const up = mine ? own!.flight : flags & VF.flight ? d[14] : undefined;
-      if (up !== undefined) {
-        const vf = (mine ? own!.vx : e.vx)*Math.cos(a)+(mine ? own!.vy : e.vy)*Math.sin(a);
-        v.root.rotation.z = Math.atan2(up*Math.sign(vf),Math.max(6,Math.abs(vf)));
+      const airPitch = mine ? own!.pitch : flags & VF.flight ? d[15] : undefined;
+      if (ride && airPitch !== undefined) {
+        ride.p = ride.tp = airPitch;
+        v.root.rotation.z = airPitch;
       }
       const gap = mine ? own!.alt : e.alt;
       let shadow = this.jumpShadows.get(e.id);

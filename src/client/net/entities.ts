@@ -14,6 +14,7 @@ export interface ViewEntity {
   x: number; y: number; angle: number; alt: number; turret: number; trailer: number;
   vx: number; vy: number;
   data: number[];            // latest raw data
+  preview?: import('../../shared/sim/physics').Body;
   npcName?: string;
   pose?: CombatPose;
   /** A vehicle's people in their seats (server systems/occupants.ts): per seat ped (0: empty),

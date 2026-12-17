@@ -277,7 +277,7 @@ export function buildSnapshot(w: World, pl: Player, shared?: SnapshotRows): S2C 
         if (v.spec.movement === 'plane') row.push(a2(v.body.vz ?? 0), a2(v.body.av));
         else if (v.cargoMask) row.push(v.body.payload ?? 0, v.cargoMask);
         else if (v.body.payload) row.push(v.body.payload);
-        else if (v.body.flight !== undefined) row.push(a2(v.body.flight));
+        else if (v.body.flight !== undefined) row.push(a2(v.body.flight), a2(v.body.pitch ?? 0));
         else if (v.forkReach) row.push(a2(v.forkReach), a2(v.forkHeight ?? 0));
         else if (tack && v.tack) row.push(tackCode(v.tack));
         if (flags & VF.rolling) {
@@ -426,7 +426,7 @@ function youState(w: World, pl: Player, p: Ped | undefined, stalls: YouState['st
     ...(!v && p?.body.dive ? {dive:p.body.dive} : {}),
     ...(v?.spec.movement==='boat' ? {payload:v.body.payload ?? 0} : {}),
     ...(v && (v.body.roll || v.body.spin) ? { roll: [v.body.roll ?? 0, v.body.spin ?? 0] as [number,number] } : {}),
-    ...(v && v.body.flight !== undefined ? { flight: v.body.flight } : {}),
+    ...(v && v.body.flight !== undefined ? { flight: v.body.flight, attitude: [v.body.pitch ?? 0,v.body.pitchRate ?? 0] as [number,number] } : {}),
     ...(v && onSkis(v.spec) ? { sl: [a2(v.body.vz ?? 0), v.body.bed ?? -1] as [number, number] } : {}),
     vt: v ? v.type : -1, vhp: v ? Math.max(0, Math.round((v.hp / v.spec.hp) * 100) / 100) : 0,
     // Its parts (the driver's prediction drives on them; the mechanic's menu prices them).

@@ -122,8 +122,9 @@ function drive(label: string, seconds: number, lag: number, jitter: number, serv
         // what our own predicted hits have done to it that the server hasn't had our input for yet
         // (the game adds the same, game.ts kickOffsets).
         if (parked) {
-          const k = pred.kickOffsets(now, inLag / 1000 + DT).get(parked.id) ?? { dx: 0, dy: 0 };
-          pred.obstacles = [{ x: parked.body.x + k.dx, y: parked.body.y + k.dy, angle: parked.body.angle, hl: parked.spec.length / 2, hw: parked.spec.width / 2, id: parked.id, vx: parked.body.vx, vy: parked.body.vy, heft: parked.spec }];
+          pred.contactLag = inLag/1000 + DT;
+          const k = pred.kickOffsets(now, pred.contactLag).get(parked.id) ?? { dx: 0, dy: 0, da: 0 };
+          pred.obstacles = [{ x: parked.body.x + k.dx, y: parked.body.y + k.dy, angle: parked.body.angle + k.da, hl: parked.spec.length / 2, hw: parked.spec.width / 2, id: parked.id, vx: parked.body.vx, vy: parked.body.vy, heft: parked.spec }];
         }
         pred.apply(inp);
         inLag = Math.max(inLag, now + lag + rnd() * jitter) - now; // in order, as over TCP

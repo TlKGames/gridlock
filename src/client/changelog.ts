@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 744, date: '2026-12-17', title: 'Airborne rotation and collision response', items: [
+    'Vehicles keep their pitch and rotation over a jump, even as they start to fall.',
+    'Collisions transfer momentum at first contact. A corner hit spins a vehicle differently from a centered hit.',
+    'Pedestrians start tumbling as the bumper reaches them, with smoother motion while waiting for network updates.',
+  ] },
   { id: 743, date: '2026-12-17', title: 'Jumps, rollovers and smoother steering', items: [
     'Speed, slope and load determine when wheels leave the road. Even a loaded rig can catch air over a crest.',
     'Hard hits can lift or roll a car. Once stopped, hold gas and handbrake together to right it.',

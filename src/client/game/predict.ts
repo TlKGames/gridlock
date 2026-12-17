@@ -15,7 +15,7 @@ import { BTN, INPUT_HISTORY, type InputMsg, Mode, VF, type YouState } from '../.
 import { type Body, type Controls, copyBody, DT, emptyControls, fenceDrag, footPace, newBody, PED_RADIUS, stepFoot, stepTrailer, stepVehicle, trailerCentre, trailerBraking, type TrailerMotion, wearOf } from '../../shared/sim/physics';
 import { unpackParts } from '../../shared/sim/parts';
 import { RoadSnow } from '../../shared/sim/snow';
-import { blockBy, bump, movingVehicleContact, type Obb, vehicleContact } from '../../shared/sim/dynamic';
+import { finishContact, rollingContact, blockBy, bump, movingVehicleContact, type Obb, vehicleContact } from '../../shared/sim/dynamic';
 import { sweptAgainstMovingVehicle } from '../../shared/sim/sweptContact';
 import { flies, floats } from '../../shared/sim/kinds';
 import { type Move, moveFromWire, planPress, stepMove } from '../../shared/sim/parkour';
@@ -76,7 +76,8 @@ export class Predictor {
   /** A scratch body standing in for the vehicle you bump. */
   private other: Body = newBody(0, 0);
   /** Hits your car has just given other vehicles (kickOffsets); only live ticks add them. */
-  private kicks: { id: number; t0: number; dvx: number; dvy: number; dav: number }[] = [];
+  contactLag = .12;
+  private kicks: { id: number; t0: number; vx: number; vy: number; dvx: number; dvy: number; dav: number }[] = [];
   private live = false;
   /** The clock kicks are timed by (ms; a headless check runs its own). */
   clock = (): number => performance.now();
@@ -161,6 +162,7 @@ export class Predictor {
       for (const o of this.obstacles) {
         if (o.id === this.vid || !o.heft) continue;
         const end = { x: b.x, y: b.y, angle: b.angle, hl: spec.length / 2, hw: spec.width / 2 };
+        let remaining = 0;
         let h = movingVehicleContact(end, o, b.vx, b.vy, o.vx ?? 0, o.vy ?? 0);
         if (!this.overlapsHeight(o, spec.height)) continue;
         const moveX = b.x - startX, moveY = b.y - startY;
@@ -172,6 +174,7 @@ export class Predictor {
           const first = sweptAgainstMovingVehicle(end, startX, startY, o, DT);
           if (first) {
             const t = Math.max(0, first.t - .0001);
+            remaining = (1-t)*DT;
             b.x = startX + moveX * t;
             b.y = startY + moveY * t;
             h = { nx: first.nx, ny: first.ny, depth: .002 };
@@ -179,14 +182,16 @@ export class Predictor {
         }
         if (!h) continue;
         const other = this.other;
-        other.spin = other.roll = other.flight = undefined;
+        other.pitch = other.pitchRate = other.spin = other.roll = other.flight = undefined;
         other.x = o.x; other.y = o.y; other.angle = o.angle; other.vx = o.vx ?? 0; other.vy = o.vy ?? 0; other.av = 0;
+        other.x -= other.vx*remaining; other.y -= other.vy*remaining;
         // A local input cannot know the whole authoritative contact island.
         // It predicts first contact and impulse, not a guessed penetration
         // separation that would jump the driver's car or its neighbor.
         // Reconciliation and buffered snapshots own positional corrections.
         const impact = bump(b, spec, other, o.heft,
           { ...h, depth: 0 }, floats(spec));
+        if (remaining && rollingContact(spec,o.heft)) finishContact(b,spec,remaining,this.world);
         // Persistent overlap is not a new impact. Recording positional-only
         // shoves every prediction tick made a struck vehicle acquire several
         // stacked visual corrections even while both bodies were separating.
@@ -195,7 +200,7 @@ export class Predictor {
         if (this.live && o.id && impact > .1) {
           const now = this.clock();
           const recent = this.kicks.some(k => k.id === o.id && now - k.t0 < 75);
-          if (!recent) this.kicks.push({ id: o.id, t0: now,
+          if (!recent) this.kicks.push({ id: o.id, t0: now - remaining*1000, vx:o.vx??0, vy:o.vy??0,
             dvx: other.vx - (o.vx ?? 0), dvy: other.vy - (o.vy ?? 0), dav: other.av });
         }
       }
@@ -280,6 +285,24 @@ export class Predictor {
     this.prevPose = { ...this.pose };
     // vehicleObstacles returns a fresh, immutable set for each input. Reuse
     // that set during replay so a passing car cannot hit us retroactively.
+    // Preserve the struck body's momentum until snapshots actually show it.
+    // A timer alone can expire one packet early, causing a second collision
+    // against the same apparently stationary bumper. Keep replay inputs frozen.
+    if (this.kicks.length && this.mode === Mode.Driver) {
+      const now = this.clock();
+      this.obstacles = this.obstacles.map(o => {
+        let i = this.kicks.length-1;
+        while (i>=0 && this.kicks[i].id!==o.id) i--;
+        const k = this.kicks[i];
+        if (!k) return o;
+        const age = Math.max(0,(now-k.t0)/1000);
+        if (age>this.contactLag+2*DT) return o;
+        const vx=o.vx??0, vy=o.vy??0;
+        const already=((vx-k.vx)*k.dvx+(vy-k.vy)*k.dvy)/Math.max(.01,k.dvx*k.dvx+k.dvy*k.dvy);
+        const missing=Math.max(0,Math.exp(-age/KICK_FADE)-Math.max(0,already));
+        return {...o,vx:vx+missing*k.dvx,vy:vy+missing*k.dvy};
+      });
+    }
     const pending = { seq: inp[0], inp, held: this.held, obstacles: this.obstacles };
     this.pending.push(pending);
     if (this.pending.length > INPUT_HISTORY) this.pending.shift();
@@ -307,12 +330,9 @@ export class Predictor {
       // The struck car starts turning before its next snapshot; retain the
       // same decay as the translational speed so the visual pose hands over.
       o.da += k.dav * moved;
-      // The other car has already gained this velocity in our predicted
-      // impact. Secondary contacts need that momentum now, not only the
-      // slowly growing positional offset. Fade before server snapshots take
-      // over, and ease it in to avoid a one-frame visual jump.
-      const lead = age < lag ? Math.exp(-Math.max(0, age) / KICK_FADE) *
-        (1 - Math.exp(-Math.max(0, age) / .045)) : 0;
+      // Momentum is present at first contact, including the next input
+      // tick before a server snapshot has arrived.
+      const lead = age < lag ? Math.exp(-Math.max(0,age)/KICK_FADE) : 0;
       o.vx += k.dvx * lead;
       o.vy += k.dvy * lead;
       out.set(k.id, o);
@@ -339,6 +359,7 @@ export class Predictor {
     this.pose = you.mode !== Mode.Foot ? { ...NEUTRAL_POSE } : you.pose
       ? { crouch: you.pose[0], side: you.pose[1], hug: you.pose[2] } : { ...NEUTRAL_POSE, crouch: Number(this.crouched) };
     this.stanceLock = !!you.stanceLock || !!you.down || you.hp <= 0;
+    if (changed || !predictable) this.kicks.length=0;
     if (!predictable) { this.active = false; this.pending.length = 0; return; }
     const [x, y, angle, vx, vy, av, alt, trailer, skid] = you.body;
     const beforeX = this.body.x, beforeY = this.body.y;
@@ -346,7 +367,7 @@ export class Predictor {
     b.x = x; b.y = y; b.angle = angle; b.vx = vx; b.vy = vy; b.av = av; b.alt = alt; b.skid = skid ?? 0;
     // A snowmobile's jump and the depth it last rode on (shared/sim/sled.ts).
     b.dive = you.dive;
-    b.payload = you.payload; b.flight = you.flight; b.roll = you.roll?.[0]; b.spin = you.roll?.[1]; b.landing = undefined;
+    b.payload = you.payload; b.flight = you.flight; b.pitch = you.attitude?.[0]; b.pitchRate = you.attitude?.[1]; b.roll = you.roll?.[0]; b.spin = you.roll?.[1]; b.landing = undefined;
     b.crashed = undefined;
     b.vz = you.climbRate ?? you.sl?.[0] ?? 0; b.bed = you.sl && you.sl[1] >= 0 ? you.sl[1] : undefined;
     this.trailer = trailer ?? angle;

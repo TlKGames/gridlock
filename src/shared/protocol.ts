@@ -250,7 +250,7 @@ export const PEE_OFF = 0.8;
 /** `burnout`: gas and handbrake together, wheels spinning on the spot (sim/physics.ts burningOut).
  *  (16384 was the rear tires burning after a burnout; nothing sets it now.) */
 /** `work`: a work vehicle at work (VehicleSpec.works): blade down, spinners turning, beacons flashing. */
-// VF.flight appends vertical speed at vehicle row index 14 during a jump.
+// VF.flight appends vertical speed and pitch at vehicle row indices 14 and 15.
 // VF.rolling places roll and angular velocity at indices 16 and 17.
 export const VF = { siren: 1, wreck: 2, burning: 4, brake: 8, lights: 16, driven: 32, smoke: 64, reverse: 128, rearing: 256, lame: 512, burnout: 1024, liftFront: 2048, liftRear: 4096, tune: 8192, rims: 32768, steam: 65536, doors: 131072, tack: 262144, reined: 524288, work: 1048576, flight: 2097152, moored: 4194304, rolling: 8388608 } as const;
 /** `tack`: a horse that's someone's own wears its saddle and bridle (the model's `tack` part), in a
@@ -358,6 +358,7 @@ export interface YouState {
   dive?: import('./sim/diving').Dive;
   payload?: number; // boat crew, carried items and catch in kg
   roll?: [number, number]; // angle and angular velocity
+  attitude?: [number,number]; // road vehicle pitch and pitch rate
   flight?: number;         // car vertical velocity, including zero at the apex
   sl?: [number, number];   // your snowmobile: [speed up in the air off a berm, the depth it last rode on] (sim/sled.ts), absent: not on one
   ms?: number;             // how sharply your mount answers a turn (× its breed's; by the mane, less), absent: as bred

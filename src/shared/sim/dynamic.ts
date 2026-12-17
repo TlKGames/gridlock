@@ -2,6 +2,7 @@
 // (systems/contacts.ts); the client's prediction of its own car or ped (client/game/predict.ts) uses
 // `blockBy` to stop at other vehicles where they're drawn, instead of driving or walking into them
 // and being pulled back out by the server a moment later.
+import type { StaticWorld } from '../world/collision';
 import { rigMass, strikeBody } from './launch';
 import { obbVsCircle, rayAabb } from '../world/collision';
 import { contactImpulse } from './impact';
@@ -123,27 +124,51 @@ export function movingVehicleContact(a: Obb, b: Obb, avx: number, avy: number,
 }
 
 
-/** What a vehicle brings to a bump: its mass; a tank (`crushes`) counts others as a tenth; how it
+/** What a vehicle brings to a bump: its mass, the load behind it, how it
  *  moves and its length (wheeled cars scrape and turn by the geometry of the hit: sim/impact.ts). */
 export interface Heft { gaits?: unknown; trailer?: {mass?:number}; mass: number; crushes?: boolean; movement?: string; length?: number; width?: number; height?: number }
 
-/** The two masses a bump works with (a crusher against anything else: the other at a tenth). */
-/** Keep designed vehicle masses (including armor and upgrades), but scale
- * collision inertia gently with the footprint. This makes a large truck harder
- * to shove than a compact of identical nominal mass without multiplying the
- * very large differences already encoded in vehicle specs. The same calculation
- * runs on server and client, only for actual contacts. */
-export function collisionMass(h: Heft): number {
-  const footprint = Math.max(0.5, (h.length ?? 4.5) * (h.width ?? 1.8));
-  const scale = Math.max(0.65, Math.min(1.8, Math.sqrt(footprint / 8.1)));
-  return Math.max(1, rigMass(h)) * scale;
+// Mass resists translation. Dimensions enter the rotational inertia below.
+export const collisionMass = (s: Heft) => Math.max(1,rigMass(s));
+export function bumpMasses(a: Heft,b: Heft): [number,number] {
+  return [collisionMass(a),collisionMass(b)];
 }
 
-export function bumpMasses(a: Heft, b: Heft): [number, number] {
-  let ma = collisionMass(a), mb = collisionMass(b);
-  if (a.crushes && !b.crushes) mb *= 0.1;
-  if (b.crushes && !a.crushes) ma *= 0.1;
-  return [ma, mb];
+/** Project each oriented box onto the impact normal and tangent. The
+ * midpoint of the overlapping contact patch gives both bodies one common
+ * point of application, so their equal and opposite impulses conserve yaw. */
+function extent(s: Heft, angle: number, x: number, y: number) {
+  const c=Math.cos(angle), sn=Math.sin(angle);
+  return .5*((s.length??4.5)*Math.abs(x*c+y*sn)+(s.width??1.8)*Math.abs(y*c-x*sn));
+}
+function roadImpulse(a:Body, ha:Heft, b:Body, hb:Heft, nx:number, ny:number, ia:number, ib:number) {
+  const dx=b.x-a.x, dy=b.y-a.y;
+  const separation=dx*nx+dy*ny, offset=dy*nx-dx*ny;
+  const ta=extent(ha,a.angle,-ny,nx), tb=extent(hb,b.angle,-ny,nx);
+  const tangent=(Math.max(-ta,offset-tb)+Math.min(ta,offset+tb))*.5;
+  const normal=(separation+extent(hb,b.angle,nx,ny)-extent(ha,a.angle,nx,ny))*.5;
+  // Lever arms in the normal/tangent basis and inverse moments of inertia.
+  const an=-tangent, bn=offset-tangent, at=normal, bt=normal-separation;
+  const ra=12*ia/((ha.length??4.5)**2+(ha.width??1.8)**2);
+  const rb=12*ib/((hb.length??4.5)**2+(hb.width??1.8)**2);
+  const vx=a.vx-b.vx, vy=a.vy-b.vy;
+  const closing=-(vx*nx+vy*ny+a.av*an-b.av*bn);
+  if (closing<=0 || !(ia+ib)) return 0;
+  const slip=vy*nx-vx*ny+a.av*at-b.av*bt;
+  const nn=ia+ib+ra*an*an+rb*bn*bn, tt=ia+ib+ra*at*at+rb*bt*bt;
+  const nt=ra*an*at+rb*bn*bt;
+  // Crumpling absorbs more energy as closing speed increases. Solve both
+  // axes together, limiting friction to the sliding cone.
+  const rebound=closing*(1+.24/(1+closing/12));
+  const stick=(-slip*nn-nt*rebound)/(nn*tt-nt*nt);
+  const jt=Math.max(-.32*rebound/(nn-.32*nt),Math.min(.32*rebound/(nn+.32*nt),stick));
+  const jn=(rebound-nt*jt)/nn;
+  const x=jn*nx-jt*ny, y=jn*ny+jt*nx;
+  a.vx+=ia*x; a.vy+=ia*y; a.av+=ra*(an*jn+at*jt);
+  b.vx-=ib*x; b.vy-=ib*y; b.av-=rb*(bn*jn+bt*jt);
+  if (ia) strikeBody(a,ha,ia*x,ia*y,hb.height??1.5);
+  if (ib) strikeBody(b,hb,-ib*x,-ib*y,ha.height??1.5);
+  return closing;
 }
 
 /** Lever arm of the surface nearest the other vehicle's center. A rear-corner
@@ -164,16 +189,8 @@ function contactTorque(body: Body, heft: Heft, other: Body, nx: number, ny: numb
 const BOUNCE = 0.25, SPIN = 0.03;
 /** The longest a hit leaves a car skidding (s), and the share of the impact (m/s) that does it. */
 const SKID_TIME = 0.8, SKID_HARD = 6;
-/** Collision deformation takes a short time, rather than transferring a
- * vehicle's entire relative speed in one 30 Hz step. A partially closing
- * pair remains in contact and completes the impulse across subsequent
- * simulation ticks; this is a temporal response, not a distance clamp.
- * Boats and non-rolling bodies retain their original impact rules. */
-export const GROUND_CRASH_PULSE = 0.09; // seconds: slightly softer initial transfer, same mass response
-export function crashImpulseShare(dt: number): number {
-  return -Math.expm1(-Math.max(0, dt) / GROUND_CRASH_PULSE);
-}
-
+// Debounce duplicate damage reports only. Momentum transfers on contact.
+export const GROUND_CRASH_PULSE = .09;
 
 /** Ground vehicles use the same relative-mass impulse/contact-point spin
  * regardless of how many wheels or tracks they have. Boats retain their
@@ -199,21 +216,19 @@ export function bump(a: Body, ha: Heft, b: Body, hb: Heft, h: Hit, afloat = fals
   a.x += h.nx * h.depth * ka; a.y += h.ny * h.depth * ka;
   b.x -= h.nx * h.depth * kb; b.y -= h.ny * h.depth * kb;
   const vn = (a.vx - b.vx) * h.nx + (a.vy - b.vy) * h.ny;
-  if (vn >= 0) return 0;
-  const impact = -vn;
+  const road = !afloat && rollingContact(ha,hb);
+  const impact = road ? roadImpulse(a,ha,b,hb,h.nx,h.ny,rigA ? 0 : 1/ma,rigB ? 0 : 1/mb) : -vn;
+  if (impact <= 0) return 0;
   // A solid hit from the side knocks the tires loose (physics.ts Body.skid): the car slides the way
   // it was hit for a moment, the more so the harder and squarer on its side it took it. A blow along
   // its length (nose first, rear-ended) doesn't: tires don't lose their grip rolling.
   const side = (body: Body) => Math.abs(Math.cos(body.angle) * h.ny - Math.sin(body.angle) * h.nx);
   a.skid = Math.max(a.skid ?? 0, SKID_TIME * Math.min(1, (impact * ka * side(a)) / SKID_HARD));
   b.skid = Math.max(b.skid ?? 0, SKID_TIME * Math.min(1, (impact * kb * side(b)) / SKID_HARD));
-  if (afloat || rollingContact(ha, hb)) {
+  if (road) return impact;
+  if (afloat) {
     const imp = contactImpulse(a.vx - b.vx, a.vy - b.vy, h.nx, h.ny, afloat);
-    // Rolling vehicle structures compress over a crash pulse. Resolve part
-    // of the velocity difference this step; successive actual contacts
-    // continue the transfer without a one-frame velocity teleport.
-    const share = afloat ? 1 : crashImpulseShare(1 / 30);
-    const ix = imp.x * share, iy = imp.y * share;
+    const ix = imp.x, iy = imp.y;
     // Off-center force creates angular momentum. Use each vehicle's actual
     // footprint for the lever arm and yaw inertia, not direction-only yaw:
     // a corner strike spins, a centered bumper strike does not.
@@ -221,10 +236,6 @@ export function bump(a: Body, ha: Heft, b: Body, hb: Heft, h: Hit, afloat = fals
     const torqueB = contactTorque(b, hb, a, -ix, -iy);
     a.vx += ka * ix; a.vy += ka * iy;
     b.vx -= kb * ix; b.vy -= kb * iy;
-    if (!afloat) {
-      if (!rigA) strikeBody(a, ha, ka*ix, ka*iy, hb.height ?? 1.5);
-      if (!rigB) strikeBody(b, hb, -kb*ix, -kb*iy, ha.height ?? 1.5);
-    }
     const inertiaA = Math.max(1, ((ha.length ?? 4.5) ** 2 + (ha.width ?? 1.8) ** 2) / 12);
     const inertiaB = Math.max(1, ((hb.length ?? 4.5) ** 2 + (hb.width ?? 1.8) ** 2) / 12);
     if (!rigA) a.av += Math.max(-2.5, Math.min(2.5, torqueA * ka / inertiaA));
@@ -232,8 +243,7 @@ export function bump(a: Body, ha: Heft, b: Body, hb: Heft, h: Hit, afloat = fals
     return impact;
   }
   // The general path must respect the same rig locks and effective masses
-  // as positional separation. Previously it ignored both (and crusher
-  // weighting), which could accelerate a fixed tow-lift load.
+  // as positional separation so a fixed tow-lift load stays in place.
   const impulse = -(1 + BOUNCE) * vn;
   if (!rigA) { a.vx += ka * impulse * h.nx; a.vy += ka * impulse * h.ny; }
   if (!rigB) { b.vx -= kb * impulse * h.nx; b.vy -= kb * impulse * h.ny; }
@@ -275,4 +285,12 @@ export function blockBy(b: Body, shape: { hl: number; hw: number } | { r: number
     const vn = b.vx * h.nx + b.vy * h.ny;
     if (vn < 0) { b.vx -= vn * h.nx; b.vy -= vn * h.ny; }
   }
+}
+
+// A sweep stops at contact time. Spend the remainder at the new velocity
+// without applying throttle, drag or gravity for a second time.
+export function finishContact(b:Body, s:Heft, seconds:number, world:StaticWorld) {
+  if (seconds<=0 || !s.length || !s.width) return;
+  b.x+=b.vx*seconds; b.y+=b.vy*seconds;
+  world.resolveObb?.(b,s.length/2,s.width/2,b.alt,undefined,s.height);
 }

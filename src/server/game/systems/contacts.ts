@@ -1,4 +1,4 @@
-import { throwPed } from '../../../shared/sim/pedImpact';
+import { stepThrown, throwPed } from '../../../shared/sim/pedImpact';
 import { sameCell } from '../spatial';
 import { drivePath, firstImpact } from './pedestrianSweep';
 // Dynamic contacts: vehicle-vehicle, vehicle-ped and ped-ped.
@@ -9,10 +9,10 @@ import { flies, floats } from '../../../shared/sim/kinds';
 import { materialOf } from '../../../shared/materials';
 import { FX } from '../../../shared/protocol';
 import { pedTop } from '../../../shared/sim/aimRay';
-import { PED_RADIUS } from '../../../shared/sim/physics';
+import { DT, PED_RADIUS } from '../../../shared/sim/physics';
 import { exposed } from '../../../shared/sim/truckBed';
 import { obbVsCircle } from '../../../shared/world/collision';
-import { bump, bumpMasses, GROUND_CRASH_PULSE, movingVehicleContact, rollingContact, type Hit, vehicleContact } from '../../../shared/sim/dynamic';
+import { finishContact, bump, bumpMasses, GROUND_CRASH_PULSE, movingVehicleContact, rollingContact, type Hit, vehicleContact } from '../../../shared/sim/dynamic';
 import { sweptVehicleContact } from '../../../shared/sim/sweptContact';
 import { tunedSpec } from '../../../shared/sim/tuning';
 import { damagePed, damageVehicle, protectedPlayer } from '../combat/damage';
@@ -42,7 +42,7 @@ export function resolveContacts(w: World): void {
   // Gather the initial impulses before changing anybody's velocity. Sort
   // once by IDs so a vehicle map's iteration order cannot decide which
   // crash in a simultaneous pileup happens first.
-  const initialHits: { a: Vehicle; b: Vehicle; h: Hit }[] = [];
+  const initialHits: { a: Vehicle; b: Vehicle; h: Hit; remaining: number }[] = [];
   const touch = (v: Vehicle) => { if (!touchedIds.has(v.id)) { touchedIds.add(v.id); touched.push(v); } };
   let hl: number, hw: number, pedestrianReach: number, c: number, s: number;
   const carContact = (b: Vehicle) => {
@@ -65,7 +65,7 @@ export function resolveContacts(w: World): void {
     const endA = contactBox(a, b), endB = contactBox(b, a);
     const h = movingVehicleContact(endA, endB, A.vx, A.vy, b.body.vx, b.body.vy);
     if (h) {
-      let contact = h;
+      let contact = h, remaining = 0;
       // SAT can select the far side when a fast car ends deeply inside
       // another. Prefer the first face crossed this tick, but never rewind
       // a car already moved by a different impact in this same pass.
@@ -80,6 +80,7 @@ export function resolveContacts(w: World): void {
           const first = sweptVehicleContact(endA, fromA.x, fromA.y, endB, fromB.x, fromB.y);
           if (first) {
             const t = Math.max(0, first.t - 1e-4);
+            remaining = (1-t)*DT;
             A.x = startA.x + dxA * t; A.y = startA.y + dyA * t;
             b.body.x = startB.x + dxB * t; b.body.y = startB.y + dyB * t;
             contact = { nx: first.nx, ny: first.ny, depth: .002 };
@@ -90,7 +91,7 @@ export function resolveContacts(w: World): void {
       touch(a); touch(b);
       // Apply collision momentum now, but defer all positional corrections
       // to the simultaneous contact-island relaxation below.
-      initialHits.push({ a, b, h: { ...contact, depth: 0 } });
+      initialHits.push({ a, b, remaining, h: { ...contact, depth: 0 } });
     }
   };
   let orientationReady = false;
@@ -120,17 +121,20 @@ export function resolveContacts(w: World): void {
     // ped counts: running into a parked car must not floor you.
     const vx = entry?.vx ?? A.vx, vy = entry?.vy ?? A.vy;
     const rel = vx * -h.nx + vy * -h.ny;
-    if (overlap) { p.body.x -= overlap.nx * overlap.depth; p.body.y -= overlap.ny * overlap.depth; }
+    const swept = entry && entry.remaining>0 && !untouchable(p.spec) && rel>(p.player ? 7 : 5);
+    // A swept strike starts at the incoming face. Separating at the end
+    // pose as well would move the victim twice, sometimes behind the car.
+    if (overlap && !swept) { p.body.x -= overlap.nx * overlap.depth; p.body.y -= overlap.ny * overlap.depth; }
     if (p.dead) return;
     // A kid is brushed aside, never run down, and the car doesn't feel it (docs/SPRINT.md 24).
     if (untouchable(p.spec)) { p.body.vx -= h.nx * 2; p.body.vy -= h.ny * 2; return; }
     if (rel > (p.player ? 7 : 5)) {
       const driver = a.seats[0];
       if (protectedPlayer(w, p, driver)) return;
-      throwPed(p.body,a.spec,vx,vy,-h.nx,-h.ny);
+      throwPed(p.body,a.spec,vx,vy,-h.nx,-h.ny,A);
+      if (swept) stepThrown(p.body,DT*entry.remaining,w.statics);
       p.down = Math.max(p.down, 1.2);
       damagePed(w, p, rel * rel * 0.32 * clamp(a.spec.mass / 1400, 0.4, 3), driver, { vehicle: true });
-      A.vx *= 0.97; A.vy *= 0.97;
     } else {
       p.body.vx -= h.nx * 1.5; p.body.vy -= h.ny * 1.5;
     }
@@ -145,7 +149,10 @@ export function resolveContacts(w: World): void {
     w.vehHash.query(A.x, A.y, reach, carContact);
   }
   initialHits.sort((x, y) => x.a.id - y.a.id || x.b.id - y.b.id);
-  for (const hit of initialHits) vehicleHit(w, hit.a, hit.b, hit.h);
+  for (const hit of initialHits) {
+    vehicleHit(w, hit.a, hit.b, hit.h);
+    finishPair(w,hit.a,hit.b,hit.remaining);
+  }
   // A fast car can enter and leave another vehicle's footprint between
   // ticks. Static SAT sees no overlap at the end, so use continuous SAT only
   // for moving pairs that the ordinary pass did not touch. This is a narrow
@@ -206,6 +213,7 @@ export function resolveContacts(w: World): void {
         handled.add(key);
         touch(source); touch(other);
         vehicleHit(w, source, other, { nx: hit.nx, ny: hit.ny, depth: 0 });
+        finishPair(w,source,other,(1-t)*DT);
       };
       for (source of w.vehicles.values()) {
         const pose = starts.get(source);
@@ -433,4 +441,10 @@ function vehicleHit(w: World, a: Vehicle, b: Vehicle, h: Hit): void {
       });
     }
   }
+}
+
+function finishPair(w:World,a:Vehicle,b:Vehicle,remaining:number) {
+  if (!remaining || !rollingContact(a.spec,b.spec)) return;
+  for (const v of [a,b]) if (!v.liftedEnd && !v.wheelLoad)
+    finishContact(v.body,v.spec,remaining,w.statics);
 }

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { VEHICLES, vehicleIndex, RULES } from '../src/shared/packs';
 import { newBody, PED_RADIUS, type Body } from '../src/shared/sim/physics';
 import { freshParts } from '../src/shared/sim/parts';
-import { bumperContact, bump, bumpMasses, crashImpulseShare, movingVehicleContact, obbVsObb, rollingContact, separateContact, vehicleContact } from '../src/shared/sim/dynamic';
+import { bumperContact, bump, bumpMasses, movingVehicleContact, obbVsObb, rollingContact, separateContact, vehicleContact } from '../src/shared/sim/dynamic';
 import { sweptAgainstMovingVehicle, sweptVehicleContact } from '../src/shared/sim/sweptContact';
 import { SpatialHash } from '../src/server/game/spatial';
 import { boundedCorrection, CONTACT_STEP_MAX, CONTACT_TICK_MAX, resolveContacts } from '../src/server/game/systems/contacts';
@@ -89,7 +89,7 @@ if (process.argv.includes('--bench-pileup')) {
   assert.ok(depth(front, middle) < .015, 'front bumper cannot be penetrated');
   assert.ok(depth(middle, rear) < .015, 'rear bumper cannot be penetrated');
   const before = [front.body.x, middle.body.x, rear.body.x, front.body.vx];
-  // A crash pulse can transfer remaining momentum on a second contact
+  // A pileup can transfer remaining momentum on a second contact
   // pass, but it cannot invent arbitrary velocity or move settled poses.
   resolveContacts(w);
   assert.ok(depth(front, middle) < .015 && depth(middle, rear) < .015);
@@ -285,20 +285,19 @@ if (process.argv.includes('--bench-pileup')) {
     Math.abs(hit.ny + reverse.ny) < 1e-8, 'diagonal contacts reverse their normal when order flips');
 }
 
-// Dimensional mass: a longer/wider body carries more collision inertia
-// even when the baseline nominal mass is identical.
+// A larger footprint changes angular inertia, not the mass of a centered hit.
 {
   const compact = { mass: 1500, length: 3.5, width: 1.6, movement: 'wheels' };
   const heavyBody = { mass: 1500, length: 7, width: 2.5, movement: 'wheels' };
-  assert.ok(bumpMasses(heavyBody, compact)[0] > bumpMasses(heavyBody, compact)[1],
-    'larger footprint has greater effective mass at the same nominal weight');
+  assert.ok(bumpMasses(heavyBody, compact)[0] === bumpMasses(heavyBody, compact)[1],
+    'equal masses translate equally');
   const hit = { nx: 1, ny: 0, depth: .2 };
   const large = newBody(0, 0), small = newBody(0, 0);
   const strikerA = newBody(-3, 0), strikerB = newBody(-3, 0);
   strikerA.vx = strikerB.vx = 10;
   bump(large, heavyBody, strikerA, compact, hit);
   bump(small, compact, strikerB, compact, hit);
-  assert.ok(large.vx < small.vx, 'larger car gets less velocity from an identical collision');
+  assert.ok(large.vx === small.vx, 'identical masses receive the same centered impulse');
 }
 // Centered bumper impact stays straight, but hitting the same end near a
 // corner produces yaw and the struck car starts rotating immediately.
@@ -734,10 +733,7 @@ console.log('Vehicle collisions: per-tick island and semi-trailer impact displac
 }
 console.log('Vehicle collisions: every vehicle class predicts impulse without position jumps.');
 
-// Crash pulses, not arbitrary teleport limits: momentum transfers from a
-// heavy rig to a small car over consecutive contacts. The initial velocity
-// change is a fraction of the full rigid-body shock, followed by a gradually
-// diminishing transfer rather than a one-tick jump.
+// Full impulse on the first tick. A separating pair gets no second kick.
 {
   const semi = VEHICLES[vehicleIndex('semi')];
   const car = VEHICLES[vehicleIndex('sedan')];
@@ -747,30 +743,19 @@ console.log('Vehicle collisions: every vehicle class predicts impulse without po
   const first = bump(initial, car, truck, semi, h);
   const early = initial.vx;
   assert.equal(first, 18, 'impact severity still reflects actual closing speed');
-  assert.ok(early > 0 && early < 18 * .65,
-    'semi impact initially transfers only part of its speed to the sedan');
-  let previous = early;
-  for (let tick = 0; tick < 5; tick++) {
-    bump(initial, car, truck, semi, h);
-    assert.ok(initial.vx >= previous - 1e-8,
-      'compressing contact continues transferring forward momentum');
-    previous = initial.vx;
-  }
-  assert.ok(initial.vx > early,
-    'impact pulse continues over the following contact steps');
-  assert.ok(crashImpulseShare(1 / 60) < crashImpulseShare(1 / 30) &&
-    crashImpulseShare(0) === 0,
-    'pulse share depends on physical elapsed time, not arbitrary distance');
-  assert.ok(crashImpulseShare(1 / 30) < -Math.expm1(-(1 / 30) / .075),
-    'the tuned 90ms pulse transfers less momentum on the first tick than the previous 75ms response');
+  assert(early > truck.vx);
+  const [ma,mb]=bumpMasses(car,semi);
+  assert(Math.abs(ma*early+mb*truck.vx-mb*18)<1e-6);
+  assert.equal(bump(initial,car,truck,semi,h),0);
+  assert.equal(initial.vx,early);
   const boat = { ...car, movement: 'boat' };
   const boatA = newBody(0, 0), boatB = newBody(-6, 0);
   boatB.vx = 18;
   bump(boatA, boat, boatB, boat, h, true);
-  assert.ok(boatA.vx > early,
+  assert.ok(Math.abs(boatA.vx-18*1.19/2)<1e-6,
     'boats keep their independent original impact behavior');
 }
-console.log('Vehicle collisions: first-hit velocity follows a multi-tick crash pulse.');
+console.log('Vehicle collisions: momentum transfers at first contact.');
 
 
 

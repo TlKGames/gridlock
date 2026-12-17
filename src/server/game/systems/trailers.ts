@@ -112,7 +112,7 @@ function shove(w: World, v: Vehicle, x: number, y: number, c: number, s: number,
     p.body.x -= h.nx * h.depth; p.body.y -= h.ny * h.depth;
     const closing = -v.body.vx*h.nx-v.body.vy*h.ny;
     if (closing > (p.player ? 7 : 5) && !untouchable(p.spec) && !protectedPlayer(w,p,v.seats[0])) {
-      throwPed(p.body,v.spec,v.body.vx,v.body.vy,-h.nx,-h.ny);
+      throwPed(p.body,v.spec,v.body.vx,v.body.vy,-h.nx,-h.ny,v.body);
       p.down = Math.max(p.down, 1.2);
       damagePed(w, p, closing * closing * 0.3, v.seats[0], { vehicle: true });
     }

@@ -58,6 +58,7 @@ export interface Body {
   payload?: number; // boat crew, carried items and catch in kg
   /** Vertical velocity in world space, defined only in free flight. alt is clearance. */
   flight?: number;
+  pitch?: number; pitchRate?: number;
   crashed?: boolean; // trainer awaiting server recovery
   /** Normal speed on this step's touchdown, consumed once by the server. */
   landing?: number;
@@ -95,7 +96,7 @@ export function copyBody(dst: Body, src: Body): Body {
   dst.roll = src.roll; dst.spin = src.spin; dst.tumble = src.tumble;
   dst.crashed = src.crashed;
   dst.dive = src.dive;
-  dst.payload = src.payload; dst.flight = src.flight; dst.landing = src.landing;
+  dst.payload = src.payload; dst.flight = src.flight; dst.pitch = src.pitch; dst.pitchRate = src.pitchRate; dst.landing = src.landing;
   dst.skid = src.skid; dst.vz = src.vz; dst.bed = src.bed;
   return dst;
 }
@@ -205,6 +206,8 @@ function fall(b: Body, world: StaticWorld, z: number, dt: number): void {
   const floor = world.flightFloor(b.x, b.y), rise = floor - (z-b.alt);
   b.alt = z + (up - GRAVITY * dt / 2) * dt - floor;
   b.flight = up - GRAVITY * dt;
+  // Gravity acts through the center of mass and produces no torque.
+  b.pitch = (b.pitch ?? 0) + (b.pitchRate ?? 0)*dt;
   if (b.alt <= 0) {
     // Resolve the velocity into the landing slope, including a rising
     // road catching the chassis before the top of its arc.
@@ -212,7 +215,7 @@ function fall(b: Body, world: StaticWorld, z: number, dt: number): void {
     const grade = roadRate/Math.max(.01,speedOf(b));
     b.landing = Math.sqrt(Math.max(0,(b.flight-roadRate)**2 + 2*GRAVITY*b.alt)/(1+grade*grade));
     b.alt = 0;
-    b.flight = undefined;
+    b.flight = b.pitch = b.pitchRate = undefined;
   }
 }
 

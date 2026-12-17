@@ -40,7 +40,7 @@ export function rideOver(r: Ride, spec: VehicleSpec, x: number, y: number, a: nu
   // clearance is added to this base exactly once by the model and camera.
   if (clearance > 0 && roadBody(spec)) {
     r.z = r.tz = heightAt(x, y);
-    r.p *= Math.exp(-4 * dt); r.r *= Math.exp(-4 * dt);
+    // Keep the departure bank and pitch. Only contact can load the springs again.
     r.tp = r.p; r.tr = r.r; r.vz = r.vp = r.vr = 0;
     r.at = performance.now(); r.set = true;
     return r;

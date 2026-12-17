@@ -45,6 +45,13 @@ export function takeoff(w: StaticWorld, s: VehicleSpec, b: Body, x: number, y: n
   const scale = 1/Math.hypot(1,incoming);
   b.vx *= scale; b.vy *= scale;
   b.flight = Math.sqrt(speed2)*scale*incoming;
+  const facing = ux*Math.cos(b.angle)+uy*Math.sin(b.angle);
+  b.pitch = Math.atan(incoming*facing);
+  // Carry the angular speed of the approach into free flight. A straight
+  // ramp has zero pitch rate, even when the flight path later turns down.
+  const prior = (w.flightFloor(x-ux*span,y-uy*span)-w.flightFloor(x-2*ux*span,y-2*uy*span))/span;
+  const rate = (b.pitch-Math.atan(prior*facing))*Math.sqrt(speed2)/span;
+  b.pitchRate = Math.max(-1.5,Math.min(1.5,rate));
   return left;
 }
 
@@ -56,12 +63,17 @@ export function strikeBody(b: Body, s: Heft, dx: number, dy: number, hitHeight: 
   if (delta < 1) return;
   const side = dy*Math.cos(b.angle)-dx*Math.sin(b.angle);
   const h = s.height*.34, track = s.width*.42;
-  const lift = delta*Math.min(.45, .16 + .18*hitHeight/s.height);
+  const lift = delta*Math.min(.19, .065 + .075*hitHeight/s.height);
   // Energy to unload the springs before leaving contact.
   const up2 = lift*lift - 2*GRAVITY*.12;
   if (up2 > 0 && b.flight === undefined) b.flight = Math.sqrt(up2);
   const inertia = (s.width**2 + s.height**2)/12 + h*h + track*track;
-  const spin = side*Math.min(h,hitHeight*.45)/inertia;
+  // Only the part of the impulse below the centerline trips the tires.
+  const spin = side*Math.min(h,hitHeight*.45)*.52/inertia;
+  if (b.flight !== undefined && s.length) {
+    const along = dx*Math.cos(b.angle)+dy*Math.sin(b.angle);
+    b.pitchRate = (b.pitchRate ?? 0) - along*h/(s.length**2+s.height**2)*1.5;
+  }
   if (s.movement !== 'bike' && Math.abs(spin) > .4) b.spin = (b.spin ?? 0) + spin;
 }
 

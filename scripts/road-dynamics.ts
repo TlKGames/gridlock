@@ -1,3 +1,8 @@
+import { PedestrianPreview } from '../src/client/game/pedestrianPreview';
+import { EntityStore, type ViewEntity } from '../src/client/net/entities';
+import { EK, PF } from '../src/shared/protocol';
+import { pedIndex } from '../src/shared/packs';
+import { newRide, rideOver } from '../src/client/render/vehicleRide';
 import assert from 'node:assert/strict';
 import { VEHICLES, vehicleIndex } from '../src/shared/packs';
 import { DT, emptyControls, newBody, stepVehicle, stepTrailer } from '../src/shared/sim/physics';
@@ -109,3 +114,65 @@ assert(Math.abs(Math.cos(actor.body.rotation.z))<.01);
 impactPose(actor,DT,1,false,undefined,0,0,0);
 assert.equal(actor.body.position.x,0);
 console.log('Crests, drops, trailer loading, impact roll, recovery and pedestrian joints passed.');
+
+// Free flight changes vertical velocity without applying a pitch torque.
+const ramp=road(.25,0), flying=crest(25,.25,0);
+flying.alt=1;
+const nose=flying.pitch!;
+assert(Math.abs(nose-Math.atan(.25))<1e-6);
+for(let tick=0;tick<24;tick++){
+  stepVehicle(flying,sedan,ctl,DT,ramp,true);
+  assert(Math.abs(flying.pitch!-nose)<1e-6);
+}
+assert(flying.flight!<0);
+flying.pitchRate=-.8;
+stepVehicle(flying,sedan,ctl,DT,ramp,true);
+assert(Math.abs(flying.pitch!-nose+.8*DT)<1e-6);
+const suspended=newRide();
+suspended.p=.31; suspended.r=-.24;
+rideOver(suspended,sedan,0,0,0,24,DT,2);
+assert.equal(suspended.p,.31); assert.equal(suspended.r,-.24);
+
+// Moving under the bumper should trigger the ragdoll even if no server
+// sample has arrived. The preview must leave the network buffers untouched.
+const store=new EntityStore(), preview=new PedestrianPreview();
+const driver={pid:1,vid:2,driving:true,x:0,y:0,vx:24,vy:0,angle:0,alt:0};
+const person=(id:number,flags:number,y=0) => {
+  const x=sedan.length/2+.45;
+  const e:ViewEntity={id,x,y,angle:0,alt:0,vx:0,vy:0,kind:EK.Ped,turret:0,trailer:0,
+    samples:[],seen:1,data:[id,EK.Ped,pedIndex('civilian'),x,y,0,flags,-1,0,0]};
+  store.all.set(id,e);
+  return e;
+};
+const walker=person(3,0), jumper=person(4,PF.jump), missed=person(5,0,3), protectedPed=person(6,PF.player);
+preview.frame(store,flat,driver,sedan,DT,.16,false);
+preview.frame(store,flat,{...driver,x:.8},sedan,DT,.16,false);
+assert(walker.preview && walker.preview.vx>10 && walker.preview.x>walker.x && walker.preview.alt>0);
+assert.equal(walker.data[6],0);
+for (const e of [jumper,missed,protectedPed]) assert.equal(e.preview,undefined);
+for(let i=0;i<18;i++) preview.frame(store,flat,null,undefined,DT,.16,false);
+assert.equal(walker.preview,undefined);
+console.log('Pitch and bank retained through apex. First-frame pedestrian response and handoff passed.');
+
+// A glancing collision transfers angular momentum through a shared
+// contact point. Check the combined linear and angular momentum about
+// an arbitrary origin independently of the contact solver.
+const a=newBody(4,2,.2), b=newBody(8.5,2.9,-.12);
+a.vx=15; a.vy=3; a.av=.7; b.vx=-4; b.vy=2; b.av=-.4;
+const van={...sedan,mass:2600,length:5.3,width:2.1};
+const momentum=(q:typeof a, spec:typeof sedan)=>{
+  const m=rigMass(spec), inertia=m*(spec.length**2+spec.width**2)/12;
+  return [m*q.vx,m*q.vy,m*(q.x*q.vy-q.y*q.vx)+inertia*q.av,
+    (m*(q.vx*q.vx+q.vy*q.vy)+inertia*q.av*q.av)/2];
+};
+const total=()=>momentum(a,sedan).map((n,i)=>n+momentum(b,van)[i]);
+const start=total();
+assert(bump(a,sedan,b,van,{nx:-1,ny:0,depth:0})>0);
+const end=total();
+for (let i=0;i<3;i++) assert(Math.abs(end[i]-start[i])<1e-6);
+assert(end[3]<start[3]);
+const walkerBody=newBody(0,0), carBody=newBody(-2,0);
+carBody.vx=19;
+throwPed(walkerBody,sedan,19,0,1,0,carBody);
+assert(Math.abs(78*walkerBody.vx+sedan.mass*(carBody.vx-19))<1e-6);
+console.log('Glancing contact and pedestrian recoil conserve planar momentum.');

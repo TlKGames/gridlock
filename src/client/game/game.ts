@@ -9,6 +9,7 @@ import type { Landscape } from '../../shared/landscape';
 import {setTide,waterLevel} from '../../shared/world/coastHeight';
 import { WaterArms } from '../render/waterPose';
 // Client game: owns rendering, input, prediction and HUD for one connected session.
+import { PedestrianPreview } from './pedestrianPreview';
 import { roadBody } from '../../shared/sim/launch';
 import { KeyboardMode } from '../hud/keyboardMode';
 import { BTN, type BuyKind, type ChoirSong, EK, type GearView, HEDGE_STEPS, type InputMsg, LIFT_CLOSE, Mode, PF, type PlayerInfo, type Profile, type S2C, type TableView, TICK_HZ, type YouState } from '../../shared/protocol';
@@ -232,6 +233,7 @@ export class Game {
   private stage: Stage;
   private frames: FrameQueue;
   private deferredTime = 0;
+  private impacts = new PedestrianPreview();
   private store = new EntityStore();
   private cam: ChaseCamera;
   private ground: Ground;
@@ -1173,7 +1175,7 @@ export class Game {
       const lerp = (u: number, v: number) => u + (v - u) * alpha;
       return { pid: y.pid, vid: y.vid, driving: y.mode === Mode.Driver, x: lerp(a.x, b.x) + p.errX, y: lerp(a.y, b.y) + p.errY,
         angle: y.mode === Mode.Driver ? a.angle + Math.atan2(Math.sin(b.angle - a.angle), Math.cos(b.angle - a.angle)) * alpha : this.aimAngle, alt: lerp(a.alt, b.alt), vx: b.vx, vy: b.vy,
-        roll:b.roll, flight:b.flight, drop:lerp(a.dive?.[0]??0,b.dive?.[0]??0), diveRate:b.dive?.[1],
+        roll:b.roll, pitch:b.pitch, flight:b.flight, drop:lerp(a.dive?.[0]??0,b.dive?.[0]??0), diveRate:b.dive?.[1],
         crouched: p.crouched, pose: blendPose(p.prevPose, p.pose, alpha), trailer: p.prevTrailer + Math.atan2(Math.sin(p.trailer - p.prevTrailer), Math.cos(p.trailer - p.prevTrailer)) * alpha };
     }
     const ent = this.store.all.get(y.vid || y.pid);
@@ -1266,6 +1268,7 @@ export class Game {
     // Other vehicles where they're drawn: your car or ped stops at them instead of clipping in.
     const vt = this.you.mode === Mode.Driver ? this.you.vt : -1;
     this.predict.obstacles = vehicleObstacles(this.store, own.x, own.y, this.you.vid, vt >= 0 && floats(VEHICLES[vt]));
+    this.predict.contactLag = obstacleLead(this.conn.rtt,this.store.delay);
     this.predict.apply(msg);
     this.recoil.tick(STEP, this.you, msg[6], !!aim, this.predict.coverState);
     if (msg[6] & BTN.fire) this.feel.telemetry.input(msg[0]);
@@ -1366,6 +1369,7 @@ export class Game {
     // height; on a train's viaduct, over its corridor at the track's height: world/ways.ts).
     const up = own ? groundOf(own.x, own.y) : null;
     const riding = own?.vid ? VEHICLES[this.you!.vt] : undefined;
+    this.impacts.frame(this.store,this.statics,own,riding,dt,contactLead,!!this.settings?.friendlyFire);
     const waterZ=own?waterLevel(this.map,own.x,own.y):0;
     const upH = !own?0:riding?.movement==='boat'?waterZ+hullOffset(this.map,{...own,payload:this.you?.payload},riding):heightAt(own.x,own.y);
     const disp = own && up ? { ...own, x: up.x, y: up.y } : null;

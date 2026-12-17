@@ -113,7 +113,7 @@ export const CHECKS = [
   { script: 'bayhaven-readability', engine: false, covers: ['src/client/models/*.glb', 'src/universes/bayhaven/{pets,zones}.ts', 'src/client/render/{buildingStreetFloor,cityMeshes,roadMarkings,roadSnowLook}.ts'] },
   { script: 'exterior-doorways', covers: [...INDOORS, 'src/client/render/{buildingMaterial,cityMeshes,doorLeaves,hideable,interiors}.ts', 'src/client/game/game.ts'] },
   { script: 'interior-ceilings', covers: [...INDOORS, 'src/client/render/{roomCeiling,interiors,seatView,stairFlights}.ts', 'src/client/game/{game,viewMode,headroom}.ts', 'src/shared/world/fireEscapes.ts'] },
-  { script: 'road-dynamics', covers: ['src/shared/sim/{launch,physics,trailer,dynamic,pedImpact}.ts', 'src/client/render/impactPose.ts'] },
+  { script: 'road-dynamics', covers: ['src/shared/sim/{launch,physics,trailer,dynamic,pedImpact}.ts', 'src/client/render/impactPose.ts', 'src/client/game/pedestrianPreview.ts'] },
   { script: 'launch-surfaces', covers: ['src/shared/sim/{physics,launch}.ts', 'src/shared/world/{launchSurfaces,pavement,collision}.ts', 'src/client/render/{water,instancing,loadingDock,vehicleRide,worldView}.ts'] },
   { script: 'ramp-physics', covers: ['src/shared/sim/physics.ts', 'src/shared/world/{practiceRamp,circuit,collision}.ts', 'src/server/game/systems/{players,movement,snapshot}.ts', 'src/client/game/predict.ts', 'src/client/net/entities.ts', 'src/client/render/{vehicleRide,practiceRamp,worldView}.ts'] },
   { script: 'aircraft-camera', covers: ['src/client/game/{game,viewMode,vehicleChase}.ts','src/client/render/{airportView,camera,seatView,worldView}.ts'] },
