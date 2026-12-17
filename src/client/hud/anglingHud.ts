@@ -1,3 +1,4 @@
+import { coverNames, flowName } from '../../shared/fishHabitat';
 import {BAITS, FISH, LINES, type LineState,type Tackle} from '../../shared/fishing';
 import {tacklePicture} from './fieldArt';
 
@@ -28,7 +29,9 @@ export class AnglingHud {
     const help=fish?'Left  Keep     ·     Right  Release':fight?'Left  Reel     ·     Right  Lift':
       !s&&!casting?'Release to cast':wind?'R + wheel  Retrieve speed':'';
     const values='Drag '+Math.round(drag*100)+'%   ·   '+speed.toFixed(1)+'×';
-    const key=[label,distance,help,values,bait.id,t.line].join('/');
+    const reading=s?.phase==='waiting' && s.cover && s.hookFeet!==undefined && s.flow!==undefined?
+      '\n'+coverNames[s.cover]+' · '+flowName(s.flow)+' current\nHook '+s.hookFeet.toFixed(1)+' ft · Bottom '+s.feet+' ft':'';
+    const key=[reading,label,distance,help,values,bait.id,t.line].join('/');
     if(this.previous===key)return;
     this.previous=key;
     bar.hidden=!label;
@@ -39,6 +42,6 @@ export class AnglingHud {
     bar.classList.toggle('fight',fight);
     aside.querySelector('span')!.textContent=bait.name;
     aside.querySelector('strong')!.textContent=values;
-    aside.querySelector('small')!.textContent=LINES[t.line].name+(distance?'  ·  '+distance:'');
+    aside.querySelector('small')!.textContent=LINES[t.line].name+(distance?'  ·  '+distance:'')+reading;
   }
 }

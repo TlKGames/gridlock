@@ -1,7 +1,7 @@
 import {waterLevel} from '../../shared/world/coastHeight';
 import {community} from '../../shared/fishing';
 import {DEFAULT_REGION} from '../../shared/regions';
-import {riverShare} from '../../shared/world/waterways';
+import {affinity,readSite} from '../../shared/fishHabitat';
 import { BufferGeometry,DoubleSide,Float32BufferAttribute,Group,Mesh,MeshBasicMaterial,Vector3,type Camera } from 'three';
 import type {CityMap} from '../../shared/world/city';
 import {waterAt} from '../../shared/world/waterways';
@@ -80,10 +80,11 @@ export class Shoal extends Group {
       this.nextHabitat=time+.6;
       const k=waterAt(map,x,z),region=map.city.region??DEFAULT_REGION;
       if(k){
-        const mix=riverShare(map,x,z,k),key=region+k+Math.round(mix*8);
+        const site=readSite(map,region,k,x,z),mix=site.river;
+        const key=region+k+site.cover+Math.round(mix*8)+'/'+Math.round(site.flow*10);
         if(key!==this.habitat){
           this.habitat=key;
-          const fish=community(region,k,mix).sort((a,b)=>b.weight-a.weight);
+          const fish=community(region,k,mix).sort((a,b)=>b.weight*affinity(b.f.id,site)-a.weight*affinity(a.f.id,site));
           this.members.forEach(({mesh},i)=>{
             const f=fish[i%fish.length]?.f;
             mesh.scale.set(f?.max?f.max*.023:.45,1,(f?.shape??.0005)*1050);

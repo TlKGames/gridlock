@@ -9,6 +9,7 @@ export interface RankRow {
   rank:number; name:string; me:boolean; score:number; species?:number;
 }
 export interface FishBoard {
+  region?:import('./regions').Region;
   metric:Ranking; species?:number; rows:RankRow[]; entrants:number;
 }
 

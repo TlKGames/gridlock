@@ -48,6 +48,7 @@ export class ShoreRod {
   private crank=new Group();
   private last=performance.now();
   private lift=0;
+  private flutter=0;
   private root=new Group();
   private stem=new Group();
   private blank=new Group();
@@ -175,7 +176,11 @@ export class ShoreRod {
     }
     const size=Math.max(1.25,target.distanceTo(camera.position)*(rig===0?.17:.34));
     this.terminal.scale.setScalar(size);
-    this.terminal.rotation.set((1-u)*15,Math.PI*1.5-a+(rig===2?.65*Math.sin(time*11):0),rig===2?.24*Math.sin(time*8):0);
+    // Keep the surface silhouette visible over opaque water. A retrieved
+    // spoon flashes faster under tension, then flutters on the drop.
+    const flutter=this.flutter+=dt*(wind?8*speed+3:4);
+    this.terminal.rotation.set((1-u)*15,Math.PI*1.5-a+(rig===2?.65*Math.sin(flutter):0),
+      rig===2?(wind?.24:.62)*Math.sin(flutter*.75):0);
     if(flight>=1 && !s.fish){
       const age=flight-1,ring=age<.75?age/.75:(time*1.55)%1;
       this.ring.visible=age<.75||wind||bite;

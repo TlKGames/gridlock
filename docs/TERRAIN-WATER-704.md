@@ -106,3 +106,13 @@ For playtesting, swim out from a beach, dive over the shelf and turn toward shor
 Generated Bayhaven coasts combine tide with up to 1.36 m of storm surge. Each bank has an 8 m spill grid. Terrain, defenses, bridge approaches and gaps set entry costs. Infiltration reduces the reach of each path inland. This approximates runoff without simulating individual drains or structural damage. The server sends surge and retained water in millimeters. Older saves start without surge.
 
 A street with 25 cm of water at a sampled point closes to new routes. Players can still back out. Red map lines mark closed streets and blue shading estimates flood extent. Check a marina, an inland intersection and a bridge at both tides. Save at peak water, reload and clear the storm. Verify the sea falls before the streets drain and GPS routes reopen. Run `node scripts/test-all.mjs storm-surge ctrl-crouch keyboard-capture` for automated checks.
+
+## 712 · Habitat-driven fishing
+
+Rod fishing samples a half-meter grid around the hook for plants and stones, plus four soundings two meters away for drop-offs. Current varies with tide, vegetation and river mixing. Water temperature starts with the region, season and waterway, then changes with time of day and depth. The species profiles are gameplay tuning.
+
+Each hand or holder line accumulates feeding opportunity. The server resolves the fish at the strike location. A float stops at its configured depth or the bottom, a Carolina rig follows bottom and a spoon sinks on pauses. Raise the rod or retrieve faster to lift a spoon. The visible spoon stays readable at the surface while the HUD reports simulated hook depth.
+
+Reel Deal samples nearby water for the guide. The live HUD reads the cast itself. The log stores strike conditions and regional standings use the catch's original region. Older catches without a region still count in server standings. Commercial gear is independent.
+
+Run `node scripts/test-all.mjs fish-habitat shore-fishing rod-holders commercial-fishing`. For a playtest, compare a river mouth and an upstream bank at different tides. Pause and retrieve a spoon, watch a float in a holder and compare a landed catch with its Reel Deal entry.

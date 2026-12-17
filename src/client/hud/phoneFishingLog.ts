@@ -1,3 +1,4 @@
+import { affinity, coverNames, flowName, habitatProfile } from '../../shared/fishHabitat';
 import { WATER,type WaterKind } from '../../shared/world/waterways';
 import { ROD_SLOTS } from '../../shared/gearGrid';
 import { FISH, BAITS, LINES, REELS, RODS, RIGS, LOG_PAGE, community, speciesHere, habitat, type Catch, type FishCommand, type FishView } from '../../shared/fishing';
@@ -30,6 +31,7 @@ export class PhoneFishingLog {
   private selected?:Catch;
   private metric:Ranking='biggest';
   private target?:number;
+  private regional=false;
   private board?:FishBoard;
   constructor(private send:(msg:FishCommand)=>void){}
   get title(){return titles[this.page];}
@@ -44,15 +46,16 @@ export class PhoneFishingLog {
     this.stack.push(this.page);
     this.page=page;
   }
-  private rank(metric:Ranking,species?:number){
+  private rank(metric:Ranking,species?:number,regional=false){
+    this.regional=regional;
     if(this.page!=='rank')this.go('rank');
     this.board=undefined;
     this.metric=metric;
     this.target=species;
-    this.send({t:'fish',op:'board',metric,species});
+    this.send({t:'fish',op:'board',metric,species,regional});
   }
   receiveBoard(b:FishBoard){
-    if(this.page!=='rank'||b.metric!==this.metric||b.species!==this.target)return false;
+    if(this.page!=='rank'||b.metric!==this.metric||b.species!==this.target||!!b.region!==this.regional)return false;
     this.board=b;
     return true;
   }
@@ -65,7 +68,8 @@ export class PhoneFishingLog {
       case 'log':return v.total?'Newest first · Page '+(v.page+1)+' of '+Math.ceil(v.total/LOG_PAGE):'Land a fish to start your log. Released fish count too.';
       case 'species':return count+' caught · '+(FISH.length-count)+' still to catch';
       case 'stats':return 'Your rod catches in this world, including releases.';
-      case 'leaders':return 'All anglers in this world, including offline players. Select a species in the checklist for its standings.';
+      case 'leaders':
+        return 'All anglers in this world, including offline players. Select a species in the checklist for its standings.';
       case 'rank':return (this.target===undefined?RANKINGS[this.metric]:FISH[this.target].name+' · Heaviest')+' · '+(this.board?this.board.entrants+' ranked':'Loading…');
       case 'profile':return REGIONS[v.region].name+' · '+(v.stats?.[this.species]?'Caught':'Uncaught');
       case 'catch':return FISH[this.selected!.species].name+' · '+size(this.selected!);
@@ -106,6 +110,7 @@ export class PhoneFishingLog {
         rows.push({title:FISH[c.species].name,detail:size(c),fish:c.species,large:true});
         add(when(c),outcome(c)+(c.rare?' · Rare':'')+(c.record?' · Personal record at landing':''));
         if(c.region && c.kind)add(REGIONS[c.region].name,habitat(c.region,c.kind)+(c.feet===undefined?'':' · '+c.feet+' ft of water at hook-up'));
+        if(c.cover && c.flow!==undefined)add(coverNames[c.cover],flowName(c.flow)+' current · Hook at '+c.hookFeet+' ft');
         if(c.temp!==undefined)add('Conditions',c.temp+'°F water · '+c.weather);
         if(t){
           add(RODS[t.rod].name,REELS[t.reel??0].name+' · '+LINES[t.line].name);
@@ -115,10 +120,13 @@ export class PhoneFishingLog {
         break;
       }
       case 'local':{
+        const r=v.reading;
+        if(r)add('Nearby water',coverNames[r.cover]+' · '+flowName(r.flow)+' current · '+r.feet+' ft · '+r.temp+'°F');
         const near=v.kind?community(v.region,v.kind,v.river).map(o=>o.f):[];
-        for(const f of localFish(v).sort((a,b)=>Number(near.includes(b))-Number(near.includes(a)))){
+        const fit=(f:typeof FISH[number])=>near.includes(f)?(r?affinity(f.id,r):1):0;
+        for(const f of localFish(v).sort((a,b)=>fit(b)-fit(a))){
           const i=FISH.indexOf(f);
-          add(f.name,(stats[i]?stats[i].count+' caught':'Uncaught')+' · '+(near.includes(f)?'Nearby · ':'')+habitats(v,f).map(k=>WATER[k].name).join(', '),()=>species(i));
+          add(f.name,(stats[i]?stats[i].count+' caught':'Uncaught')+' · '+(fit(f)>1.2?'Good cover · ':near.includes(f)?'Nearby · ':'')+habitats(v,f).map(k=>WATER[k].name).join(', '),()=>species(i));
           rows.at(-1)!.fish=i;
         }
         break;
@@ -138,11 +146,15 @@ export class PhoneFishingLog {
         const places=habitats(v,f);
         rows.push({title:f.name,detail:f.min+'–'+f.max+' in · '+(f.rare?'Rare · ':'')+(stats[i]?'Caught':'Uncaught'),fish:i,large:true});
         add('Where to fish',places.map(k=>WATER[k].name).join(' · ')||'Outside this region');
+        const p=habitatProfile(f.id);
+        add('Look for',coverNames[p.cover]+' · '+flowName(p.flow)+' current');
+        if(f.food.includes(4))add('Silver spoon',p.speed.toFixed(1)+'× on a 2500 reel · '+(f.run==='dive'?'Pause to let it sink.':'Lift briefly to make it dart.'));
         add('How to fish', (f.depth>8?'Try a Carolina rig in '+f.depth+' ft of water.':'Set a slip float to '+f.depth+' ft.')+' Use '+BAITS[f.food[0]].name.toLowerCase()+'.'+(f.food.includes(4)?' Or retrieve a silver spoon.':''));
         if(best&&s){
           add('Personal best · '+size(best),when(best),()=>inspect(best));
           add(s.count+' caught · '+s.released+' released',lb(s.pounds)+' total · Longest '+s.longest+' in · '+s.rare+' rare');
         }else add('Uncaught','Try '+f.light+' around '+f.depth+' ft.');
+        add('Regional records',REGIONS[v.region].name+' · Heaviest '+f.name,()=>this.rank('biggest',i,true));
         add('Server records','Heaviest '+f.name,()=>this.rank('biggest',i));
         add('Habitat',f.waters.join(', ')+' · '+(f.regions.map(k=>REGIONS[k].name).join(', ')||'All regions'));
         add('Preferred bait',f.food.map(k=>BAITS[k].name).join(', '));
@@ -160,17 +172,19 @@ export class PhoneFishingLog {
         break;
       }
       case 'leaders':
+        add('Regional records',REGIONS[v.region].name+' · Heaviest fish',()=>this.rank('biggest',undefined,true));
         for(const key of Object.keys(RANKINGS) as Ranking[])add(RANKINGS[key],'Top 10 and your rank',()=>this.rank(key));
         break;
       case 'rank':{
         const b=this.board;
+        if(b?.region)add(REGIONS[b.region].name,'Catches in this region on this server');
         if(b){
           for(const r of b.rows){
             const score=b.metric==='biggest'||b.metric==='weight'?lb(r.score):r.score+(b.metric==='longest'?' in':'');
             add('#'+r.rank+' · '+r.name+(r.me?' (you)':''),score+(r.species===undefined?'':' · '+FISH[r.species].name));
           }
           if(!b.rows.some(r=>r.me))add('Unranked','No qualifying catches yet.');
-          add('Refresh standings','Current world',()=>this.rank(this.metric,this.target));
+          add('Refresh standings','Current world',()=>this.rank(this.metric,this.target,this.regional));
         }
       }
     }

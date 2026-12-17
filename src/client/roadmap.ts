@@ -110,7 +110,8 @@ export const ROADMAP: RoadmapItem[] = [
   { id: 'fish-habitat', group: 'Terrain and water', title: 'Fish habitats', state: 'In progress',
     summary: 'Read the current and fish near cover at the right depth.',
     details: 'Work a lure past submerged plants, ledges and current seams. Learn where local fish feed as weather and water conditions change.',
-    progress: [{ change: 702, line: 'Reel Deal shows regional species, depth and feeding times.' }] },
+    progress: [{ change: 712, line: 'Local cover, current, hook depth, lure action and regional records.' },
+      { change: 702, line: 'Reel Deal shows regional species, depth and feeding times.' }] },
   // Work and money
   { id: 'sea-travel', group: 'Work and money', title: 'Travel by sea', state: 'In progress',
     summary: 'Sail between connected coastal maps.',

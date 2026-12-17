@@ -1,3 +1,4 @@
+import type { Reading } from './fishHabitat';
 import type { CityMap } from './world/city';
 import type { StaticWorld } from './world/collision';
 import { markets, type Market } from './world/fishMarket';
@@ -9,6 +10,7 @@ import { REGIONS, type Region } from './regions';
 export { FISH, RODS, LINES, REELS, BAITS, RIGS };
 export interface Tackle { rod:number; line:number; bait:number; reel?:number; rig?:number; depth?:number }
 export interface Catch {
+  cover?:Reading['cover']; flow?:number; hookFeet?:number;
   id:string; species:number; inches:number; pounds:number; price:number; day:number; sold?:boolean;
   released?:boolean; minute?:number; feet?:number; temp?:number; weather?:string; setup?:Tackle;
   record?:boolean; rare?:boolean; region?:Region; kind?:WaterKind;
@@ -16,7 +18,7 @@ export interface Catch {
 export interface FishingBook { entries:Catch[]; tackle:Tackle; setups?:Record<number,Tackle> }
 export interface FishCommand {
   t:'fish'; op:'holder'|'board'|'setup'|'saveRig'|'open'|'cast'|'control'|'keep'|'release'|'sell'|'close'|'log';
-  slot?:number; metric?:import('./fishingLog').Ranking; species?:number;
+  regional?:boolean; slot?:number; metric?:import('./fishingLog').Ranking; species?:number;
   tackle?:Tackle; id?:string; page?:number; aim?:number; power?:number;
   speed?:number; wind?:boolean; lift?:boolean; drag?:number;
 }
@@ -27,7 +29,7 @@ export interface HolderPose {
   angle:number; distance:number; bite:boolean; boat?:number;
 }
 export interface LineState {
-  terminal?:Tackle;
+  hookFeet?:number; cover?:Reading['cover']; flow?:number; terminal?:Tackle;
   resume?:{rig:number;speed:number};
   strike?:StrikeView;
   phase:'waiting'|'bite'|'fight'|'landed'; angle:number; distance:number; tension:number;
@@ -40,7 +42,7 @@ export interface AnglerPose {
   pid:number; angle:number; distance:number; tension:number; lift:boolean; wind:boolean; rod:number;
 }
 export interface FishView {
-  tide?:string;
+  reading?:Reading; tide?:string;
   rods?:{uid:number;model:number}[];
   available?:Record<string,number>; configured?:boolean; deployed?:boolean;
   stats?:Record<number,import('./fishingLog').SpeciesStats>;
@@ -84,10 +86,10 @@ export function temperature(region:Region,kind:WaterKind,month:number) {
   const winter=(1+Math.cos((month-1)*Math.PI/6))/2;
   return Math.max(34,Math.round(climate.summer-winter*(climate.cold?33:16)+(kind==='pond'?4:kind==='creek'?-9:0)));
 }
-export function preference(f:typeof FISH[number],t:Tackle,temp:number,hour:number,cloudy:boolean,feet=12) {
+export function preference(f:typeof FISH[number],t:Tackle,temp:number,hour:number,cloudy:boolean,feet=12,hook?:number) {
   const twilight=(hour>=5&&hour<9)||(hour>=17&&hour<21),night=hour<5||hour>=21;
   const light=f.light==='day'?(night?.28:1):f.light==='night'?(night?1.7:twilight?1:.38):twilight?1.8:cloudy?.94:.56;
-  const depth=Math.min(feet,t.rig===1?feet:t.rig===2?5:t.depth??3);
+  const depth=hook??Math.min(feet,t.rig===1?feet:t.rig===2?5:t.depth??3);
   return (f.food.includes(t.bait)?1:.055)*light*Math.max(.12,1-Math.abs(temp-f.temp)/36)*
     Math.max(.22,1-Math.abs(depth-f.depth)/14)*(f.rare?.16:1);
 }

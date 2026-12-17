@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 712, date: '2026-12-17', title: 'Fishing the cover', items: [
+    'Cast along grass beds, rocks, drop-offs and current seams. Fish respond to local water temperature, feeding time and the depth of your hook.',
+    'Watch the hook and bottom readings as you reel. Pause to let a spoon sink or lift the rod to bring it up.',
+    'Reel Deal shows nearby conditions, species tips and regional records. New catches remember where the fish struck.',
+  ] },
   { id: 711, date: '2026-12-17', title: 'Storm surge and flooded streets', items: [
     'High tide and a heavy storm can push water past Bayhaven’s seawalls and levees. Watch for water at marina openings and low beaches.',
     'Floodwater slows vehicles. Check the map for red closures and follow GPS detours while streets drain. Water levels carry over when you reload.',

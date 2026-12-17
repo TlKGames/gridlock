@@ -1,0 +1,83 @@
+import assert from 'node:assert/strict';
+import { affinity, coverNames, feeding, habitatProfile, hookDepth, readWater, spoonDepth, type Reading } from '../src/shared/fishHabitat';
+import { FISH, type Catch, type FishView } from '../src/shared/fishing';
+import { fishBoard } from '../src/server/game/systems/fishBoard';
+import { PhoneFishingLog } from '../src/client/hud/phoneFishingLog';
+import { CityMap, generateCity } from '../src/shared/world/city';
+import { setTide } from '../src/shared/world/coastHeight';
+import { setFlood } from '../src/shared/world/flood';
+import { waterAt } from '../src/shared/world/waterways';
+
+const map=new CityMap(generateCity(1337)),r=map.river!;
+const rig={rod:0,bait:4,rig:2,line:0};
+const site:Reading={river:1,cover:'grass',feet:12,flow:.12,temp:74};
+const weight=(id:string,reading=site,hour=6,hook=4,speed=.8,lift=false)=>
+  feeding('atlantic','river',reading,rig,hour,false,hook,speed,lift).find(o=>o.f.id===id)!.weight;
+const bass=weight('largemouth');
+assert.ok(bass>weight('largemouth',{...site,cover:'rock'}));
+assert.ok(bass>weight('largemouth',{...site,flow:.75}));
+assert.ok(bass>weight('largemouth',{...site,temp:40}));
+assert.ok(bass>weight('largemouth',site,13));
+assert.ok(bass>weight('largemouth',site,6,11));
+assert.ok(bass>weight('largemouth',site,6,4,1.5));
+assert.ok(bass<weight('largemouth',site,6,4,.8,true));
+assert.ok(weight('walleye',site,6,10)>weight('walleye',site,6,4));
+assert.equal(hookDepth({...rig,rig:0,depth:12},5,1),5);
+assert.equal(hookDepth({...rig,rig:1},15,1),15);
+assert.ok(spoonDepth(5,1,0,false,.2,10)>5);
+assert.ok(spoonDepth(5,1,1.5,false,.2,10)<5);
+assert.ok(spoonDepth(5,1,1,true,.2,10)<spoonDepth(5,1,1,false,.2,10));
+assert.equal(spoonDepth(5,10,0,false,.2,8),8);
+for(const f of FISH){
+  const p=habitatProfile(f.id);
+  assert.ok(affinity(f.id,{cover:p.cover,flow:p.flow})>1.5);
+}
+const read=(x:number,y:number)=>readWater(map,'atlantic',waterAt(map,x,y)!,x,y,74,900);
+const x=map.shore.lo+40,y=(r.y0+r.y1)/2;
+setTide(map.city,0);
+const high=read(x,y);
+assert.equal(high.cover,'seam');
+setTide(map.city,180);
+assert.ok(read(x,y).flow>high.flow);
+setTide(map.city,360);
+assert.ok(read(x,y).feet<high.feet);
+setTide(map.city,0);
+setFlood(map.city,[1360,680]);
+assert.ok(read(x,y).feet>high.feet);
+setFlood(map.city);
+assert.deepEqual(read(x,y),high);
+const found=new Set<string>();
+let n=0;
+const start=performance.now();
+for(let a=100;a<900;a+=4)for(let d=1;d<18;d+=2){
+  const b=r.y0+d;
+  if(waterAt(map,a,b)!=='river')continue;
+  const reading=read(a,b);
+  assert.ok(Number.isFinite(reading.flow)&&reading.feet>0);
+  found.add(reading.cover);n++;
+}
+console.log(n,'river samples',Array.from(found),((performance.now()-start)/n).toFixed(3),'ms/sample');
+for(const name of Object.keys(coverNames))assert.ok(found.has(name),name);
+
+const fish:Catch={id:'1',day:1,species:4,inches:15,pounds:3,price:0,region:'atlantic'};
+const book={entries:[fish,{...fish,id:'2',region:'gulf' as const,pounds:6},{...fish,id:'3',region:undefined,pounds:8}],tackle:rig};
+const profiles={one:{name:'Angler',fishing:book}};
+const best=(region?:Catch['region'])=>fishBoard(profiles,[],'one','biggest',4,region).rows[0]?.score;
+assert.equal(best(),8);
+assert.equal(best('atlantic'),3);
+assert.equal(best('gulf'),6);
+assert.equal(best('mountains'),undefined);
+book.entries.push({...fish,id:'4',pounds:5});
+assert.equal(best('atlantic'),5);
+assert.equal(best('gulf'),6);
+const log=new PhoneFishingLog(()=>{});
+const view={region:'atlantic',kind:'river',river:1,reading:site,entries:[],best:[],stats:{},total:0} as unknown as FishView;
+log.go('local');
+const rows=log.rows(view);
+assert.ok(rows[0].detail.includes('Grass beds'));
+const profile=rows.find(row=>row.title==='Largemouth bass')!;
+assert.ok(profile.detail.includes('Good cover'));
+profile.run!();
+assert.ok(log.rows(view).some(row=>row.detail.includes('Grass beds')));
+assert.ok(log.rows(view).some(row=>row.detail.includes('0.8×')));
+console.log('Habitats, feeding windows, presentation, tides, guide and regional standings passed.');
