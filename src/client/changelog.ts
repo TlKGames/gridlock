@@ -3,6 +3,9 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 741, date: '2026-12-17', title: 'Bayhaven gang names', items: [
+    'Kill and revive messages now keep the correct capitalization for all four Bayhaven gangs.',
+  ] },
   { id: 740, date: '2026-12-17', title: 'Trailer lights and walking routes', items: [
     'New checks verify brake and reverse lights on sharply turned trailers and keep horse-drawn sleighs unlit.',
     'Bayhaven map tests now trace walking routes from home doorways to public streets and flag blocked entrances.',

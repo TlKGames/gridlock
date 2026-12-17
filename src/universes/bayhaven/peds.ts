@@ -113,13 +113,13 @@ export const PEDS: PedArchetype[] = [
   { ...base, id: 'arcade_staff', name: 'Arcade attendant', behaviour: 'civilian', faction: 'civ', cash: [40, 200], atPost: 'Giving change',
     look: { skin: SKIN, top: ['#3cf0ff', '#d84ab8'], bottom: ['#16171a', '#2c3e57'], hat: ['#16171a', '#3cf0ff'], hatChance: 0.4 } },
 
-  { ...base, id: 'v22_soldier', name: 'Los Reyes member', behaviour: 'gang', faction: 'v22', courage: 0.85, accuracy: 0.4, hp: 110, cash: [20, 160],
+  { ...base, id: 'v22_soldier', name: 'Los Reyes member', properName: true, behaviour: 'gang', faction: 'v22', courage: 0.85, accuracy: 0.4, hp: 110, cash: [20, 160],
     loadout: [{ weapon: 'pistol', chance: 0.6, ammo: 45 }, { weapon: 'smg', chance: 0.3, ammo: 96 }, { weapon: 'bat', chance: 0.3, ammo: 0 }, { weapon: 'machete', chance: 0.15, ammo: 0 }, { weapon: 'molotov', chance: 0.06, ammo: 2 }],
     look: { skin: SKIN, top: ['#2bb34a'], bottom: ['#16171a'], hat: ['#2bb34a'], hatChance: 0.9 } },
-  { ...base, id: 'd9_soldier', name: 'Sixty Block King', behaviour: 'gang', faction: 'd9', courage: 0.9, accuracy: 0.35, hp: 120, cash: [20, 140],
+  { ...base, id: 'd9_soldier', name: 'Sixty Block King', properName: true, behaviour: 'gang', faction: 'd9', courage: 0.9, accuracy: 0.35, hp: 120, cash: [20, 140],
     loadout: [{ weapon: 'pistol', chance: 0.5, ammo: 45 }, { weapon: 'shotgun', chance: 0.25, ammo: 24 }, { weapon: 'sawnoff', chance: 0.2, ammo: 20 }, { weapon: 'bat', chance: 0.4, ammo: 0 }],
     look: { skin: SKIN, top: ['#c62a22'], bottom: ['#16171a'], hat: ['#16171a'], hatChance: 0.85 } },
-  { ...base, id: 'oro7_soldier', name: 'Vescari associate', behaviour: 'gang', faction: 'oro7', courage: 0.8, accuracy: 0.45, hp: 110, cash: [40, 220],
+  { ...base, id: 'oro7_soldier', name: 'Vescari associate', properName: true, behaviour: 'gang', faction: 'oro7', courage: 0.8, accuracy: 0.45, hp: 110, cash: [40, 220],
     loadout: [{ weapon: 'pistol', chance: 0.6, ammo: 45 }, { weapon: 'smg', chance: 0.4, ammo: 96 }, { weapon: 'rifle', chance: 0.12, ammo: 90 }, { weapon: 'grenade', chance: 0.05, ammo: 2 }],
     look: { skin: SKIN, top: ['#16171a', '#4a4f55'], bottom: ['#16171a'], hat: ['#e3b30c'], hatChance: 1 } },
   { ...base, id: 'dealer', name: 'Dealer', behaviour: 'dealer', faction: 'street', courage: 0.75, accuracy: 0.35, cash: [200, 900], atPost: 'Dealing on the corner',
@@ -279,6 +279,6 @@ export const PEDS: PedArchetype[] = [
     look: { ...KID_LOOK, top: ['#8a9aa8', '#a08a70', '#7a8a6a', '#9a7a8a', '#b8b0a0'], bottom: ['#4a5a6e', '#6b5a45', '#5a5a5a'],
       hat: ['#5a4f5e', '#4a5a6e', '#7a5a3c'], hatChance: 0.3, build: 0.88 } },
   // Append to preserve numeric archetypes in existing saves.
-  { ...base, id: 'bhs_member', name: 'Heritage Society member', behaviour: 'gang', faction: 'bhs',
+  { ...base, id: 'bhs_member', name: 'Heritage Society member', properName: true, behaviour: 'gang', faction: 'bhs',
     look: { skin: SKIN, top: ['#8c9196'], bottom: ['#b8a88a'], hat: ['#4a4f55'], hatChance: 0.5 } },
 ];

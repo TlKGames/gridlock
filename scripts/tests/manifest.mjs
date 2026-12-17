@@ -184,7 +184,7 @@ export const CHECKS = [
   { script: 'melee-guard', covers: ['src/server/game/combat/**', 'src/shared/meleeSwing.ts', 'src/shared/sim/parkour.ts', 'src/server/game/systems/{players,parkour}.ts'] },
   { script: 'melee-swing', covers: ['src/server/game/combat/**', 'src/shared/meleeSwing.ts', 'src/server/game/systems/{players,movement}.ts'] },
   { script: 'combat-ai', covers: ['src/server/game/combat/**', 'src/server/game/ai/{combat,cover,arrest,tasks}.ts', 'src/shared/sim/{coverLean,recoil}.ts'] },
-  { script: 'combat-feel', covers: ['src/server/game/combat/**', 'src/shared/sim/recoil.ts', 'src/server/game/systems/{players,economy}.ts', 'src/server/game/items/{loot,inventory}.ts'] },
+  { script: 'combat-feel', covers: ['src/universes/bayhaven/peds.ts', 'src/server/game/systems/revive.ts', 'src/server/game/combat/**', 'src/shared/sim/recoil.ts', 'src/server/game/systems/{players,economy}.ts', 'src/server/game/items/{loot,inventory}.ts'] },
   { script: 'free-aim', covers: ['src/server/game/combat/**', 'src/shared/sim/{aimRay,gunHold}.ts', 'src/client/game/freeAim.ts', 'src/server/game/systems/players.ts'] },
   { script: 'gunplay', covers: ['src/server/game/combat/**', 'src/shared/sim/recoil.ts', 'src/client/game/{ownRecoil,freeAim}.ts', 'src/universes/*/weapons.ts', 'src/shared/weaponParts.ts'] },
   { script: 'lean-out', covers: ['src/server/game/combat/**', 'src/shared/sim/{leanOut,firingArc}.ts', 'src/server/game/systems/snapshot.ts', 'src/universes/*/{weapons,vehicles}.ts'] },

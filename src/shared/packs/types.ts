@@ -486,6 +486,8 @@ export interface RoverAwake {
 export interface PedArchetype {
   id: string;
   name: string;
+  /** The label begins with a proper name. Preserve its case after an article. */
+  properName?: boolean;
   behaviour: Behaviour;
   faction: string;
   hp: number;

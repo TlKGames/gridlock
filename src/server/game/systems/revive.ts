@@ -125,7 +125,7 @@ export function helpUp(w: World, pl: Player, p: Ped, dt: number): void {
     return;
   }
   reviveNpc(w, t, p);
-  w.notify('info', `You got ${t.npcName ?? aPed(t.spec.name)} back on their feet`, pl);
+  w.notify('info', `You got ${t.npcName ?? aPed(t.spec)} back on their feet`, pl);
 }
 
 /** Giving up (the downed player's choice): WASTED now. */

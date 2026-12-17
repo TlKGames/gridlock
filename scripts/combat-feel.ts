@@ -11,10 +11,11 @@ const dir = mkdtempSync(join(tmpdir(), 'gridlock-feel-'));
 process.env.GRIDLOCK_DATA = dir;
 process.on('exit', () => rmSync(dir, { recursive: true, force: true }));
 const { Room } = await import('../src/server/room');
-const { RULES, WEAPONS, weaponIndex } = await import('../src/shared/packs');
-const { giveWeapon } = await import('../src/server/game/factory');
+const { FACTIONS, PEDS, RULES, WEAPONS, ped, weaponIndex } = await import('../src/shared/packs');
+const { giveWeapon, spawnPed, removePed } = await import('../src/server/game/factory');
 const { tickWeapon, tryFire } = await import('../src/server/game/combat/fire');
-const { aPed } = await import('../src/server/game/combat/damage');
+const { aPed, killPed } = await import('../src/server/game/combat/damage');
+const { helpUp } = await import('../src/server/game/systems/revive');
 const { newRecoil, recoilOf, spreadCone } = await import('../src/shared/sim/recoil');
 const { gunsIn } = await import('../src/server/game/items/gearGuns');
 const { RAISE_S } = await import('../src/server/game/systems/players');
@@ -60,12 +61,11 @@ check(me.wi === pi && clip() === before, 'chosen with the trigger held: not fire
 for (let i = 0; i < Math.ceil(RAISE_S * TICK_HZ) + 2; i++) { pl.queue.push([2 + i, 0, 0, 0, 0, 0, i % 2, -1]); room.tick(); }
 check(clip() < before, `fired once it's up (${RAISE_S} s)`);
 
-// 3. Kill notices: a gang's name as written, "a" or "an".
-check(aPed('Varrio 22 soldier') === 'a Varrio 22 soldier', aPed('Varrio 22 soldier'));
-check(aPed('Argo 7 soldier') === 'an Argo 7 soldier', aPed('Argo 7 soldier'));
-check(aPed('Police officer') === 'a police officer', aPed('Police officer'));
-check(aPed('Executive') === 'an executive', aPed('Executive'));
-check(aPed('SWAT') === 'a SWAT', aPed('SWAT'));
+// 3. Common roles, acronyms and articles are independent of the active gang names.
+check(aPed(ped('cop')) === 'a police officer', 'a police officer');
+check(aPed(ped('executive')) === 'an executive', 'an executive');
+check(aPed(ped('swat')) === 'a SWAT', 'a SWAT');
+check(aPed({ name: 'Elm Street member', properName: true }) === 'an Elm Street member', 'an before a vowel in a proper name');
 
 // 4. A gun dropped where you stand stays there till you've stepped off it.
 const u = gunsIn(pl.gear).find((t) => t.h.w === pistol)!.u;
@@ -78,6 +78,38 @@ const { x } = me.body;
 me.body.x = x + 4; step();
 me.body.x = x; step();
 check(gunsIn(pl.gear).some((t) => t.h.w === pistol), 'stepped off it and back: picked up');
+
+// 5. Exercise both notification paths with the current roster, including the
+// unnamed fallback used when the NPC has no individual name.
+const gangs = FACTIONS.filter(f => f.gang);
+check(gangs.length === 4, 'all four Bayhaven gangs registered');
+const messages: string[] = [];
+const notify = w.notify;
+w.notify = (kind, text, to) => { if (to === pl) messages.push(kind + ': ' + text); };
+pl.actHeld = true;
+for (const gang of gangs) {
+  const members = PEDS.filter(p => p.behaviour === 'gang' && p.faction === gang.id);
+  check(members.length > 0, gang.name + ' has a member');
+  for (const spec of members) {
+    const target = spawnPed(w, PEDS.indexOf(spec), me.body.x + 0.5, me.body.y, 0, false);
+    w.rebuildHashes();
+    messages.length = 0;
+    killPed(w, target, me);
+    helpUp(w, pl, me, RULES.revive.hold);
+    const label = (/^[aeiou]/i.test(spec.name) ? 'an ' : 'a ') + spec.name;
+    check(messages.includes(`kill: ${pl.name} took out ${label}`), 'kill notice for ' + label);
+    check(!target.dead && messages.includes(`info: You got ${label} back on their feet`), 'revive notice for ' + label);
+    removePed(w, target);
+  }
+}
+const named = spawnPed(w, PEDS.indexOf(ped('executive')), me.body.x + 0.5, me.body.y);
+named.npcName = 'Alex Rivera';
+w.rebuildHashes();
+killPed(w, named, me);
+helpUp(w, pl, me, RULES.revive.hold);
+check(messages.includes('info: You got Alex Rivera back on their feet'), 'personal name takes precedence on revival');
+pl.actHeld = false;
+w.notify = notify;
 
 if (failures) { console.log(`${failures} failed`); process.exit(1); }
 console.log('all passed');

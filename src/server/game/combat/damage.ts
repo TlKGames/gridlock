@@ -117,7 +117,7 @@ export function killPed(w: World, v: Ped, killer: Ped | null, byVehicle = false,
       w.notify('kill', kp && kp !== pl ? `${kp.name} killed ${pl.name}` : `${pl.name} got wasted`);
     }
   } else if (kp) {
-    w.notify('kill', `${kp.name} took out ${aPed(v.spec.name)}`, kp);
+    w.notify('kill', `${kp.name} took out ${aPed(v.spec)}`, kp);
   }
   onNoise(w, pos.x, pos.y, 25, killer?.id ?? 0, true);
   // Down, the kill isn't theirs yet: it's credited at WASTED (systems/revive.ts), so a player got up
@@ -131,11 +131,10 @@ export function killPed(w: World, v: Ped, killer: Ped | null, byVehicle = false,
 
 const rand = (w: World) => w.rng.range(-0.8, 0.8);
 
-/** "a police officer", "an Argo 7 soldier", "a SWAT officer": a gang's name or a word in capitals
- *  stays as written, anything else starts small; "a" or "an" by the first letter. */
-export function aPed(name: string): string {
+// A role starts lowercase in a sentence. Keep proper names, acronyms and full faction prefixes.
+export function aPed({ name, properName }: Pick<Ped['spec'], 'name' | 'properName'>): string {
   const first = name.split(' ')[0];
-  const keep = first.length > 1 && first === first.toUpperCase() || FACTIONS.some((f) => name.startsWith(f.name + ' '));
+  const keep = properName || (first.length > 1 && first === first.toUpperCase()) || FACTIONS.some(f => name.startsWith(f.name + ' '));
   const n = keep ? name : name.charAt(0).toLowerCase() + name.slice(1);
   return `${/^[aeiou]/i.test(n) ? 'an' : 'a'} ${n}`;
 }
@@ -166,7 +165,7 @@ export function deathDrops(w: World, v: Ped): void {
 /** "Shot by Vic", "Run down by a cop", "Burned to death"… */
 function causeOf(w: World, v: Ped, killer: Ped | null, byVehicle: boolean): string {
   if (killer && killer !== v) {
-    const who = killer.player ? killer.player.name : aPed(killer.spec.name);
+    const who = killer.player ? killer.player.name : aPed(killer.spec);
     return `${byVehicle ? 'Run down' : 'Killed'} by ${who}`;
   }
   if (killer === v) return 'Killed by their own hand';
