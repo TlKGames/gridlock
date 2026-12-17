@@ -96,6 +96,7 @@ export function vehicleAccess(w: World, p: Ped, target: Target, seat = 0): Acces
     }
     return permit('passenger');
   }
+  if (v?.skipper) return v.skipper===p.player?.ownerKey ? permit('owner') : deny('Only the registered skipper can take the helm.');
   if (driver?.player && driver !== p) return deny('The driver seat is occupied.');
   if (grant) {
     if (grant.driver === p.id) return permit(grant.role);

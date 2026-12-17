@@ -65,6 +65,7 @@ import { BarGames } from './game/systems/barGames';
 import { Jukeboxes } from './game/systems/jukebox';
 import { KenoScreens } from './game/systems/keno';
 import { Arcades } from './game/systems/arcade';
+import { Commercial } from './game/systems/commercial';
 import { Crews } from './game/systems/crews';
 import { dialFriend, meetFriend, sendFriends, updateInvites } from './game/systems/cardInvites';
 import { equipStart, makeAvatar, processPlayers } from './game/systems/players';
@@ -405,6 +406,10 @@ export class Room {
     this.keno = new KenoScreens(w, (pl) => this.sendSave(pl));
     this.arcade = new Arcades(w, (pl) => this.sendSave(pl), this.econ.owners, till, save?.arcade);
     this.crews = new Crews(w, save?.crews);
+    this.commercial = new Commercial(w,this.crews,pl=>{this.sendSave(pl);this.checkpoint();},(key,amount)=>{
+      const profile=this.profiles[key];
+      if (profile) profile.fishingDue=(profile.fishingDue??0)+amount;
+    },pl=>this.payments.busy(pl));
     this.crews.onChange = () => this.saveSoon();
     this.grow = new Grow(w, this.placements, this.census, this.crews, save?.grow);
     this.grow.staffChanged = (r) => this.pop.residents?.refresh(r);
@@ -537,6 +542,7 @@ export class Room {
   readonly owned: OwnedServices;
   /** Players' crews (game/systems/crews.ts). */
   readonly crews: Crews;
+  readonly commercial: Commercial;
   readonly missions: Missions;
   /** Story missions (game/story). */
   readonly story: Story;
@@ -611,7 +617,7 @@ export class Room {
       respawnT: 0, garage: [...prof.garage].filter((v) => v < VEHICLES.length), cover: loadCover(prof.cover, prof.garage), owned: [...this.econ.owners].filter(([, owner]) => owner === key).map(([id]) => id),
       garageCar: 0, ping: 0, send: (m) => conn.send(JSON.stringify(m)), sendRaw: (s) => conn.send(s),
       spawnCdT: 0, bustT: 0, lastPlace: -1, gunCrimeT: -9, seenCheckT: 0, sent: new Map(), snapCount: 0,
-      skills: { ...(prof.skills ?? {}) }, respect: { ...(prof.respect ?? {}) }, met: new Set(prof.met ?? []), journal: roomProf?.journal, fishing: roomProf?.fishing, gear: loadGear(prof.gear), mission: null, boothCd: new Map(), blownRun: 0, cell: newCell(w, prof.respect ?? {}), frags: 0, earned: 0, itTime: 0,
+      skills: { ...(prof.skills ?? {}) }, respect: { ...(prof.respect ?? {}) }, met: new Set(prof.met ?? []), journal: roomProf?.journal, fishing: roomProf?.fishing, fleet: roomProf?.fleet, gear: loadGear(prof.gear), mission: null, boothCd: new Map(), blownRun: 0, cell: newCell(w, prof.respect ?? {}), frags: 0, earned: 0, itTime: 0,
       tackRoom: [...(prof.tack ?? [])], ...(prof.groom ? { groomKit: true } : {}), ...(prof.robots ? { robots: { ...prof.robots } } : {}), ...(prof.mods ? { mods: prof.mods.map((e) => ({ ...e })) } : {}),
       ...(character ? { character: { id: character.id, identity: character.identity, played: character.played ?? 0 }, look: character.look, hard: { rules: fate!.rules, played: character.played ?? 0, joined: Date.now(), kept: fate!.kept } } : {}),
       close: () => conn.close(),
@@ -683,6 +689,12 @@ export class Room {
       delete roomProf.refund; delete roomProf.notes;
     }
     for (const note of transferNotes) w.notify('money', note, pl);
+    if (roomProf?.fishingDue) {
+      w.earn(pl,roomProf.fishingDue);
+      w.notify('money','Fishing share +$'+roomProf.fishingDue,pl);
+      delete roomProf.fishingDue;
+      this.checkpoint();
+    }
     if (this.deals.claimDue(pl)) this.checkpoint();
     this.sendSave(pl);
     // Their rules as the server keeps them (the browser's copy may have lost them), and a served
@@ -740,6 +752,7 @@ export class Room {
   leave(pl: Player): void | Promise<void> {
     const w = this.world;
     this.fishing.leave(pl);
+    this.commercial.leave(pl);
     endLesson(w, pl, true);
     this.tables.leave(pl); // cashed out first, so it's saved
     this.barGames.leave(pl);
@@ -1051,6 +1064,7 @@ export class Room {
         if (!this.payments.busy(pl)) handleHangar(this.world,pl,msg);
         else this.world.notify('warn','Wait for your payment to finish saving.',pl);
         break;
+      case 'fleet': this.commercial.handle(pl,msg); break;
       case 'fish': this.fishing.handle(pl,msg); break;
       case 'rink': this.rinks.handle(pl, msg); break;
       case 'table': {
@@ -1196,7 +1210,7 @@ export class Room {
 
   private storeProfile(pl: Player, notify = true): void {
     const reset = this.profiles[pl.ownerKey]?.reset;
-    this.profiles[pl.ownerKey] = { ...(reset ? { reset } : {}), name: pl.name, hearing: pl.hearing, fines: pl.fines, cash: this.savedCash(pl), bank: this.payments.savedBank(pl), garage: pl.garage, owned: pl.owned, felonies: pl.felonies, crimes: pl.crimes, deaths: pl.deaths, xp: pl.xp, skills: pl.skills, respect: pl.respect, met: [...pl.met], journal: pl.journal, fishing: pl.fishing, gear: saveGear(pl.jailed?.custody ?? pl.gear), cover: pl.cover,
+    this.profiles[pl.ownerKey] = { ...(reset ? { reset } : {}), name: pl.name, hearing: pl.hearing, fines: pl.fines, cash: this.savedCash(pl), bank: this.payments.savedBank(pl), garage: pl.garage, owned: pl.owned, felonies: pl.felonies, crimes: pl.crimes, deaths: pl.deaths, xp: pl.xp, skills: pl.skills, respect: pl.respect, met: [...pl.met], journal: pl.journal, fishing: pl.fishing, fleet: pl.fleet, gear: saveGear(pl.jailed?.custody ?? pl.gear), cover: pl.cover,
       tack: [...(pl.tackRoom ?? [])], ...(pl.groomKit ? { groom: true } : {}), ...(pl.robots ? { robots: { ...pl.robots } } : {}), ...(pl.mods ? { mods: pl.mods.map((e) => ({ ...e })) } : {}) };
     this.sendSave(pl, notify);
   }

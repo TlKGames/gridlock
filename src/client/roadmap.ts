@@ -75,15 +75,6 @@ export const ROADMAP: RoadmapItem[] = [
     progress: [] },
   // Crime and the law
   // Work and money
-  { id: 'fishing', group: 'Work and money', title: 'Fishing', state: 'In progress',
-    summary: 'Fish from the shore, a pier or your own boat, and sell the catch.',
-    details: 'Pick a rod, line and bait for the fish you\'re after, cast, and play the fish on the line until you can net it. Every catch has a species, a weight and a length for your log and your records. Buy a boat at the boatyard, from a dinghy up to a shrimp trawler, and fish for a living with pots, lines and nets, with friends as your crew. Sell at the fish market, and mind the fisheries warden.',
-    progress: [
-      { change: 251, line: 'Herring Quay opened: a fishing harbor with a fish market and a boatyard.' },
-      { change: 274, line: 'Trawlers and lobster boats tie up at the quay.' },
-      { change: 287, line: 'The fish market trades at dawn, with gulls over the harbor.' },
-      { change: 697, line: 'Fish from banks and piers, log four species, track personal bests and sell at Herring Quay.' },
-    ] },
   { id: 'farm', group: 'Work and money', title: 'A farm', state: 'Planned',
     summary: 'Buy or rent a farm out in the country and work the fields with machines.',
     details: 'Plow, sow, spray and harvest with tractors and the machines that hitch to them, from a seeder to a combine. Each field shows what you\'ve done to it, and crops grow through the seasons. Haul the harvest to the grain elevator or the feed store at prices that move, and hire hands to help.',

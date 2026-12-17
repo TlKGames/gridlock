@@ -30,6 +30,8 @@ export const SAVE_VERSION = 22;
 export interface SavedProfile {
   hearing?: import('./game/systems/hearings').CourtCase;
   fines?: import('../shared/fines').FineCase[];
+  fleet?: import('./game/systems/commercial').FishingBoat;
+  fishingDue?: number;
   fishing?: import('../shared/fishing').FishingBook;
   journal?: import('../shared/conversations').Encounter[];
   name?: string; cash: number; bank?: number; garage: number[]; owned: number[]; felonies?: Record<string, number>; crimes?: Record<string, number>; deaths: number; xp?: number; skills?: Record<string, number>; respect?: Record<string, number>; met?: string[]; gear?: SavedGear; cover?: import('../shared/packs/characters').CarCover;

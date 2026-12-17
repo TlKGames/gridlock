@@ -20,7 +20,7 @@ export class FishingPanel {
   private nearby?:string;
   private hour=-1;
 
-  constructor(private pane:MenuModal,private send:(msg:FishCommand)=>void) {}
+  constructor(private pane:MenuModal,private send:(msg:FishCommand)=>void,private fleet:()=>void) {}
 
   near(map:CityMap,world:StaticWorld,x:number,y:number) {
     if (Math.hypot(this.lastX-x,this.lastY-y)>.35) {
@@ -99,6 +99,7 @@ export class FishingPanel {
       return {title,subtitle:'Personal bests in this world',tabs,rows};
     }
     if (market) {
+      if (v.commercial) rows.push({name:'Commercial landing',sub:'Check cargo and settle crew shares',onClick:()=>{this.pane.close();this.fleet();}});
       if (!v.market) rows.push({name:'Market closed',sub:hours});
       if (!v.carried.length) rows.push({name:'No catch to sell',sub:'Bring your own tagged fish to the stalls.'});
       for (const c of v.carried) rows.push({name:'Sell '+species(c),sub:measures(c),price:'+$'+c.price,

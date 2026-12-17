@@ -1,0 +1,162 @@
+import assert from 'node:assert/strict';
+import { Room } from '../src/server/room';
+import { BOATS, METHODS, yard, type FleetCommand, type FleetView, type Point } from '../src/shared/commercial';
+import { fishMarkets } from '../src/shared/fishing';
+import { lastOf } from '../src/server/resume';
+import { vehicleAccess } from '../src/server/game/vehicleAccess';
+import { range } from '../src/shared/commercial';
+import { newBody, emptyControls } from '../src/shared/sim/physics';
+import { seatPed, shoreBeside } from '../src/server/game/factory';
+import { afloat,stepBoat } from '../src/shared/sim/boat';
+import { settlement } from '../src/server/game/systems/commercial';
+
+function start() {
+  const room=new Room('FLOT',1337),w=room.world,port=yard(w.city)!;
+  room.stop();
+  assert(port);
+  const market=fishMarkets(w.map)[0].buyers[0];
+  function join(name:string) {
+    let view:FleetView|null=null;
+    const pl=room.join(name,{send(s){const m=JSON.parse(s);if(m.t==='fleet')view=m.view;},close(){}});
+    room.stop();
+    if(typeof pl==='string') throw Error(pl);
+    const ped=w.peds.get(pl.pid)!;
+    const move=(q:Point)=>Object.assign(ped.body,newBody(q.x,q.y));
+    move(port);
+    const send=(op:FleetCommand['op'],index?:number,tag?:string)=>room.onMessage(pl,{t:'fleet',op,index,tag});
+    return {pl,ped,move,send,last:()=>view!,hull:()=>w.vehicles.get(ped.vehicle)!};
+  }
+  return {room,w,port,market,join};
+}
+const a=start(),c=a.join('Captain'),h=a.join('Hand');
+const {w,port,market}=a;
+assert(!w.map.isWater(port.x,port.y) && !w.statics.resolveCircle({...port},.36));
+c.pl.cash=0;c.pl.bank=0;c.send('buy',0);assert.equal(c.last().boat,undefined);
+c.pl.cash=12000;
+c.move(market);c.send('buy',0);assert.equal(c.pl.cash,12000);
+c.move(port);
+a.room.onMessage(c.pl,{t:'crew',op:'invite',id:h.pl.id});
+a.room.onMessage(h.pl,{t:'crew',op:'accept',id:c.pl.id});
+assert(a.room.crews.together(c.pl,h.pl));
+for (const [i,spec] of BOATS.entries()) {
+  c.send('buy',i);c.send('buy',i);
+  assert.equal(c.pl.cash,12000-spec.price);
+  c.send('launch');
+  const v=c.hull();
+  assert(v,c.last()?.note);
+  assert.equal(v.spec.id,spec.model);
+  assert(afloat(v.body,v.spec,w.statics));
+  assert(shoreBeside(w,v));
+  assert(!vehicleAccess(w,h.ped,v).ignition);
+  assert(vehicleAccess(w,h.ped,v,1).enter);
+  assert.equal(lastOf(w,c.pl,'FLOT')?.vehicle,undefined);
+  const simulated={...v.body};
+  for(let k=0;k<600 && range(simulated,v.body)<42;k++) {
+    assert.equal(stepBoat(simulated,v.spec,{...emptyControls(),throttle:.5},1/30,w.statics,true),0,'clear route '+spec.name);
+  }
+  assert(range(simulated,v.body)>=42);
+  c.send('set',0);assert.match(c.last().note,/Protected/);
+  if(i<2){c.send('moor');assert(!c.ped.vehicle);c.move(port);}
+}
+const boat=c.hull(),berth={...boat.body};
+const sea=newBody(berth.x+Math.cos(berth.angle)*42,berth.y+Math.sin(berth.angle)*42,berth.angle);
+assert(afloat(sea,boat.spec,w.statics));
+Object.assign(boat.body,sea);
+for(const index of [0,1,2,2]) c.send('set',index);
+assert.equal(c.last().gear.length,3);
+const tags=c.last().gear.map(g=>g.tag);
+c.send('haul',undefined,tags[0]);assert.equal(c.last().count,0);
+const vin=boat.vin;
+const loaded=performance.now();
+for(let i=0;i<500;i++) c.send('open');
+const ms=performance.now()-loaded;
+console.log('500 loaded manifest requests (ms)',ms.toFixed(2),'gear bytes',Buffer.byteLength(JSON.stringify(c.pl.fleet?.gear)));
+await a.room.leave(h.pl);await a.room.leave(c.pl);await a.room.persist();
+const b=start(),cap=b.join('Captain'),mate=b.join('Hand');
+const off=performance.now();
+b.w.gameDay+=30;
+cap.send('open');
+console.log('First manifest after 30 days away (ms)',(performance.now()-off).toFixed(3));
+assert(cap.last().gear.every(g=>g.minutes===0));
+cap.send('launch');
+const hull=cap.hull();
+assert.equal(hull.vin,vin);
+cap.send('haul',undefined,tags[0]);assert.match(cap.last().note,/12 m/);
+seatPed(b.w,mate.ped,hull,1);
+Object.assign(hull.body,sea);
+mate.send('haul',undefined,tags[0]);assert(mate.last().count>0);
+cap.send('haul',undefined,tags[0]);assert.equal(cap.last().count,mate.last().count);
+for(const tag of tags.slice(1))cap.send('haul',undefined,tag);
+assert.equal(cap.last().gear.length,0);
+const f=cap.pl.fleet!,ticket=f.ticket!,shares=settlement(f,cap.pl.ownerKey);
+assert.equal(f.lots.length,3);assert.equal(shares.size,2);
+const gross=f.lots.reduce((s,l)=>s+l.quantity*METHODS[l.index].rate,0);
+assert.equal(cap.last().gross,gross);
+assert.equal(cap.last().share+shares.get(mate.pl.ownerKey)!,gross);
+cap.send('moor');assert(cap.ped.vehicle);
+const before=cap.pl.cash,other=mate.pl.cash;
+await b.room.leave(mate.pl);
+await b.room.leave(cap.pl);await b.room.persist();
+const d=start(),owner=d.join('Captain');
+d.w.gameMinutes=240;owner.move(d.market);owner.send('sell',undefined,ticket);
+assert.equal(owner.pl.cash,before);
+owner.move(d.port);owner.send('inspect');assert(owner.last().cleared);
+owner.move(d.market);d.w.gameMinutes=480;owner.send('sell',undefined,ticket);
+assert.equal(owner.pl.cash,before);
+d.w.gameMinutes=240;owner.send('sell',undefined,'bad');assert.equal(owner.pl.cash,before);
+owner.send('sell',undefined,ticket);owner.send('sell',undefined,ticket);
+assert.equal(owner.pl.cash,before+shares.get(owner.pl.ownerKey)!);
+assert.equal(owner.last().count,0);
+await d.room.leave(owner.pl);await d.room.persist();
+const e=start(),paid=e.join('Hand'),skipper=e.join('Captain');
+assert.equal(paid.pl.cash+skipper.pl.cash,before+other+gross);
+assert.equal(paid.pl.cash,other+shares.get(paid.pl.ownerKey)!);
+await e.room.leave(paid.pl);
+const again=e.join('Hand');
+assert.equal(again.pl.cash,paid.pl.cash);
+skipper.move(e.market);skipper.send('sell',undefined,ticket);assert.equal(skipper.pl.cash,owner.pl.cash);
+console.log('Three hulls, off-screen gear, crew haul, inspection, restarts and settlement passed',gross,[...shares.values()]);
+
+// A second landing pays a returning hand online, even after leaving the crew.
+skipper.move(e.port);skipper.send('launch');
+const live=skipper.hull();
+seatPed(e.w,again.ped,live,1);
+Object.assign(live.body,sea);
+skipper.send('set',1);
+const second=skipper.last().gear[0];
+e.w.gameMinutes+=45;
+skipper.send('haul',undefined,second.tag);
+const sale=skipper.last();
+assert(sale.gross>0 && sale.share<sale.gross);
+Object.assign(live.body,berth);
+skipper.send('moor');
+assert(!again.ped.vehicle && !skipper.ped.vehicle && !e.w.vehicles.has(live.id));
+assert(!e.w.map.isWater(skipper.ped.body.x,skipper.ped.body.y));
+await e.room.leave(again.pl);
+const returned=e.join('Hand');
+e.room.onMessage(returned.pl,{t:'crew',op:'leave'});
+skipper.move(e.port);skipper.send('inspect');skipper.move(e.market);
+const wallet=returned.pl.cash+skipper.pl.cash;
+skipper.send('sell',undefined,ticket);assert.equal(returned.pl.cash+skipper.pl.cash,wallet);
+skipper.send('sell',undefined,sale.ticket);skipper.send('sell',undefined,sale.ticket);
+assert.equal(returned.pl.cash+skipper.pl.cash,wallet+sale.gross);
+assert.equal(returned.pl.cash,again.pl.cash+sale.gross-sale.share);
+console.log('Reconnected before sale, left crew, received exactly one earned share.');
+
+// Two berths, two distinct hulls. Refuse a third launch and prevent a
+// non-crew passenger from using the skipper's deck.
+skipper.move(e.port);skipper.send('launch');
+returned.pl.cash=1000;returned.move(e.port);returned.send('buy',0);returned.send('launch');
+const skiff=returned.hull();
+assert(skiff && skiff.id!==skipper.hull().id);
+const visitor=e.join('Visitor');
+visitor.pl.cash=1000;visitor.send('buy',0);visitor.send('launch');
+assert.match(visitor.last().note,/blocked/);assert.equal(visitor.ped.vehicle,0);
+seatPed(e.w,visitor.ped,skiff,1);
+Object.assign(skiff.body,sea);
+visitor.send('set',1);assert(visitor.last().guest);
+returned.send('open');assert.equal(returned.last().gear.length,0);
+returned.send('set',2);returned.send('set',0);
+assert.match(returned.last().note,/hold space/);
+assert.equal(returned.last().gear.length,1);
+console.log('Launch contention, guest restrictions and skiff hold limits passed.');

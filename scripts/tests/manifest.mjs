@@ -131,6 +131,7 @@ export const CHECKS = [
   { script: 'prison', covers: ['src/shared/world/{walledSite,lotgen,placegen,interiors}.ts', 'src/server/game/systems/jail.ts', 'src/server/fate.ts', 'src/universes/bayhaven/{prison,prisonPlan}.ts'] },
   { script: 'check-out', covers: ['src/server/{checkOut,startOver,fate}.ts', 'src/server/game/systems/jail.ts', 'src/shared/hardcore.ts'] },
   { script: 'jail-restart', covers: ['src/server/fate.ts', 'src/server/characters.ts', 'src/server/game/systems/{jail,players}.ts', 'src/shared/hardcore.ts', 'src/server/game/items/gearSave.ts'] },
+  { script: 'commercial-fishing', covers: ['src/shared/commercial.ts','src/server/game/systems/{commercial,moorings,crews}.ts','src/client/hud/commercial.ts','src/server/room.ts'] },
   { script: 'shore-fishing', covers: ['src/shared/fishing.ts','src/shared/fishSpecies.ts','src/server/game/systems/shoreFishing.ts','src/server/game/items/{gear,gearSave}.ts','src/client/hud/fishing.ts'] },
   { script: 'market', covers: ['src/client/game/interact.ts', 'src/server/game/items/shop.ts', 'src/universes/bayhaven/{items,squares}.ts', 'src/server/game/systems/market.ts', 'src/server/game/serviceRoster.ts', 'src/shared/world/{market,stalls,squareLayout}.ts'] },
   { script: 'invites', engine: false },

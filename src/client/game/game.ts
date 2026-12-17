@@ -110,6 +110,8 @@ import { OnFire } from '../hud/onFire';
 import { makeAimAssist } from './aimAssist';
 import { Steering } from './steering';
 import { Input } from './input';
+import { atYard } from '../../shared/commercial';
+import { FleetPanel } from '../hud/commercial';
 import { FishingPanel } from '../hud/fishing';
 import { flightMenu } from '../hud/flightDesk';
 import { atDesk, trainerPhase } from '../../shared/sim/trainer';
@@ -316,7 +318,8 @@ export class Game {
   /** A downed player you're standing over: the action key held gets them up (hud/revivePrompt.ts). */
   private downNear: Patient | null = null;
   private owners = new Map<number, string>();
-  private fishing = new FishingPanel(this.pane, msg => this.conn.send(msg));
+  private fleet = new FleetPanel(this.pane,msg=>this.conn.send(msg),()=>this.input.pressEnter());
+  private fishing = new FishingPanel(this.pane, msg => this.conn.send(msg),()=>this.fleet.open());
   private fishAction?: string;
   private profile: Profile = { garage: [], owned: [] };
   /** Your inventory as the server last sent it (server game/items), and its screen (hud/inventory). */
@@ -722,6 +725,7 @@ export class Game {
         if (this.you?.down) break;
         if (this.downNear) break; // held, it's getting them up (input.ts sends it held)
         if (this.builder.active) { this.builder.place(); break; }
+        if (this.you?.workboat || this.fishAction==='Boatyard') { this.fleet.open(); break; }
         if (this.fishAction && this.you?.mode === Mode.Foot) { this.fishing.open(); break; }
         if (this.you) {
           const o = this.ownState(1);
@@ -929,6 +933,7 @@ export class Game {
         this.owners = new Map(m.list.filter((o): o is [number, string] => o[1] !== null));
         this.storefronts.setOwners(this.owners);
         break;
+      case 'fleet': this.fleet.receive(m.view); break;
       case 'fish': this.fishing.receive(m.view); break;
       case 'profile':
         this.profile = m.p;
@@ -1563,13 +1568,14 @@ export class Game {
       const load = sortie.kind==='charter' ? 'Charter · 1 passenger' : 'Cargo · 3 crates';
       flight += '\n'+load+' · '+sortie.remaining+' s left\n'+target+' · '+course+' · '+Math.round(Math.hypot(dx,dy)*3.28084)+' ft';
     }
-    this.hud.setFlight(flight);
+    this.hud.setFlight(flight || this.fleet.course(own,!!you.workboat));
     const nearbyFish = you.mode === Mode.Foot && own.alt <= .2 && !you.down && !this.pane.isOpen && !this.builder.active && !this.downNear
-      ? this.fishing.near(this.map,this.statics,own.x,own.y) : undefined;
-    this.fishAction = nearbyFish === 'Fish market' || (nearbyFish && !spot && !chat && !seat && !build && !vehicleNear(this.store,own.x,own.y))
+      ? (atYard(this.map.city,own.x,own.y) ? 'Boatyard' : this.fishing.near(this.map,this.statics,own.x,own.y)) : undefined;
+    this.fishAction = nearbyFish === 'Boatyard' || nearbyFish === 'Fish market' || (nearbyFish && !spot && !chat && !seat && !build && !vehicleNear(this.store,own.x,own.y))
       ? nearbyFish : undefined;
     const prompt = this.pane.isOpen || righting.body(you.pid) !== null ? null // (helping a robot up: game/righting.ts)
       : this.downNear ? revivePrompt(this.downNear, you)
+      : you.workboat ? 'Fishing boat'
       : trainer && sortie ? 'Flight options'
       : trainer ? (own.alt <= 0 && airspeed < 1 ? (you.ownPlane ? 'Store Skylark' : 'Return trainer') : null)
       : you.mode === Mode.Foot && atDesk(this.map.city,own.x,own.y) ? 'Flight school & hangars'
@@ -1584,7 +1590,7 @@ export class Game {
     // held to respawn (systems/revive.ts).
     const riding = you.mode === Mode.Driver || you.mode === Mode.Passenger;
     this.touchLabel = you.down ? 'Hold to respawn'
-      : this.pane.isOpen || this.bigMap.isOpen || this.phone.capturing ? null : trainer ? prompt : riding ? 'Get out'
+      : this.pane.isOpen || this.bigMap.isOpen || this.phone.capturing ? null : trainer || you.workboat ? prompt : riding ? 'Get out'
       : you.mode !== Mode.Foot ? null : prompt?.split(', ')[0] ?? (vehicleNear(this.store, own.x, own.y) ? 'Get in' : null);
     this.touch.update();
     this.interact.tick(own.x, own.y);

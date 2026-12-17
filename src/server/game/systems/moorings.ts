@@ -2,6 +2,7 @@
 // step down into them: the pack's 'moored' boats, taking turns (a fishing harbor's berths take its
 // 'fishing' boats, the trawlers and lobster boats). Population keeps them like the
 // helipads' helicopters (respawned when gone, cleared away with nobody near).
+import { yard } from '../../../shared/commercial';
 import { VEHICLES } from '../../../shared/packs';
 import { afloat } from '../../../shared/sim/boat';
 import { DOCK_DEPTH, moorings } from '../../../shared/world/moorings';
@@ -14,7 +15,10 @@ export function mooredBoats(w: World): { x: number; y: number; angle: number; ty
   const out: { x: number; y: number; angle: number; type: number }[] = [];
   if (!boats.length) return out;
   let k = 0;
+  const slips=yard(w.city)?.berths;
   for (const m of moorings(w.city)) {
+    // Keep the two launch slips free of ambient boats.
+    if (m.berth && slips?.some(s=>s.x===m.x && s.y===m.y)) continue;
     // Firm ground to step down from, just back from the edge.
     const lx = m.x - m.nx, ly = m.y - m.ny;
     if (w.map.isWater(lx, ly) || w.statics.resolveCircle({ x: lx, y: ly }, 0.35)) continue;

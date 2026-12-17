@@ -367,6 +367,7 @@ function youState(w: World, pl: Player, p: Ped | undefined, stalls: YouState['st
   return {
     ...(flightJob ? {flightJob} : {}),
     ...(hangar ? {hangar} : {}),
+    ...(v?.skipper ? {workboat:true} : {}),
     ...(v?.spec.movement==='plane' && w.registry.get(v)?.hangar ? {ownPlane:true} : {}),
     towTruck: recoveryMarker(w,'regular'), heavyTowTruck: recoveryMarker(w,'heavy'), yardTractor: recoveryMarker(w,'tractor'),
     pid: pl.pid, vid: v?.id ?? 0, wa: actionWire(p), cv: p?.coverState ?? 0,

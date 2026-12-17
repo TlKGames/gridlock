@@ -212,6 +212,7 @@ export interface Vehicle {
   forkHeight?: number;
   wheelLoad?: number; // Entity rolling behind a heavy wrecker.
   recoveryPose?: { x: number; y: number; angle: number }; // Next low-speed maneuver step.
+  skipper?: string;
   publicService?: boolean;
   /** Temporary circuit state, never part of a saved registration. */
   raceLoaner?: boolean;
@@ -448,6 +449,7 @@ export interface Player {
   /** Face to face (systems/faceTalk.ts): when you can talk to someone again, and each gang's wait
    *  before its people have work for you again. */
   talkT?: number;
+  fleet?: import('./systems/commercial').FishingBoat;
   fishing?: import('../../shared/fishing').FishingBook;
   journal?: import('../../shared/conversations').Encounter[];
   /** When you can next throw bills at a dancer (systems/makeItRain.ts). */

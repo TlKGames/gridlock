@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 698, date: '2026-12-16', title: 'Commercial fishing', items: [
+    'Visit the Boatyard at Herring Quay to buy a Gull Skiff, Lobster Boat or Trawler. Launch at the pier and bring your crew aboard.',
+    'Slow down at least 60 meters offshore to set lobster pots, longlines and shrimp nets. Open Fishing boat to guide yourself back and haul after 30, 45 or 60 game minutes.',
+    'Moor at the home slip. Get warden clearance at the Boatyard and sell the hold at the Fish Market from 4 AM to 8 AM. Each haul pays the crew aboard when you brought it in, even if they reconnect later.',
+  ] },
   { id: 697, date: '2026-12-16', title: 'Shore fishing', items: [
     'Walk to a clear bank or pier and choose Fish from shore. Pick a free rod, line and bait. Leave one inventory cell open.',
     'Set the hook when the float dips. Reel when the line is slack, ease off when the fish runs, then net it. Check Catch log and Records for lengths and weights.',

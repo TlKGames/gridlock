@@ -16,7 +16,7 @@ export type FishAction = 'open'|'cast'|'strike'|'reel'|'ease'|'net'|'release'|'s
 export interface FishCommand { t:'fish'; op:FishAction; tackle?:Tackle; id?:string; page?:number }
 export interface FishView {
   phase:'ready'|'waiting'|'bite'|'fight'|'net';
-  water?:'salt'|'fresh'; market?:boolean; hours?:string;
+  commercial?:boolean; water?:'salt'|'fresh'; market?:boolean; hours?:string;
   tackle:Tackle; note:string; tension?:number; distance?:number; pulling?:boolean;
   total:number; page:number; entries:Catch[]; best:Catch[]; carried:Catch[];
 }

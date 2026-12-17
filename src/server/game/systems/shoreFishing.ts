@@ -65,7 +65,7 @@ export class ShoreFishing {
     page = Math.max(0,Math.min(page|0,Math.ceil(entries.length/LOG_PAGE)-1));
     const end = entries.length-page*LOG_PAGE;
     const a = this.active.get(pl);
-    pl.send({t:'fish',view:{phase:a?.phase ?? 'ready',water:spot?.water,market,
+    pl.send({t:'fish',view:{commercial:!!pl.fleet,phase:a?.phase ?? 'ready',water:spot?.water,market,
       hours:shop && hour(shop.spec.open)+'–'+hour(shop.spec.rush),
       tackle:book?.tackle ?? {rod:0,line:0,bait:0},note,tension:a?.tension,distance:a?.distance,pulling:a?.pulling,
       total:entries.length,page,entries:entries.slice(Math.max(0,end-LOG_PAGE),end).reverse(),

@@ -1,6 +1,7 @@
 // Picking up where you left off: a character's last spot and vehicle are saved with them, and on
 // joining any room (every room is the same city) they're put back there, in that vehicle.
 import { type CharacterLast, PALETTE, VEHICLES } from '../shared/packs';
+import { yard } from '../shared/commercial';
 import { pilotReturn } from './game/systems/airliners';
 import { Mode } from '../shared/protocol';
 import { groundOf } from '../shared/world/levels';
@@ -50,6 +51,12 @@ export function lastOf(w: World, pl: Player, room: string): CharacterLast | unde
   const p = w.peds.get(pl.pid);
   if (!p || p.dead || pl.mode === Mode.Dead || pl.mode === Mode.Busted) return undefined;
   const v = p.vehicle ? w.vehicles.get(p.vehicle) : undefined;
+  // The title and cargo belong to the room. Never spawn a second hull
+  // from a portable character snapshot captured while aboard.
+  if (v?.skipper) {
+    const dock=yard(w.city);
+    return dock && {room,x:dock.x,y:dock.y,angle:0};
+  }
   // A character snapshot may predate a disconnect or a server restart.
   // The runway reservation ends with the session, even during a free lesson.
   if (v?.spec.movement === 'plane') {

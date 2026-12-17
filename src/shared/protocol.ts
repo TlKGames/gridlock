@@ -91,6 +91,7 @@ export interface PaymentReceipt {
   id: string; request: string; sender: string; recipient: string; amount: number; note?: string;
 }
 export type C2S =
+  | import('./commercial').FleetCommand
   | import('./fishing').FishCommand
   | import('./ome').OMeCommand
   | { t: 'pay'; request: string; recipient: string; amount: number; note?: string }
@@ -338,6 +339,7 @@ export interface YouState {
   mp?: number;             // your mount's gallop under its saddle (× its breed's; shared/tack.ts), absent: as bred
   hangar?: { flights: FlightKind[]; available: boolean; planes: { vin: string; home: string; state: 'stored' | 'deployed' | 'recoverable' }[] };
   flightJob?: {kind:FlightKind; vid:number; x:number; y:number; label:string; step:number; remaining:number};
+  workboat?: boolean;
   ownPlane?: boolean;
   climbRate?: number;      // fixed-wing vertical velocity in m/s
   flight?: number;         // car vertical velocity, including zero at the apex
@@ -470,6 +472,7 @@ export interface SalvageSave {
 export interface SalvageMark { x: number; y: number; label: string }
 
 export type S2C =
+  | { t: 'fleet'; view: import('./commercial').FleetView | null }
   | { t: 'fish'; view: import('./fishing').FishView | null }
   | import('./ome').OMeReply
   | { t: 'payment'; request: string; status: 'pending' | 'rejected'; reason: string }
