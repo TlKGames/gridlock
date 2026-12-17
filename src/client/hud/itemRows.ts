@@ -1,3 +1,5 @@
+import { iconsFor } from './inventory/icons';
+import { itemCells } from '../../shared/gearGrid';
 // Items over a counter (packs ITEMS `sold`, RULES.fenceAt): what a place sells for your bag, and the
 // goods a fence will take off you. The server checks everything again (game/items/shop.ts).
 import { weightText } from '../game/units';
@@ -28,8 +30,12 @@ export function itemNote(it: ItemSpec): string {
 /** The counter's stock: `kind` 'item' at a service, 'goods' at a property, 'market' at a stall. */
 export function shopRows(tag: string, you: YouState, _bag: GearView | null, buy: (kind: BuyKind, id: string) => void, kind: 'item' | 'goods' | 'market'): MenuRow[] {
   // Room is space now (docs/INVENTORY.md): the server says if it won't fit.
-  return ITEMS.filter((it) => it.price && it.sold?.includes(tag)).map((it) => ({
-    name: it.name, sub: itemNote(it), price: $(it.price!), group: it.place ? 'Hardware' : 'To carry',
+  const gear=gearItems(_bag);
+  const items=ITEMS.filter(it=>it.price && it.sold?.includes(tag));
+  const picture=typeof document!=='undefined'?iconsFor(items):undefined;
+  return items.map((it) => ({
+    name: it.name, picture:picture?.(it),
+    sub:itemCells(ITEMS.indexOf(it)).join('×')+' · '+(tag==='property:bait_tackle'?gear.filter(t=>t.id===it.id).reduce((n,t)=>n+t.n,0)+' owned · '+(it.id.startsWith('bait_')&&it.id!=='bait_spoon'?'Single cast':'Reusable'):itemNote(it)), price: $(it.price!), group: it.place ? 'Hardware' : 'To carry',
     affordable: you.cash + you.bank >= it.price!, onClick: () => buy(kind, it.id),
   }));
 }

@@ -6,7 +6,7 @@ Loaded bags can be packed, worn and removed intact. A bag cannot go inside itsel
 A path can contain up to three bags, including the worn pack. Moving a bag moves its contents, and the weight includes each item once.
 
 - **Main hand** accepts a fishing rod. Drag one there or double-click it. Configure the equipped rod in Reel Deal on the phone. Double-click it again to put it away.
-- **Guns live in the grid.** Every gun is a grid item with a size (pistol 2×1, rifle 4×2). Only guns in
+- **Guns live in the grid.** Every gun is a grid item with a size (pistol 2×1, rifle 5×2). Only guns in
   an equip slot can be used: **Primary**, **Secondary** (long guns), **Holster** (pistols), **Melee**,
   **Throwable**. Number keys 1-5 pick those slots; Z / X cycle them; fists are always there. Ammo stays
   loaded in each gun (no ammo boxes). One of each kind of gun: picking up or buying another adds its
@@ -32,9 +32,15 @@ A path can contain up to three bags, including the worn pack. Moving a bag moves
 ## Screen
 
 Equipment on the left, pockets / rig / backpack in the middle, the stash (or nobody) on the right.
-Drag to move (R rotates while dragging), double-click to use or equip, right-click for the rest (use,
+Drag to move (R rotates on hover or during a drag), double-click to use or equip, right-click for the rest (use,
 equip, split, drop, give or offer to a player beside you), Ctrl-click to send it across to the stash.
 Controller: D-pad moves the cursor, A picks up / puts down, X uses, Y rotates, B closes.
+
+## Item models and packing
+
+Give each new inventory item a model in meters, viewed along the Z axis. The counter, bag and ground pickup share this model. Run `node scripts/test-all.mjs item-models` to check all installed item packs. A dropped item lies on its broad side. Tiny objects are enlarged to a minimum span of 14 cm on the ground for visibility.
+
+The inventory uses rectangular bounds that include the tilt of each part. Ordinary gear uses 16 cm per cell. Rods pack into five sections and cues into three. Weapons use a separate packing scale. The same calculation runs on the client and server. Legacy cell sizes are used to recover full saves when the new footprint cannot fit. A recovered item uses its new size on the next move.
 
 ## Code
 

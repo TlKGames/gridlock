@@ -1,3 +1,4 @@
+import {withModel} from '../../shared/itemModels';
 // Bayhaven: the original GRIDLOCK city. A ~2 km island of districts, three crews, the law up to
 // the army. Its content (calls, voices, radio) still lives at the project's top-level content/,
 // its models in src/client/models and voices in src/client/voice (see ./client.ts).
@@ -85,7 +86,7 @@ export const BAYHAVEN: Universe = {
   professions: [...PROFESSIONS, ...HARBOUR_PROFESSIONS],
   carsByMeans: CARS_BY_MEANS,
   firms: [...FIRMS, ...HARBOUR_FIRMS],
-  items: [...ITEMS, ...GROW_ITEMS, ...FISH.map(f=>({id:'catch_'+f.id,name:f.name,weight:1})), ...FISHING_STOCK], grow: GROW,
+  items: [...ITEMS, ...GROW_ITEMS, ...FISH.map(f=>({id:'catch_'+f.id,name:f.name,weight:1})), ...FISHING_STOCK].map(withModel), grow: GROW,
   tack: TACK,
   horseGoods: HORSE_GOODS,
   bareRides: BARE_RIDES,

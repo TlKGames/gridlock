@@ -22,14 +22,14 @@ const cellPx = (n: number) => `calc(var(--cell) * ${n})`;
 
 /** A thing, `r` turned on its side; in a grid it sits at its cells, in a slot it fills the box. */
 export function thingEl(t: GearItem, r: boolean, icon: Icon, at?: [number, number]): HTMLElement {
-  const s = specOf(t), [w, h] = turned(s.cells, r);
+  const s = specOf(t),sizeCells=t.legacy??s.cells,[w, h] = turned(sizeCells, r);
   const el = document.createElement('div');
   el.className = `inv-it${t.gun ? ' gun' : ''}${t.bought ? '' : ' found'}`;
   el.dataset.u = String(t.u);
   if (at) Object.assign(el.style, { left: cellPx(at[0]), top: cellPx(at[1]), width: cellPx(w), height: cellPx(h) });
   const url = icon(t);
   // In a grid the picture is the thing's cells (turned with it); in a slot it's fitted to the box.
-  const size = at ? ` style="width:${cellPx(s.cells[0])};height:${cellPx(s.cells[1])}"` : '';
+  const size = at ? ` style="width:${cellPx(sizeCells[0])};height:${cellPx(sizeCells[1])}"` : '';
   const img = url ? `<img src="${url}" alt="" class="${r ? 'r' : ''}"${size}>` : '';
   const n = t.gun ? (t.ammo ? `<span class="n ammo">${t.ammo}</span>` : '') : t.n > 1 ? `<span class="n">${t.n}</span>` : '';
   el.innerHTML = `${img}<span class="nm">${esc(t.car ? `${s.name} (${t.car})` : s.name)}</span>${n}${t.full ? '<span class="full"></span>' : ''}`;

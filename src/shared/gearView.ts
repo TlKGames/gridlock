@@ -5,7 +5,7 @@ import type { BoxKind, EquipSlot } from './gearGrid';
 /** A thing in an inventory: `u` names it in moves; `id` is the item's or the gun's pack id; `n` how
  *  many (a gun: 1); `ammo` a gun's rounds, loaded and spare; `car` a key's car; `bought` paid for,
  *  so it stays with you when you die. `parts`: a gun's fitted parts, by item id. */
-export interface GearItem { inside?: GearGrid[]; u: number; id: string; gun?: true; n: number; ammo?: number; car?: string; bought?: true; full?: true; parts?: string[] }
+export interface GearItem { legacy?:[number,number]; inside?: GearGrid[]; u: number; id: string; gun?: true; n: number; ammo?: number; car?: string; bought?: true; full?: true; parts?: string[] }
 /** A thing where it lies: [column, row, 1 turned on its side, the thing]. */
 export type GearPlaced = [number, number, 0 | 1, GearItem];
 export interface GearGrid { w: number; h: number; at: GearPlaced[] }

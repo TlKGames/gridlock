@@ -44,6 +44,7 @@ export function applyMove(v: GearView, u: number, dest: GearDest): void {
   const from = findIn(v, u);
   if (!from || 'onto' in dest) return;
   if (from.t.inside || from.t.full || (!from.t.gun && ('slot' in from || 'slot' in dest))) return;
+  delete from.t.legacy;
   if ('slot' in from) delete v.slots[from.slot]; else gridsOf(v, from.box)[from.g].at.splice(from.k, 1);
   if ('slot' in dest) v.slots[dest.slot] = from.t;
   else gridsOf(v, dest.box)[dest.g]?.at.push([dest.x, dest.y, dest.r, from.t]);

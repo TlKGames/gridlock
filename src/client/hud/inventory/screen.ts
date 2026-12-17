@@ -11,9 +11,9 @@ import { Drag } from './drag';
 import { iconsFor } from './icons';
 import { type ItemAct, ItemMenu, tipFor } from './menu';
 import { PadCursor } from './padCursor';
-import { applyMove, type Held, type Spot } from './place';
+import { spotFor,applyMove, type Held, type Spot } from './place';
 import { drawCarry, drawEquip, drawSide } from './render';
-import { findIn, gearItems } from './view';
+import { gridsOf,findIn, gearItems } from './view';
 import './inventory.css';
 
 export interface InventoryHost {
@@ -184,7 +184,18 @@ export class InventoryScreen {
     if (e.code === 'Escape') {
       e.preventDefault();
       if (this.menu.isOpen) this.menu.close(); else if (this.drag.active) this.drag.cancel(); else this.close();
-    } else if (e.code === 'KeyR') this.drag.turn();
+    } else if (e.code === 'KeyR' && !this.menu.isOpen) {
+      e.preventDefault();
+      if(this.drag.active)return this.drag.turn();
+      const v=this.view,t=this.thingAt(this.root.querySelector('.inv-grid .inv-it:hover'));
+      if(!v||!t)return;
+      const from=findIn(v,t.u);
+      if(!from||'slot' in from)return;
+      const {box,g,k}=from,[x,y,r]=gridsOf(v,box)[g].at[k];
+      const held={t,u:t.u,r:!r},spot=spotFor(v,held,{box,g,x,y,px:x,py:y});
+      if(spot.ok){this.tip.hidden=true;this.place(held,spot);}
+      else this.tip.textContent='No room to rotate here. Drag to a clear spot and press R.';
+    }
     else if (this.host.isToggleKey(e.code)) { e.preventDefault(); this.close(); }
   }
 

@@ -780,3 +780,34 @@ body:not(.touch) #hud:has(.race-count:not([hidden])) .hud-score {
 @media (max-width: 1150px) {
   body:not(.touch) #hud:has(.ob[data-side]) .hud-score { --score-foot: 174px; }
 }
+
+.phone:has(.reel-row) { width:min(360px,90vw);height:min(690px,calc(100vh - 125px)); }
+.ph-screen:has(.reel-row) { background:linear-gradient(155deg,#173743,#09161e 65%); }
+.phone .reel-row { flex:none; display:grid;grid-template-columns:minmax(0,1fr); gap:3px 10px; padding:9px; background:#ffffff0c; }
+.phone .reel-row.reel-thumb {grid-template-columns:66px minmax(0,1fr)}
+.phone .reel-row .ph-from {color:#f3f6ee; font-size:14px}
+.phone .reel-row .ph-preview {color:#a9c3ca;font-size:12px}
+.phone .reel-row img {width:66px;height:55px;object-fit:contain;grid-row:1/4; background:radial-gradient(#49606a,#1d303b);border-radius:7px}
+.phone .reel-row.reel-plate img {width:100%;height:120px}
+.reel-row strong {color:#ffd171; font-size:10px;letter-spacing:1.3px;text-transform:uppercase}
+.reel-row .reel-Equipped,.reel-row .reel-Available {color:#76e6c1}
+.reel-row .reel-Missing,.reel-row .reel-Shop {color:#ff9c89}
+.phone .reel-row:has(.reel-Apply) {background:#176252;position:sticky;bottom:0;z-index:1;box-shadow:0 -4px 12px #07191faa}
+.phone .reel-row:has(.reel-Apply) strong {display:none}
+.phone .reel-row.reel-thumb:has(strong) {padding:6px 8px;gap:1px 8px}
+.phone .reel-row.reel-thumb:has(strong) img {height:48px}
+.ph-screen:has(.reel-row) {scroll-padding-bottom:65px}
+
+.angling { position:absolute;inset:0;pointer-events:none;color:white;text-shadow:0 1px 3px #00121a;font:13px system-ui;font-variant-numeric:tabular-nums }
+.angling aside {position:absolute;right:2%;bottom:4%;display:grid;grid-template-columns:54px 1fr;gap:2px 10px;align-items:center;padding:9px 14px;background:linear-gradient(110deg,#071d2199,#081822ef);border-right:3px solid #8dd8c0;border-radius:8px 0 0 8px}
+.angling img {width:54px;height:49px;object-fit:contain;grid-row:1/4}
+.angling span {color:#98e3cf;font-weight:600}
+.angling strong {font-size:15px}
+.angling small {font-size:12px;white-space:pre;color:#e2eeee}
+.angling section {position:absolute;bottom:5%;left:50%;transform:translateX(-50%);width:min(32vw,415px);text-align:center;padding:9px;background:linear-gradient(90deg,transparent,#04181ecc 24% 76%,transparent)}
+.angling section div {height:8px;margin:6px 0;background:#071216dc;box-shadow:0 0 0 1px #eaf7ee55;border-radius:4px;overflow:hidden}
+.angling section i {display:block;width:100%;height:100%;background:#bfe5a1;transform-origin:left}
+.angling .fight i {background:linear-gradient(90deg,#77d4bd,#ffcf69 77%,#ff6247)}
+.angling b {font-size:15px;display:block}
+#hud:has(> .angling) :is(.hud-hotbar,.crosshair,.hud-br) {visibility:hidden}
+@media(max-width:850px){.angling section{width:62vw;bottom:24%}.angling aside{right:1%;bottom:2%}}

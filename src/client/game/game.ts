@@ -449,6 +449,7 @@ export class Game {
     this.compassPins = compassPins(city);
     this.phone = new Phone(this.hud.root);
     this.phone.reel=this.fishing.app;
+    this.phone.reel.equipRod=u=>this.conn.send({t:'item',op:'equip',u});
     this.phone.reel.log.holderLabel=slot=>{
       const action=ROD_SLOTS[slot],item=this.bag?.slots[action],bite=this.rodBites.get(slot);
       const key=keyName(this.input.bindings.keys(action)[0]??'');
@@ -1496,7 +1497,7 @@ export class Game {
     this.choirSongs.update(dt, this.choirNow, lead ?? null, disp, this.sound.musicLevel);
     this.combatDebug.metrics = this.feel.telemetry.summary();
     this.combatDebug.frame(own);
-    if(own)this.fishing.reel?.draw(this.stage.scene,this.stage.camera,own,!!rod && this.view.firstPerson);
+    if(own)this.fishing.reel?.draw(this.stage.scene,this.stage.camera,own,!!rod && this.view.firstPerson,this.phone.isOpen?undefined:this.hud.root,this.map);
     const arms=own && this.view.firstPerson && !sat && (!own.vid || boatRod) && (!!rod || depth>=SWIM_DEPTH);
     this.waterArms.show(this.stage.scene,this.stage.camera,dt,own?Math.hypot(own.vx,own.vy):0,
       arms && own ? this.fpState(own)?.who : undefined,rod?.grip);

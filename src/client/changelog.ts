@@ -3,6 +3,12 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 702, date: '2026-12-16', title: 'Fishing, tackle and inventory', items: [
+    'Watch the rod load and spring forward. Follow the line, spoon and surface ripples. Cast power, drag, line out and fight tension appear in first person.',
+    'Open Reel Deal to see pictures of your gear, pick a rod and compare equipped tackle with what you own. The regional guide shows local fish, bait, feeding times and water depth.',
+    'Look for swimming fish near the bank. Visit Bait & Tackle for a $76 starter setup including one nightcrawler.',
+    'Dropped items now rest on the ground. Shops and bags show model previews and grid sizes. Press R over an item or during a drag to rotate it. Leave space for larger catches.',
+  ] },
   { id: 701, date: '2026-12-16', title: 'Rod holders', items: [
     'Cast a float or bottom rig from shore, a pier or a stopped boat. Press J, K or L to set it in one of three holders. Each line uses its own gear.',
     'Watch for the rod tip to dip. Press its key again nearby and right click to set the hook. You can swap two waiting rods without reeling either one in.',

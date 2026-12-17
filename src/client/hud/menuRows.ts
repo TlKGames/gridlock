@@ -21,6 +21,7 @@ export type MenuValue =
 
 export interface MenuRow {
   name: string;
+  picture?:string;
   sub?: string;
   price?: string;
   affordable?: boolean;
@@ -64,6 +65,10 @@ export function buildRow(r: MenuRow, changed: () => void): { row: HTMLElement; b
   const v = r.value;
   const acts = live && (!!r.onClick || v?.kind === 'toggle' || v?.kind === 'select');
   const row = el('div', `mm-row${r.gap ? ' gap' : ''}${r.disabled ? ' disabled' : ''}${r.slots ? ' slotted' : ''}${acts && !r.slots ? ' act' : ''}${v || r.fixed !== undefined || r.ticking ? ' valued' : ''}${v?.kind === 'slider' && live ? ' live' : ''}`);
+  if(r.picture){
+    const image=new Image(66,48);image.alt='';image.src=r.picture;
+    row.appendChild(image);
+  }
   const nm = row.appendChild(el('div', 'mm-nm', r.name));
   if (r.sub) nm.appendChild(el('small', '', r.sub));
   else if (r.tickingSub) nm.appendChild(el('small', '', r.tickingSub()));

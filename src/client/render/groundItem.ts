@@ -1,0 +1,28 @@
+import { Box3, Group, Vector3 } from 'three';
+import { ITEMS,WEAPONS } from '../../shared/packs';
+import { PK } from '../../shared/protocol';
+import { weaponModel } from './weaponMesh';
+import { itemModel } from '../../shared/itemModels';
+import type { WeaponPart } from '../../shared/packs/types';
+
+const cash:WeaponPart[]=[
+  {shape:'box',mat:'#498a55',x:[-.09,.09],y:[-.04,.04],z:[-.02,.02]},
+  {shape:'box',mat:'#f2ecc9',x:[-.02,.02],y:[-.041,.041],z:[-.021,.021]}];
+const specials=new Map([[PK.cash as number,cash],[PK.health,itemModel('medkit')],[PK.armor,itemModel('tac_vest')]]);
+export function groundItem(type:number,index:number){
+  const spec=type===PK.item?ITEMS[index]:type===PK.weapon?WEAPONS[index]:undefined;
+  const parts=spec?.model??specials.get(type);
+  const root=new Group();
+  if(!parts?.length)return root;
+  const key=type===PK.weapon?spec!.id:'pickup/'+(spec?.id??type);
+  const model=weaponModel(key,parts);
+  // Lay the broad face up, with the lower bound resting on the actual floor.
+  model.rotation.x=-Math.PI/2;
+  const bounds=new Box3().setFromObject(model),center=bounds.getCenter(new Vector3());
+  const span=bounds.getSize(new Vector3());
+  const scale=Math.max(1,.14/Math.max(span.x,span.z,.01));
+  model.scale.setScalar(scale);
+  model.position.set(-center.x,-bounds.min.y,-center.z).multiplyScalar(scale);
+  root.add(model);
+  return root;
+}

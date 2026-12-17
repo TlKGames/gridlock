@@ -108,7 +108,7 @@ export class Drag {
     g.className = 'inv-ghost';
     const [w, hh] = h.r ? [specOf(h.t).cells[1], specOf(h.t).cells[0]] : specOf(h.t).cells, c = this.host.cell();
     Object.assign(g.style, { width: `${w * c}px`, height: `${hh * c}px` });
-    g.appendChild(thingEl(h.t, h.r, this.host.icon, [0, 0]));
+    g.appendChild(thingEl({...h.t,legacy:undefined}, h.r, this.host.icon, [0, 0]));
     this.host.root.appendChild(g);
   }
 

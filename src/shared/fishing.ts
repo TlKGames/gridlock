@@ -26,6 +26,7 @@ export interface HolderPose {
   angle:number; distance:number; bite:boolean; boat?:number;
 }
 export interface LineState {
+  terminal?:Tackle;
   resume?:{rig:number;speed:number};
   strike?:StrikeView;
   phase:'waiting'|'bite'|'fight'|'landed'; angle:number; distance:number; tension:number;
@@ -37,6 +38,8 @@ export interface AnglerPose {
   pid:number; angle:number; distance:number; tension:number; lift:boolean; wind:boolean; rod:number;
 }
 export interface FishView {
+  rods?:{uid:number;model:number}[];
+  available?:Record<string,number>; configured?:boolean; deployed?:boolean;
   stats?:Record<number,import('./fishingLog').SpeciesStats>;
   setup?:boolean; hand?:number; commercial?:boolean; market?:boolean; hours?:string; river?:number; kind?:WaterKind; region:Region;
   temp:number; bearing:number; stock:Record<string,number>; tackle:Tackle; note:string;

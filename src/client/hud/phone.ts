@@ -1,3 +1,4 @@
+import { fishPicture,tacklePicture } from './fieldArt';
 // Your cell phone: slides up at the bottom right like a handset (P / LB). Home has Contacts (people
 // and gangs whose number you have: call to ask for work), Messages (texts), Voicemail (messages
 // left on missed calls, played as a call) and Bank. A gang calling pops it up
@@ -617,9 +618,17 @@ export class Phone {
         back.onclick=()=>this.back();
         box.querySelector('.ph-title')!.prepend(back);
       }
-      this.reel?.rows().forEach(({title,detail,run},i)=>{
+      this.reel?.rows().forEach(({title,detail,run,item,fish,large,state},i)=>{
         const button=row(i,'<span class="ph-from">'+esc(title)+'</span><span class="ph-preview">'+esc(detail)+'</span>',()=>this.choose());
-        button.classList.add(run?'reel-link':'reel-stat');
+        button.classList.add(run?'reel-link':'reel-stat','reel-row');
+        if(item||fish!==undefined){
+          const img=new Image();img.src=fish!==undefined?fishPicture(fish):tacklePicture(item!);
+          img.alt='';button.prepend(img);button.classList.add(large?'reel-plate':'reel-thumb');
+        }
+        if(state){
+          const badge=document.createElement('strong');
+          badge.textContent=state;badge.className='reel-'+state.split(' ')[0];button.appendChild(badge);
+        }
         box.appendChild(button);
       });
     } else if (s === 'grow') {

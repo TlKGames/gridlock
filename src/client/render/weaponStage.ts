@@ -100,7 +100,7 @@ const thumbs = new Map<string, string>();
 /** Side-on pictures (muzzle to the right) of each model, as image URLs; made once and kept. `px`:
  *  the picture's size (an inventory cell shape, hud/inventory), kept under `key` either way. `make`:
  *  the model to draw, when it's more than `parts` (a gun with its fitted parts, render/gunBuild.ts). */
-export function weaponThumbs(items: { key: string; parts: WeaponPart[]; make?: () => THREE.Group }[], px: [number, number] = [240, 120]): Map<string, string> {
+export function weaponThumbs(items: { key: string; parts: WeaponPart[]; size?:[number,number]; make?: () => THREE.Group }[], px: [number, number] = [240, 120]): Map<string, string> {
   const todo = items.filter((i) => !thumbs.has(i.key));
   if (!todo.length) return thumbs;
   const canvas = document.createElement('canvas');
@@ -111,13 +111,16 @@ export function weaponThumbs(items: { key: string; parts: WeaponPart[]; make?: (
   lights(scene);
   studio(r, scene);
   const cam = new THREE.PerspectiveCamera(22, px[0] / px[1], 0.01, 50);
-  for (const { key, parts, make } of todo) {
+  for (const { key, parts, make, size:frame } of todo) {
+    if(frame && (canvas.width!==frame[0]||canvas.height!==frame[1])){
+      r.setSize(...frame,false);cam.aspect=frame[0]/frame[1];cam.updateProjectionMatrix();
+    }
     const m = make ? make() : weaponModel(key, parts, true);
-    const b = make ? new THREE.Box3().setFromObject(m) : modelBounds(key, parts), c = b.getCenter(new THREE.Vector3()), size = b.getSize(new THREE.Vector3());
+    const b = make || frame ? new THREE.Box3().setFromObject(m) : modelBounds(key, parts), c = b.getCenter(new THREE.Vector3()), size = b.getSize(new THREE.Vector3());
     m.position.set(-c.x, -c.y, -c.z);
     scene.add(m);
     // Fit the length across the frame (or the height, for upright things like a bottle).
-    const half = Math.max(size.x / 2 / cam.aspect, size.y / 2) * 1.12;
+    const half = Math.max(size.x / 2 / cam.aspect, (size.y+size.z*.22) / 2) * 1.12;
     const d = half / Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
     cam.position.set(0, d * 0.22, d);
     cam.lookAt(0, 0, 0);

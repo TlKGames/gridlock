@@ -107,8 +107,9 @@ export function tipFor(t: GearItem): string {
     note = [w?.clip ? `${t.ammo ?? 0} rounds` : '', `${s.cells[0]}×${s.cells[1]}`].filter(Boolean).join(' · ');
   } else {
     const it = ITEMS[itemIndex(t.id)];
-    note = it ? itemNote(it) : '';
+    note = [it?itemNote(it):'',s.cells.join('×')].filter(Boolean).join(' · ');
   }
   const tag = t.bought ? 'Bought: yours to keep' : 'Found: left behind if you die';
+  note+=(t.legacy?' · Old packing, expands when moved':'')+' · R to rotate';
   return `<b>${esc(s.name)}${t.n > 1 ? ' ×' + t.n : ''}</b>${t.car ? `For the ${esc(t.car)}<br>` : ''}${esc(note)}${t.full ? '<br>Has things in it' : ''}<br><span class="tag">${tag}</span>`;
 }

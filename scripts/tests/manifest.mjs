@@ -134,6 +134,7 @@ export const CHECKS = [
   { script: 'commercial-fishing', covers: ['src/shared/commercial.ts','src/server/game/systems/{commercial,moorings,crews}.ts','src/client/hud/commercial.ts','src/server/room.ts'] },
   { script: 'boats', covers: ['src/shared/sim/{boat,offshore}.ts','src/client/hud/bigMap.ts','src/client/render/coastalWater.ts'] },
   { script: 'swimming', covers: ['src/shared/world/{waterways,bathymetry,yardLayout}.ts','src/server/game/systems/{players,movement}.ts','src/client/game/predict.ts','src/client/render/{waterPose,worldView,basinWater,waterSurface}.ts'] },
+  { script: 'item-models', covers: ['src/shared/{itemModels,tackleModels,modelFootprint,gearGrid}.ts','src/client/render/groundItem.ts','src/universes/**','src/server/game/items/gearSave.ts'] },
   { script: 'rod-holders', covers: ['src/server/game/systems/shoreFishing.ts','src/shared/{fishing,gearGrid}.ts','src/client/render/rodHolders.ts','src/client/hud/reel.ts'] },
   { script: 'shore-fishing', covers: ['src/shared/{fishing,fishingLog,fishSpecies}.ts','src/server/game/systems/{shoreFishing,fishBoard}.ts','src/server/game/items/{gear,gearSave}.ts','src/client/hud/{fishing,reel,phoneReel,phoneFishingLog}.ts','src/client/render/shoreRod.ts','src/shared/{regions,world/waterways}.ts'] },
   { script: 'market', covers: ['src/client/game/interact.ts', 'src/server/game/items/shop.ts', 'src/universes/bayhaven/{items,squares}.ts', 'src/server/game/systems/market.ts', 'src/server/game/serviceRoster.ts', 'src/shared/world/{market,stalls,squareLayout}.ts'] },

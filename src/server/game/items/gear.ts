@@ -9,7 +9,7 @@ import type { HeldWeapon } from '../entities';
 export interface ItemThing { catchId?: string; catchLb?: number; u: number; i: number; n: number; vin?: string; bought?: true; grids?: Grid[] }
 export interface GunThing { u: number; h: HeldWeapon }
 export type Thing = ItemThing | GunThing;
-export interface Placed { x: number; y: number; r: boolean; t: Thing }
+export interface Placed { legacy?:Cells; x: number; y: number; r: boolean; t: Thing }
 export interface Grid { w: number; h: number; at: Placed[] }
 export interface Gear { slots: Partial<Record<EquipSlot, Thing>>; pockets: Grid[] }
 
@@ -37,7 +37,7 @@ export const newGrid = ([w, h]: Cells): Grid => ({ w, h, at: [] });
 
 /** A grid's things as rects, leaving one out (one being moved within it). */
 export const rectsOf = (g: Grid, skip?: Thing): Rect[] =>
-  g.at.filter((p) => p.t !== skip).map((p) => { const [w, h] = turned(cellsOf(p.t), p.r); return { x: p.x, y: p.y, w, h }; });
+  g.at.filter((p) => p.t !== skip).map((p) => { const [w, h] = turned(p.legacy??cellsOf(p.t), p.r); return { x: p.x, y: p.y, w, h }; });
 
 /** The grids you carry, in the order things are put away: pockets, rig, backpack. */
 export function carried(gear: Gear): Grid[] {

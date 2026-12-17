@@ -1,11 +1,11 @@
 // Gear saved and loaded (a character's, a stash's), and the view the client is sent. A save from a
 // browser is made safe: known things only, sane counts, keys with real VINs, each thing where it
 // fits (else put wherever it fits, else gone).
-import { EQUIP_SLOTS, type EquipSlot, MAX_STACK } from '../../../shared/gearGrid';
+import { clear,turned,type Cells,EQUIP_SLOTS, type EquipSlot, MAX_STACK } from '../../../shared/gearGrid';
 import type { GearGrid, GearItem } from '../../../shared/gearView';
 import { ITEMS, itemIndex, type SavedGear, type SavedPlaced, type SavedThing, VEHICLES, WEAPONS, weaponIndex } from '../../../shared/packs';
 import { gunStats, slotFor, withPart } from '../../../shared/weaponParts';
-import { emptyGrids, fitsSlot, type Gear, type Grid, isGun, newGear, newGrid, newU, placeAt, placeIn, type Thing } from './gear';
+import { cellsOf,rectsOf,emptyGrids, fitsSlot, type Gear, type Grid, isGun, newGear, newGrid, newU, placeAt, placeIn, type Thing } from './gear';
 
 const VIN = /^[a-f0-9-]{36}$/;
 // A full three-tier carry grid can exceed the former 300-item budget.
@@ -67,11 +67,31 @@ export function loadThing(raw: unknown, budget: { left: number }, depth=0): Thin
 
 /** Saved things into a grid, each where it was if that's clear, else wherever it fits. */
 export function loadInto(g: Grid, raw: unknown, budget: { left: number }, spill: Grid[] = [], depth=0): void {
+  // Validate a second layout at the saved coordinates. If model sizing makes
+  // a previously full grid impossible to repack, retain the original footprint
+  // for those placements only. Moving a thing always uses its full model.
+  const saved:Grid={...g,at:[...g.at]};
+  const start=g.at.length;
+  let valid=true,overflow=false;
   for (const row of Array.isArray(raw) ? raw : []) {
     if (!Array.isArray(row)) continue;
     const t = loadThing(row[3], budget,depth);
-    if (t && !placeAt(g, t, Number(row[0]), Number(row[1]), row[2] === 1)) placeIn([g, ...spill], t);
+    if(!t)continue;
+    const x=Number(row[0]),y=Number(row[1]),r=row[2]===1;
+    if(valid){
+      const before:Cells=isGun(t)?WEAPONS[t.h.w].cells??[2,1]:ITEMS[t.i].cells??[1,1];
+      const now=cellsOf(t);
+      const fits=(c:Cells)=>clear(saved.w,saved.h,rectsOf(saved),x,y,...turned(c,r));
+      const old=turned(before,r),full=turned(now,r);
+      const smaller=old[0]<=full[0]&&old[1]<=full[1]&&(old[0]<full[0]||old[1]<full[1]);
+      if(smaller&&fits(before))saved.at.push({x,y,r,t,legacy:before});
+      else if(fits(now))saved.at.push({x,y,r,t});
+      else if(fits(before))saved.at.push({x,y,r,t,legacy:before});
+      else valid=false;
+    }
+    if(!placeAt(g,t,x,y,r)&&!placeIn([g,...spill],t))overflow=true;
   }
+  if(overflow&&valid&&spill.every(other=>other===g))g.at.splice(start,g.at.length-start,...saved.at.slice(start));
 }
 
 export function loadGear(raw: unknown): Gear {
@@ -111,7 +131,7 @@ export function viewThing(t: Thing, carOf: (vin: string) => number | undefined, 
   };
 }
 export const viewGrid = (g: Grid, carOf: (vin: string) => number | undefined): GearGrid =>
-  ({ w: g.w, h: g.h, at: g.at.map((p) => [p.x, p.y, p.r ? 1 : 0, viewThing(p.t, carOf)]) });
+  ({ w: g.w, h: g.h, at: g.at.map((p) => [p.x, p.y, p.r ? 1 : 0, p.legacy?{...viewThing(p.t,carOf),legacy:p.legacy}:viewThing(p.t, carOf)]) });
 
 export function viewSlots(gear: Gear, carOf: (vin: string) => number | undefined): Partial<Record<EquipSlot, GearItem>> {
   const out: Partial<Record<EquipSlot, GearItem>> = {};

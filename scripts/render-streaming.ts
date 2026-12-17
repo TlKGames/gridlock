@@ -25,7 +25,7 @@ import { mirrors, type MirrorKind } from '../src/client/render/mirrorView';
 
 class TileWorker {
   static last: TileWorker;
-  request?: { seed: number; universe: string; i: number; j: number };
+  request?: { seed: number; suburbanLayout?:1|2; universe: string; i: number; j: number };
   onmessage?: (event: { data: Uint8ClampedArray | null }) => void;
   terminated = false;
   constructor() { TileWorker.last = this; }
@@ -40,7 +40,7 @@ const ground = new FarGround(scene, new CityMap(generateCity(1337)),
 const finish = (steps: Generator<void>) => { for (const _ of steps) { /* consume the build */ } };
 finish(ground.build(4, 2, 1, 10));
 const worker = TileWorker.last;
-assert.deepEqual(worker.request, { seed: 1337, universe: 'bayhaven', i: 2, j: 1 });
+assert.deepEqual(worker.request, { seed: 1337, suburbanLayout:2, universe: 'bayhaven', i: 2, j: 1 });
 assert.equal(ground.full, true);
 const pixels = new Uint8ClampedArray(64 * 64 * 4).fill(255);
 worker.onmessage!({ data: pixels });

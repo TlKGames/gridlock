@@ -1,3 +1,4 @@
+import { tackleModel } from './tackleModels';
 import type { Region } from './regions';
 import type { WaterKind } from './world/waterways';
 
@@ -39,14 +40,14 @@ export const FISH=[
   fish('starry','Starry flounder',11,26,14,.00046,['river','ocean'],west,[1,2,0],54,12,'day','dive'),
 ];
 const stock=(id:string,name:string,price:number,weight:number,cells:[number,number]=[1,1])=>
-  ({id,name,price,weight,cells,sold:['property:bait_tackle']});
+  ({id,name,price,weight,cells,model:tackleModel(id),sold:['property:bait_tackle']});
 export const RODS=[
-  {...stock('rod_spin','6 ft 6 in Medium spinning rod',38,.28,[3,1]),reach:23,flex:.82},
-  {...stock('rod_surf','10 ft Heavy surf rod',92,.48,[4,1]),reach:41,flex:1.16},
-  {...stock('rod_ul','5 ft 6 in Ultralight rod',54,.16,[2,1]),reach:16,flex:.65},
+  {...stock('rod_spin','6 ft 6 in Medium spinning rod',35,.28,[3,1]),reach:23,flex:.82},
+  {...stock('rod_surf','10 ft Heavy surf rod',110,.48,[4,1]),reach:41,flex:1.16},
+  {...stock('rod_ul','5 ft 6 in Ultralight rod',50,.16,[2,1]),reach:16,flex:.65},
 ];
-export const LINES=[{...stock('line_mono','8 lb monofilament',6,.08),test:8},{...stock('line_braid','20 lb braid',16,.09),test:20},{...stock('line_fluoro','4 lb fluorocarbon',8,.06),test:4}];
-export const BAITS=[stock('bait_worm','Nightcrawler',1,.01),stock('bait_shrimp','Live shrimp',2,.02),stock('bait_cut','Cut shad',2,.03),stock('bait_minnow','Live minnow',2,.02),stock('bait_spoon','Silver casting spoon',9,.03)];
-export const REELS=[{...stock('reel_2500','2500 spinning reel',24,.25),speed:2.6},{...stock('reel_5000','5000 saltwater reel',65,.48),speed:3.8}];
-export const RIGS=[stock('rig_float','Slip float & size 6 hook',4,.03),stock('rig_bottom','Carolina rig & circle hook',7,.07),stock('rig_snap','Snap swivel for spoons',3,.01)];
+export const LINES=[{...stock('line_mono','8 lb monofilament',6,.08),test:8},{...stock('line_braid','20 lb braid',19,.09),test:20},{...stock('line_fluoro','4 lb fluorocarbon',13,.06),test:4}];
+export const BAITS=[stock('bait_worm','Nightcrawler',1,.01),stock('bait_shrimp','Live shrimp',2,.02),stock('bait_cut','Cut shad',2,.03),stock('bait_minnow','Live minnow',2,.02),stock('bait_spoon','Silver casting spoon',6,.03)];
+export const REELS=[{...stock('reel_2500','2500 spinning reel',30,.25),speed:2.6},{...stock('reel_5000','5000 saltwater reel',85,.48),speed:3.8}];
+export const RIGS=[stock('rig_float','Slip float & size 6 hook',4,.03),stock('rig_bottom','Carolina rig & circle hook',5,.07),stock('rig_snap','Snap swivel for spoons',2,.01)];
 export const FISHING_STOCK=[...RODS,...REELS,...LINES,...RIGS,...BAITS];

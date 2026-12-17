@@ -1,3 +1,6 @@
+import { AnglingHud } from './anglingHud';
+import type { Tackle } from '../../shared/fishing';
+import type {CityMap} from '../../shared/world/city';
 import type { Camera, Scene } from 'three';
 import { ShoreRod } from '../render/shoreRod';
 import { FISH, type FishCommand, type LineState } from '../../shared/fishing';
@@ -5,7 +8,14 @@ import { FISH, type FishCommand, type LineState } from '../../shared/fishing';
 // No DOM or input listeners. The normal game input loop owns the rod.
 export class ReelView {
   private rod:ShoreRod;
-  rig=0;
+  private hud=new AnglingHud();
+  tackle:Tackle={rod:0,reel:0,bait:0,line:0,rig:0};
+  set rig(rig:number){this.tackle.rig=rig;}
+  get rig(){return this.tackle.rig??0;}
+  private inHud=false;
+  private releasePower=0;
+  private released=0;
+  private duration=1;
   private angle=0;
   private charge?:number;
   private pending=false;
@@ -30,7 +40,7 @@ export class ReelView {
   reset(){
     this.charge=this.state=undefined;
     this.pending=false;
-    this.rod.hide();
+    this.rod.hide();this.hud.hide();this.inHud=false;
   }
   cancel(){
     if(this.pending)this.send({t:'fish',op:'close'});
@@ -38,16 +48,17 @@ export class ReelView {
   }
   destroy(){this.reset();this.rod.dispose();}
   line(state:LineState){
+    if(state.terminal)this.tackle={...state.terminal};
     if(state.resume){
       this.pending=true;
       this.rig=state.resume.rig;
       this.drag=state.drag;this.speed=state.resume.speed;
-      this.state=state;this.splash=performance.now()-500;this.next=0;
+      this.released=performance.now()-3000;this.state=state;this.splash=performance.now()-3000;this.next=0;
     }
     if(!this.pending)return;
-    if(!this.state){this.splash=performance.now();this.next=0;}
+    if(!this.state){this.duration=470+state.distance*15;this.splash=Math.max(performance.now(),this.released+155);this.next=0;}
     this.state=state;
-    if(state.fish){
+    if(state.fish&&!this.inHud){
       const f=state.fish;
       this.notice(FISH[f.species].name+' · '+f.pounds+' lb · '+f.inches+' in · Left to keep, right to release');
     }
@@ -56,7 +67,7 @@ export class ReelView {
     const d=-Math.sign(dy);
     if(speed)this.speed=Math.min(1.5,Math.max(.3,this.speed+d*.1));
     else this.drag=Math.min(1,Math.max(.08,this.drag+d*.04));
-    this.notice((speed?'Retrieve ':'Drag ')+Math.round(100*(speed?this.speed:this.drag))+'%');
+    if(!this.inHud)this.notice((speed?'Retrieve ':'Drag ')+Math.round(100*(speed?this.speed:this.drag))+'%');
     this.control();
   }
   input(fire:boolean,lift:boolean,angle:number,enabled:boolean){
@@ -75,7 +86,7 @@ export class ReelView {
       this.angle=angle;
       if(left)this.charge=performance.now();
       if(!fire && this.charge!==undefined){
-        this.pending=true;
+        this.pending=true;this.released=performance.now();this.releasePower=this.power();
         this.send({t:'fish',op:'cast',aim:angle,power:this.power()});
         this.charge=undefined;
       }
@@ -87,9 +98,13 @@ export class ReelView {
     this.send({t:'fish',op:'control',drag:this.drag,speed:this.speed,lift:this.lift,wind:this.wind});
     this.next=performance.now()+300;
   }
-  draw(scene:Scene,camera:Camera,own:{x:number;y:number},visible:boolean){
+  draw(scene:Scene,camera:Camera,own:{x:number;y:number},visible:boolean,parent?:HTMLElement,map?:CityMap){
+    const now=performance.now(),flight=this.state?(now-this.splash)/this.duration:-1;
+    this.inHud=!!(visible&&parent&&this.fishing);
+    if(parent&&this.inHud)this.hud.draw(parent,this.state,this.tackle,this.power(),this.drag,this.speed,this.wind,this.pending&&flight<1);
+    else this.hud.hide();
     if(!visible)return this.rod.hide();
-    this.rod.draw(scene,camera,own,this.state,this.power(),this.lift,
-      Math.min(1,(performance.now()-this.splash)/470),this.wind && !!this.state,this.rig,this.speed);
+    this.rod.draw(scene,camera,own,this.state,this.pending?this.releasePower:this.power(),this.lift,
+      flight,this.wind && !!this.state,this.rig,this.speed,this.tackle,this.pending?(now-this.released)/1000:-1,map);
   }
 }

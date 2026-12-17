@@ -39,7 +39,7 @@ export function gridsOf(v: GearView, box: string): GearGrid[] {
 
 /** A grid's things as rects (one left out: the one being moved). */
 export const rectsIn = (g: GearGrid, skip?: number) => g.at.filter((p) => p[3].u !== skip).map(([x, y, r, t]) => {
-  const c = specOf(t).cells, [w, h] = r ? [c[1], c[0]] : c;
+  const c = t.legacy??specOf(t).cells, [w, h] = r ? [c[1], c[0]] : c;
   return { x, y, w, h, u: t.u };
 });
 

@@ -18,7 +18,7 @@ export class FishingPanel {
     const rod=RODS.findIndex(r=>r.id===hand?.id);
     if(rod>=0){
       this.reel=new ReelView(rod,this.send,this.notice);
-      this.app.open();
+      this.app.open(true);
     }
   }
   line(s:LineState){this.reel?.line(s);}
@@ -49,7 +49,7 @@ export class FishingPanel {
   receive(view:FishView|null) {
     if(view?.setup){
       this.app.receive(view);
-      if(this.reel && !this.reel.fishing && view.hand===this.reel.model)this.reel.rig=view.tackle.rig??0;
+      if(this.reel && !this.reel.fishing && view.hand===this.reel.model)this.reel.tackle={...view.tackle};
       this.refresh();
       return;
     }

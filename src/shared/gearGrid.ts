@@ -1,3 +1,4 @@
+import {footprint} from './modelFootprint';
 // The inventory's geometry (docs/INVENTORY.md), shared so the server places things and the client
 // previews a drop the same way: what space a thing takes, which equip slot takes which gun, and
 // where a thing fits in a grid.
@@ -32,8 +33,8 @@ export function slotTakes(slot: EquipSlot, t: { gun?: number; item?: number }): 
   return t.item !== undefined && ITEMS[t.item]?.container?.wear === slot;
 }
 
-export const itemCells = (i: number): Cells => ITEMS[i]?.cells ?? [1, 1];
-export const gunCells = (wi: number): Cells => WEAPONS[wi]?.cells ?? [2, 1];
+export const itemCells = (i: number): Cells => ITEMS[i]?footprint(ITEMS[i]):[1,1];
+export const gunCells = (wi: number): Cells => WEAPONS[wi]?footprint(WEAPONS[wi],true):[2,1];
 /** Cells as placed: turned on its side (`r`) it's as tall as it was wide. */
 export const turned = (c: Cells, r: boolean): Cells => (r ? [c[1], c[0]] : c);
 

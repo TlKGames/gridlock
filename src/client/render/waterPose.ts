@@ -1,4 +1,6 @@
 import { BoxGeometry, Group, Mesh, MeshLambertMaterial, Vector3, type Camera, type Scene } from 'three';
+import {weaponModel} from './weaponMesh';
+import {BAITS} from '../../shared/fishSpecies';
 import { HookedFish } from './shoreRod';
 import type { AnglerPose } from '../../shared/fishing';
 import { POLE_L, POLE_R, reach, SHOULDER_L, SHOULDER_R } from './armIk';
@@ -51,7 +53,7 @@ export class WaterArms {
   }
 }
 
-interface CastPose {fish:HookedFish;start:number;last:number;pose:AnglerPose;rod:Group;line:Mesh;tip:Mesh;float:Mesh;crank:number}
+interface CastPose {lure:Group;fish:HookedFish;start:number;last:number;pose:AnglerPose;rod:Group;line:Mesh;tip:Mesh;float:Mesh;crank:number}
 const blank=new BoxGeometry(1,1,1);
 const graphite=new MeshLambertMaterial({color:0x192832});
 const thread=new MeshLambertMaterial({color:0xe8f5ff});
@@ -71,8 +73,10 @@ export class Anglers {
     const rod=new Group(),line=new Mesh(blank,thread),tip=new Mesh(blank,graphite),float=new Mesh(blank,cork);
     float.scale.set(.085,.16,.085);
     const fish=new HookedFish();
-    rod.add(line,tip,float,fish);
-    this.streams.set(pose.pid,{fish,start:now,last:now,pose,rod,line,tip,float,crank:0});
+    const lure=weaponModel('gear/bait_spoon',BAITS[4].model);
+    lure.scale.setScalar(1.8);
+    rod.add(line,tip,float,fish,lure);
+    this.streams.set(pose.pid,{lure,fish,start:now,last:now,pose,rod,line,tip,float,crank:0});
   }
   tick(now:number){
     for(const [pid,s] of this.streams){
@@ -87,7 +91,11 @@ export class Anglers {
   draw(v:PedView,pid:number,now:number,dt:number){
     const s=this.streams.get(pid);
     if(!s)return;
-    const p=s.pose,u=Math.min(1,(now-s.start)/.47);
+    const p=s.pose,elapsed=now-s.start;
+    const u=Math.max(0,Math.min(1,(elapsed-.16)/(.47+p.distance*.015)));
+    const swing=p.idle?0:Math.max(0,1-elapsed/.23);
+    const snap=Math.sin(Math.PI*swing);
+    grip.set(.46-.22*swing+.15*snap,1.24+.24*swing,.15+.09*swing);
     if(s.rod.parent!==v.root)v.root.add(s.rod);
     s.rod.visible=true;
     v.root.rotation.y=-p.angle;
@@ -95,17 +103,22 @@ export class Anglers {
     v.gun.visible=false;v.weapon=-2;
     s.line.visible=!p.idle;
     s.float.visible=!p.idle && !p.rig;
-    const pitch=p.idle?.48:.22-(p.bite?.19+.12*Math.sin(now*23):0)+(1-u)**3*1.3+(p.lift?.45:0)-p.tension*.24;
+    const pitch=p.idle?.48:.22-(p.bite?.19+.12*Math.sin(now*23):0)+swing*swing*(3-2*swing)*1.18-.22*snap+(p.lift?.45:0)-p.tension*.24;
     const len=[1.95,3.05,1.65][p.rod];
     tip.set(grip.x+Math.cos(pitch)*len,grip.y+Math.sin(pitch)*len,.06);
     span(s.tip,grip,tip,.028);
     s.float.position.set(p.distance,.09-v.root.position.y,0).lerp(tip,1-u);
-    s.float.position.y+=Math.sin(u*Math.PI)*1.8+(p.bite?.14*Math.sin(now*16)-.1:0);
+    s.float.position.y+=4*u*(1-u)*(.38+p.distance*.061)+(p.bite?.14*Math.sin(now*16)-.1:0);
+    s.lure.visible=!p.idle&&p.rig===2&&!p.strike;
+    if(s.lure.visible){
+      s.lure.position.copy(s.float.position);s.lure.position.y+=.08;
+      s.lure.rotation.x=Math.sin(now*11)*.55;
+    }
     s.fish.follow(p.strike,s.float.position,0,now);
     span(s.line,tip,s.float.position,.009);
     if(p.wind)s.crank+=dt*11;
     reach(v.armR,v.foreR,SHOULDER_R,grip,POLE_R);
-    reach(v.armL,v.foreL,SHOULDER_L,target.set(.41+.045*Math.cos(s.crank),1.2+.045*Math.sin(s.crank),.02),POLE_L);
+    reach(v.armL,v.foreL,SHOULDER_L,target.set(grip.x-.05+.045*Math.cos(s.crank),grip.y-.04+.045*Math.sin(s.crank),.02),POLE_L);
   }
 }
 
