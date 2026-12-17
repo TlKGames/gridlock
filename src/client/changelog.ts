@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 715, date: '2026-12-17', title: 'Your first wheat harvest', items: [
+    'Look for W on the map east of Bayhaven. Walk into the field to lease and plow it, then sow wheat. Treatment increases the harvest by about a quarter.',
+    'Check the field for time until harvest. Wheat grows faster in summer and keeps growing while you are away as long as the room clock advances.',
+    'Harvest once, then mark the matching grain buyer and walk to the bin marked G to sell your crop.',
+  ] },
   { id: 714, date: '2026-12-17', title: 'Keep your view', items: [
     'Switch quickly through overhead view and back to first person or chase without opening the pause menu. Esc still opens the menu when the browser releases your mouse.',
   ] },

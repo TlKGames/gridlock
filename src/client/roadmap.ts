@@ -117,10 +117,11 @@ export const ROADMAP: RoadmapItem[] = [
     summary: 'Sail between connected coastal maps.',
     details: 'Choose an available sea route offshore and arrive with your passengers and cargo in the neighboring region. Route rules and map transfers are still planned.',
     progress: [{ change: 699, line: 'Cruise past the island and follow a bearing back to shore.' }] },
-  { id: 'farm', group: 'Work and money', title: 'A farm', state: 'Planned',
+  { id: 'farm', group: 'Work and money', title: 'A farm', state: 'In progress',
     summary: 'Buy or rent a farm out in the country and work the fields with machines.',
     details: 'Plow, sow, spray and harvest with tractors and the machines that hitch to them, from a seeder to a combine. Each field shows what you\'ve done to it, and crops grow through the seasons. Haul the harvest to the grain elevator or the feed store at prices that move, and hire hands to help.',
     progress: [
+      { change: 715, line: 'Lease one field, plow, sow and treat wheat, then harvest and sell at the farm’s grain bin.' },
       { change: 557, line: 'Corn, wheat and sunflowers change with the seasons.' },
     ] },
   { id: 'swiftbox-warehouse', group: 'Work and money', title: 'The Swiftbox warehouse', state: 'Planned',

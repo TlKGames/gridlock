@@ -93,6 +93,7 @@ export interface PaymentReceipt {
 export type C2S =
   | { t: 'mapStats' }
   | import('./commercial').FleetCommand
+  | import('./cultivation').FieldCommand
   | import('./fishing').FishCommand
   | import('./ome').OMeCommand
   | { t: 'pay'; request: string; recipient: string; amount: number; note?: string }
@@ -477,6 +478,7 @@ export interface SalvageMark { x: number; y: number; label: string }
 export type S2C =
   | { t: 'mapStats'; residents:number[]; jobs:number[] }
   | { t: 'fleet'; view: import('./commercial').FleetView | null }
+  | { t: 'fields'; fields: import('./cultivation').FieldView[] }
   | { t:'fishBoard'; board:import('./fishingLog').FishBoard }
   | { t:'holder'; pid:number; slot:number; pose?:import('./fishing').HolderPose }
   | { t:'angler'; pose:import('./fishing').AnglerPose }

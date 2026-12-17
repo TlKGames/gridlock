@@ -127,6 +127,8 @@ import { FleetPanel } from '../hud/commercial';
 import { depthAt, SWIM_DEPTH } from '../../shared/world/bathymetry';
 import { ROD_SLOTS } from '../../shared/gearGrid';
 import { railDistance, RODS } from '../../shared/fishing';
+import { FieldPanel } from '../hud/cultivation';
+import { fieldAt } from '../../shared/cultivation';
 import { FishingPanel } from '../hud/fishing';
 import { flightMenu } from '../hud/flightDesk';
 import { atDesk, trainerPhase } from '../../shared/sim/trainer';
@@ -339,6 +341,8 @@ export class Game {
   private owners = new Map<number, string>();
   private fleet = new FleetPanel(this.pane,msg=>this.conn.send(msg),()=>this.input.pressEnter());
   private fishing = new FishingPanel(this.pane, msg => this.conn.send(msg),()=>this.fleet.open(),s=>this.hud.notify(s,'info'),()=>this.phone.refreshReel());
+  private fields = new FieldPanel(this.pane, msg => this.conn.send(msg), p => this.bigMap.onWaypoint(p));
+  private fieldSite?: ReturnType<typeof fieldAt>;
   private fishAction?: string;
   private boatCastOffset=0;
   private rodBites=new Map<number,boolean>();
@@ -771,6 +775,7 @@ export class Game {
         if (this.downNear) break; // held, it's getting them up (input.ts sends it held)
         if (this.builder.active) { this.builder.place(); break; }
         if (this.you?.workboat || this.fishAction==='Boatyard') { this.fleet.open(); break; }
+        if (this.fieldSite) { this.fields.open(this.map.city, this.fieldSite); break; }
         if (this.fishAction==='Fish market' && this.you?.mode === Mode.Foot) { this.fishing.open(); break; }
         if (this.you) {
           const o = this.ownState(1);
@@ -994,6 +999,7 @@ export class Game {
         break;
       }
       case 'angler': this.view.angler(m.pose);break;
+      case 'fields': this.fields.receive(this.map.city, m.fields); break;
       case 'fishBoard': if(this.fishing.app.receiveBoard(m.board))this.phone.refreshReel();break;
       case 'line': this.fishing.line(m.line); break;
       case 'fish': this.fishing.receive(m.view); break;
@@ -1730,8 +1736,9 @@ export class Game {
     }
     const keel=own.vid && VEHICLES[you.vt]?.movement==='boat' ? soundings(this.map,{...own,payload:you.payload},VEHICLES[you.vt]) : '';
     this.hud.setFlight(flight || [keel,course,this.fleet.course(own,!!you.workboat)].filter(Boolean).join('\n'));
-    const nearbyFish = you.mode === Mode.Foot && own.alt <= .2 && !swimming(this.map,own) && !you.down && !this.pane.isOpen && !this.builder.active && !this.downNear
-      ? (atYard(this.map.city,own.x,own.y) ? 'Boatyard' : this.fishing.near(this.map,own.x,own.y)) : undefined;
+    const freeOnFoot = you.mode === Mode.Foot && own.alt <= .2 && !swimming(this.map,own) && !you.down && !this.pane.isOpen && !this.builder.active && !this.downNear;
+    this.fieldSite = freeOnFoot ? fieldAt(this.map.city, own.x, own.y) : undefined;
+    const nearbyFish = freeOnFoot ? (atYard(this.map.city,own.x,own.y) ? 'Boatyard' : this.fishing.near(this.map,own.x,own.y)) : undefined;
     this.fishAction=nearbyFish;
     const prompt = this.fishing.reel?.fishing || this.pane.isOpen || righting.body(you.pid) !== null ? null // (helping a robot up: game/righting.ts)
       : this.downNear ? revivePrompt(this.downNear, you)
@@ -1741,6 +1748,7 @@ export class Game {
       : trainer && sortie ? 'Flight options'
       : trainer ? (own.alt <= 0 && airspeed < 1 ? (you.ownPlane ? 'Store Skylark' : 'Return trainer') : null)
       : you.mode === Mode.Foot && atDesk(this.map.city,own.x,own.y) ? 'Flight school & hangars'
+      : this.fieldSite ? (this.fieldSite.buyer ? 'Grain buyer' : 'Work wheat field')
       : this.fishAction ? this.fishAction
       : this.builder.active ? build
       : this.seats.verb === 'stand' ? chat ?? seat

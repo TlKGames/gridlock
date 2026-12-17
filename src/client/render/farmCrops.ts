@@ -6,6 +6,7 @@
 //   - Autumn (Sep-Nov): full-height golden-tan corn, shimmering harvest wheat, rich mature sunflowers
 //                       rippling in traveling wind waves before late-November harvest plow-down!
 import * as THREE from 'three';
+import { plots, type FieldView } from '../../shared/cultivation';
 import { Rng } from '../../shared/rng';
 import type { City } from '../../shared/world/cityTypes';
 import { groundAt } from '../../shared/world/terrain';
@@ -83,9 +84,9 @@ function cropPatchGeo(): THREE.BufferGeometry {
 }
 
 /** 4-season growing & wind-rippling material for Corn, Wheat, or Sunflowers. */
-function cropMaterial(kind: CropKind): THREE.MeshLambertMaterial {
+function cropMaterial(kind: CropKind, crop?: { value: THREE.Vector4 }): THREE.MeshLambertMaterial {
   const hit = cachedMats.get(kind);
-  if (hit) return hit;
+  if (hit && !crop) return hit;
   const growing = cropTexture(kind);
   const mat = new THREE.MeshLambertMaterial({
     map: growing,
@@ -98,7 +99,7 @@ function cropMaterial(kind: CropKind): THREE.MeshLambertMaterial {
 
   mat.onBeforeCompile = (sh, renderer) => {
     prev(sh, renderer);
-    sh.uniforms.uCropSeason = cropSeason;
+    sh.uniforms.uCropSeason = crop ?? cropSeason;
     if (kind === 'corn') sh.uniforms.uStubbleHeight = stubbleHeight;
     sh.uniforms.uWind = windState;
     sh.uniforms.uWinterFrost = winterFrost;
@@ -231,15 +232,30 @@ function cropMaterial(kind: CropKind): THREE.MeshLambertMaterial {
         }`);
   };
   mat.customProgramCacheKey = () => `${prevKey()}|farmCrop-${kind}v4`;
+  if (crop) return mat;
   cachedMats.set(kind, mat);
   farmCropMats.push({ mat, growing, cut: kind === 'corn' ? cropTexture('stubble') : undefined });
   return mat;
+}
+
+// Worked strips carry their own growth uniform, independent of decorative seasonal crops.
+interface Strip { mat: THREE.Material; value: THREE.Vector4 }
+const strips = new WeakMap<City, Map<string, Strip>>();
+export function showFields(city: City, fields: FieldView[]) {
+  strips.get(city)?.forEach(({ mat, value }, id) => {
+    const f = fields.find(v => v.id === id);
+    mat.visible = !!f && (f.stage === 'sown' || f.stage === 'treated' || f.stage === 'ready');
+    const growth = f?.growth ?? 0;
+    value.set(.12 + .88 * growth, Math.max(0, 2 * growth - 1), 0, 1 - growth);
+  });
 }
 
 /** Builds all deterministic 3D seasonal Corn, Wheat & Sunflower fields into the city scene. */
 export function buildFarmCrops(scene: THREE.Scene, city: City): void {
   const farms = city.farms ?? [];
   if (!farms.length) return;
+  const worked = new Map<string, Strip>();
+  strips.set(city, worked);
   const geo = cropPatchGeo();
   const batches: Record<CropKind, Batch> = {
     corn: new Batch(geo, cropMaterial('corn'), { cast: false, receive: true }),
@@ -249,9 +265,10 @@ export function buildFarmCrops(scene: THREE.Scene, city: City): void {
 
   for (const farm of farms) {
     farm.fields.forEach((f, fi) => {
-      const kind = KINDS[(farm.lot * 5 + fi) % KINDS.length];
+      const plot = plots(city).find(p => p.field === f);
+      const kind = plot ? 'wheat' : KINDS[(farm.lot * 5 + fi) % KINDS.length];
       const sp = SPEC[kind];
-      const batch = batches[kind];
+      let batch = batches[kind];
       const r = f.rect;
       const rng = new Rng(farm.lot * 3571 + fi * 193 + 11);
       // Stay cleanly inside the tractor headland border painted in farmPaint.ts
@@ -259,6 +276,13 @@ export function buildFarmCrops(scene: THREE.Scene, city: City): void {
       const x0 = r.x0 + pad, x1 = r.x1 - pad, y0 = r.y0 + pad, y1 = r.y1 - pad;
       if (x1 - x0 < PATCH_W || y1 - y0 < PATCH_W) return;
 
+      if (plot) {
+        const value = new THREE.Vector4();
+        const mat = cropMaterial(kind, { value });
+        mat.visible = false;
+        worked.set(plot.id, { mat, value });
+        batch = new Batch(geo, mat, { cast: false, receive: true });
+      }
       const baseRot = f.rowsX ? 0 : Math.PI / 2;
       for (let y = y0 + PATCH_W * 0.5; y <= y1 - PATCH_W * 0.5 + 0.1; y += PATCH_W) {
         for (let x = x0 + PATCH_L * 0.5; x <= x1 - PATCH_L * 0.5 + 0.1; x += PATCH_L) {
@@ -272,6 +296,7 @@ export function buildFarmCrops(scene: THREE.Scene, city: City): void {
           batch.add(px, gy, py, 1, sy, 1, rng.pick(sp.tints), rot);
         }
       }
+      if (plot) batch.build(scene);
     });
   }
 

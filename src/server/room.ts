@@ -28,6 +28,7 @@ import { Cell, newCell } from './game/missions/cell';
 import { Business } from './game/systems/business';
 import { Robberies } from './game/systems/robbery';
 import { LapDances } from './game/systems/lapDances';
+import { Cultivation } from './game/systems/cultivation';
 import { ShoreFishing } from './game/systems/shoreFishing';
 import { Rinks } from './game/systems/rinks';
 import { Races } from './game/systems/races';
@@ -396,6 +397,7 @@ export class Room {
     w.useDoor = (p) => this.doorways.use(p);
     this.robberies = new Robberies(w, this.econ.owners, this.business);
     this.lapDances = new LapDances(w);
+    this.cultivation = new Cultivation(w, save?.cultivation, pl => { this.sendSave(pl); this.checkpoint(); });
     this.fishing = new ShoreFishing(w,()=>this.checkpoint(),()=>this.profiles);
     this.rinks = new Rinks(w);
     this.races = new Races(w);
@@ -560,6 +562,7 @@ export class Room {
   readonly lapDances: LapDances;
   /** The parks' skating rinks: the huts, who's skating, the rinks' own skaters (game/systems/rinks.ts). */
   readonly rinks: Rinks;
+  readonly cultivation: Cultivation;
   readonly fishing: ShoreFishing;
   readonly races: Races;
   /** Dancers stepping off the stage to talk (game/systems/dancerChats.ts). */
@@ -684,6 +687,7 @@ export class Room {
     }
     pl.send({ t: 'welcome', landscape: w.city.landscape, suburbanLayout: w.city.suburbanLayout ?? 2, id: pl.id, room: this.code, seed: w.seed, maxPlayers: RULES.maxPlayers, dpm: w.calendar.daysPerMonth, cd: w.calendarDay } satisfies S2C);
     pl.send({ t: 'settings', settings: w.settings } satisfies S2C);
+    this.cultivation.sync(pl);
     if (this.recoveryNotice) w.notify('warn', this.recoveryNotice, pl);
     if (w.cheated) pl.send({ t: 'cheats' } satisfies S2C); // a game where cheats were used (systems/cheats.ts)
     // Owed from a reset (server/reset.ts): into the bank, and told why (saved to their browser below);
@@ -1078,6 +1082,7 @@ export class Room {
         else this.world.notify('warn','Wait for your payment to finish saving.',pl);
         break;
       case 'fleet': this.commercial.handle(pl,msg); break;
+      case 'field': this.cultivation.handle(pl, msg); break;
       case 'fish': this.fishing.handle(pl,msg); break;
       case 'rink': this.rinks.handle(pl, msg); break;
       case 'table': {
@@ -1215,6 +1220,7 @@ export class Room {
     for (const key of keys) {
       const at = key.startsWith('character:') ? this.startOvers[key.slice('character:'.length)] ?? 0 : 0;
       if (at <= (this.profiles[key]?.reset ?? 0)) continue;
+      this.cultivation.reset(key);
       this.grow.reset(key);
       clearHoldings({ world: this.world, census: this.census, profiles: this.profiles, econ: this.econ, business: this.business, housing: this.housing,
         rentals: this.rentals, firms: this.firms, zoos: this.zoos, owned: this.owned, deals: this.deals, crews: this.crews, placements: this.placements,
@@ -1579,7 +1585,7 @@ export class Room {
     // Always capture fresh progress for the database. Browser copies already
     // have their own cadence and immediate event notifications.
     for (const pl of this.world.players.values()) this.storeProfile(pl, false);
-    return { suburbanLayout: this.world.city.suburbanLayout, fences: this.world.fences.save(), vehicles:this.world.registry.save(), census: this.census, version: SAVE_VERSION, universe: UNIVERSE.id, seed: this.world.seed, mode: this.rounds.mode.id, settings: this.world.settings, ...(this.world.cheated ? { cheated: true } : {}), gameMinutes: this.world.gameMinutes, gameDay: this.world.gameDay, calendarShift: this.world.calendarShift, salvage: this.world.salvage && { ...this.world.salvage }, storm: saveStorm(this.world), groundSnow: this.world.snow.ground || undefined, owners: [...this.econ.owners.entries()].map(([id, key]) => { const p = this.world.city.properties[id]; return [id, key, PROPERTIES[p.spec]?.price ?? 0, p.name] as [number, string, number, string]; }), safes: [...this.business.safes.entries()], stashes: this.items.stashes.save(), placed: this.placements.save(), grow: this.grow.save(), zoos: this.zoos.save(), estimates: this.estimates.save(), deals: this.deals.save(), owned: this.owned.save(), crews: this.crews.save(), jukeboxes: this.jukeboxes.saved(), arcade: this.arcade.saved(), profiles: this.profiles, bails: this.bails, races: this.races.saved() };
+    return { suburbanLayout: this.world.city.suburbanLayout, fences: this.world.fences.save(), vehicles:this.world.registry.save(), census: this.census, version: SAVE_VERSION, universe: UNIVERSE.id, seed: this.world.seed, mode: this.rounds.mode.id, settings: this.world.settings, ...(this.world.cheated ? { cheated: true } : {}), gameMinutes: this.world.gameMinutes, gameDay: this.world.gameDay, calendarShift: this.world.calendarShift, salvage: this.world.salvage && { ...this.world.salvage }, cultivation: this.cultivation.save(), storm: saveStorm(this.world), groundSnow: this.world.snow.ground || undefined, owners: [...this.econ.owners.entries()].map(([id, key]) => { const p = this.world.city.properties[id]; return [id, key, PROPERTIES[p.spec]?.price ?? 0, p.name] as [number, string, number, string]; }), safes: [...this.business.safes.entries()], stashes: this.items.stashes.save(), placed: this.placements.save(), grow: this.grow.save(), zoos: this.zoos.save(), estimates: this.estimates.save(), deals: this.deals.save(), owned: this.owned.save(), crews: this.crews.save(), jukeboxes: this.jukeboxes.saved(), arcade: this.arcade.saved(), profiles: this.profiles, bails: this.bails, races: this.races.saved() };
   }
 
   start(): void {
@@ -1709,6 +1715,7 @@ export class Room {
     g.run('Grow', () => this.grow.tick());
     // Who's on skates on a rink, before anyone moves (game/systems/rinks.ts).
     g.run('Rinks', () => this.rinks.update());
+    this.cultivation.update();
     this.fishing.update();
     g.run('Players', () => processPlayers(w, DT, Math.floor(this.acc / TICK_MS + 1e-7)));
     mark?.('Player inputs and doorways');

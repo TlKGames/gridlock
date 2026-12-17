@@ -1,3 +1,4 @@
+import { plots } from '../../shared/cultivation';
 import { marinaSites,at,LANE } from '../../shared/world/marinas';
 // The fixed places both maps pin (hud/bigMap.ts, hud/minimap.ts), each under its legend toggle:
 // every service by its verb's icon, ATMs, radio studios, a harbor's premises that no property has
@@ -82,6 +83,8 @@ export function reservePins(city: City): Lot[] {
 }
 
 /** The railway stations' legend toggle and pin; an airport's (at its terminal). */
+export const FIELD_ICON = { color: '#ebc16a', glyph: 'W', label: 'Wheat field' };
+export const GRAIN_ICON = { color: '#9bce87', glyph: 'G', label: 'Grain buyer' };
 export const MARINA_ICON={color:'#50d9cf',glyph:'anchor',label:'Public marina'};
 export const STATIONS = 'stations';
 export const STATION_ICON = { color: TRAIN_COLOR, glyph: 'train' };
@@ -129,6 +132,10 @@ export function placePins(city: City, atms: Atm[], rooms: CardVenue[]): PlacePin
   }
   // The parks' skating rinks, at the skate hut (world/rinks.ts).
   for (const r of rinks(city)) out.push({ key: iconKey(RINK.icon.label), x: r.hut.x, y: r.hut.y, color: RINK.icon.color, glyph: RINK.icon.glyph, label: RINK.name, r: 8.5 });
+  for (const plot of plots(city)) {
+    out.push({ key: 'wheat', ...plot.center, ...FIELD_ICON });
+    out.push({ key: 'grain', ...plot.buyer, ...GRAIN_ICON });
+  }
   if(city.landscape)for(const m of marinaSites(city)){
     out.push({key:'marina',...at(m,LANE,2),...MARINA_ICON,label:m.name+' Marina · Skiff ramp and slips'});
   }
