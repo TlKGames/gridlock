@@ -49,7 +49,7 @@ export class FishingPanel {
   receive(view:FishView|null) {
     if(view?.setup){
       this.app.receive(view);
-      if(this.reel && view.hand===this.reel.model)this.reel.rig=view.tackle.rig??0;
+      if(this.reel && !this.reel.fishing && view.hand===this.reel.model)this.reel.rig=view.tackle.rig??0;
       this.refresh();
       return;
     }

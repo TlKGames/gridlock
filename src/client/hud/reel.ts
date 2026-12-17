@@ -19,6 +19,10 @@ export class ReelView {
   get fishing(){return this.charge!==undefined||this.pending;}
   get grip(){return this.rod.grip;}
   get heading(){return this.state?.angle??this.angle;}
+  railPitch(height:number,offset:number){
+    const range=this.state?this.state.distance-offset:14;
+    return Math.min(1.15,.07+Math.atan2(height,Math.max(.6,range)));
+  }
   get pitch(){return Math.min(.7,.07+Math.atan2(1.55,this.state?.distance??14));}
   constructor(readonly model:number,private send:(m:FishCommand)=>void,private notice:(s:string)=>void){
     this.rod=new ShoreRod(model);
@@ -32,8 +36,14 @@ export class ReelView {
     if(this.pending)this.send({t:'fish',op:'close'});
     this.reset();
   }
-  destroy(){this.cancel();this.rod.dispose();}
+  destroy(){this.reset();this.rod.dispose();}
   line(state:LineState){
+    if(state.resume){
+      this.pending=true;
+      this.rig=state.resume.rig;
+      this.drag=state.drag;this.speed=state.resume.speed;
+      this.state=state;this.splash=performance.now()-500;this.next=0;
+    }
     if(!this.pending)return;
     if(!this.state){this.splash=performance.now();this.next=0;}
     this.state=state;

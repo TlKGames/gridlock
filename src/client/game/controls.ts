@@ -10,6 +10,7 @@ import { migrateCombatBindings, COMBAT_KEYS_VERSION } from './combatBindings';
 
 export type Action =
   | 'footUp' | 'footDown' | 'footLeft' | 'footRight' | 'jump' | 'sprint' | 'crouch'
+  | 'rod1' | 'rod2' | 'rod3'
   | 'coverHold' | 'call'
   | 'gas' | 'brake' | 'steerLeft' | 'steerRight' | 'handbrake' | 'horn' | 'gallop' | 'hitch' | 'radioPrev'
   | 'heliForward' | 'heliBack' | 'heliLeft' | 'heliRight' | 'climb' | 'descend'
@@ -28,6 +29,9 @@ export interface ActionDef { id: Action; label: string; kind: ActionKind; contex
 const A = (id: Action, label: string, kind: ActionKind, context: Context, group: string, keys: string[]): ActionDef => ({ id, label, kind, context, group, keys });
 
 export const ACTIONS: ActionDef[] = [
+  A('rod1','Set down or pick up rod 1','ui','any','Fishing',['KeyJ']),
+  A('rod2','Set down or pick up rod 2','ui','any','Fishing',['KeyK']),
+  A('rod3','Set down or pick up rod 3','ui','any','Fishing',['KeyL']),
   A('footUp', 'Move up', 'held', 'foot', 'On foot', ['KeyW', 'ArrowUp']),
   A('footDown', 'Move down', 'held', 'foot', 'On foot', ['KeyS', 'ArrowDown']),
   A('footLeft', 'Move left', 'held', 'foot', 'On foot', ['KeyA', 'ArrowLeft']),

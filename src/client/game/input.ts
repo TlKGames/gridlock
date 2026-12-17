@@ -18,7 +18,7 @@ import { fromTouch, type TouchControls } from './touch';
 import { aimAssistMode, lookUpDown, mouseLook, padLookScale } from './viewSettings';
 
 /** `look` / `lookEnd`: the action held, and let go after (game/actionHold.ts). */
-export type UiAction = 'action' | 'look' | 'lookEnd' | 'chat' | 'map' | 'menu' | 'radio' | 'radioPrev' | 'scoreOn' | 'scoreOff' | 'phone' | 'songPrev' | 'songNext' | 'inventory' | 'view' | 'shoulder';
+export type UiAction = 'rod1' | 'rod2' | 'rod3' | 'action' | 'look' | 'lookEnd' | 'chat' | 'map' | 'menu' | 'radio' | 'radioPrev' | 'scoreOn' | 'scoreOff' | 'phone' | 'songPrev' | 'songNext' | 'inventory' | 'view' | 'shoulder';
 /** `use` (X / Square) and `turn` (Y / Triangle): the inventory's use and rotate. */
 export type NavCmd = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'zoomIn' | 'zoomOut' | 'use' | 'turn';
 

@@ -116,6 +116,8 @@ import { Input } from './input';
 import { atYard } from '../../shared/commercial';
 import { FleetPanel } from '../hud/commercial';
 import { depthAt, SWIM_DEPTH } from '../../shared/world/bathymetry';
+import { ROD_SLOTS } from '../../shared/gearGrid';
+import { railDistance, RODS } from '../../shared/fishing';
 import { FishingPanel } from '../hud/fishing';
 import { flightMenu } from '../hud/flightDesk';
 import { atDesk, trainerPhase } from '../../shared/sim/trainer';
@@ -328,6 +330,12 @@ export class Game {
   private fleet = new FleetPanel(this.pane,msg=>this.conn.send(msg),()=>this.input.pressEnter());
   private fishing = new FishingPanel(this.pane, msg => this.conn.send(msg),()=>this.fleet.open(),s=>this.hud.notify(s,'info'),()=>this.phone.refreshReel());
   private fishAction?: string;
+  private boatCastOffset=0;
+  private rodBites=new Map<number,boolean>();
+  private fishingBoat(){
+    const y=this.you;
+    return !!y?.vid && VEHICLES[y.vt]?.movement==='boat' && (y.mode===Mode.Driver||y.mode===Mode.Passenger);
+  }
   private profile: Profile = { garage: [], owned: [] };
   /** Your inventory as the server last sent it (server game/items), and its screen (hud/inventory). */
   private bag: GearView | null = null;
@@ -441,6 +449,16 @@ export class Game {
     this.compassPins = compassPins(city);
     this.phone = new Phone(this.hud.root);
     this.phone.reel=this.fishing.app;
+    this.phone.reel.log.holderLabel=slot=>{
+      const action=ROD_SLOTS[slot],item=this.bag?.slots[action],bite=this.rodBites.get(slot);
+      const key=keyName(this.input.bindings.keys(action)[0]??'');
+      const status=bite?'Bite!':bite===false?'Waiting':item?'Stored':'Empty';
+      return [key,status,RODS.find(r=>r.id===item?.id)?.name].filter(Boolean).join(' · ');
+    };
+    this.phone.reel.log.useHolder=slot=>{
+      this.phone.close();
+      this.conn.send({t:'fish',op:'holder',slot});
+    };
     this.input.rodWheel=(dy,speed)=>this.fishing.reel?.adjust(dy,speed);
     this.talk = new Talk(this.hud.root, this.sound);
     this.faceTalk = new FaceTalk(this.store, this.talk);
@@ -474,7 +492,7 @@ export class Game {
     // where they're the game's keys; in a vehicle they stay the game's. The mouse is let go for it.
     this.phone.gameKey = (code) => (this.input.inVehicle || !PHONE_KEYS.has(code)) && this.input.bindings.actionsFor(code).length > 0;
     // (The city map lets the mouse go too, in a vehicle or not: below, once it's made.)
-    this.input.wantsCursor = () => this.phone.isOpen && !this.input.inVehicle;
+    this.input.wantsCursor = () => this.phone.isOpen && (!this.input.inVehicle || this.fishingBoat());
     // The wheel zooms the chase view and the top view (game/cameraZoom.ts), but while the phone's
     // open it scrolls that.
     this.input.viewZoom = () => (this.viewMode === 'chase' ? CHASE_ZOOM : this.viewMode === 'top' ? TOP_ZOOM : null);
@@ -723,6 +741,11 @@ export class Game {
   }
 
   private ui(a: string): void {
+    if(a==='rod1'||a==='rod2'||a==='rod3'){
+      if(this.input.enabled && !this.phone.isOpen && !this.input.navigating && !this.chatting)
+        this.conn.send({t:'fish',op:'holder',slot:Number(a[3])-1});
+      return;
+    }
     if(this.fishing.reel?.fishing){
       if(a==='menu'){this.fishing.reel.cancel();return;}
       if(a==='action'||a==='view')return;
@@ -947,6 +970,16 @@ export class Game {
         this.storefronts.setOwners(this.owners);
         break;
       case 'fleet': this.fleet.receive(m.view); break;
+      case 'holder': {
+        this.view.holder(m.pid,m.slot,m.pose);
+        if(m.pid===this.you?.pid){
+          const previous=this.rodBites.get(m.slot);
+          if(m.pose)this.rodBites.set(m.slot,m.pose.bite);
+          else this.rodBites.delete(m.slot);
+          if(previous!==m.pose?.bite && this.fishing.app.log.page==='holders')this.phone.refreshReel();
+        }
+        break;
+      }
       case 'angler': this.view.angler(m.pose);break;
       case 'fishBoard': if(this.fishing.app.receiveBoard(m.board))this.phone.refreshReel();break;
       case 'line': this.fishing.line(m.line); break;
@@ -1066,7 +1099,8 @@ export class Game {
   private tick(own: OwnState | null): void {
     const inp = this.input;
     if (!this.you || !own) return;
-    const rod=this.you.mode===Mode.Foot && !this.you.down && this.you.hp>0 ? this.fishing.reel : undefined;
+    const afloat=this.fishingBoat();
+    const rod=(this.you.mode===Mode.Foot || afloat) && !this.you.down && this.you.hp>0 ? this.fishing.reel : undefined;
     inp.rodHeld=!!rod;
     const c = this.steering.step(inp, this.you, own.angle, STEP, own, this.autoAim);
     // Helping a robot up: up to it if you're a step off, then still, facing it, as the server has you
@@ -1083,7 +1117,11 @@ export class Game {
       c.aim = Math.atan2(dy, dx);
     }
     if(rod){
-      const heading=inp.fp?inp.fpYaw:inp.mouseDirection()??c.aim;
+      if(afloat && inp.fp && !rod.fishing){
+        const m=this.stage.camera.matrixWorld.elements;
+        this.boatCastOffset=Math.atan2(-m[10],-m[8])-inp.fpYaw;
+      }
+      const heading=inp.fp?inp.fpYaw+(afloat?this.boatCastOffset:0):inp.mouseDirection()??c.aim;
       rod.input(inp.held('fire'),inp.held('aim')||inp.scoped||!!inp.touch?.sprint,heading,
         inp.enabled && !this.phone.isOpen && !this.bigMap.isOpen && !inp.navigating);
       c.aim=rod.heading;
@@ -1100,7 +1138,10 @@ export class Game {
     if(rod){
       msg[6]&=~(BTN.fire|BTN.aim|BTN.steady|BTN.reload|BTN.next|BTN.prev|BTN.eye);
       msg[7]=0;
-      if(rod.fishing)msg[1]=msg[2]=0;
+      if(rod.fishing){
+        msg[1]=msg[2]=0;
+        if(afloat)msg[3]=msg[4]=0;
+      }
     }else if (aim) msg[8] = aim.pitch;
     if (this.hitFrame && Number.isFinite(this.store.renderTime)) {
       msg[8] ??= 0; msg[9] = Math.max(0, Math.round(this.store.renderTime)); msg[10] = this.hitFrame;
@@ -1129,7 +1170,7 @@ export class Game {
     // The phone takes the controller's sticks to browse it; by touch it's tapped, so thumbs keep going.
     // At the wheel it takes only the D-pad, A and B, as a ringing call does: the sticks and triggers
     // keep driving.
-    const phonePad = this.phone.capturing && !this.touch.active, wheel = this.you?.mode === Mode.Driver;
+    const phonePad = this.phone.capturing && !this.touch.active, wheel = this.you?.mode === Mode.Driver && !this.fishingBoat();
     this.input.pollPad(dt, this.inventory.isOpen || this.pane.isOpen || this.bigMap.isOpen || this.garage.isOpen || this.shop.isOpen || this.smith.isOpen || this.tables.isOpen || (phonePad && !wheel), this.phone.ringingNow || (phonePad && wheel));
     // From above, on foot, a gun fires only aimed: no hip fire in the top view (game/input.ts held).
     const inHand = this.you?.w[this.you.wi], kind = inHand ? WEAPONS[inHand[0]]?.kind : undefined;
@@ -1245,14 +1286,23 @@ export class Game {
     // (Mid-move your eyes go with you at once, not eased as up stairs.)
     const stood = !own ? 0 : own.vid ? upH + own.alt : this.stairEye.step(myMove ? 60 : dt, upH + own.alt + this.statics.stairs.liftAt(own.x, own.y));
     const depth=own && !own.vid && own.alt<=.3 && !myMove && !sat?depthAt(this.map,own.x,own.y):0;
-    const rod=own && !own.vid && !sat && depth<SWIM_DEPTH && !this.you?.down && this.you?.mode===Mode.Foot ? this.fishing.reel : undefined;
+    const boatRod=this.fishingBoat() && this.fishing.reel?.fishing;
+    const rod=own && !sat && depth<SWIM_DEPTH && !this.you?.down && (this.you?.mode===Mode.Foot || boatRod) ? this.fishing.reel : undefined;
     this.view.heldRod=rod?.model;
     const cameraMode=rod?.fishing?'first':this.viewMode;
     const eyes = !sat && own && up && !shot && this.you?.mode !== Mode.Dead
       ? viewSpot(cameraMode, own, up, stood, this.input, walkIn, riding, seat, ceil, this.seatView) : null;
     if(eyes && depth>0)eyes.eye=Math.max(eyes.back===undefined?.34:.78,(eyes.eye??1.65)-Math.min(depth,SWIM_DEPTH));
     if(eyes && depth>=SWIM_DEPTH && eyes.back===undefined)eyes.eye=.36+.033*Math.sin(now*.008);
-    if(eyes && rod?.fishing){eyes.angle=rod.heading;eyes.pitch=rod.pitch;eyes.turn=0;}
+    if(eyes && rod?.fishing){
+      eyes.angle=rod.heading;eyes.pitch=rod.pitch;eyes.turn=0;
+      if(boatRod && riding && own){
+        eyes.fwd=railDistance(riding,rod.heading-own.angle);
+        eyes.eye=1.55+Math.max(.6,riding.height*.45);
+        eyes.pitch=rod.railPitch(eyes.eye,eyes.fwd);
+        eyes.side=0;
+      }
+    }
     if (eyes && up && up.f !== 0) eyes.clear = false; // upstairs the street's things aren't round you
     // Kneeling to get someone up, your eyes come down with you (render/revivePose.ts).
     this.kneel += ((this.you?.rv ? 1 : 0) - this.kneel) * Math.min(1, dt * 8);
@@ -1447,7 +1497,7 @@ export class Game {
     this.combatDebug.metrics = this.feel.telemetry.summary();
     this.combatDebug.frame(own);
     if(own)this.fishing.reel?.draw(this.stage.scene,this.stage.camera,own,!!rod && this.view.firstPerson);
-    const arms=own && this.view.firstPerson && !sat && !own.vid && (!!rod || depth>=SWIM_DEPTH);
+    const arms=own && this.view.firstPerson && !sat && (!own.vid || boatRod) && (!!rod || depth>=SWIM_DEPTH);
     this.waterArms.show(this.stage.scene,this.stage.camera,dt,own?Math.hypot(own.vx,own.vy):0,
       arms && own ? this.fpState(own)?.who : undefined,rod?.grip);
     this.stage.render();

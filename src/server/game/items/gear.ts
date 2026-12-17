@@ -93,7 +93,7 @@ export function placeAt(g: Grid, t: Thing, x: number, y: number, r: boolean): bo
 
 /** Whether two items stack together. */
 export const stacks = (a: ItemThing, i: number, bought: boolean, vin?: string): boolean =>
-  a.i === i && !a.catchId && !a.vin && !vin && !ITEMS[i].key && !a.grids && !!a.bought === bought && a.n < MAX_STACK;
+  a.i === i && !ITEMS[i].id.startsWith('rod_') && !a.catchId && !a.vin && !vin && !ITEMS[i].key && !a.grids && !!a.bought === bought && a.n < MAX_STACK;
 
 /** Puts up to `n` of item `i` among `grids` (on stacks of it first, then new cells); how many went
  *  in. A rig or backpack is worn if `gear`'s slot for it is free. */
@@ -116,7 +116,7 @@ export function stowItem(grids: readonly Grid[], i: number, n: number, opts: { c
     }
   }
   while (left > 0) {
-    const k = opts.catchId || opts.vin || spec.key ? 1 : Math.min(left, MAX_STACK);
+    const k = opts.catchId || opts.vin || spec.key || spec.id.startsWith('rod_') ? 1 : Math.min(left, MAX_STACK);
     if (!placeIn(grids, { u: newU(), i, n: k, ...(opts.catchId ? {catchId:opts.catchId,catchLb:opts.catchLb} : {}), ...(opts.vin ? { vin: opts.vin } : {}), ...paid })) break;
     left -= k;
   }

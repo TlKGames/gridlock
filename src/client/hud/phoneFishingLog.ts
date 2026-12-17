@@ -1,3 +1,4 @@
+import { ROD_SLOTS } from '../../shared/gearGrid';
 import { FISH, BAITS, LINES, REELS, RODS, RIGS, LOG_PAGE, habitat, type Catch, type FishCommand, type FishView } from '../../shared/fishing';
 import { RANKINGS, type FishBoard, type Ranking } from '../../shared/fishingLog';
 import { REGIONS } from '../../shared/regions';
@@ -11,11 +12,13 @@ function when(c:Catch){
   if(m===undefined)return 'Day '+c.day;
   return 'Day '+c.day+' · '+(Math.floor(m/60)%12||12)+':'+String(m%60).padStart(2,'0')+(m<720?' AM':' PM');
 }
-type Page='home'|'setup'|'log'|'catch'|'species'|'profile'|'stats'|'leaders'|'rank';
-const titles:Record<Page,string>={home:'Reel Deal',setup:'Rod setup',log:'Catch log',catch:'Catch details',
+type Page='holders'|'home'|'setup'|'log'|'catch'|'species'|'profile'|'stats'|'leaders'|'rank';
+const titles:Record<Page,string>={holders:'Rod holders',home:'Reel Deal',setup:'Rod setup',log:'Catch log',catch:'Catch details',
   species:'Species checklist',profile:'Species guide',stats:'My statistics',leaders:'Server leaderboard',rank:'Server standings'};
 
 export class PhoneFishingLog {
+  holderLabel:(slot:number)=>string=()=>'Empty';
+  useHolder=(slot:number)=>this.send({t:'fish',op:'holder',slot});
   page:Page='home';
   private stack:Page[]=[];
   private filter=0;
@@ -53,6 +56,7 @@ export class PhoneFishingLog {
     const count=v.best.length;
     switch(this.page){
       case 'home':return v.total+' landed · '+count+'/'+FISH.length+' species · '+REGIONS[v.region].name;
+      case 'holders':return 'Cast a float or bottom rig, then select a holder. Select it again nearby to take the rod. Stop your boat before casting.';
       case 'log':return v.total?'Newest first · Page '+(v.page+1)+' of '+Math.ceil(v.total/LOG_PAGE):'Land a fish to start your log. Released fish count too.';
       case 'species':return count+' caught · '+(FISH.length-count)+' still to catch';
       case 'stats':return 'Your rod catches in this world, including releases.';
@@ -72,10 +76,14 @@ export class PhoneFishingLog {
     switch(this.page){
       case 'home':
         add('Rod setup',(v.hand??-1)<0?'Equip a rod in Bag':RODS[v.hand!].name,()=>this.go('setup'));
+        add('Rod holders','Three lines on shore, piers or stopped boats',()=>this.go('holders'));
         add('Catch log',v.total?v.total+' catches · View details':'No catches yet',()=>this.go('log'));
         add('Species checklist',v.best.length+' of '+FISH.length+' caught',()=>this.go('species'));
         add('My statistics','Personal records, weight and sales',()=>this.go('stats'));
         add('Server leaderboard','Compare catches with other anglers',()=>this.go('leaders'));
+        break;
+      case 'holders':
+        ROD_SLOTS.forEach((_,i)=>add('Holder '+(i+1),this.holderLabel(i),()=>this.useHolder(i)));
         break;
       case 'log':
         for(const c of v.entries)add(FISH[c.species].name+' · '+size(c),when(c)+' · '+outcome(c)+(c.rare?' · Rare':''),()=>inspect(c));

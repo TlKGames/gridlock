@@ -75,10 +75,6 @@ export const ROADMAP: RoadmapItem[] = [
     progress: [] },
   // Crime and the law
   // Work and money
-  { id: 'rod-holders', group: 'Work and money', title: 'Rod holders', state: 'Planned',
-    summary: 'Fish several setups from shore, piers and boats.',
-    details: 'Place rods in separate holders, watch each rod for a bite and pick one up to fight the fish. Each deployed line will keep its own bait, position and tension.',
-    progress: [] },
   { id: 'sea-travel', group: 'Work and money', title: 'Travel by sea', state: 'In progress',
     summary: 'Sail between connected coastal maps.',
     details: 'Choose an available sea route offshore and arrive with your passengers and cargo in the neighboring region. Route rules and map transfers are still planned.',

@@ -1,4 +1,4 @@
-# Bayhaven playtest · Updates 699–700
+# Bayhaven playtest · Updates 699–701
 
 ## Start with a rod
 
@@ -8,8 +8,16 @@ At Herring Quay, visit Bait & Tackle. A $73 setup includes a 6 ft 6 in medium sp
 2. Open **P → Reel Deal → Rod setup**. Tap the rows to pick a reel, line, rig, bait or lure, and float depth. Save the setup for that rod model and close the phone. The app also shows local species near water and your catch log.
 3. Face water from the shore or a pier. In the overhead view, point the mouse toward the water. Hold left click to draw back in first person and release to cast. Esc cancels the cast. There is no shoreline action prompt.
 4. Watch for the bobber dipping or the tip jerking down. A bottom rig holds in place without a float. Reel a spoon past fish to provoke a strike. Right click lifts the rod and sets the hook. Hold left click to reel, scroll to adjust drag and use R + wheel to change retrieve speed. Ease off when the rod bends hard. Lift near shore to land a tired fish.
-5. Left click to keep or right click to release. Check the previous camera returns. Have a second player watch the rod, bite and retrieve. Only one rod can be active at a time. Holders are planned for shorelines, piers and boats.
+5. Left click to keep or right click to release. Check the previous camera returns. Have a second player watch the rod, bite and retrieve. Leave any other lines in their holders.
 6. Sell tagged catches at the Fish Market between 4 and 8 AM game time. Rare fish earn double. Beating an established personal best for that species in the world adds 50%. Both bonuses can apply. Commercial fishing keeps its existing system.
+
+## Set multiple rods
+
+Cast a float or bottom rig, then use **J**, **K** or **L** to put that rod in holder 1, 2 or 3. Each line needs its own rod, reel, line and rig. Equip the next rod and repeat. A spoon needs an active retrieve. You can also use **Reel Deal → Rod holders** to see and switch lines. Empty holders double as rod storage. The numbered slots in your bag contain the actual rods.
+
+Watch the tips and floats. A bite lasts ten seconds in a holder. Stand within 1.8 meters of the cast position and press the same key to take it, then lift to set the hook. A waiting rod in your hand swaps places with the rod in the holder. Finish a fight before switching. The other lines keep fishing.
+
+On shore stay within 18 meters of the rods. Drivers and passengers can fish on a stopped coastal boat. Getting underway, disembarking, leaving the area or disconnecting retrieves the lines. Rods stay in their numbered slots. Recast after rejoining. Offshore deep-sea fishing remains planned.
 
 ## Check your log and server standings
 
@@ -41,6 +49,6 @@ The server and prediction share a bounded offshore position. At the outer limit 
 
 ## Regression checks
 
-Run `npm run typecheck`, `npm run build` and `node scripts/test-all.mjs boats map-navigation boat-bridge-view harbour commercial-fishing swimming shore-fishing inventory trade-parts garage-interiors apartment-stashes driving-visuals weather-months`.
+Run `npm run typecheck`, `npm run build` and `node scripts/test-all.mjs rod-holders boats map-navigation boat-bridge-view harbour commercial-fishing swimming shore-fishing inventory trade-parts garage-interiors apartment-stashes driving-visuals weather-months`.
 
 The boat test measures time at cruising speed to the chart threshold. It also exercises the east and west bounds in a server room. Confirm actual horizon visibility, multiplayer poses and hardware frame rates in a live playtest.

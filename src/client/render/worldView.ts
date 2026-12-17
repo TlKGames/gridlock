@@ -1,3 +1,4 @@
+import { RodHolders } from './rodHolders';
 import { Anglers, swimPose } from './waterPose';
 import { depthAt, SWIM_DEPTH } from '../../shared/world/bathymetry';
 import { launchProfile } from '../../shared/sim/launch';
@@ -120,6 +121,10 @@ export class WorldView {
   private tagged = new Map<number, boolean>();
   private time = 0;
   heldRod?:number;
+  private holders=new RodHolders();
+  holder(pid:number,slot:number,pose?:import('../../shared/fishing').HolderPose){
+    this.holders.receive(this.scene,this.time,pid,slot,pose);
+  }
   private anglers=new Anglers();
   angler(pose:import('../../shared/fishing').AnglerPose){this.anglers.receive(pose,this.time);}
   /** Your floor (world/levels.ts); people on other upper floors aren't drawn. */
@@ -223,6 +228,7 @@ export class WorldView {
     feeders?: [number, number][]): void {
     this.time += dt;
     this.anglers.tick(this.time);
+    this.holders.tick(this.time);
     this.store = store;
     this.seenRect = view;
     this.myF = own ? floorOf(own.x) : 0;
@@ -301,7 +307,7 @@ export class WorldView {
     this.rovers.prune(seen);
   }
 
-  dispose(): void { this.boarding.begin(); this.boarding.end(); this.prune(new Map()); this.seated.dispose(); this.snowTracks.dispose(); }
+  dispose(): void { this.holders.dispose(); this.boarding.begin(); this.boarding.end(); this.prune(new Map()); this.seated.dispose(); this.snowTracks.dispose(); }
 
   /** Is something on strip f drawn? The street and the railway's viaduct always; a building's upper floor
    *  only when it's yours. */

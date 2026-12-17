@@ -15,13 +15,18 @@ export interface Catch {
 }
 export interface FishingBook { entries:Catch[]; tackle:Tackle; setups?:Record<number,Tackle> }
 export interface FishCommand {
-  t:'fish'; op:'board'|'setup'|'saveRig'|'open'|'cast'|'control'|'keep'|'release'|'sell'|'close'|'log';
-  metric?:import('./fishingLog').Ranking; species?:number;
+  t:'fish'; op:'holder'|'board'|'setup'|'saveRig'|'open'|'cast'|'control'|'keep'|'release'|'sell'|'close'|'log';
+  slot?:number; metric?:import('./fishingLog').Ranking; species?:number;
   tackle?:Tackle; id?:string; page?:number; aim?:number; power?:number;
   speed?:number; wind?:boolean; lift?:boolean; drag?:number;
 }
 export interface StrikeView {jump:boolean; length:number; color:number}
+export interface HolderPose {
+  pid:number; slot:number; rod:number; rig:number; x:number; y:number; height:number;
+  angle:number; distance:number; bite:boolean; boat?:number;
+}
 export interface LineState {
+  resume?:{rig:number;speed:number};
   strike?:StrikeView;
   phase:'waiting'|'bite'|'fight'|'landed'; angle:number; distance:number; tension:number;
   feet:number; energy:number; drag:number; running:boolean; fish?:Catch;
@@ -79,6 +84,10 @@ export function preference(f:typeof FISH[number],t:Tackle,temp:number,hour:numbe
   const depth=Math.min(feet,t.rig===1?feet:t.rig===2?5:t.depth??3);
   return (f.food.includes(t.bait)?1:.055)*light*Math.max(.12,1-Math.abs(temp-f.temp)/36)*
     Math.max(.22,1-Math.abs(depth-f.depth)/14)*(f.rare?.16:1);
+}
+// Radial intersection with the hull footprint, measured from its center.
+export function railDistance(spec:{length:number;width:number},relative:number) {
+  return Math.min(spec.length*.5/Math.abs(Math.cos(relative)),spec.width*.5/Math.abs(Math.sin(relative)));
 }
 export const LOG_PAGE = 6;
 const sites = new WeakMap<CityMap, Market[]>();

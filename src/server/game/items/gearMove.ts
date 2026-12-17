@@ -99,7 +99,7 @@ export function equip(gear: Gear, stash: Grid | null, u: number): string | null 
   }
   const fits = EQUIP_SLOTS.filter((s) => fitsSlot(s, t));
   if (!fits.length) return null;
-  const empty = fits.find((s) => !gear.slots[s]);
+  const empty = fits.includes('hand')?'hand':fits.find((s) => !gear.slots[s]);
   const slot: EquipSlot = empty ?? fits[0];
   const old = gear.slots[slot];
 

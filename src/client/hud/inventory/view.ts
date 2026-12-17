@@ -47,7 +47,7 @@ export const rectsIn = (g: GearGrid, skip?: number) => g.at.filter((p) => p[3].u
 export function stacksOnto(a: GearItem, b: GearItem): boolean {
   if (a.u === b.u || a.gun || b.gun || a.id !== b.id || a.car || b.car || !!a.bought !== !!b.bought || b.n >= MAX_STACK) return false;
   const it = ITEMS[itemIndex(a.id)];
-  return !!it && !a.id.startsWith('catch_') && !it.key && !it.container;
+  return !!it && !a.id.startsWith('rod_') && !a.id.startsWith('catch_') && !it.key && !it.container;
 }
 
 /** Finds a thing by its id `u` in the view: the thing and where it lies. */

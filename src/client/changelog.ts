@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 701, date: '2026-12-16', title: 'Rod holders', items: [
+    'Cast a float or bottom rig from shore, a pier or a stopped boat. Press J, K or L to set it in one of three holders. Each line uses its own gear.',
+    'Watch for the rod tip to dip. Press its key again nearby and right click to set the hook. You can swap two waiting rods without reeling either one in.',
+    'Reel Deal shows which holders have a bite. Its holder buttons work too. Rods stay in your inventory when you walk away, leave a boat or get underway.',
+  ] },
   { id: 700, date: '2026-12-16', title: 'Reel Deal', items: [
     'Double-click a rod in your bag to equip it in Main hand. Press P and open Reel Deal to save a reel, line, rig and bait or lure for each rod model.',
     'Check Reel Deal for your catch history, missing species, personal bests and server standings. Released fish count toward records. Only kept fish can be sold.',
