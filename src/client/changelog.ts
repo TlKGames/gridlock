@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 742, date: '2026-12-17', title: 'Bayhaven replay checks', items: [
+    'Camera tests now wait for a free draw slot and include that wait in frame times.',
+    'New tests track six players across Bayhaven and check for duplicate refunds, vehicles and deposits after a failed save and restart.',
+  ] },
   { id: 741, date: '2026-12-17', title: 'Bayhaven gang names', items: [
     'Kill and revive messages now keep the correct capitalization for all four Bayhaven gangs.',
   ] },

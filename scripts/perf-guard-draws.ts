@@ -359,6 +359,16 @@ const MEASURE = `(async () => {
       }
     };
     const sample = async (m, measure = true) => {
+      // Wait before consuming the next delta. A deferred draw would advance
+      // traffic without rendering the recorded camera position.
+      const queuedAt = performance.now();
+      let deferred = 0;
+      while (g.frames && !g.frames.available()) {
+        if (gl.isContextLost()) throw Error('Context lost while waiting for a draw');
+        deferred++;
+        await nextFrame();
+      }
+      const queueMs = deferred ? performance.now() - queuedAt : 0;
       poll();
       // Keep unchanged rows for delta decoding but never blend traffic with
       // the previous camera pass or a different machine's wall-clock history.
@@ -380,12 +390,17 @@ const MEASURE = `(async () => {
       const ms = performance.now() - t;
       if (query) gl.endQuery(tq.TIME_ELAPSED_EXT);
       if (gl.isContextLost() || !info.render.calls || !g.ownState(1)?.driving ||
-          Math.abs(g.ownState(1).x - m.you.body[0]) > 4) throw Error('Invalid driver frame at ' + m.you.body[0]);
+          Math.abs(g.ownState(1).x - m.you.body[0]) > 4) throw Error('Invalid driver frame ' + JSON.stringify({
+            target: m.you.body[0], actual: g.ownState(1)?.x, driving: g.ownState(1)?.driving,
+            lost: gl.isContextLost(), calls: info.render.calls, deferred }));
       const frame = { ms, calls: info.render.calls, tris: info.render.triangles,
         gpu: null, streaming, groundMs, shaders, shaderMs, interval: 0 };
       if (query) pending.push({ query, frame });
       await nextFrame();
       frame.interval = performance.now() - t;
+      frame.deferred = deferred;
+      frame.queueMs = queueMs;
+      frame.interval += queueMs;
       return frame;
     };
     for (const quality of ${JSON.stringify(qualities)}) {

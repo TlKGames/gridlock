@@ -27,6 +27,8 @@
     "test:audit": "node --import tsx scripts/audit-core.ts && node --import tsx scripts/audit-sockets.ts && node --import tsx scripts/audit-lobby.ts",
     "smoke": "tsx scripts/smoke.ts",
     "monitor": "tsx scripts/monitor.ts",
+    "audit:crowd": "node --import tsx scripts/visual-replay/six-player.ts",
+    "audit:restart": "node --import tsx scripts/postgres-restart.ts",
     "audit:camera": "node --import tsx scripts/perf-guard-draws.ts --camera-audit",
     "perf": "node --expose-gc --import tsx scripts/performance.ts",
     "voices": "tsx scripts/voices.ts",

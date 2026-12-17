@@ -14,6 +14,7 @@ from playwright.sync_api import sync_playwright
 
 parser = argparse.ArgumentParser(description=__doc__)
 mode = parser.add_mutually_exclusive_group()
+mode.add_argument("--baseline", action="store_true", help="repeat the #730 cold starts at 720p Low and 1080p Medium")
 mode.add_argument("--matrix", action="store_true", help="one fresh start per resolution and preset")
 parser.add_argument("--hardware", action="store_true", help="use a visible accelerated Chromium window")
 mode.add_argument("--opening", action="store_true", help="check first radar on cold starts and rejoins with and without screencasting")
@@ -67,7 +68,7 @@ def cold_start(browser, url, trial, width, quality):
     page.on("crash", lambda: record("crash"))
     page.on("dialog", lambda dialog: (record(dialog.message), dialog.dismiss()))
     page.add_init_script(f"if (location.protocol === 'http:') localStorage.setItem('gridlock.quality', '{quality}')")
-    if args.matrix or args.hardware:
+    if args.matrix or args.baseline or args.hardware:
         page.on("console", lambda msg: print(trial, msg.text, flush=True)
                 if msg.text.startswith("join-probe ") else None)
         page.add_init_script("""(() => {
@@ -89,7 +90,7 @@ def cold_start(browser, url, trial, width, quality):
         })()""")
     page.goto(f"{url}/?play=Cold{trial}")
     page.wait_for_function("window.__game?.you && document.getElementById('loading').hidden", timeout=115000)
-    if args.matrix or args.hardware:
+    if args.matrix or args.baseline or args.hardware:
         start = check_renderer(page, trial, quality)
     else:
         start = page.evaluate("__game.you.body.slice(0, 2)")
@@ -252,6 +253,8 @@ with tempfile.TemporaryDirectory() as data, sync_playwright() as pw:
         elif args.opening:
             cases = [(w, q, record) for record in (False, True)
                      for w, q in ((1280, "low"), (1920, "medium"))]
+        elif args.baseline:
+            cases = [(1280, "low", False), (1920, "medium", False)]
         elif args.matrix:
             cases = [(w, q, False) for w in (1280, 1920) for q in ("low", "medium", "high")]
         else:

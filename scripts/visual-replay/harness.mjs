@@ -1,6 +1,8 @@
 // Only touches the runner's temporary copy. Check each integration point exactly once.
 export function transform(raw, width, height, concurrent = false) {
   let s = raw.replace(/\r\n?/g, '\n')
+  // Older baseline guards rely on this harness to account for deferred draws.
+  const nativeQueue = s.includes('frame.interval += queueMs;')
   function change(a, b) {
     if (s.split(a).length !== 2) throw Error('Expected exactly one match for ' + a)
     s = s.replace(a, () => b)
@@ -30,7 +32,7 @@ export function transform(raw, width, height, concurrent = false) {
     document.addEventListener('visibilitychange', () => visibilityChanges++);
     const sample = async (m, measure = true) => {
       const changesBefore = visibilityChanges, hiddenBefore = document.hidden;
-      // Wait before advancing the recording. Charge every deferred callback
+      ${nativeQueue ? '' : `// Wait before advancing the recording. Charge every deferred callback
       // to this sample, outside the GPU timer. Never ingest the same row twice.
       const queuedAt = performance.now();
       let deferred = 0;
@@ -39,15 +41,15 @@ export function transform(raw, width, height, concurrent = false) {
         deferred++;
         await nextFrame();
       }
-      const queueMs = deferred ? performance.now() - queuedAt : 0;`,
+      const queueMs = deferred ? performance.now() - queuedAt : 0;`}`,
   )
   change(
     'frame.interval = performance.now() - t;',
     `frame.interval = performance.now() - t;
       frame.fencePending = (g.frames?.pending?.length ?? 0) > 0;
-      frame.deferred = deferred;
+      ${nativeQueue ? '' : `frame.deferred = deferred;
       frame.queueMs = queueMs;
-      frame.interval += queueMs;
+      frame.interval += queueMs;`}
       frame.visibilityInterrupted = hiddenBefore || document.hidden || changesBefore !== visibilityChanges;`,
   )
   // Include the work before the drive, so moving stalls into preset setup
