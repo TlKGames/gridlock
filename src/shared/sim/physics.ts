@@ -1,3 +1,4 @@
+import {floodDepth,head as floodHead} from '../world/flood';
 // Deterministic movement steps shared by the server simulation and client prediction.
 import { stepTrainer } from './trainer';
 import { takeoff } from './launch';
@@ -242,6 +243,10 @@ function stepSurface(b: Body, spec: VehicleSpec, c: Controls, dt: number, world:
   }
   vf -= vf * 0.04 * dt;
   if (skis) vf = sledDrag(vf, snow, dt);
+  // Keep steering and reverse available so a driver can back out.
+  const water=world.launchMap && b.alt<.3 && (spec.movement==='wheels'||spec.movement==='bike') && floodHead(world.launchMap.city)
+    ? floodDepth(world.launchMap,b.x,b.y) : 0;
+  if(water>0)vf*=Math.exp(-Math.min(6,water*11)*dt);
   // Gravity along the slope: it labors up a hill and rolls on down one (world/terrain.ts).
   vf -= ROLL * world.gradeAt(b.x, b.y, fx, fy) * dt;
   // Apply the parking brake after gravity so stopped cars hold on a grade while planning.
@@ -251,6 +256,7 @@ function stepSurface(b: Body, spec: VehicleSpec, c: Controls, dt: number, world:
   // Oversteer while turning (GTA2 turn_in): the rear lets go a little as you steer at speed.
   const turnIn = spec.turnIn ?? 0.15;
   let grip = spec.grip * (1 - turnIn * Math.abs(steer) * speedK * 1.6);
+  if(water>0)grip*=Math.max(.45,1-1.6*water);
   if (hand) grip = spec.grip * 0.12;
   // Knocked into a skid by a hit: the tires hardly hold, so it slides the way it was hit.
   const skid = b.skid ?? 0;

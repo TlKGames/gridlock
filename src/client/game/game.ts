@@ -1,3 +1,4 @@
+import { setFlood, head as floodHead, floodDepth, prepareFlood, CLOSED } from '../../shared/world/flood';
 import { gameKeys } from './browserKeys';
 import { DiveView, clearDiveCamera } from '../render/diveView';
 import { BREATH, swimming } from '../../shared/sim/diving';
@@ -604,8 +605,6 @@ export class Game {
     window.addEventListener('gamepadconnected', (e) => { if (e.gamepad.mapping === 'standard') this.hud.notify(`Controller connected: ${padName(e.gamepad)}`, 'info'); });
     window.addEventListener('gamepaddisconnected', (e) => { if (e.gamepad.mapping === 'standard') this.hud.notify('Controller disconnected', 'warn'); });
     conn.on((m) => this.onMessage(m));
-    // Ctrl is the default fire key: guard against Ctrl+W / Ctrl+R closing the game by accident.
-    if (import.meta.env.PROD) window.onbeforeunload = (e) => { if (this.running) e.preventDefault(); };
     this.buildingUniforms = meshes.uniforms;
     // Sellow's listing photos, taken between frames (render/listingPhotos.ts).
     this.photos = new ListingPhotos(this.stage, this.ground, city, meshes.uniforms.uNight, () => this.view.crowd());
@@ -915,6 +914,8 @@ export class Game {
         this.inspect.refresh();
         this.gameMinutes = m.gt;
         setTide(this.map.city,m.gt);
+        setFlood(this.map.city,m.flood);
+        if(m.flood && (m.flood[0]>350 || m.flood[1]>0))prepareFlood(this.map);
         this.fishing.clock(m.gt);
         this.gameDay = m.gd ?? this.gameDay;
         this.calendarDay = m.cd ?? this.gameDay;
@@ -1720,6 +1721,12 @@ export class Game {
       const hint=recover ? (drop>0?'Low air · Surfacing':'Catch your breath · Release dive') :
         'Hold '+key('crouch')+' to dive · '+key('jump')+' to rise';
       flight=(drop>0 || air<BREATH ? Math.max(0,(drop-.36)*3.28084).toFixed(1)+' ft · Air '+Math.ceil(air*100/BREATH)+'%\n' : '')+hint;
+    }
+    if(!flight && !this.pane.isOpen && !this.bigMap.isOpen && !this.phone.capturing && floodHead(this.map.city) && own.alt<.3 &&
+        (!own.vid || ['bike','wheels'].includes(VEHICLES[you.vt]?.movement))){
+      const water=floodDepth(this.map,own.x,own.y);
+      flight=water>0 ? 'Floodwater · '+Math.ceil(water*39.37)+' in · '+(water>=CLOSED?'Turn back':'Slow down') :
+        'Coastal flooding · Check map for road closures';
     }
     const keel=own.vid && VEHICLES[you.vt]?.movement==='boat' ? soundings(this.map,{...own,payload:you.payload},VEHICLES[you.vt]) : '';
     this.hud.setFlight(flight || [keel,course,this.fleet.course(own,!!you.workboat)].filter(Boolean).join('\n'));

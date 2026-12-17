@@ -23,6 +23,8 @@ Never point your PC at the test or live servers' databases.
 
 Open http://localhost:5228, create a game, then press **Esc → Invite friends**. Each link opens the right universe and fills in the room code. Your friend picks a character and clicks **Join**.
 
+**Windowed keyboard play.** Leave the local server running. In a second terminal in this folder run `npm run window`. To join a hosted game directly use `npm run window -- "https://your-server.example/#CODE"`. The first launch downloads Electron and requires Node 22.12 or newer. The resizable window has its own local settings and player identity. Hold Ctrl with W to crouch or dive while moving. You can change **Settings → Accessibility → Toggle crouch**. Close with the window X. System shortcuts still apply. A regular browser tab can ask before leaving a game but may intercept Ctrl+W before the game sees it.
+
 - **Same Wi-Fi or Ethernet.** Click **Copy same Wi-Fi invite**. If your PC has several network adapters, choose the one connected to your friends' network.
 - **Internet from your PC for a play session.** Install Cloudflare's `cloudflared` once (on Windows, `winget install --id Cloudflare.cloudflared --exact`). Start the game with `npm run share` in place of `npm run play`. Click **Copy internet invite** and keep the host terminal open while you play. This publishes your game server through a temporary Cloudflare Tunnel. Each launch gets a new public address and your router can keep its existing settings. [Cloudflare Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)
 - **Always-on hosting.** On Railway, connect the game service to a PostgreSQL service. Set

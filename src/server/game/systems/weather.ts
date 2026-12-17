@@ -1,3 +1,4 @@
+import {stormStep} from './stormSurge';
 import { REGIONS } from '../../../shared/regions';
 // The weather: spells of one kind (shared/world/weather.ts) a few game hours long, each drifting
 // into the next over a minute, picked at random by the universe's climate (WorldSpec.climate). Fog
@@ -56,6 +57,7 @@ const spell = (w: World, i: number, share = 1): number => {
 /** Each tick: on with this spell, or on to the next (what it tapers into, or a fresh pick). */
 export function tickWeather(w: World, dt: number): void {
   lightning(w);
+  stormStep(w,dt);
   const s = w.weather;
   if (s.t < 1) s.t = Math.min(1, s.t + dt / DRIFT);
   if (w.time < s.until) return;

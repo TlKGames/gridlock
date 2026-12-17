@@ -100,3 +100,9 @@ Camera clearance follows the bottom and shortens the chase boom near banks and p
 The re-audit covered 24 regression suites and a follow-up controller and camera pass. Run `node scripts/test-all.mjs diving swimming submerged ctrl-crouch pad-guard camera-switch` for focused checks. The diving replay compares prediction against 1,276 server inputs and checks camera clearance, air recovery, snapshot depth and restoration after an interrupted render. Chromium scene checks covered the ocean, river and backyard pool. Live multiplayer playtesting remains open.
 
 For playtesting, swim out from a beach, dive over the shelf and turn toward shore in chase view. Compare the same depth in the river. Hold the dive control through automatic ascent, then release it and check that crouch works normally back on land. Have another player watch the ascent and the return to surface strokes.
+
+## 711 · Storm surge
+
+Generated Bayhaven coasts combine tide with up to 1.36 m of storm surge. Each bank has an 8 m spill grid. Terrain, defenses, bridge approaches and gaps set entry costs. Infiltration reduces the reach of each path inland. This approximates runoff without simulating individual drains or structural damage. The server sends surge and retained water in millimeters. Older saves start without surge.
+
+A street with 25 cm of water at a sampled point closes to new routes. Players can still back out. Red map lines mark closed streets and blue shading estimates flood extent. Check a marina, an inland intersection and a bridge at both tides. Save at peak water, reload and clear the storm. Verify the sea falls before the streets drain and GPS routes reopen. Run `node scripts/test-all.mjs storm-surge ctrl-crouch keyboard-capture` for automated checks.

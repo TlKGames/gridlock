@@ -1,3 +1,4 @@
+import { gameWindow } from './gameWindow';
 // Accessibility, kept on this device across games: how much the camera shakes (blasts, hits taken:
 // render/camera.ts, render/eyeKick.ts) and how a storm's lightning flashes (render/weather.ts).
 // Both settings menus list them (game/settingsRegistry.ts).
@@ -19,7 +20,10 @@ let softFlashes: boolean | null = null;
 // Explicit Hold choices from this version persist as 'off'.
 let toggleCrouch: boolean | null = null;
 export function crouchToggle(): boolean {
-  if (toggleCrouch === null) toggleCrouch = read('gridlock.crouchToggle') !== 'off';
+  if (toggleCrouch === null) {
+    const choice = read('gridlock.crouchToggle');
+    toggleCrouch = choice === null ? !gameWindow() : choice !== 'off';
+  }
   return toggleCrouch;
 }
 export function setCrouchToggle(on: boolean): void { toggleCrouch = on; write('gridlock.crouchToggle', on ? 'on' : 'off'); }

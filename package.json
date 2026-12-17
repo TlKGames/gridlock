@@ -17,6 +17,7 @@
     "dev": "node scripts/dev.mjs",
     "build": "vite build && node scripts/compress.mjs",
     "start": "node --import tsx src/server/main.ts",
+    "window": "npx --yes electron@45.8.1 scripts/window.cjs",
     "play": "node scripts/db.mjs check && npm run build && tsx src/server/main.ts",
     "share": "node scripts/db.mjs check && npm run build && tsx src/server/main.ts --share",
     "db": "node scripts/db.mjs",

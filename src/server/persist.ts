@@ -65,6 +65,7 @@ export interface RoomSave {
   calendarShift?: number;
   /** Snow off the roads, in half inches. Omitted for bare ground and older saves. */
   salvage?: import('../shared/protocol').SalvageSave;
+  storm?: import('./game/systems/stormSurge').StormSave;
   groundSnow?: number;
   fences?: [string, number, number][];
   /** Older saves kept the month length here. New saves include it in settings. */

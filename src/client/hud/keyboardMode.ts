@@ -1,3 +1,4 @@
+import { gameWindow } from '../game/gameWindow';
 // While the game is in the foreground, extend the fullscreen menu's Escape lock to game keys.
 import { ACTIONS } from '../game/controls';
 import { editableTarget } from '../game/browserKeys';
@@ -22,9 +23,14 @@ export class KeyboardMode {
       lock: keys => keyboard!.lock(keys), unlock: menuKeys,
       clear: () => { input.release(); input.pad.release(); },
     });
-    input.keyboardCaptured = () => this.capture.active;
+    const desktop = gameWindow();
+    input.keyboardCaptured = () => desktop || this.capture.active;
     input.onInputAvailability = () => this.update();
     const { signal } = this.events;
+    // Browsers may handle Ctrl+W before the page receives any key event.
+    if (!desktop) window.addEventListener('beforeunload', e => {
+      if (playing()) { e.preventDefault(); e.returnValue = true; }
+    }, { signal });
     for (const name of ['blur', 'focus', 'pagehide']) window.addEventListener(name, () => this.update(), { signal });
     for (const name of ['fullscreenchange', 'visibilitychange', 'focusin']) document.addEventListener(name, () => this.update(), { signal });
   }

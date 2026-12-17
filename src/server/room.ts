@@ -1,3 +1,4 @@
+import {saveStorm,restoreStorm} from './game/systems/stormSurge';
 import { mapStats } from './game/mapStats';
 // A room: one shared city, up to RULES.maxPlayers players, its own fixed-rate simulation.
 import { PROPERTIES, RADIO, RULES, UNIVERSE, VEHICLES, ZONES } from '../shared/packs';
@@ -297,6 +298,7 @@ export class Room {
       if (UNIVERSE.salvageStory && save.salvage && ['pickup', 'awake'].includes(save.salvage.phase) &&
           Number.isFinite(save.salvage.x) && Number.isFinite(save.salvage.y)) w.salvage = { ...save.salvage };
       restoreGroundSnow(w.snow, save.groundSnow);
+      restoreStorm(w,save.storm);
       // Early rooms used seven-day months, even when the save omitted the length.
       w.settings.daysPerMonth = cleanDays(save.settings?.daysPerMonth) ?? cleanDays(save.daysPerMonth) ?? 7;
     } else if (recovered.calendar) {
@@ -1577,7 +1579,7 @@ export class Room {
     // Always capture fresh progress for the database. Browser copies already
     // have their own cadence and immediate event notifications.
     for (const pl of this.world.players.values()) this.storeProfile(pl, false);
-    return { suburbanLayout: this.world.city.suburbanLayout, fences: this.world.fences.save(), vehicles:this.world.registry.save(), census: this.census, version: SAVE_VERSION, universe: UNIVERSE.id, seed: this.world.seed, mode: this.rounds.mode.id, settings: this.world.settings, ...(this.world.cheated ? { cheated: true } : {}), gameMinutes: this.world.gameMinutes, gameDay: this.world.gameDay, calendarShift: this.world.calendarShift, salvage: this.world.salvage && { ...this.world.salvage }, groundSnow: this.world.snow.ground || undefined, owners: [...this.econ.owners.entries()].map(([id, key]) => { const p = this.world.city.properties[id]; return [id, key, PROPERTIES[p.spec]?.price ?? 0, p.name] as [number, string, number, string]; }), safes: [...this.business.safes.entries()], stashes: this.items.stashes.save(), placed: this.placements.save(), grow: this.grow.save(), zoos: this.zoos.save(), estimates: this.estimates.save(), deals: this.deals.save(), owned: this.owned.save(), crews: this.crews.save(), jukeboxes: this.jukeboxes.saved(), arcade: this.arcade.saved(), profiles: this.profiles, bails: this.bails, races: this.races.saved() };
+    return { suburbanLayout: this.world.city.suburbanLayout, fences: this.world.fences.save(), vehicles:this.world.registry.save(), census: this.census, version: SAVE_VERSION, universe: UNIVERSE.id, seed: this.world.seed, mode: this.rounds.mode.id, settings: this.world.settings, ...(this.world.cheated ? { cheated: true } : {}), gameMinutes: this.world.gameMinutes, gameDay: this.world.gameDay, calendarShift: this.world.calendarShift, salvage: this.world.salvage && { ...this.world.salvage }, storm: saveStorm(this.world), groundSnow: this.world.snow.ground || undefined, owners: [...this.econ.owners.entries()].map(([id, key]) => { const p = this.world.city.properties[id]; return [id, key, PROPERTIES[p.spec]?.price ?? 0, p.name] as [number, string, number, string]; }), safes: [...this.business.safes.entries()], stashes: this.items.stashes.save(), placed: this.placements.save(), grow: this.grow.save(), zoos: this.zoos.save(), estimates: this.estimates.save(), deals: this.deals.save(), owned: this.owned.save(), crews: this.crews.save(), jukeboxes: this.jukeboxes.saved(), arcade: this.arcade.saved(), profiles: this.profiles, bails: this.bails, races: this.races.saved() };
   }
 
   start(): void {

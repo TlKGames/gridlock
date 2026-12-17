@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 711, date: '2026-12-17', title: 'Storm surge and flooded streets', items: [
+    'High tide and a heavy storm can push water past Bayhaven’s seawalls and levees. Watch for water at marina openings and low beaches.',
+    'Floodwater slows vehicles. Check the map for red closures and follow GPS detours while streets drain. Water levels carry over when you reload.',
+    'Play in a resizable desktop window with npm run window. Hold Ctrl and W together to move while crouched or diving, even outside fullscreen.',
+  ] },
   { id: 710, date: '2026-12-16', title: 'Below the surface', items: [
     'Swim into deep water, hold crouch to dive and hold jump to swim up. Release both to hold depth underwater.',
     'Watch your depth in feet and your remaining air. You automatically swim up when you need a breath.',

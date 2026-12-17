@@ -74,7 +74,7 @@ export function riverShare(map:CityMap,x:number,y:number,kind:WaterKind,level=se
   if(d>0 && kind!=='river')return 0;
   // The ebb pushes the freshwater plume offshore. Opposite mouths turn
   // in opposite directions while the center stays pinned at the opening.
-  const ebb=(MEAN_SEA-level)/TIDE_RANGE;
+  const ebb=Math.max(-1,Math.min(1,(MEAN_SEA-level)/TIDE_RANGE));
   const turn=(x<map.shore.lo?1:-1)*Math.max(0,-d)*MOUTH.deflection;
   const side=Math.max(0,Math.abs(y-(r.y0+r.y1)/2-turn)-(r.y1-r.y0)/2);
   const smooth=(t:number)=>t<=0?0:t>=1?1:t*t*(3-2*t);

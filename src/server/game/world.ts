@@ -1,3 +1,4 @@
+import {prepareFlood} from '../../shared/world/flood';
 import type { Landscape } from '../../shared/landscape';
 import {setTide} from '../../shared/world/coastHeight';
 // World: all runtime state of one room's simulation, plus small shared helpers.
@@ -154,6 +155,7 @@ export class World {
     curbZones(this.map);
     this.statics = new StaticWorld(this.city, true);
     this.stairs = this.statics.stairs;
+    prepareFlood(this.map);
     compactFloors(this.city);
     this.rng = new Rng(seed ^ 0x5eed);
   }

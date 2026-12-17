@@ -1,3 +1,4 @@
+import { surge, floodLevel } from './flood';
 import {channelOf,beachContour} from './shoreContours';
 import {reliefOf} from './districtRelief';
 // Heights relative to the promenade. Each city owns its own clock, including
@@ -19,11 +20,11 @@ export function tideLabel(minutes:number){
 export function setTide(city:City,minutes:number){
   if(tidal(city))levels.set(city,tideAt(minutes));
 }
-export const seaHeight=(city:City)=>tidal(city)?levels.get(city)??MEAN_SEA:0;
+export const seaHeight=(city:City)=>tidal(city)?(levels.get(city)??MEAN_SEA)+surge(city):0;
 export function waterLevel(map:CityMap,x:number,y:number){
   const s=map.shore,r=map.river;
   if(x>=LEVEL_BAND)return 0;
-  return x<s.lo||x>s.hiX||y<s.lo||y>s.hiY||r&&y>r.y0&&y<r.y1?seaHeight(map.city):(reliefOf(map.city)?.height(x,y)??0);
+  return x<s.lo||x>s.hiX||y<s.lo||y>s.hiY||r&&y>r.y0&&y<r.y1?seaHeight(map.city):(floodLevel(map,x,y)??reliefOf(map.city)?.height(x,y)??0);
 }
 
 // Keep the upper beach dry. A fixed intertidal slope continues six meters
@@ -52,6 +53,7 @@ export function beachBed(city:City,x:number,y:number){
 // construction bays stop at bridge abutments and dock landings.
 export const BANK=[[0,0,'#92946c'],[.32,-.22,'#727955'],[.63,-.54,'#868077'],[.98,-.86,'#565949'],[1.25,-1.84,'#373e38']] as const;
 export function bankLine(z:number){
+  if(z>=0)return 0;
   for(let i=1;i<BANK.length;i++){
     const [a,h]=BANK[i-1],[b,t]=BANK[i];
     if(z>=t)return a+(b-a)*(z-h)/(t-h);

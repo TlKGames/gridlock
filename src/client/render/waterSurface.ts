@@ -108,13 +108,22 @@ export class WaterSurface {
         uniform vec4 coast;
         uniform vec2 channel;
         ${kind==='river'?'attribute vec3 banks; varying vec3 vBanks; uniform float bankLine;':''}
-        ${kind==='ocean'?'attribute float sandDepth; attribute vec2 groyne; varying vec2 tip; varying float waterBeach; uniform float tideShift;':''}
+        ${kind==='ocean'?'#define STORM_BEACH\nattribute float sandDepth; attribute vec2 groyne; varying vec2 tip; varying float waterBeach; uniform float tideShift;':''}
       `+sh.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
         waterXY=(modelMatrix*vec4(position,1.)).xz;
         ${kind==='river'?'vBanks=vec3(banks.xy*bankLine,banks.z);':''}
-        ${kind==='ocean'?'tip=vec2(groyne.x,max(0.,groyne.y-tideShift)); waterBeach=sandDepth>0.?sandDepth+tideShift:0.;':''}
+        ${kind==='ocean'?'tip=vec2(groyne.x,max(0.,groyne.y-tideShift)); waterBeach=sandDepth>0.?max(0.,sandDepth+tideShift):0.;':''}
         ${kind==='ocean'||kind==='river'?`
+          #ifdef STORM_BEACH
+          if(sandDepth>0. && tideShift < -5.){
+            vec2 inland=clamp(waterXY,coast.xx,coast.yz)-waterXY;
+            float row=length(inland)-sandDepth+5.;
+            vec2 drift=inland*(1.-smoothstep(0.,58.,row))*smoothstep(5.,6.,-tideShift);
+            transformed.xz+=drift;
+            waterXY+=drift;
+          }
+          #endif
           vec2 edge=min(waterXY-coast.xx,coast.yz-waterXY);
           float dist=${kind==='ocean'?'min(length(tip),max(0.,-min(edge.x,edge.y)-waterBeach))':'max(0.,min(waterXY.y-channel.x+channel.y-vBanks.x,channel.x+channel.y-waterXY.y-vBanks.y))'};
           float envelope=smoothstep(0.,7.,dist)*(1.-smoothstep(65.,108.,dist));
@@ -167,7 +176,7 @@ const surfaceGLSL=`
     float turnOut=(p.x<coast.x?1.:-1.)*max(0.,-d)*${MOUTH.deflection};
     float side=max(0.,abs(p.y-channel.x-turnOut)-channel.y);
     float share=smoothstep(-mouthShape.x,mouthShape.y,d);
-    float ebb=tideShift*${BEACH_GRADE/TIDE_RANGE};
+    float ebb=clamp(tideShift*${BEACH_GRADE/TIDE_RANGE},-1.,1.);
     fresh=(share+.38*ebb*share*(1.-share))*(1.-smoothstep(0.,1.+max(0.,-d)*mouthShape.z,side));
     shoreDist=length(vec2(shoreDist,max(0.,-lateral)));
     tuning=mix(profile,vec3(.12,.75,.32),fresh);

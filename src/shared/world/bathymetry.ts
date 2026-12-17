@@ -1,3 +1,4 @@
+import { floodDepth } from './flood';
 import { rectContains } from '../math';
 import { out,GRADE } from './marinas';
 import {channelOf,beachContour} from './shoreContours';
@@ -126,7 +127,7 @@ export function depthAt(map:CityMap,x:number,y:number):number{
   const kind=waterAt(map,x,y);
   if(!kind){
     const p=poolAt(map,x,y);
-    return p?poolDepth(p,x):0;
+    return p?poolDepth(p,x):floodDepth(map,x,y);
   }
   if(kind==='ocean'||kind==='river'){
     if(tidal(map.city))return Math.max(0,seaHeight(map.city)-seaFloor(map,x,y,kind));

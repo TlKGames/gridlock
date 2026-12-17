@@ -1,3 +1,4 @@
+import {closedRoad} from '../../../shared/world/flood';
 // A* over the road node graph, plus lane geometry helpers.
 import { LANE_W, type RoadNode, type Segment } from '../../../shared/world/cityTypes';
 import type { World } from '../world';
@@ -74,7 +75,7 @@ export function findRoute(w: World, from: number, to: number, avoid?: number, se
     for (const si of nodes[cur].segs) {
       const s = w.city.segs[si];
       const nb = s.a === cur ? s.b : s.a;
-      if (closed[nb] || nb === avoid) continue;
+      if (closed[nb] || nb === avoid || closedRoad(w.city,s)) continue;
       // A back alley (world/alleys.ts) is the long way round, so it's taken only to get to
       // somewhere on it or when it saves a good deal.
       const len = Math.abs(s.x1 - s.x0) + Math.abs(s.y1 - s.y0);

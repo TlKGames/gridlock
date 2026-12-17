@@ -82,6 +82,14 @@ check('both Ctrl keys generate crouch, never fire, across camera and vehicle con
   key('KeyC', true); const coverBits = input.takeButtons();
   assert.ok(!(coverBits & (BTN.crouch | BTN.fire))); assert.ok(coverBits & BTN.cover); key('KeyC', false);
   input.inVehicle = true; key('KeyC', true); assert.ok(!(input.takeButtons() & BTN.cover)); key('KeyC', false); input.inVehicle = false;
+  for (const ctrl of ctrls) {
+    key(ctrl, true, true); assert.ok(key("KeyW", true, true));
+    for (let tick = 0; tick < 60; tick++) {
+      assert.ok(input.held("footUp")); assert.ok(input.takeButtons(true) & BTN.crouch);
+    }
+    key(ctrl, false); assert.ok(input.held("footUp")); key("KeyW", false);
+    assert.ok(!input.held("footUp")); assert.ok(!(input.takeButtons(true) & BTN.crouch));
+  }
   key('ControlLeft', true, true); assert.ok(key('KeyR', true, true), 'Ctrl+R cannot refresh the game');
   assert.ok(input.takeButtons() & BTN.reload); key('KeyR', false); key('ControlLeft', false); input.takeButtons();
   input.fp = true; Object.assign(document, { pointerLockElement: canvas });

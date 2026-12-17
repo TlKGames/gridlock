@@ -1,3 +1,4 @@
+import { defense } from '../../shared/world/flood';
 import {channelOf} from '../../shared/world/shoreContours';
 import * as THREE from 'three';
 import type {CityMap} from '../../shared/world/city';
@@ -42,6 +43,12 @@ export function shoreWorks(scene:THREE.Scene,map:CityMap){
       const [x,y]=point(mid,.12);
       if(beachBed(map.city,x,y)!==undefined)continue;
       const slope=riverBank&&armored(map,mid,y);
+      const [kind,crest]=defense(map,x,y,riverBank);
+      if(kind==='wall'||kind==='levee'){
+        const w=end-start-.024;
+        solid(mid,-.13,0,w,crest-.06,.28,kind==='wall'?'#7b8382':'#767969');
+        solid(mid,-.13,crest-.06,w,.06,.32,'#b5b29e');
+      }
       const profile:ReadonlyArray<readonly [number,number,string]>=slope?BANK:
         [[.02,0,'#cbc6b6'],[.02,-.38,'#aaa69b'],[.02,-.69,'#88867b'],[.02,-.93,'#576052'],[.02,base,'#39443f']];
       const width=(u:number)=>slope?channelOf(map).scale(u,sign>0):1;

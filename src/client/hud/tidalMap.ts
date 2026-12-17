@@ -1,3 +1,5 @@
+import { head, closedRoad, floodplain } from '../../shared/world/flood';
+import {reliefOf} from '../../shared/world/districtRelief';
 import type { CityMap } from '../../shared/world/city';
 import { armored, bankLine, BEACH_GRADE, MEAN_SEA, seaHeight, tidal } from '../../shared/world/coastHeight';
 import { beachContour, channelOf } from '../../shared/world/shoreContours';
@@ -14,7 +16,7 @@ function contours(map:CityMap,level:number){
     sand.moveTo(...f.at(0,0));
     for(let i=0;i<=n;i++){
       const u=f.length*i/n;
-      sand.lineTo(...f.at(u,f.reach(u)+(MEAN_SEA-level)/BEACH_GRADE));
+      sand.lineTo(...f.at(u,Math.max(0,f.reach(u)+(MEAN_SEA-level)/BEACH_GRADE)));
     }
     sand.lineTo(...f.at(f.length,0));
     sand.closePath();
@@ -55,5 +57,33 @@ export function tidalMap(ctx:CanvasRenderingContext2D,map:CityMap,x:number,y:num
   ctx.translate(x,y);ctx.scale(scale,scale);
   ctx.fillStyle='#8a7a58';ctx.fill(paths.sand);
   ctx.fillStyle='#777b5b';ctx.fill(paths.bank);
+  if(head(map.city))drawFlood(ctx,map,scale);
   ctx.restore();
+}
+
+const alerts=new WeakMap<CityMap,{level:number;wet:Path2D;closed:Path2D}>();
+function drawFlood(ctx:CanvasRenderingContext2D,map:CityMap,scale:number){
+  const level=head(map.city);
+  let paths=alerts.get(map);
+  if(!paths || paths.level!==level){
+    const wet=new Path2D(),closed=new Path2D(),field=reliefOf(map.city);
+    for(const b of floodplain(map))for(const id of b.wet){
+      if(b.costs[id]>=level*100)break;
+      const x=b.x0+(id%b.cols)*b.dx,y=b.y0+Math.floor(id/b.cols)*b.dy;
+      wet.rect(x-b.dx/2,y-b.dy/2,b.dx,b.dy);
+    }
+    for(const s of map.city.segs)if(closedRoad(map.city,s)){
+      const steps=Math.ceil(Math.hypot(s.x1-s.x0,s.y1-s.y0)/6)||1;
+      closed.moveTo(s.x0,s.y0);
+      for(let i=1;i<=steps;i++){
+        const x=s.x0+(s.x1-s.x0)*i/steps,y=s.y0+(s.y1-s.y0)*i/steps;
+        const p=field?.transform(x,y)??{x,y};
+        closed.lineTo(p.x,p.y);
+      }
+    }
+    alerts.set(map,paths={level,wet,closed});
+  }
+  ctx.fillStyle='rgba(26,159,205,.44)';ctx.fill(paths.wet);
+  ctx.lineWidth=Math.max(2.5/scale,3);
+  ctx.strokeStyle='#ff593d';ctx.stroke(paths.closed);
 }

@@ -512,7 +512,7 @@ export type S2C =
   /** e: changed/new entities; k: ids still in view and unchanged since the last snapshot. gd: the
    *  game day; cd: the calendar day (shared/calendar.ts: gd plus the `month` cheat's shift). sn:
    *  the snow on the streets when it's changed (shared/sim/snow.ts RoadSnow.wire). */
-  | { t: 's'; st: number; hf?: number; ack: number; gt: number; gd?: number; cd?: number; bolt?: [number, number, number, number]; salvage?: SalvageMark; awakened?: boolean; wx?: [number, number, number]; sn?: number[]; you: YouState; e: number[][]; k: number[]; names?: [number, string][]; fx: number[][];
+  | { t: 's'; st: number; hf?: number; ack: number; gt: number; gd?: number; cd?: number; bolt?: [number, number, number, number]; salvage?: SalvageMark; awakened?: boolean; wx?: [number, number, number]; flood?: import('./world/flood').FloodWire; sn?: number[]; you: YouState; e: number[][]; k: number[]; names?: [number, string][]; fx: number[][];
       /** Who sits in a vehicle, when it changes (server systems/occupants.ts): [vehicle, then per seat
        *  ped (0: empty), archetype, resident]. */
       oc?: number[][];

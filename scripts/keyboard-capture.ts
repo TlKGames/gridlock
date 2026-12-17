@@ -77,6 +77,21 @@ await test('toggle is the unset default, and explicit hold or toggle survives a 
   assert.equal((await load('hold')).crouchToggle(),false);
   first.setCrouchToggle(true); assert.equal((await load('toggle')).crouchToggle(),true);
 });
+await test('desktop defaults to hold and honors the player’s toggle setting', async () => {
+  const saved = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: {userAgent:'Electron GridlockWindow/1'} });
+  try {
+    data.clear();
+    const load = async (id: string) => await import(`../src/client/game/accessSettings.ts?case=${id}`);
+    const settings = await load('desktop');
+    assert.equal(settings.crouchToggle(), false);
+    settings.setCrouchToggle(true);
+    assert.equal((await load('desktop-saved')).crouchToggle(), true);
+  } finally {
+    if (saved) Object.defineProperty(globalThis, 'navigator', saved);
+    else Reflect.deleteProperty(globalThis, 'navigator');
+  }
+});
 await test('text and editable targets are excluded from gameplay interception', () => {
   for(const tagName of ['INPUT','TEXTAREA','SELECT']) assert.ok(editableTarget({tagName} as unknown as EventTarget));
   assert.ok(editableTarget({isContentEditable:true} as unknown as EventTarget));

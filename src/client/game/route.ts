@@ -1,3 +1,4 @@
+import {closedRoad} from '../../shared/world/flood';
 import {reliefOf} from '../../shared/world/districtRelief';
 import { Heap } from '../../shared/heap';
 // Waypoint routing: A* over the city's road graph. You join the network at the nearest point on
@@ -28,7 +29,7 @@ export class Router {
       const px = Math.max(Math.min(s.x0, s.x1), Math.min(Math.max(s.x0, s.x1), x));
       const py = Math.max(Math.min(s.y0, s.y1), Math.min(Math.max(s.y0, s.y1), y));
       const d = (px - x) ** 2 + (py - y) ** 2;
-      if (d < bd) { bd = d; best = s; bp = { x: px, y: py }; }
+      if (d < bd || (d === bd && closedRoad(this.city,best) && !closedRoad(this.city,s))) { bd = d; best = s; bp = { x: px, y: py }; }
     }
     return { seg: best, p: bp };
   }
@@ -37,6 +38,7 @@ export class Router {
   route(from: Pt, to: Pt): Pt[] {
     const nodes = this.city.nodes;
     const s = this.snap(from.x, from.y), e = this.snap(to.x, to.y);
+    if (closedRoad(this.city,s.seg) || closedRoad(this.city,e.seg))return [];
     if (s.seg.id === e.seg.id) return this.trace(from,[s.p,e.p],to);
     const goal = new Map<number, number>([[e.seg.a, dist(nodes[e.seg.a], e.p)], [e.seg.b, dist(nodes[e.seg.b], e.p)]]);
     const g = new Map<number, number>();
@@ -55,7 +57,8 @@ export class Router {
       const gn = g.get(n)!;
       const tail = goal.get(n);
       if (tail !== undefined && gn + tail < endCost) { endCost = gn + tail; end = n; }
-      for (const { to: m, cost } of this.adj[n]) {
+      for (const { to: m, cost, seg } of this.adj[n]) {
+        if (closedRoad(this.city,this.city.segs[seg])) continue;
         const c = gn + cost;
         if (c >= (g.get(m) ?? Infinity)) continue;
         g.set(m, c);

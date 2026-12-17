@@ -1,3 +1,4 @@
+import {FloodWater} from './floodWater';
 import { MarinaView } from './marinas';
 import { Submerged } from './submerged';
 import {channelOf} from '../../shared/world/shoreContours';
@@ -54,6 +55,7 @@ export class Water {
   readonly fade: BridgeFade;
   private marinas:MarinaView[];
   private bed?:Submerged;
+  private runoff?:FloodWater;
   private surface: WaterSurface;
   private moving:THREE.Mesh[]=[];
   private beach:Beaches;
@@ -70,7 +72,10 @@ export class Water {
     this.beach=new Beaches(scene,map.city);
     if(tidal(map.city))shoreWorks(scene,map);
     addBasins(scene,map.city);
-    if(map.city.landscape&&tidal(map.city))this.bed=new Submerged(scene,map);
+    if(map.city.landscape&&tidal(map.city)){
+      this.bed=new Submerged(scene,map);
+      this.runoff=new FloodWater(scene,map);
+    }
     this.surface=new WaterSurface(map);
     const materials=new Map<WaterKind,THREE.MeshStandardMaterial>();
     const surface=(geometry:THREE.BufferGeometry,kind:WaterKind='ocean',a?:Inland)=>{
@@ -225,6 +230,7 @@ export class Water {
     this.surface.scroll.value.set(dx,dy);
   }
   update(dt:number,rain=0,storm=0,camera?:THREE.Vector3):void {
+    this.runoff?.update(dt);
     if(camera)this.bed?.update(dt,camera);
     const z=seaHeight(this.map.city);
     for(const mesh of this.moving)mesh.position.y=z;

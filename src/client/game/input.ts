@@ -298,7 +298,7 @@ export class Input {
     }
     const actions = gameActions(this.bindings, code, this.keyboardCaptured(), crouchToggle());
     // Keep the browser from acting on game keys (Ctrl+R reload, Space scroll, Tab focus...).
-    if (this.enabled && (actions.length || (e.ctrlKey && this.keyboardCaptured()))) e.preventDefault();
+    if (this.enabled && (actions.length || (e.ctrlKey && (code === 'KeyW' || this.keyboardCaptured())))) e.preventDefault();
     if (isDown && !e.repeat && code.startsWith('Digit') && this.enabled) this.pickSlot(Number(code.slice(5)));
     if (e.repeat) return;
     this.press(code, isDown);

@@ -1,3 +1,4 @@
+import {closedRoad,head as floodHead} from '../../../shared/world/flood';
 import { courtAt } from '../../../shared/world/garageBlock';
 import { manoeuvre } from './wreckerManoeuvre';
 import { wheelLiftLength } from './wheelLift';
@@ -97,6 +98,11 @@ function extend(w: World, d: DriveState, goal?: Destination, avoidExit?: number)
   // Not back the way we came (unless it's a dead end).
   let options = node.segs.filter((s) => s !== seg.id);
   if (!options.length) options = [seg.id];
+  if(floodHead(w.city)){
+    const dry=options.filter(id=>!closedRoad(w.city,w.city.segs[id]));
+    if(dry.length)options=dry;
+    else if(!closedRoad(w.city,seg))options=[seg.id];
+  }
   const every = options;
   // Straight on is likeliest.
   // Choose a turn that can be made from this lane. If the road ends, use
