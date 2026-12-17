@@ -1,3 +1,4 @@
+import {channelOf,beachContour} from './shoreContours';
 import {beachBed,seaHeight,MEAN_SEA,tidal,bankBed,APRON,BEACH_GRADE} from './coastHeight';
 import { MAP_W, MAP_H } from './worldSpec';
 import { LEVEL_BAND } from './levels';
@@ -63,17 +64,28 @@ export function depthAt(map:CityMap,x:number,y:number):number{
     const bed=kind==='ocean'?beachBed(map.city,x,y):bankBed(map,x,y);
     if(bed!==undefined)return Math.max(0,seaHeight(map.city)-bed);
     const coast=Math.max(0,s.lo-x,x-s.hiX,s.lo-y,y-s.hiY);
-    const channel=r?Math.max(0,Math.min(y-r.y0,r.y1-y)):0;
+    // Distance to the closer curved bank. Switching sides on the old
+    // midpoint would put a depth step down the middle of a bend.
+    const c=r&&kind==='river'?channelOf(map):undefined;
+    const north=c?.scale(x,true)??1,south=c?.scale(x,false)??1;
+    const channel=r?Math.max(0,Math.min(y-r.y0-north+1,r.y1-y-south+1)):0;
     const baseEdge=Math.hypot(coast,channel);
     let edge=baseEdge;
-    for(const {rect:p} of map.city.beaches??[]){
-      const d=Math.hypot(Math.max(p.x0-x,x-p.x1,0),Math.max(p.y0-y,y-p.y1,0));
-      edge=Math.min(edge,d);
+    for(const beach of map.city.beaches??[]){
+      const f=beachContour(beach),u=(f.horizontal?x:y)-f.start;
+      const along=Math.max(0,Math.min(f.length,u));
+      const out=((f.horizontal?y:x)-f.base)*f.sign;
+      edge=Math.min(edge,Math.hypot(u-along,Math.max(0,-out,out-f.reach(along))));
     }
     const mix=riverShare(map,x,y,kind);
     const ocean=edge*.146+Math.max(0,edge-12)*.41;
     const river=Math.min(7,edge*.38);
     const deep=(ocean*(1-mix)+river*mix)*(1+.09*Math.sin(x*.23)*Math.cos(y*.27));
+    if(c&&r&&(north>1||south>1)){
+      const beyond=Math.min(y-r.y0-1.25*north,r.y1-y-1.25*south);
+      const blend=clamp(beyond/6);
+      return (.84+tide)*(1-blend)+(deep+tide)*blend;
+    }
     if(edge<baseEdge&&edge>=APRON){
       const blend=clamp((edge-APRON)/6);
       return edge*BEACH_GRADE*(1-blend)+deep*blend+tide;

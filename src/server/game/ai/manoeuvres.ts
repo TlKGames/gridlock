@@ -277,7 +277,8 @@ function* searchMoves(w: World, v: Vehicle, e: Maneuver, nearby: Traffic,
       if (seen.has(key)) continue;
       seen.add(key);
       const remaining = error(b, e);
-      const shunt = (e.docking || e.curbAllowance !== undefined) && node.move && Math.sign(node.move.speed) !== Math.sign(speed);
+      // Penalize repeated gear changes when a detour crosses a sloped lane.
+      const shunt = (e.road || e.docking || e.curbAllowance !== undefined) && node.move && Math.sign(node.move.speed) !== Math.sign(speed);
       const steeringChange = e.load && node.move ? Math.abs(steer-node.move.steer) : 0;
       const cost = node.cost + (speed < 0 ? 1.2 : 1) + (shunt ? (e.load ? 4 : 1.5) : 0) + steeringChange;
       const next = { b, parent: node, move, cost, time: node.time + ticks * 0.1, rank: cost + 2 * remaining };

@@ -1,3 +1,4 @@
+import { tidalMap } from './tidalMap';
 import { MapLayers } from './mapLayers';
 import { portrait } from '../story/portrait';
 import { drawTow, drawTractor, drawYard } from './impoundIcon';
@@ -217,6 +218,7 @@ export class BigMap {
     ctx.imageSmoothingEnabled = this.zoom < 1.5;
     const [ox, oy] = this.toScreen(0, 0);
     ctx.drawImage(this.baked, ox, oy, MAP_W * this.zoom, MAP_H * this.zoom);
+    tidalMap(ctx,this.map,ox,oy,this.zoom);
     const sample=this.padMode ? null : this.mouse;
     const focus=this.layers?.draw(ctx,ox,oy,this.zoom,this.toWorld(sample?.x??w/2,sample?.y??h/2));
     this.labels(ctx);

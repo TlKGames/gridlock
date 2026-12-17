@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 706, date: '2026-12-16', title: 'Bayhaven heights and tides', items: [
+    'Choose Flat, Plains, Hilly or Mountainous under Map terrain when creating a game. Fine-tune elevation, coastal curves and river bends separately. Existing worlds start on Hilly.',
+    'Climb higher neighborhoods and rural ridges. Check the Elevation map for heights in feet.',
+    'Follow winding banks and tidal coves on the map and radar. Look for a mix of freshwater and coastal fish near the river mouths.',
+  ] },
   { id: 705, date: '2026-12-16', title: 'Bayhaven hills and city maps', items: [
     'Drive through rolling residential blocks and follow gentle bends on selected avenues and river bridges. GPS routes follow the new lanes.',
     'Open the full map and choose Elevation, Zoning, Population or Jobs. Point at a block for its land use, elevation in feet or census counts. Choose Standard to bring back place icons.',

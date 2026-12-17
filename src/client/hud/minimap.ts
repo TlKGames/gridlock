@@ -1,3 +1,4 @@
+import { tidalMap } from './tidalMap';
 import { portrait } from '../story/portrait';
 import { drawTow, drawTractor, drawYard } from './impoundIcon';
 import { drawWorks } from './worksMarks';
@@ -89,6 +90,7 @@ export class Minimap {
     const reach = rot ? range * Math.SQRT2 : range, src = reach * 2 * SCALE;
     ctx.save(); ctx.translate(c, c); ctx.rotate(rot);
     ctx.drawImage(this.baked, (x - reach) * SCALE, (y - reach) * SCALE, src, src, -reach * k, -reach * k, reach * 2 * k, reach * 2 * k);
+    tidalMap(ctx,this.map,-x*k,-y*k,k);
     ctx.restore();
     const to = (wx: number, wy: number) => {
       const dx = (wx - x) * k, dy = (wy - y) * k;

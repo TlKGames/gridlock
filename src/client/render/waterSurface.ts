@@ -1,4 +1,4 @@
-import {seaHeight,MEAN_SEA,BEACH_GRADE} from '../../shared/world/coastHeight';
+import {TIDE_RANGE,bankLine,seaHeight,MEAN_SEA,BEACH_GRADE} from '../../shared/world/coastHeight';
 import * as THREE from 'three';
 import { Rng } from '../../shared/rng';
 import type { CityMap } from '../../shared/world/city';
@@ -71,12 +71,14 @@ const looks={
 export class WaterSurface {
   private tile=waveTile();
   readonly scroll={value:new THREE.Vector2()};
+  private bank={value:bankLine(MEAN_SEA)};
   private drift={value:0};
   private clock={value:0};
   private weather={value:new THREE.Vector2()};
   constructor(private map:CityMap){}
   update(dt:number,rain:number,storm:number){
     this.clock.value+=dt;
+    this.bank.value=bankLine(seaHeight(this.map.city));
     this.drift.value=(MEAN_SEA-seaHeight(this.map.city)) / BEACH_GRADE;
     this.weather.value.set(rain,storm);
   }
@@ -88,7 +90,7 @@ export class WaterSurface {
     mat.customProgramCacheKey=()=>['surface',kind,linked,!!field].join('-');
     mat.onBeforeCompile=sh=>{
       Object.assign(sh.uniforms,{
-        tideShift:this.drift,seaScroll:this.scroll,waveMap:{value:this.tile},waterTime:this.clock,waterWeather:this.weather,
+        bankLine:this.bank,tideShift:this.drift,seaScroll:this.scroll,waveMap:{value:this.tile},waterTime:this.clock,waterWeather:this.weather,
         waterDeep:{value:new THREE.Color(deep)},waterShelf:{value:new THREE.Color(shallow)},
         riverDeep:{value:new THREE.Color(looks.river[0])},riverShelf:{value:new THREE.Color(looks.river[1])},
         coast:{value:new THREE.Vector4(shore.lo,shore.hiX,shore.hiY,0)},
@@ -101,15 +103,18 @@ export class WaterSurface {
         uniform vec2 waterWeather;
         uniform vec4 coast;
         uniform vec2 channel;
-        ${kind==='ocean'?'attribute float sandDepth; varying float waterBeach; uniform float tideShift;':''}
+        ${kind==='river'?'attribute vec3 banks; varying vec3 vBanks; uniform float bankLine;':''}
+        ${kind==='ocean'?'attribute float sandDepth; attribute vec2 groyne; varying vec2 tip; varying float waterBeach; uniform float tideShift;':''}
       `+sh.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
         waterXY=(modelMatrix*vec4(position,1.)).xz;
-        ${kind==='ocean'?'waterBeach=sandDepth>0.?sandDepth+tideShift:0.;':''}
+        ${kind==='river'?'vBanks=vec3(banks.xy*bankLine,banks.z);':''}
+        ${kind==='ocean'?'tip=vec2(groyne.x,max(0.,groyne.y-tideShift)); waterBeach=sandDepth>0.?sandDepth+tideShift:0.;':''}
         ${kind==='ocean'||kind==='river'?`
           vec2 edge=min(waterXY-coast.xx,coast.yz-waterXY);
-          float dist=${kind==='ocean'?'max(0.,-min(edge.x,edge.y)-waterBeach)':'max(0.,channel.y-abs(waterXY.y-channel.x))'};
+          float dist=${kind==='ocean'?'min(length(tip),max(0.,-min(edge.x,edge.y)-waterBeach))':'max(0.,min(waterXY.y-channel.x+channel.y-vBanks.x,channel.x+channel.y-waterXY.y-vBanks.y))'};
           float envelope=smoothstep(0.,7.,dist)*(1.-smoothstep(65.,108.,dist));
+          ${kind==='ocean'?'envelope*=smoothstep(0.,5.,tip.x);':''}
           float swellA=sin(dot(waterXY,vec2(.32,.16))+waterTime*1.36);
           float swellB=sin(dot(waterXY,vec2(-.18,.45))+waterTime*1.72);
           float lift=pow(.5+.25*(swellA+swellB),2.);
@@ -122,12 +127,15 @@ export class WaterSurface {
         ${field?'#define BANK_FIELD':''}
         #ifdef BODY_ocean
           varying float waterBeach;
+          varying vec2 tip;
+        #elif defined(BODY_river)
+          varying vec3 vBanks;
         #endif
         varying vec2 waterXY;
         uniform sampler2D waveMap,shoreMap;
         uniform vec4 coast,bounds;
         uniform vec2 channel,waterWeather,seaScroll;
-        uniform float waterTime;
+        uniform float waterTime,tideShift;
         uniform vec3 waterDeep,waterShelf,riverDeep,riverShelf;
         const vec3 profile=vec3(${amplitude},${speed.toFixed(2)},${foam.toFixed(3)});
         const vec3 mouthShape=vec3(${MOUTH.offshore}.0,${MOUTH.upstream}.0,${MOUTH.spread});
@@ -151,8 +159,11 @@ const surfaceGLSL=`
   vec3 tuning=profile;
   #ifdef MOUTH
     // Keep in sync with riverShare in shared/world/waterways.
-    fresh=smoothstep(-mouthShape.x,mouthShape.y,d)*
-      (1.-smoothstep(0.,1.+max(0.,-d)*mouthShape.z,max(0.,lateral)));
+    float turnOut=(p.x<coast.x?1.:-1.)*max(0.,-d)*${MOUTH.deflection};
+    float side=max(0.,abs(p.y-channel.x-turnOut)-channel.y);
+    float share=smoothstep(-mouthShape.x,mouthShape.y,d);
+    float ebb=tideShift*${BEACH_GRADE/TIDE_RANGE};
+    fresh=(share+.38*ebb*share*(1.-share))*(1.-smoothstep(0.,1.+max(0.,-d)*mouthShape.z,side));
     shoreDist=length(vec2(shoreDist,max(0.,-lateral)));
     tuning=mix(profile,vec3(.12,.75,.32),fresh);
   #elif defined(BODY_river)
@@ -160,6 +171,10 @@ const surfaceGLSL=`
     shoreDist=max(0.,-lateral);
   #elif defined(BODY_pond)
     shoreDist=4.;
+  #endif
+  #ifdef BODY_river
+    shoreDist=max(0.,min(p.y-channel.x+channel.y-vBanks.x,channel.x+channel.y-p.y-vBanks.y));
+    flowDir=normalize(vec2(1.,vBanks.z));
   #endif
   #ifdef BANK_FIELD
     vec2 bank=texture2D(shoreMap,(p-bounds.xy)/bounds.zw).rg;
@@ -172,7 +187,7 @@ const surfaceGLSL=`
   #endif
   #ifdef BODY_ocean
     // Beach geometry carries a signed distance from the actual sand edge.
-    shoreDist=max(0.,shoreDist-waterBeach);
+    shoreDist=min(length(tip),max(0.,shoreDist-waterBeach));
     p+=seaScroll*smoothstep(115.,175.,shoreDist);
   #endif
   float rain=waterWeather.x,wind=waterWeather.y;

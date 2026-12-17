@@ -1,14 +1,15 @@
+import type { Landscape } from '../../shared/landscape';
 // Install the room's pack before loading world code that derives constants from it.
 import { installUniverse } from '../../shared/packs';
 import { loadUniverse } from '../../universes';
 
-async function makePainter(seed: number, universe: string, suburbanLayout?: 1 | 2) {
+async function makePainter(seed: number, universe: string, suburbanLayout?: 1 | 2, landscape?: Landscape) {
   installUniverse(await loadUniverse(universe));
   const [{ CityMap, generateCity }, { installTerrain }, { installWays }, { paintChunk }] = await Promise.all([
     import('../../shared/world/city'), import('../../shared/world/terrain'),
     import('../../shared/world/ways'), import('./groundPaint'),
   ]);
-  const city = generateCity(seed, { suburbanLayout });
+  const city = generateCity(seed, { suburbanLayout, landscape });
   installTerrain(city.terrain);
   installWays(city.ways);
   const map = new CityMap(city);
@@ -21,9 +22,9 @@ async function makePainter(seed: number, universe: string, suburbanLayout?: 1 | 
 }
 
 let painter: ReturnType<typeof makePainter> | undefined;
-self.onmessage = async ({ data }: MessageEvent<{ seed: number; suburbanLayout?: 1 | 2; universe: string; i: number; j: number }>) => {
+self.onmessage = async ({ data }: MessageEvent<{ seed: number; landscape?: Landscape; suburbanLayout?: 1 | 2; universe: string; i: number; j: number }>) => {
   try {
-    painter ??= makePainter(data.seed, data.universe, data.suburbanLayout);
+    painter ??= makePainter(data.seed, data.universe, data.suburbanLayout, data.landscape);
     const pixels = (await painter)(data.i, data.j);
     self.postMessage(pixels, { transfer: [pixels.buffer] });
   } catch {

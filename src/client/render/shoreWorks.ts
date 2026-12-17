@@ -1,3 +1,4 @@
+import {channelOf} from '../../shared/world/shoreContours';
 import * as THREE from 'three';
 import type {CityMap} from '../../shared/world/city';
 import {beachBed,MEAN_SEA,TIDE_RANGE,BANK,armored} from '../../shared/world/coastHeight';
@@ -43,22 +44,28 @@ export function shoreWorks(scene:THREE.Scene,map:CityMap){
       const slope=riverBank&&armored(map,mid,y);
       const profile:ReadonlyArray<readonly [number,number,string]>=slope?BANK:
         [[.02,0,'#cbc6b6'],[.02,-.38,'#aaa69b'],[.02,-.69,'#88867b'],[.02,-.93,'#576052'],[.02,base,'#39443f']];
+      const width=(u:number)=>slope?channelOf(map).scale(u,sign>0):1;
+      // Refine only the steep transitions beside landings. A single diagonal
+      // across a widening toe can otherwise stick through the waterline.
+      const a0=width(start),a1=width(end);
+      const steps=Math.max(1,Math.ceil(6*Math.abs(a1-a0)/Math.min(a0,a1)));
       const startVertex=positions.length/3;
       for(const [d,z,tint] of profile){
         const c=new THREE.Color(tint).multiplyScalar(rng.range(.91,1.08));
-        for(const u of [start,end]){
-          const [px,py]=point(u,d);
-          positions.push(px,z,py);uv.push(u*.48,z*.73);rgb.push(c.r,c.g,c.b);
+        for(let s=0;s<=steps;s++){
+          const u=start+(end-start)*s/steps,out=d*(a0+(a1-a0)*s/steps);
+          const [px,py]=point(u,out);
+          positions.push(px,z,py);uv.push(u*.48,z*.73+out*.33);rgb.push(c.r,c.g,c.b);
         }
       }
-      for(let j=0;j<profile.length-1;j++){
-        const k=startVertex+2*j;
-        indices.push(k,k+1,k+2,k+2,k+1,k+3);
+      for(let j=0;j<profile.length-1;j++)for(let s=0;s<steps;s++){
+        const k=startVertex+(steps+1)*j+s,next=k+steps+1;
+        indices.push(k,k+1,next,next,k+1,next+1);
       }
       solid(mid,.045,-.16,end-start-.022,.175,.24,'#b9b6a8');
       if(slope){
         for(let u=start;u<end;u+=rng.range(.48,.8)){
-          const [px,py]=point(u,rng.range(.66,1));
+          const [px,py]=point(u,rng.range(.66,1)*width(u));
           stones.add(px,-1.22,py,rng.range(.5,.93),rng.range(.55,.94),rng.range(.47,.84),rng.pick(colors),rng.range(0,3));
         }
       }else if(!map.onDock(x,y)){

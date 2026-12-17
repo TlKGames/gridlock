@@ -278,7 +278,8 @@ export class Room {
     const { save, stale } = recovered;
     this.rotate = recovered.rotate;
     this.recoveryNotice = recovered.notice;
-    const w = (this.world = new World(seed, save && save.suburbanLayout !== 2 ? 1 : 2));
+    const landscape = save ? cleanSettings(save.settings).landscape : env.landscape;
+    const w = (this.world = new World(seed, save && save.suburbanLayout !== 2 ? 1 : 2, landscape));
     w.fences.restore(save?.fences);
     // Build the city-wide parking lookup before the first live tow / traffic tick.
     parkingIndex(w);
@@ -679,7 +680,7 @@ export class Room {
         w.rebuildHashes();
       });
     }
-    pl.send({ t: 'welcome', suburbanLayout: w.city.suburbanLayout ?? 2, id: pl.id, room: this.code, seed: w.seed, maxPlayers: RULES.maxPlayers, dpm: w.calendar.daysPerMonth, cd: w.calendarDay } satisfies S2C);
+    pl.send({ t: 'welcome', landscape: w.city.landscape, suburbanLayout: w.city.suburbanLayout ?? 2, id: pl.id, room: this.code, seed: w.seed, maxPlayers: RULES.maxPlayers, dpm: w.calendar.daysPerMonth, cd: w.calendarDay } satisfies S2C);
     pl.send({ t: 'settings', settings: w.settings } satisfies S2C);
     if (this.recoveryNotice) w.notify('warn', this.recoveryNotice, pl);
     if (w.cheated) pl.send({ t: 'cheats' } satisfies S2C); // a game where cheats were used (systems/cheats.ts)
@@ -1144,6 +1145,8 @@ export class Room {
       case 'settings': {
         // Only the host's reach here (server lobby.ts); everyone is told, and it's kept with the save.
         const w = this.world, next = cleanSettings(msg.settings, w.settings);
+        // The map is built before admission. Never change its geometry mid-session.
+        next.landscape = w.settings.landscape;
         const date = next.daysPerMonth !== w.settings.daysPerMonth ? dateOf(w.calendarDay, 0, w.calendar) : null;
         w.settings = next;
         w.city.region = next.region;

@@ -1,3 +1,4 @@
+import {channelOf} from '../../shared/world/shoreContours';
 import {reliefOf} from '../../shared/world/districtRelief';
 import {seaHeight,tidal} from '../../shared/world/coastHeight';
 import {shoreWorks} from './shoreWorks';
@@ -91,7 +92,19 @@ export class Water {
       surface(coastalWater('e', lo, hiY, hiX, far, beaches));
     }
     const r = map.river;
-    if (r) plane(lo, r.y0, hiX, r.y1,'river');
+    if (r) {
+      const channel=channelOf(map),height=r.y1-r.y0;
+      const geo=new THREE.PlaneGeometry(hiX-lo,height,channel.count,Math.ceil(height/3))
+        .rotateX(-Math.PI/2).translate((lo+hiX)/2,WATER_Y,(r.y0+r.y1)/2);
+      const pos=geo.attributes.position,banks=new Float32Array(3*pos.count);
+      const shift=(x:number)=>(channel.scale(x,true)-channel.scale(x,false))*.5;
+      for(let i=0;i<pos.count;i++){
+        const x=pos.getX(i);
+        banks.set([channel.scale(x,true),channel.scale(x,false),(shift(x+4)-shift(x-4))/8],3*i);
+      }
+      geo.setAttribute('banks',new THREE.BufferAttribute(banks,3));
+      surface(geo,'river');
+    }
     for(const a of map.city.inland??[]) {
       const shape=new THREE.Shape(a.outline.map(p=>new THREE.Vector2(p.x,-p.y)));
       surface(new THREE.ShapeGeometry(shape).rotateX(-Math.PI/2).translate(0,WATER_Y,0),a.kind,a);

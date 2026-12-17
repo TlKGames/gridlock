@@ -54,18 +54,20 @@ export function bakeCityMap(map: CityMap, scale: number): HTMLCanvasElement {
     ctx.fillRect(lo,r.y0,hiX-lo,r.y1-r.y0);
     if(city.edge==='sea')for(const x of [lo,hiX]){
       const dir=x===lo?1:-1;
-      const grad=ctx.createLinearGradient(x-dir*MOUTH.offshore,0,x+dir*MOUTH.upstream,0);
-      for(let i=0;i<=16;i++){
-        const d=i*(MOUTH.upstream+MOUTH.offshore)/16-MOUTH.offshore;
-        const t=riverShare(map,x+dir*d,(r.y0+r.y1)/2,d<0?'ocean':'river');
-        const rgb=[1,3,5].map(k=>{
-          const from=parseInt(MAP_COLORS.water.slice(k,k+2),16);
-          return Math.round(from+(parseInt(WATER.river.color.slice(k,k+2),16)-from)*t);
-        });
-        grad.addColorStop(i/16,'rgb('+rgb.join(',')+')');
+      // A soft fan beyond the mouth instead of a rectangular river in the sea.
+      for(let d=-MOUTH.offshore;d<MOUTH.upstream;d+=2){
+        const off=Math.max(0,-d),mid=(r.y0+r.y1)/2;
+        const radius=(r.y1-r.y0)/2+off*MOUTH.spread;
+        const center=mid+dir*off*MOUTH.deflection;
+        const grad=ctx.createLinearGradient(0,center-radius,0,center+radius);
+        for(let i=0;i<=12;i++){
+          const y=center+radius*(i/6-1);
+          const share=riverShare(map,x+dir*d,y,d<0?'ocean':'river');
+          grad.addColorStop(i/12,mix(MAP_COLORS.water,WATER.river.color,share));
+        }
+        ctx.fillStyle=grad;
+        ctx.fillRect(x+dir*d,center-radius,dir*2,2*radius);
       }
-      ctx.fillStyle=grad;
-      ctx.fillRect(x-dir*MOUTH.offshore,r.y0,dir*(MOUTH.upstream+MOUTH.offshore),r.y1-r.y0);
     }
   }
   ctx.fillStyle = '#79634c';
@@ -77,8 +79,7 @@ export function bakeCityMap(map: CityMap, scale: number): HTMLCanvasElement {
     for (const d of [h.hard, h.slip, ...h.mole]) ctx.fillRect(d.x0, d.y0, d.x1 - d.x0, d.y1 - d.y0);
     ctx.fillStyle = '#79634c';
   }
-  ctx.fillStyle = MAP_COLORS.sand;
-  for (const { rect: r } of city.beaches ?? []) ctx.fillRect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0);
+  // Tidal sand and banks are overlaid at draw time (tidalMap.ts).
   for (const b of city.blocks) {
     ctx.fillStyle = mix(ZONES[b.zone].mapColor, MAP_COLORS.land, 0.4);
     ctx.fillRect(b.rect.x0, b.rect.y0, b.rect.x1 - b.rect.x0, b.rect.y1 - b.rect.y0);

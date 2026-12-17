@@ -1,3 +1,4 @@
+import { bankBed, beachBed } from '../world/coastHeight';
 // Boats (pure, shared by server and client prediction). Unlike a car, a hull doesn't carry its speed
 // round a turn: the water keeps the boat moving the way it was going, the prop pushes along the hull,
 // and sideways drag (`grip`, low) slowly bleeds off the drift, so the stern swings out and the boat
@@ -74,7 +75,12 @@ export function stepBoat(b: Body, spec: VehicleSpec, c: Controls, dt: number, wo
  *  that leaves it all on water. */
 function refloat(b: Body, spec: VehicleSpec, world: StaticWorld): void {
   const x = b.x, y = b.y;
-  for (let r = 0.25; r <= spec.width + spec.length / 2; r += 0.25) {
+  // Old saves can have a floating hull inside a newly exposed bend.
+  // Only extend the local recovery radius on the modeled shore itself.
+  const map = world.launchMap;
+  const shore = map && (bankBed(map, x, y) !== undefined || beachBed(map.city, x, y) !== undefined);
+  const limit = spec.width + spec.length / 2 + (shore ? 16 : 0);
+  for (let r = 0.25; r <= limit; r += 0.25) {
     for (let k = 0; k < 8; k++) {
       const a = (k * Math.PI) / 4;
       b.x = x + Math.cos(a) * r; b.y = y + Math.sin(a) * r;

@@ -237,11 +237,12 @@ function stepSurface(b: Body, spec: VehicleSpec, c: Controls, dt: number, world:
     const corner = Math.sqrt(spec.minTurnRadius * spec.maxLateral);
     if (vf > corner) vf = approach(vf, corner, Math.min(spec.maxLateral, vf * 0.8) * steer ** 4 * dt);
   }
-  if (hand) vf = approach(vf, 0, spec.brake * 0.45 * dt);
   vf -= vf * 0.04 * dt;
   if (skis) vf = sledDrag(vf, snow, dt);
   // Gravity along the slope: it labors up a hill and rolls on down one (world/terrain.ts).
   vf -= ROLL * world.gradeAt(b.x, b.y, fx, fy) * dt;
+  // Apply the parking brake after gravity so stopped cars hold on a grade while planning.
+  if (hand) vf = approach(vf, 0, spec.brake * 0.45 * dt);
 
   const speedK = ofTop(spec, Math.abs(vf));
   // Oversteer while turning (GTA2 turn_in): the rear lets go a little as you steer at speed.

@@ -1,3 +1,4 @@
+import {reliefOf} from '../../shared/world/districtRelief';
 // The fire escapes' ladders (world/fireEscapes.ts), drawn where the server has them: two iron
 // stiles bolted off the wall from the sidewalk to above the parapet, rungs between, and the stiles
 // bent over the parapet at the top as handholds to climb off by.
@@ -12,6 +13,7 @@ const IRON = '#2e3134', HALF = 0.24, STILE = 0.06, OFF = 0.16, RUNG_GAP = 0.35, 
 /** Adds every fire escape's ladder to the batch, each belonging to its building (the cutaway). */
 export function addFireEscapes(city: City, box: Batch): void {
   for (const l of fireEscapes(city)) {
+    box.elevation=reliefOf(city)?.height(l.at.x,l.at.y)??0;
     box.owner = l.bi; box.lot = city.buildings[l.bi].lot;
     const along = { x: -l.out.y, y: l.out.x };
     const sx = (a: number, o: number) => Math.abs(l.out.x) > 0.5 ? o : a; // along/out sizes onto x
@@ -33,5 +35,6 @@ export function addFireEscapes(city: City, box: Batch): void {
       }
     }
   }
+  box.elevation=0;
   box.owner = -1; box.lot = undefined;
 }

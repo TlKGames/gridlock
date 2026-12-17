@@ -110,7 +110,7 @@ export class FarGround {
           };
           this.worker.onerror = () => this.stopWorker();
         }
-        this.worker.postMessage({ seed: this.map.city.seed, suburbanLayout: this.map.city.suburbanLayout, universe: UNIVERSE.id, i, j });
+        this.worker.postMessage({ seed: this.map.city.seed, suburbanLayout: this.map.city.suburbanLayout, landscape: this.map.city.landscape, universe: UNIVERSE.id, i, j });
         this.painting = { k, i, j, hills, used: frame, cancelled: false };
         return;
       } catch { this.stopWorker(); }

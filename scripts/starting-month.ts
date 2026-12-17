@@ -168,7 +168,10 @@ try {
     // Days per month, the host's pick (shared/calendar.ts DAYS_PER_MONTH): a 14-day game started in
     // November. Its 14th is still November, the 15th is 1 December: winter, and the holiday month.
     const got: FakeWs['got'] = [];
-    const g14 = await create('Fortnight', 'MDFN', 11, 14, got);
+    const landscape={elevation:100,coast:25,river:0};
+    const g14 = await create('Fortnight', 'MDFN', 11, 14, got, undefined, {landscape,daysPerMonth:14});
+    assert.deepEqual(g14?.world.city.landscape,landscape);
+    assert.deepEqual((got.find(m=>m.t==='welcome') as {landscape?:unknown})?.landscape,landscape);
     if (g14) {
       const w = g14.world, on = (k: number) => dateOf(w.calendarDay + k, 0, w.calendar);
       const first = on(0), d14 = on(14 - 1), d15 = on(14);
@@ -192,14 +195,17 @@ try {
       saveRoom('MDFN', legacy);
       const back = new Room('MDFN', RULES.citySeed, undefined, 3, 30);
       back.stop();
+      assert.deepEqual(back.world.city.landscape,landscape);
       check(back.world.calendar.daysPerMonth === 14 && dateOf(back.world.calendarDay, 0, back.world.calendar).month === 12, 'reopened, it keeps its own (a length sent then is ignored)');
       // A game saved before month lengths were recorded used seven days.
       const save = JSON.parse(slotText('MDFN', 'current')!);
       delete save.daysPerMonth;
       delete save.settings.daysPerMonth;
+      delete save.settings.landscape;
       saveRoom('MDFN', save);
       const old = new Room('MDFN', RULES.citySeed);
       old.stop();
+      assert.deepEqual(old.world.city.landscape,{elevation:65,river:100,coast:100});
       check(old.world.calendar.daysPerMonth === 7, 'a room saved before month settings keeps its seven-day calendar');
     } else check(false, 'a 14-day game');
     // A 30-day game: the 30th is still the month it started in, the 31st the next.

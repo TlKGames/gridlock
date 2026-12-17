@@ -1,3 +1,4 @@
+import { LEVELS, PRESETS, preset, type Landscape } from '../../../shared/landscape';
 // Games: the games your character has played in (their names, when you last played, and who's
 // there now, live from the server; empty ones reopen), and starting a game of your own (its name,
 // mode, who can join, how many, its server settings).
@@ -51,6 +52,21 @@ export function gamesScreen(f: Front): Screen {
   if (who) void fetchHoldings(who.id).then((h) => { if (h) { held = h; f.menu.refresh(); } });
   const set = (patch: Partial<NewGame>) => { Object.assign(g, patch); savePrefs(g); };
   // (None chosen: the real month, on the host's clock. The game starts on its 1st either way.)
+  const terrain=()=>g.settings.landscape;
+  const change=(patch:Partial<Landscape>)=>set({settings:{...g.settings,landscape:{...terrain(),...patch}}});
+  const severity=(key:keyof Landscape,label:string,help:string):Row=>({
+    label,value:()=>terrain()[key] ? terrain()[key]+'%' : 'Off',
+    step:d=>change({[key]:Math.max(0,Math.min(100,terrain()[key]+5*d))}),
+    detail:()=>card(label,[help,'Adjust in 5% steps. The map is fixed when you start the game.']),
+  });
+  const terrainRows:Row[]=UNIVERSE.id==='bayhaven'?[
+    {group:'Map terrain',label:'Elevation preset',value:()=>PRESETS[preset(terrain().elevation)],
+      step:d=>change({elevation:LEVELS[wrap(preset(terrain().elevation)+d,LEVELS.length)]}),
+      detail:()=>card('Elevation preset',['Flat keeps town level. Plains adds gentle grades. Hilly raises neighborhoods and rural ridges. Mountainous gives the steepest climbs.','Coastal curves and river bends are independent.'])},
+    severity('elevation','Elevation strength','Controls the rise of streets, terraces and countryside. Flat still preserves curbs, bridge ramps and tidal beaches.'),
+    severity('coast','Coastal curves','Adjust how far beaches extend into the sea or curve back into coves. Off keeps a straight beach.'),
+    severity('river','River bends','Adjust the banks and width of the river between crossings. Off keeps a straight channel.'),
+  ]:[];
   const startMonth = () => g.month ?? realMonth();
   const monthName = () => calendarSpec().months[startMonth() - 1] ?? '';
   // (What's typed, cleaned as the server will store it: shared/roomSettings.ts cleanGameName.)
@@ -118,8 +134,9 @@ export function gamesScreen(f: Front): Screen {
       step: d => set({ settings: { ...g.settings, region: nextRegion(g.settings.region,d) } }),
       detail: () => card('US region', ['Sets local fish, foliage, bird populations and weather. Older worlds start in the Mid-Atlantic.']),
     },
+    ...terrainRows,
     {
-      label: 'Days per month', value: () => monthLengthLabel(g.settings.daysPerMonth),
+      group: 'Game rules', label: 'Days per month', value: () => monthLengthLabel(g.settings.daysPerMonth),
       sub: () => {
         if (g.settings.daysPerMonth !== REAL_MONTHS) return 'Fixed length for every month';
         const spec = calendarFor(REAL_MONTHS);

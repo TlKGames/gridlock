@@ -131,7 +131,7 @@ export function launch(d: LaunchDeps, who: CharacterSave, trip: Trip): void {
       loadAt(0.85);
       await new Promise<void>(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
       history.replaceState(null, '', withMark(false));
-      const city = await Game.city(m.seed, await d.backdrop?.handOver(), m.suburbanLayout ?? 1);
+      const city = await Game.city(m.seed, await d.backdrop?.handOver(), m.suburbanLayout ?? 1, m.landscape);
       const game = new Game(conn, m.id, m.room, () => { location.hash = ''; location.reload(); }, city);
       show('Preparing the first frame…');
       await game.start();

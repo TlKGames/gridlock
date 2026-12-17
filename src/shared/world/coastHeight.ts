@@ -1,3 +1,4 @@
+import {channelOf,beachContour} from './shoreContours';
 import {reliefOf} from './districtRelief';
 // Heights relative to the promenade. Each city owns its own clock, including
 // when several server rooms share a process. No additional save state.
@@ -37,28 +38,38 @@ export function sandHeight(out:number,depth:number,along=0,length=0){
   return (MEAN_SEA+5*BEACH_GRADE)*u*u+shoulder*crest*crest*(.73+.15*Math.cos(along*.34));
 }
 export function beachBed(city:City,x:number,y:number){
-  for(const {rect:r,shore} of city.beaches??[]){
-    const across=shore==='n'||shore==='s';
-    if(across?x<r.x0||x>r.x1:y<r.y0||y>r.y1)continue;
-    const depth=across?r.y1-r.y0:r.x1-r.x0;
-    const out=shore==='n'?r.y1-y:shore==='s'?y-r.y0:shore==='w'?r.x1-x:x-r.x0;
-    if(out>=0&&out<=depth+APRON)return sandHeight(out,depth,across?x-r.x0:y-r.y0,across?r.x1-r.x0:r.y1-r.y0);
+  for(const b of city.beaches??[]){
+    const f=beachContour(b);
+    const along=(f.horizontal?x:y)-f.start;
+    if(along<0||along>f.length)continue;
+    const out=((f.horizontal?y:x)-f.base)*f.sign;
+    if(out<0||out>f.depth+10+APRON)continue;
+    const depth=f.reach(along);
+    if(out<=depth+APRON+1e-7)return sandHeight(out,depth,along,f.length);
   }
 }
 // One cross-section for the river mesh, feet and hull clearance. The five-meter
 // construction bays stop at bridge abutments and dock landings.
 export const BANK=[[0,0,'#92946c'],[.32,-.22,'#727955'],[.63,-.54,'#868077'],[.98,-.86,'#565949'],[1.25,-1.84,'#373e38']] as const;
+export function bankLine(z:number){
+  for(let i=1;i<BANK.length;i++){
+    const [a,h]=BANK[i-1],[b,t]=BANK[i];
+    if(z>=t)return a+(b-a)*(z-h)/(t-h);
+  }
+  return BANK[BANK.length-1][0];
+}
 export function armored(map:CityMap,mid:number,y:number){
   return !map.onDock(mid,y)&&!map.city.bridges.some(r=>mid>r.x0-2&&mid<r.x1+2);
 }
 export function bankBed(map:CityMap,x:number,y:number){
   const {lo,hiX,river:r}=map.shore;
   if(!r||x<lo||x>hiX||!tidal(map.city))return;
-  const d=Math.min(y-r.y0,r.y1-y);
+  const north=y<(r.y0+r.y1)/2;
+  const d=Math.min(y-r.y0,r.y1-y)/channelOf(map).scale(x,north);
   if(d<0||d>1.25)return;
   const span=(hiX-lo)/Math.ceil((hiX-lo)/5);
   const mid=lo+(Math.floor((x-lo)/span)+.5)*span;
-  if(!armored(map,mid,y-r.y0<2?r.y0+.12:r.y1-.12))return;
+  if(!armored(map,mid,north?r.y0+.12:r.y1-.12))return;
   for(let i=1;i<BANK.length;i++){
     const [a,h]=BANK[i-1],[b,z]=BANK[i];
     if(d<=b)return h+(z-h)*(d-a)/(b-a);

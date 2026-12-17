@@ -1,3 +1,5 @@
+import {sameLandscape} from '../../shared/landscape';
+import type { Landscape } from '../../shared/landscape';
 import {setTide,waterLevel} from '../../shared/world/coastHeight';
 import { WaterArms } from '../render/waterPose';
 // Client game: owns rendering, input, prediction and HUD for one connected session.
@@ -361,11 +363,11 @@ export class Game {
 
   /** `built`: the city the front end already built behind its menus (render/cityScene.ts), taken
    *  over if it's this game's. */
-  static async city(seed: number, built?: CityScene, suburbanLayout: 1 | 2 = 2): Promise<CityScene> {
+  static async city(seed: number, built?: CityScene, suburbanLayout: 1 | 2 = 2, landscape?: Landscape): Promise<CityScene> {
     setAwakened(false);
     const canvas = document.getElementById('view') as HTMLCanvasElement;
-    if (built && (built.seed !== seed || (built.city.suburbanLayout ?? 2) !== suburbanLayout)) { built.ground.far?.stopWorker(); built.stage.dispose(); built = undefined; }
-    return built ?? buildCityScene(seed, canvas, suburbanLayout);
+    if (built && (built.seed !== seed || !sameLandscape(built.city.landscape,landscape) || (built.city.suburbanLayout ?? 2) !== suburbanLayout)) { built.ground.far?.stopWorker(); built.stage.dispose(); built = undefined; }
+    return built ?? buildCityScene(seed, canvas, suburbanLayout, landscape);
   }
 
   constructor(private conn: Connection, private myId: number, private code: string, private onLeave: () => void, cs: CityScene) {

@@ -1,3 +1,4 @@
+import { MEAN_SEA, seaHeight, TIDE_RANGE } from './coastHeight';
 import type { City } from './cityTypes';
 import type { CityMap } from './city';
 import { inPoly, type Pt } from './mapTypes';
@@ -65,14 +66,19 @@ export function addInland(city:City) {
 
 // Both ends of Bayhaven's river open directly to the coast. Measure along the
 // channel, then fan out beyond the banks. Never diffuse across nearby dry land.
-export const MOUTH={upstream:110,offshore:85,spread:.58};
+export const MOUTH={upstream:110,offshore:85,spread:.58,deflection:.21};
 export function riverShare(map:CityMap,x:number,y:number,kind:WaterKind){
   const r=map.river;
   if(!r || map.city.edge!=='sea'||(kind!=='river'&&kind!=='ocean'))return kind==='river'?1:0;
   const d=Math.min(x-map.shore.lo,map.shore.hiX-x);
   if(d>0 && kind!=='river')return 0;
-  const side=Math.max(0,Math.abs(y-(r.y0+r.y1)/2)-(r.y1-r.y0)/2);
+  // The ebb pushes the freshwater plume offshore. Opposite mouths turn
+  // in opposite directions while the center stays pinned at the opening.
+  const ebb=(MEAN_SEA-seaHeight(map.city))/TIDE_RANGE;
+  const turn=(x<map.shore.lo?1:-1)*Math.max(0,-d)*MOUTH.deflection;
+  const side=Math.max(0,Math.abs(y-(r.y0+r.y1)/2-turn)-(r.y1-r.y0)/2);
   const smooth=(t:number)=>t<=0?0:t>=1?1:t*t*(3-2*t);
-  return smooth((d+MOUTH.offshore)/(MOUTH.upstream+MOUTH.offshore))*
+  const share=smooth((d+MOUTH.offshore)/(MOUTH.upstream+MOUTH.offshore));
+  return (share+.38*ebb*share*(1-share))*
     (1-smooth(side/(1+Math.max(0,-d)*MOUTH.spread)));
 }

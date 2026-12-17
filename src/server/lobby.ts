@@ -1,3 +1,4 @@
+import {cleanLandscape} from '../shared/landscape';
 // Lobby: creates/joins rooms by short code and routes socket messages. Each room belongs to one
 // universe: the creator's, or its save's. The server hosts every room in a worker thread of its own
 // with that universe installed (workerRoom.ts); headless scripts host them in-process (roomHost.ts).
@@ -236,6 +237,7 @@ export class Lobby {
       // Only an explicitly new game gets that default. Continue must find a live room or a
       // recoverable save; older layouts retain their calendar through Room's recovery path.
       const got = await this.opener.get({ code, create: fresh, universe, host: charId, mode, month: fresh ? cleanMonth(msg.month) ?? realMonth() : undefined,
+        landscape: fresh ? cleanLandscape(msg.settings?.landscape) : undefined,
         days: fresh ? cleanDays(msg.settings?.daysPerMonth) ?? cleanDays(msg.days) : undefined, peer });
       if (closed) return;
       if ('error' in got) { reject(got.error, got.universe); return; }

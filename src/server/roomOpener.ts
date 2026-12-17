@@ -11,7 +11,7 @@ import { WorkerRoom } from './workerRoom';
 import { openWorld } from './worldOpening';
 
 export type Opened = RoomHost | { error: string; universe?: string };
-export interface RoomWanted { code: string; create: boolean; universe: string; host: string | null; mode?: string; month?: number; days?: number; peer?: string }
+export interface RoomWanted { code: string; create: boolean; universe: string; host: string | null; mode?: string; month?: number; days?: number; landscape?: import('../shared/landscape').Landscape; peer?: string }
 
 export class RoomOpener {
   /** Games being opened right now (their saves read, their thread starting): one opening each. */
@@ -68,7 +68,7 @@ export class RoomOpener {
     if (denied) return { error: denied };
     this.admitted.add(code);
     try {
-      const room = await openWorld(this.store, this.universes, { code, rec, universe, host: w.host, mode: w.mode, month: w.month, days: w.days });
+      const room = await openWorld(this.store, this.universes, { code, rec, universe, host: w.host, mode: w.mode, month: w.month, days: w.days, landscape: w.landscape });
       if (!('error' in room)) this.rooms.set(code, room);
       return room;
     } finally { this.admitted.delete(code); }

@@ -68,7 +68,13 @@ export function holidayDecorations(city: City, eaves: ReadonlyMap<number, Eave[]
   let owner = -1;
 
   /** A string from a to b (ground x, y and z up), `dip` the swag between hooks. */
+  const field=reliefOf(city);
   const string = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, colors: number[], twinkle: boolean, dip = 0, other?: number) => {
+    // Interpolate between the two actual hooks, even over a lower street.
+    if(field&&!eaves.has(owner)){
+      az+=field.height(ax,ay);
+      bz+=field.height(bx,by);
+    }
     const len = Math.hypot(bx - ax, by - ay, bz - az), n = Math.max(1, Math.round(len / SPACING));
     const hooks = other === undefined ? Math.max(1, Math.round(len / SWAG)) : 1;
     for (let i = 0; i <= n; i++) {
@@ -159,9 +165,7 @@ export function holidayDecorations(city: City, eaves: ReadonlyMap<number, Eave[]
     }
   }
   // Wires reuse bulbs. Model eaves and park snowmen already have world heights.
-  const field=reliefOf(city);
   if(field){
-    for(const bulb of bulbs)if(!eaves.has(bulb.owner))bulb.z+=field.height(bulb.x,bulb.y);
     for(const item of puts)item.z+=field.height(item.x,item.y);
     for(const item of snowmen)if(item.owner>=0)item.z+=field.height(item.x,item.y);
     for(const laser of lasers){

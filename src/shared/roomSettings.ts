@@ -1,3 +1,4 @@
+import {cleanLandscape,defaultLandscape,type Landscape} from './landscape';
 // A game's rules: chosen by whoever starts it (front/screens/games.ts) and changed by its host from
 // the menu's Online page (hud/menuOnline.ts); the lobby lets only the host's through (server
 // lobby.ts) and the room keeps them with its save. One entry per setting: add one here and the
@@ -10,6 +11,7 @@ export interface RoomSettings {
   /** Zero uses the actual number of days in each calendar month. */
   daysPerMonth: number;
   region: Region;
+  landscape: Landscape;
   /** Players can hurt each other (shots, blows, blasts, fire, running them down). */
   friendlyFire: boolean;
   /** The camera views players may use (at least one is always on; client game/viewChoice.ts). */
@@ -25,7 +27,7 @@ export interface RoomSettings {
   compassPlayers: boolean;
 }
 
-export interface SettingSpec { key: Exclude<keyof RoomSettings, 'daysPerMonth' | 'region'>; label: string; on: string; off: string; about: string; default: boolean }
+export interface SettingSpec { key: Exclude<keyof RoomSettings, 'daysPerMonth' | 'region' | 'landscape'>; label: string; on: string; off: string; about: string; default: boolean }
 
 export const SETTINGS: SettingSpec[] = [
   { key: 'friendlyFire', label: 'Friendly fire', on: 'On', off: 'Off', default: true,
@@ -47,12 +49,13 @@ export const SETTINGS: SettingSpec[] = [
 ];
 
 export const defaultSettings = (): RoomSettings =>
-  ({ ...Object.fromEntries(SETTINGS.map((s) => [s.key, s.default])), region: DEFAULT_REGION, daysPerMonth: calendarFor().daysPerMonth } as RoomSettings);
+  ({ ...Object.fromEntries(SETTINGS.map((s) => [s.key, s.default])), landscape:defaultLandscape(), region: DEFAULT_REGION, daysPerMonth: calendarFor().daysPerMonth } as RoomSettings);
 
 /** `raw`'s valid values over `base` (anything else, from a save or a client, is ignored). */
 export function cleanSettings(raw: unknown, base: RoomSettings = defaultSettings()): RoomSettings {
   const out = { ...base };
   if (!raw || typeof raw !== 'object') return out;
+  out.landscape=cleanLandscape((raw as Partial<RoomSettings>).landscape,base.landscape);
   const region=(raw as Partial<RoomSettings>).region;
   if(isRegion(region)) out.region=region;
   out.daysPerMonth = cleanDays((raw as Partial<RoomSettings>).daysPerMonth) ?? base.daysPerMonth;

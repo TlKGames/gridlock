@@ -8,10 +8,10 @@ const modes=['Standard','Elevation','Zoning','Population','Jobs'] as const;
 type Mode=typeof modes[number];
 type Stats=Extract<S2C,{t:'mapStats'}>;
 const zones=['#d489ef','#a598ff','#f8c464','#42c994','#abda6a','#539adb','#fa9279','#da7446','#7689ae','#37bada','#479549','#a8926a'];
-const heights=['#398194','#64ae97','#bbcc7e','#f2b55a','#e87652','#fff1cc'];
+const heights=['#398194','#64ae97','#bbcc7e','#f2b55a','#e87652','#ba7568','#fff1cc'];
 const counts=['#323e53','#416ba1','#2eb4b6','#b5da81','#ffbf58','#fc704e'];
 const bin=(n:number,limits:number[])=>limits.filter(v=>n>=v).length;
-const feet=[0,2,4,6,8], people=[1,10,25,50,100];
+const feet=[0,3,6,10,20,40], people=[1,10,25,50,100];
 export class MapLayers {
   private mode:Mode='Standard';
   private stats?:Stats;
@@ -54,7 +54,7 @@ export class MapLayers {
       const used=new Set(this.map.city.blocks.map(b=>b.zone));
       used.forEach(i=>swatch(zones[i]??ZONES[i].mapColor,ZONES[i].name));
     }else if(this.mode==='Elevation'){
-      ['Below 0','0–2','2–4','4–6','6–8','8+ ft'].forEach((s,i)=>swatch(heights[i],s));
+      ['Below 0','0–3','3–6','6–10','10–20','20–40','40+ ft'].forEach((s,i)=>swatch(heights[i],s));
     }else if(this.mode!=='Standard'){
       ['0','1–9','10–24','25–49','50–99','100+'].forEach((s,i)=>swatch(counts[i],s));
       this.refresh=0;
@@ -81,6 +81,11 @@ export class MapLayers {
       const y=(this.row+.5)*step;
       for(let i=0;i<cv.width;i++){
         const x=(i+.5)*step;
+        // The live tide path owns the intertidal strip. Never bake exposed
+        // sand into the elevation cache where it would cover a rising tide.
+        const {lo,hiX,hiY,river}=this.map.shore;
+        if(this.map.city.edge==='sea'&&(x<lo||x>hiX||y<lo||y>hiY||
+          river&&y>river.y0&&y<river.y1&&!this.map.city.bridges.some(b=>x>=b.x0&&x<=b.x1)))continue;
         if(this.map.isWater(x,y))continue;
         c.fillStyle=heights[bin(groundAt(x,y)/.3048,feet)];
         c.fillRect(i,this.row,1,1);

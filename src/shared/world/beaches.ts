@@ -12,7 +12,7 @@ import { WORLD } from './worldSpec';
 
 /** Which shore a beach is on: the sea lies that way (n: toward y = 0, w: toward x = 0). */
 export type Shore = 'n' | 's' | 'w' | 'e';
-export interface Beach { rect: Rect; shore: Shore }
+export interface Beach { rect: Rect; shore: Shore; curvature?:number }
 
 /** Sand keeps this far from a mooring's landing, a river bank and the railway (m). */
 const CLEAR = 30;

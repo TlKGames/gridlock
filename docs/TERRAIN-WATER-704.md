@@ -46,3 +46,17 @@ The curves return to the existing grid before junctions. They keep the original 
 The district-relief check exercises both directions of GPS travel, curb offsets, deck contact, upper floors, census messages and NPC steering. On seed 1337 the fresh room reported 8,220 housed residents and 5,687 primary jobs. The test sedan stayed within 0.03 m of its lane center on the sampled avenue. The street-grades check measured less than 0.015 m of error across 117,927 sampled triangles. The snow-state check covers 324 bridge approach positions across three seeds before and after switching terrain detail.
 
 The interiors check also failed on main at 81d144e. Two appended homes on seed 606 lacked a counter location on the room's place record. Appended rooms now retain that position locally without changing the original property list. Garage compatibility tests check counter positions as well as saved room IDs.
+
+## 706 terrain and shore playtest
+
+In Games → New game → Map terrain, choose Flat (0%), Plains (20%), Hilly (65%) or Mountainous (100%). Adjust elevation strength, coastal curves and river bends independently in 5% steps. These values stay with the world and can be reviewed in Online. Legacy saves default to Hilly with both curves at 100%. Zero curves retain Bayhaven's waterways, crossings and harbor connections. Flat preserves functional heights such as ramps, curbs and the tidal shore.
+
+Compare the same seed across presets. On seed 1337 the district terrain sampled every four meters peaks at 0, 6.2, 32.1 and 76.0 feet respectively. The highest crests are on open farmland. The default raises 121 blocks, up from 54 on 705. Special facilities, railway corridors and village sites keep their protected elevations.
+
+- Compare the Elevation map with street views near (1575, 867) and the field near (2552, 864). Check entrances, parking, roof access and uphill sightlines.
+- Walk the north beach near (1160, 55) at high and low water. Compare wet sand, foam and wading with the map and radar.
+- Follow the river near (400, 1270) out to either mouth. Check the change in water color and fishing habitat, then take a boat under the bridges and into port.
+
+The shore-contours check compares water, depth and boat access at 14,914 sample points across seeds 1337, 42 and 99. It checks 296 moored boat positions, six harbor entrance sweeps and recovery from an old skiff position inside a new bend. The narrowest sampled channel was 37.33 m. The sampled tidal mesh on seed 1337 stayed within 0.018 m of the bank profile. Underwater planting and expanded bed profiles remain planned for 707.
+
+The build, type check and 36 distinct regression checks passed after fixes to holiday light anchoring, braking on grades and repeated reversals during detours. The parking-bypass replay failed at the same assertion on 706 and untouched main (6b3a4b3). At 129 seconds the replay could not confirm minivan 1129 with driver 1130 on seed 1340. The test remains enabled. Browser previews covered the controls, terrain and shore. Live multiplayer playtesting is pending.

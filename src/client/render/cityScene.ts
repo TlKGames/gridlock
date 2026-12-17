@@ -1,3 +1,4 @@
+import type { Landscape } from '../../shared/landscape';
 import {streetGrades} from '../../shared/world/streetGrades';
 import {coastLift,tidal} from '../../shared/world/coastHeight';
 // The city as drawn: generated from its seed, and everything standing in it (streets, buildings,
@@ -62,8 +63,8 @@ export type CityView = Omit<CityScene, 'statics' | 'interiors'>;
 /** Builds the city a piece at a time: it yields null between pieces, the view once everything you can
  *  see from outside is built (it can be drawn from then on), and returns the whole scene. The rooms
  *  come last: their tables are the furniture models (render/models.ts), so those must be in by then. */
-export function* cityBuild(seed: number, canvas: HTMLCanvasElement, suburbanLayout: 1 | 2 = 2): Generator<CityView | null, CityScene, void> {
-  const city = generateCity(seed, { suburbanLayout });
+export function* cityBuild(seed: number, canvas: HTMLCanvasElement, suburbanLayout: 1 | 2 = 2, landscape?: Landscape): Generator<CityView | null, CityScene, void> {
+  const city = generateCity(seed, { suburbanLayout, landscape });
   installWays(city.ways);
   installTerrain(city.terrain);
   const map = new CityMap(city);
@@ -153,6 +154,6 @@ export async function finishBuild(build: Generator<CityView | null, CityScene, v
   }
 }
 
-export function buildCityScene(seed: number, canvas: HTMLCanvasElement, suburbanLayout: 1 | 2 = 2): Promise<CityScene> {
-  return finishBuild(cityBuild(seed, canvas, suburbanLayout));
+export function buildCityScene(seed: number, canvas: HTMLCanvasElement, suburbanLayout: 1 | 2 = 2, landscape?: Landscape): Promise<CityScene> {
+  return finishBuild(cityBuild(seed, canvas, suburbanLayout, landscape));
 }

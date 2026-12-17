@@ -1,3 +1,4 @@
+import {cleanLandscape,type Landscape} from '../landscape';
 import {DistrictRelief,reliefOf} from './districtRelief';
 import {beachBed,seaHeight,bankBed} from './coastHeight';
 import { UNIVERSE } from '../packs';
@@ -62,7 +63,7 @@ export function curbSpots(segs: Segment[], nodes: RoadNode[]): ParkSpot[] {
   return out;
 }
 
-export function generateCity(seed: number, options: { suburbanLayout?: 1 | 2; garageBlock?: boolean; harbourInfill?: boolean; compactKiosks?: boolean } = {}): City {
+export function generateCity(seed: number, options: { landscape?: Landscape; suburbanLayout?: 1 | 2; garageBlock?: boolean; harbourInfill?: boolean; compactKiosks?: boolean } = {}): City {
   // A hand-made map (world/authored.ts): built from the universe's data, not generated.
   if (WORLD.map) return buildAuthoredCity(WORLD.map, seed);
   const rng = new Rng(seed);
@@ -159,7 +160,9 @@ export function generateCity(seed: number, options: { suburbanLayout?: 1 | 2; ga
   // A fishing harbor off the quay of harbor land (world/harbour.ts), then sand clear of it.
   const harbours = placeHarbours(city, (x, y) => map.zoneAt(x, y));
   if (harbours.length) city.harbours = harbours;
+  if(UNIVERSE.id==='bayhaven')city.landscape=cleanLandscape(options.landscape);
   city.beaches = placeBeaches(city, (x, y) => map.zoneAt(x, y));
+  for(const beach of city.beaches)beach.curvature=city.landscape?.coast;
   city.obstacles.push(...groynes(city), ...harbourObstacles(city, seed));
   const stallIndex = city.obstacles.length;
   city.trees = city.trees.filter(tree => !map.shore.walks.some(w => rectContains(w, tree.x, tree.y, 0.5)));
@@ -301,6 +304,7 @@ export class CityMap {
     // A hand-made map: on one of its roads (world/authored.ts).
     if (this.city.authored) return this.roadUnder(x, y, false) !== null;
     if (this.isWater(x, y)) return false;
+    if(this.river&&y>this.river.y0&&y<this.river.y1&&bankBed(this,x,y)!==undefined)return false;
     const plan=reliefOf(this.city)?.transform(x,y,true);
     if(plan){x=plan.x;y=plan.y;}
     const block = this.blockAt(x, y);

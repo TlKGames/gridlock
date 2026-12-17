@@ -48,7 +48,11 @@ for(const [seed,suburbanLayout] of [[1337,2],[1337,1],[42,2]] as const){
     for(let u=-RUN;u<=RUN;u+=.5){
       close(world.flightFloor(x+u,y),groundAt(x+u,y));
       close(world.flightFloor(x,y+u),groundAt(x,y+u));
-      const cross=(g.district!.height(x+u+.5,y)-g.district!.height(x+u-.5,y));
+      const padAt=(a:number)=>{
+        const p=g.district!.transform(a,y,true)??{x:a,y};
+        return g.district!.height(p.x,p.y);
+      };
+      const cross=padAt(x+u+.5)-padAt(x+u-.5);
       assert(Math.abs(world.gradeAt(x+u,y,1,0)-cross)<.035);
     }
     for(const sign of [-1,1]){

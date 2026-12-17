@@ -41,7 +41,7 @@ const ground = new FarGround(scene, new CityMap(generateCity(1337)),
 const finish = (steps: Generator<void>) => { for (const _ of steps) { /* consume the build */ } };
 finish(ground.build(4, 2, 1, 10));
 const worker = TileWorker.last;
-assert.deepEqual(worker.request, { seed: 1337, suburbanLayout:2, universe: 'bayhaven', i: 2, j: 1 });
+assert.deepEqual(worker.request, { seed: 1337, suburbanLayout:2, landscape:{elevation:65,coast:100,river:100}, universe: 'bayhaven', i: 2, j: 1 });
 assert.equal(ground.full, true);
 const pixels = new Uint8ClampedArray(64 * 64 * 4).fill(255);
 worker.onmessage!({ data: pixels });
@@ -611,8 +611,10 @@ console.log('Distant pedestrians preserve articulated poses, held props and deta
   const { massesFor } = await import('../src/shared/world/massing');
   const city = generateCity(1337), { wire } = holidayDecorations(city, new Map());
   assert.ok(wire.length > 0 && wire.length % 2 === 0);
+  const {reliefOf}=await import('../src/shared/world/districtRelief');
+  const field=reliefOf(city)!;
   const attached = (bulb: typeof wire[number], bi: number) => massesFor(city.buildings[bi], city.seed, bi).some(({ r, base, h }) =>
-    bulb.z >= base && bulb.z <= h && (
+    bulb.z >= base+field.height(bulb.x,bulb.y) && bulb.z <= h+field.height(bulb.x,bulb.y) && (
       (bulb.y >= r.y0 && bulb.y <= r.y1 && Math.min(Math.abs(bulb.x - r.x0), Math.abs(bulb.x - r.x1)) < 0.001)
       || (bulb.x >= r.x0 && bulb.x <= r.x1 && Math.min(Math.abs(bulb.y - r.y0), Math.abs(bulb.y - r.y1)) < 0.001)));
   for (let i = 0; i < wire.length;) {
@@ -622,7 +624,10 @@ console.log('Distant pedestrians preserve articulated poses, held props and deta
     do { i += 2; } while (i < wire.length && wire[i - 1] === wire[i]);
     const end = wire[i - 1];
     assert.ok(end.other !== undefined && end.other !== start.owner && attached(end, end.other));
-    assert.ok(wire.slice(first + 1, i - 1).every(b => b.z < Math.min(start.z, end.z)), 'wire sags between its two hooks');
+    for(const b of wire.slice(first+1,i-1)){
+      const t=Math.hypot(b.x-start.x,b.y-start.y)/Math.hypot(end.x-start.x,end.y-start.y);
+      assert.ok(b.z<start.z+t*(end.z-start.z),'wire sags below the chord between its hooks');
+    }
   }
 
   const bulb = { ...wire[0], x: 0, y: -12, z: 0, owner: 5, other: 8 };

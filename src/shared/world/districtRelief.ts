@@ -1,3 +1,4 @@
+import { ZONES } from '../packs';
 import {SIDEWALK_W} from './cityTypes';
 import type {CityMap} from './city';
 import type {City,Segment} from './cityTypes';
@@ -64,32 +65,79 @@ export const reliefOf=(city:City)=>fields.get(city);
 export class DistrictRelief {
   readonly pads:Pad[]=[];
   readonly bends=new Map<number,Bend>();
+  private ridges=new Map<number,Pad[]>();
   private terrain=new Map<number,Pad[]>();
   private roads=new Map<number,Bend[]>();
   constructor(map:CityMap){
     const c=map.city;
-    const home=new Set<number>();
+    const strength=(c.landscape?.elevation??65)/100;
+    const home=new Set<number>(),buildable=new Set<number>();
     // Expand continuous residential areas. Exclude special sites and the
     // railway, preserving headroom and fixed service entrances.
     for(const b of c.blocks){
       const r=b.rect;
-      if(b.court||!b.lots.length||!b.lots.every(id=>c.lots[id].use==='yard')||
+      if(b.court||!b.lots.length||
         c.ways.some(w=>w.axis==='v'?w.pos>r.x0-14&&w.pos<r.x1+14:w.pos>r.y0-14&&w.pos<r.y1+14))continue;
-      home.add(b.id);
+      if(b.lots.every(id=>c.lots[id].use==='yard'))home.add(b.id);
+      else if(['residential','commercial','midtown','downtown','barrio','projects','industrial'].includes(ZONES[b.zone].id)&&
+        b.lots.every(id=>{
+          const l=c.lots[id];
+          return (l.use==='parking'||l.use==='building'||l.use==='plaza')&&l.service===undefined&&
+            l.square===undefined&&l.campus===undefined&&!l.airport&&!l.building?.gen;
+        }))buildable.add(b.id);
     }
     const edge=(v:number,lines:City['xs'],sign:number)=>lines.find(l=>Math.abs(l.pos+sign*l.width/2-v)<.01);
     for(const b of c.blocks){
-      if(!home.has(b.id))continue;
+      if(!strength||(!home.has(b.id)&&!buildable.has(b.id)))continue;
       const r=b.rect;
       const l=edge(r.x0,c.xs,1),right=edge(r.x1,c.xs,-1),t=edge(r.y0,c.ys,1),bottom=edge(r.y1,c.ys,-1);
       if(!l||!right||!t||!bottom||Math.min(l.width,right.width,t.width,bottom.width)<12)continue;
       if(map.river&&bottom.pos+BLEND+SIDEWALK_W>map.river.y0&&t.pos-BLEND-SIDEWALK_W<map.river.y1)continue;
       if(c.inland?.some(a=>a.x0<r.x1+12&&a.x1>r.x0-12&&a.y0<r.y1+12&&a.y1>r.y0-12))continue;
       const x=(r.x0+r.x1)/2,y=(r.y0+r.y1)/2;
-      const height=1.06+.42*Math.cos(x*.011+c.seed)*Math.sin(y*.015-c.seed);
+      if(buildable.has(b.id)&&b.lots.some(i=>{
+        const a=c.lots[i].building?.rect;
+        return a&&Math.min(a.x0-l.pos,right.pos-a.x1,a.y0-t.pos,bottom.pos-a.y1)<BLEND+.25;
+      }))continue;
+      const height=strength*(3.4+.55*Math.cos(x*.011+c.seed)*Math.sin(y*.015-c.seed));
       const p={x0:l.pos,x1:right.pos,y0:t.pos,y1:bottom.pos,height,block:b.id};
       this.pads.push(p);
       index(this.terrain,p,{x0:p.x0-BLEND,x1:p.x1+BLEND,y0:p.y0-BLEND,y1:p.y1+BLEND});
+    }
+    // Raise successive rings of adjoining blocks. At each step all four
+    // neighboring pads must exist, bounding the rise across every street.
+    let ring=new Set(this.pads.map(p=>p.block));
+    for(let i=0;i<5&&ring.size;i++){
+      const next=new Set<number>();
+      for(const p of this.pads){
+        if(!ring.has(p.block))continue;
+        const x=(p.x0+p.x1)/2,y=(p.y0+p.y1)/2;
+        if([[x,p.y0-12],[x,p.y1+12],[p.x0-12,y],[p.x1+12,y]].every(([a,b])=>ring.has(map.blockAt(a,b)?.id??-1))){
+          next.add(p.block);
+          p.height+=3.1*strength;
+        }
+      }
+      ring=next;
+    }
+    // Keep houses, yards, tracks, ponds and villages level. Open fields
+    // have enough room to rise over a longer run than a city street.
+    if(strength)for(const farm of c.farms??[]){
+      if(!farm.tracks||farm.tracks.length!==3)continue;
+      const [a,b]=farm.tracks;
+      // The two parallel sides of the farm loop bound its open cropland.
+      const r=a.x1<=b.x0?{x0:a.x1,x1:b.x0,y0:a.y0,y1:a.y1}:
+        {x0:a.x0,x1:a.x1,y0:a.y1,y1:b.y0};
+      if(farm.village){
+        const v=farm.village;
+        if(a.x1<=b.x0){
+          if(v.y0<=r.y0)r.y0=v.y1;else r.y1=v.y0;
+        }else if(v.x0<=r.x0)r.x0=v.x1;else r.x1=v.x0;
+      }
+      if(c.ponds.some(a=>a.x0<r.x1&&a.x1>r.x0&&a.y0<r.y1&&a.y1>r.y0))continue;
+      const span=Math.min(r.x1-r.x0,r.y1-r.y0)-16;
+      if(span<32)continue;
+      index(this.ridges,{x0:r.x0+8,y0:r.y0+8,x1:r.x1-8,y1:r.y1-8,
+        height:span*.26*strength*strength,block:c.lots[farm.lot].block},r);
     }
     for(const s of c.segs){
       if(s.alley||s.trail||s.parking)continue;
@@ -120,7 +168,15 @@ export class DistrictRelief {
       if(x>=(MAX_FLOORS+1)*LEVEL_BAND)return 0;
       x%=LEVEL_BAND;
     }
-    const pads=this.terrain.get(key(x,y));
+    const cell=key(x,y);
+    const ridges=this.ridges.get(cell);
+    if(ridges)for(const p of ridges){
+      if(x<=p.x0||x>=p.x1||y<=p.y0||y>=p.y1)continue;
+      const u=(x-p.x0)/(p.x1-p.x0),v=(y-p.y0)/(p.y1-p.y0);
+      const ridge=Math.sin(Math.PI*u)*Math.sin(Math.PI*v);
+      return p.height*ridge*ridge*(1+.14*Math.sin(7*u+5*v));
+    }
+    const pads=this.terrain.get(cell);
     if(!pads)return 0;
     let z=0;
     for(const p of pads){
@@ -138,8 +194,14 @@ export class DistrictRelief {
     }
   }
   cuts(x:number,y:number,size:number,xs:Set<number>,ys:Set<number>){
+    for(const p of this.ridges.get(key(x,y))??[]){
+      for(let a=p.x0;a<p.x1;a+=2)xs.add(a);
+      for(let a=p.y0;a<p.y1;a+=2)ys.add(a);
+      xs.add(p.x1);ys.add(p.y1);
+    }
     for(const p of this.terrain.get(key(x,y))??[]){
-      for(const d of [-BLEND,-BLEND/2,0,BLEND/2,BLEND]){
+      for(let i=-4;i<=4;i++){
+        const d=BLEND*i/4;
         xs.add(p.x0+d);xs.add(p.x1+d);ys.add(p.y0+d);ys.add(p.y1+d);
       }
     }

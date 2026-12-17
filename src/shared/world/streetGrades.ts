@@ -21,7 +21,7 @@ export class StreetGrades {
   constructor(map:CityMap){
     const c=map.city;
     this.district=reliefOf(c);
-    if(UNIVERSE.id!=='bayhaven'||c.authored||c.terrain||!c.nodes)return;
+    if(c.landscape?.elevation===0||UNIVERSE.id!=='bayhaven'||c.authored||c.terrain||!c.nodes)return;
     for(const n of c.nodes){
       const {x,y}=n;
       if(n.segs.length!==4||n.wh<10||n.wv<10||n.wh>16||n.wv>16)continue;
@@ -44,7 +44,7 @@ export class StreetGrades {
         }
       }
       if(!ok)continue;
-      const rise=(this.sites.length%2===0?1:-1)*(.48+.18*(.5+.5*Math.cos(c.seed+x*.05+y*.027)));
+      const rise=((c.landscape?.elevation??65)/65)*(this.sites.length%2===0?1:-1)*(.48+.18*(.5+.5*Math.cos(c.seed+x*.05+y*.027)));
       const site={node:n.id,x,y,halfX,halfY,rise,walls};
       this.sites.push(site);
       for(let i=Math.floor((x-RUN)/64);i<=Math.floor((x+RUN)/64);i++)

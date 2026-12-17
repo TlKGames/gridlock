@@ -1,3 +1,4 @@
+import {beachContour} from '../../shared/world/shoreContours';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 // The beaches off the quay (world/beaches.ts): sand from dry at the promenade to wet at the
 // waterline, dipping just under the sea's surface; the water shader handles the surf
@@ -5,7 +6,6 @@ import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 // CityMap.isWater's business.
 import * as THREE from 'three';
 import { Rng } from '../../shared/rng';
-import type { Beach } from '../../shared/world/beaches';
 import type { City } from '../../shared/world/cityTypes';
 import { WORLD } from '../../shared/world/worldSpec';
 import { Batch, lambert, UNIT } from './instancing';
@@ -14,20 +14,6 @@ import {sandHeight,APRON,seaHeight,beachBed} from '../../shared/world/coastHeigh
 import {shoreGrain} from './shoreWorks';
 const TOWELS = ['#d94a3a', '#2f6fb8', '#e8c440', '#3aa070', '#e07ab0', '#f2f0e8', '#8a5ad0'];
 const SHADES = ['#e8e4d8', '#d94a3a', '#2f6fb8', '#e8c440', '#3aa070'];
-
-/** A beach in its own terms: where its quay edge starts, the unit vectors along it and out to sea. */
-function frame(b: Beach) {
-  const r = b.rect;
-  const across = b.shore === 'n' || b.shore === 's';
-  const len = across ? r.x1 - r.x0 : r.y1 - r.y0, depth = across ? r.y1 - r.y0 : r.x1 - r.x0;
-  const out = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] }[b.shore] as [number, number];
-  const along: [number, number] = across ? [1, 0] : [0, 1];
-  const ox = b.shore === 'w' ? r.x1 : b.shore === 'e' ? r.x0 : r.x0;
-  const oy = b.shore === 'n' ? r.y1 : b.shore === 's' ? r.y0 : r.y0;
-  /** World point `u` m along the beach and `v` m out from the quay. */
-  const at = (u: number, v: number): [number, number] => [ox + along[0] * u + out[0] * v, oy + along[1] * u + out[1] * v];
-  return { len, depth, at };
-}
 
 /** A strip of quads `cols` × `rows`: corners from `pos(u, v)` (u, v 0..1), colors from `col`. */
 function strip(cols: number, rows: number, pos: (u: number, v: number) => [number, number, number], col: (u: number, v: number) => [number, number, number, number]): THREE.BufferGeometry {
@@ -72,10 +58,13 @@ export class Beaches {
     const shades = new Batch(new THREE.ConeGeometry(0.5, 1, 10, 1, true).translate(0, 0.5, 0), new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }));
     const rng = new Rng(city.seed ^ 0x5a4d);
     for (const b of city.beaches) {
-      const { len, depth, at } = frame(b);
+      const { length:len, depth, at, reach } = beachContour(b);
       const grain = Array.from({ length: 64 }, () => rng.range(-0.012, 0.012));
       const cols = Math.max(2, Math.ceil(len / 1.4)), rows = Math.ceil(depth+APRON);
-      const sandGeo = strip(cols, rows, (u, v) => { const [x, y] = at(u * len, v * (depth+APRON)); return [x, sandHeight(v*(depth+APRON),depth,u*len,len)+.014, y]; }, (u, v) => {
+      const sandGeo = strip(cols, rows, (u, v) => {
+        const d=reach(u*len),out=v*(d+APRON),[x,y]=at(u*len,out);
+        return [x,sandHeight(out,d,u*len,len)+.014,y];
+       }, (u, v) => {
         tmp.copy(sand).lerp(wet, THREE.MathUtils.smoothstep(v, 0.47, 0.8));
         const n = grain[Math.floor(u * 63)];
         return [tmp.r + n, tmp.g + n, tmp.b + n, 1];
@@ -100,7 +89,7 @@ export class Beaches {
       }
       // Towels, and an umbrella by about half of them, on the dry sand.
       for (let u = rng.range(6, 14); u < len - 6; u += rng.range(7, 18)) {
-        const out=depth*rng.range(.2,.55),[x,y]=at(u,out);
+        const out=reach(u)*rng.range(.2,.55),[x,y]=at(u,out);
         const rot = rng.range(-0.4, 0.4) + (b.shore === 'w' || b.shore === 'e' ? Math.PI / 2 : 0);
         // Fit each towel to the slope rather than balancing a horizontal box on the crest.
         const tint=new THREE.Color(rng.pick(TOWELS)),c=Math.cos(rot),s=Math.sin(rot);

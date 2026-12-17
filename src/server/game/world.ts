@@ -1,3 +1,4 @@
+import type { Landscape } from '../../shared/landscape';
 import {setTide} from '../../shared/world/coastHeight';
 // World: all runtime state of one room's simulation, plus small shared helpers.
 import { FuelStations } from './systems/fuel';
@@ -142,8 +143,9 @@ export class World {
   earnToBank: (pl: Player, amount: number) => void = (pl, amount) => { pl.bank += amount; };
   private nextId = 1;
 
-  constructor(readonly seed: number, suburbanLayout: 1 | 2 = 2) {
-    this.city = generateCity(seed, { suburbanLayout });
+  constructor(readonly seed: number, suburbanLayout: 1 | 2 = 2, landscape?: Landscape) {
+    this.city = generateCity(seed, { suburbanLayout, landscape });
+    if(this.city.landscape)this.settings.landscape=this.city.landscape;
     this.fuel = new FuelStations(this.city);
     this.stables = new Stables(this);
     this.registry = new VehicleRegistry(this);

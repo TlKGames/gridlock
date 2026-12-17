@@ -1,3 +1,4 @@
+import { PRESETS, preset } from '../../shared/landscape';
 // Menu › Online: this game's room code (choosing it copies it), who can join, invite links, and the
 // game rules (shared/roomSettings.ts) the host switches and everyone else sees.
 import { actualMonthLabel, calendarFor, dateOf, DAYS_PER_MONTH, monthLengthLabel, REAL_MONTHS } from '../../shared/calendar';
@@ -56,6 +57,11 @@ export function onlineRows(d: OnlineDeps, chooseLength: () => void): () => MenuR
     const s = d.settings();
     if (s) rows.push({group:'Game rules',name:'US region',disabled:!host, sub:'Weather, foliage, shorebirds and fish',
       value:{kind:'select',text:REGIONS[s.region].name,step:dir=>d.setSetting({region:nextRegion(s.region,dir)})}});
+    if (s?.landscape && UNIVERSE.id==='bayhaven') {
+      const {elevation,coast,river}=s.landscape;
+      rows.push({group:'Game rules',name:'Map terrain',fixed:PRESETS[preset(elevation)]+' · '+elevation+'%',
+        sub:'Coastal curves '+coast+'% · River bends '+river+'% · Set at creation'});
+    }
     if (s) rows.push({ group: 'Game rules', name: 'Days per month', disabled: !host,
       fixed: monthLengthLabel(s.daysPerMonth), onClick: chooseLength,
       sub: s.daysPerMonth === REAL_MONTHS ? actualMonth(d, s.daysPerMonth) : 'Fixed length for every month' });
