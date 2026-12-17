@@ -7,6 +7,9 @@
 // `npx tsx scripts/airliners.ts`
 export {};
 process.env.GRIDLOCK_DATA = 'data-smoke/airliners';
+const { mock } = await import('node:test');
+const { World } = await import('../src/server/game/world');
+const { GroundCrew } = await import('../src/server/game/systems/groundCrew');
 const { Room } = await import('../src/server/room');
 const { RULES, VEHICLES } = await import('../src/shared/packs');
 const { LAND0, LAND_X1, LAND_Y1 } = await import('../src/shared/world/cityTypes');
@@ -34,6 +37,40 @@ check(tanks.every((t) => !w.city.buildings.some((b) => meets(b.rect, t.rect))), 
 
 // Run the airport alone: its clock and the airliners, nothing else.
 const DT = 1 / 30;
+// Include rollout, tug hookup and release, even before the tracked arrival.
+function monitor(world: typeof w) {
+  const expected = new Set<number>(), departed = new Set<number>();
+  let gap = Infinity, pair = '', longest = 0;
+  const stopped = new Map<number,number>();
+  return {
+    sample(states: ReturnType<typeof airlinerStates>) {
+      for (const a of states) {
+        if (world.time < 1400) expected.add(a.vid);
+        if (a.phase === 'takeoff' && a.alt > 1) departed.add(a.vid);
+        if (a.phase === 'parked' || a.alt > 1) continue;
+        const p = world.vehicles.get(a.vid)!.body;
+        if ((a.phase === 'taxiIn' || a.phase === 'taxiOut') && Math.hypot(p.vx,p.vy) < 0.05) {
+          if (!stopped.has(a.vid)) stopped.set(a.vid,world.time);
+          longest = Math.max(longest, world.time-stopped.get(a.vid)!);
+        } else stopped.delete(a.vid);
+        for (const b of states) {
+          if (a.vid >= b.vid || b.phase === 'parked' || b.alt > 1) continue;
+          const q = world.vehicles.get(b.vid)!.body, d = Math.hypot(p.x-q.x,p.y-q.y);
+          if (d < gap) {
+            gap = d;
+            pair = `${a.vid} ${a.phase} / ${b.vid} ${b.phase} at ${world.time.toFixed(2)} s`;
+          }
+        }
+      }
+    },
+    verify(ids = [...expected]) {
+      check(Number.isFinite(gap) && gap > 40, `seed ${world.seed}: closest ground pair ${gap.toFixed(2)} m (${pair})`);
+      check(ids.length >= 3 && ids.every(id => departed.has(id)), `all ${ids.length} tracked flights departed`);
+      check(longest < 240, `longest taxi hold ${longest.toFixed(1)} s`);
+    }
+  };
+}
+const traffic = monitor(w);
 const advance = (s: number, each?: () => void) => {
   for (let i = 0; i < s / DT; i++) { w.time += DT; w.gameMinutes += DT * RULES.gameMinutesPerSecond; updateAirliners(w, DT); each?.(); }
 };
@@ -62,7 +99,7 @@ let cameOut = 0;
 const seen = new Set(start.map((s) => s.vid));
 let vid = 0;
 const phases: string[] = [];
-let spawnAt = { x: 0, y: 0, alt: 0 }, lastAlt = Infinity, climbing = true, descending = true, minGap = Infinity, maxTaxi = 0;
+let spawnAt = { x: 0, y: 0, alt: 0 }, lastAlt = Infinity, climbing = true, descending = true, maxTaxi = 0;
 let gone: { x: number; y: number; alt: number } | null = null, lastPos = { x: 0, y: 0, alt: 0 };
 let bowserOut = false, bagsAtHold = false, hooked = false, pushEnd: { x: number; y: number; a: number } | null = null, touchdown: { x: number; y: number } | null = null;
 const offLand = (p: { x: number; y: number }) => Math.max(LAND0 - p.x, p.x - LAND_X1, LAND0 - p.y, p.y - LAND_Y1);
@@ -72,6 +109,7 @@ const wentOut = new Set<number>(), cameBack = new Set<number>();
 for (let sec = 0; sec < 1500 && !gone; sec++) {
   advance(1, () => {
     const st = airlinerStates(w);
+    traffic.sample(st);
     if (!vid) { const n = st.find((s) => !seen.has(s.vid)); if (n) { vid = n.vid; const v = w.vehicles.get(vid)!; spawnAt = { x: v.body.x, y: v.body.y, alt: v.body.alt }; } }
     if (!vid) return;
     const me = st.find((s) => s.vid === vid), v = w.vehicles.get(vid);
@@ -99,12 +137,6 @@ for (let sec = 0; sec < 1500 && !gone; sec++) {
       const d = Math.hypot(b.body.x - bowserHomes[i].x, b.body.y - bowserHomes[i].y);
       if (d > 40) wentOut.add(i); else if (d < 1.5 && wentOut.has(i)) cameBack.add(i);
     });
-    // Ground separation between airliners off their stands.
-    for (const o of st) {
-      if (o.vid === vid || o.alt > 1 || me.alt > 1 || me.phase === 'parked' || o.phase === 'parked') continue;
-      const ov = w.vehicles.get(o.vid)!;
-      minGap = Math.min(minGap, Math.hypot(ov.body.x - v.body.x, ov.body.y - v.body.y));
-    }
   });
 }
 check(vid > 0, 'one comes in on the timetable');
@@ -122,9 +154,33 @@ check(hooked, 'the tug hooked on for the pushback');
 check(!!pushEnd && Math.abs(fr.u(pushEnd) - fr.uTaxi) < 1.5, `pushed back out onto the taxiway (${pushEnd ? (fr.u(pushEnd) - fr.uTaxi).toFixed(1) : '-'} m off its line)`);
 check(climbing, 'climbing all the way out');
 check(!!out && offLand(out) > 900 && out.alt > 150, `gone ${out ? offLand(out).toFixed(0) : '-'} m past the land, ${out?.alt.toFixed(0)} m up`);
-check(minGap > 40, `off their stands, never closer than ${minGap === Infinity ? 'n/a' : minGap.toFixed(0)} m to another`);
+// A flight that yielded may leave after the tracked arrival.
+for (let sec = 0; sec < 600 && airlinerStates(w).some(s => seen.has(s.vid)); sec++)
+  advance(1, () => traffic.sample(airlinerStates(w)));
+traffic.verify([...seen,vid]);
 check(wentOut.size > 0 && cameBack.size > 0, `bowsers back to their bays after (${cameBack.size} of the ${wentOut.size} that went out)`);
 check(exits.length === 3 && cameOut >= 3, `arrivals come out of the terminal's ${exits.length} front doors into town (${cameOut})`);
 check(VEHICLES.filter((s) => s.movement === 'jet').every((s) => s.seats === 0 && s.roles.length === 0 && !s.price), 'airliners: nobody gets in, never in traffic or for sale');
+
+// Run through the next morning with the first tug 40 s late. One layout
+// overlaps a late departure with the first arrival from the other end.
+for (const seed of [42, 2026, 1, 16]) {
+  const field = new World(seed);
+  field.gameMinutes = 480;
+  const watch = monitor(field);
+  const delay = mock.method(GroundCrew.prototype, 'hook', () => false, { times: 40 / DT });
+  try {
+    for (let tick = 0; tick < 2000 / DT; tick++) {
+      field.time += DT;
+      field.gameMinutes += DT * RULES.gameMinutesPerSecond;
+      updateAirliners(field,DT);
+      watch.sample(airlinerStates(field));
+    }
+    check(delay.mock.callCount() === 40 / DT, 'tug delayed for 40 seconds');
+    watch.verify();
+  } finally {
+    delay.mock.restore();
+  }
+}
 console.log(failures ? `${failures} failed` : 'all ok');
 process.exit(failures ? 1 : 0);

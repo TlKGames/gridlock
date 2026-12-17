@@ -33,6 +33,8 @@ const PAST_EDGE = 1000;
 const V_APP = 62, V_TD = 54, V_TAXI = 8, V_PUSH = 1.6, BRAKE = 1.4, ACC_TAXI = 0.8, ACC_ROLL = 3.4, V_ROTATE = 54, V_CLIMB = 75;
 /** Taxiing, stop for one this close ahead (m); a pushback waits for the taxiway clear this far (m). */
 const AHEAD = 75, PUSH_CLEAR = 110;
+// Leave a margin above 40 m even after braking from a full-speed taxi.
+const SEPARATION = 44, TAXI_BUFFER = SEPARATION + V_TAXI ** 2 / (2 * BRAKE);
 /** Unhooking the tug after the pushback (s); the most the tug and crew are waited for (s). */
 const UNHOOK = 6, CREW_WAIT = 90;
 
@@ -140,7 +142,9 @@ export function updateAirliners(w: World, dt: number): void {
 }
 
 function arrive(w: World, f: Field): void {
-  const ld = landing(f.ap, dayEnd(w)), free = freeStands(f);
+  // A late departure can overlap tomorrow's first arrival. Keep the shared
+  // links one-way until the last flight using the old runway end has gone.
+  const ld = f.flights[0]?.ld ?? landing(f.ap, dayEnd(w)), free = freeStands(f);
   const type = pick(w, f);
   const out = reach({ x: ld.T.x + ld.F.x * TOUCHDOWN, y: ld.T.y + ld.F.y * TOUCHDOWN }, { x: -ld.F.x, y: -ld.F.y });
   const path = approachPath(f.fr, ld, out);
@@ -184,13 +188,19 @@ function step(w: World, f: Field, fl: Flight, dt: number): void {
     }
     case 'parked':
       if (w.time > fl.until - 25) f.crew.finish(fl.stand);
-      if (w.time > fl.until && (f.crew.ready(fl.stand) || w.time > fl.until + CREW_WAIT) && pushClear(f, fl)) fl.phase = 'hook';
+      if (w.time > fl.until && (f.crew.ready(fl.stand) || w.time > fl.until + CREW_WAIT)) {
+        if (f.flights.some(reserving)) break;
+        const path = pushbackPath(f.fr, fl.ld, parkCentre(f.ap.stands[fl.stand], fl.len));
+        if (pushClear(f, fl, path)) next(fl, 'hook', path);
+      }
       break;
     case 'hook':
-      if (f.crew.hook(fl.stand) || w.time > fl.until + CREW_WAIT * 2) next(fl, 'pushback', pushbackPath(f.fr, fl.ld, parkCentre(f.ap.stands[fl.stand], fl.len)));
+      // A late tug can time out, but clearance can never time out.
+      if ((f.crew.hook(fl.stand) || w.time > fl.until + CREW_WAIT * 2) && !occupied(f, fl, fl.path, SEPARATION))
+        fl.phase = 'pushback';
       break;
     case 'pushback':
-      fl.v = Math.min(V_PUSH, 0.3 + left * 0.3);
+      fl.v = occupied(f, fl, fl.path, SEPARATION) ? 0 : Math.min(V_PUSH, 0.3 + left * 0.3);
       if (left <= 0.05) { fl.phase = 'unhook'; fl.v = 0; fl.until = w.time + UNHOOK; f.crew.release(fl.stand); }
       break;
     case 'unhook':
@@ -218,10 +228,15 @@ function next(fl: Flight, phase: Phase, path: Path): void {
   fl.phase = phase; fl.path = path; fl.s = 0;
 }
 
-/** How far along a taxi-out route it holds short: where it comes within 34 m of the runway's line. */
+/** How far along a taxi-out route it holds short: where it comes within the protected margin of the runway's line. */
 function holdShort(fr: Frame, path: Path): number {
-  const i = path.pts.findIndex((p) => Math.abs(fr.u(p) - fr.uRunway) < 34);
-  return i < 0 ? path.length : Math.max(0, path.at[i] - 4);
+  const i = path.pts.findIndex((p) => Math.abs(fr.u(p) - fr.uRunway) < SEPARATION);
+  if (i < 0) return path.length;
+  if (!i) return 0;
+  // The threshold may lie midway along a long link between two bends.
+  const before = Math.abs(fr.u(path.pts[i-1]) - fr.uRunway);
+  const after = Math.abs(fr.u(path.pts[i]) - fr.uRunway);
+  return path.at[i-1] + (path.at[i]-path.at[i-1]) * (before-SEPARATION)/(before-after);
 }
 
 /** Another on the ground within AHEAD m in front of it. */
@@ -229,17 +244,29 @@ function blocked(f: Field, fl: Flight, heading: number): boolean {
   const me = fl.path.point(fl.s), hx = Math.cos(heading), hy = Math.sin(heading);
   return f.flights.some((o) => {
     if (o === fl || o.alt > 1 || o.phase === 'approach' || o.phase === 'takeoff') return false;
+    // A nose-in turn can point briefly at the neighbouring occupied stand.
+    // Only an actual departure from that stand can enter the taxi lane.
+    if (o.phase === 'parked') return false;
+    if (reserving(o) && o.path.within(me, TAXI_BUFFER)) return true;
     const p = o.path.point(o.s), dx = p.x - me.x, dy = p.y - me.y, d = Math.hypot(dx, dy);
     return d < AHEAD && d > 0.1 && (dx * hx + dy * hy) / d > 0.75;
   });
 }
 
-/** Nothing taxiing near where its pushback ends, and nothing else being pushed back. */
-function pushClear(f: Field, fl: Flight): boolean {
-  const end = pushbackPath(f.fr, fl.ld, parkCentre(f.ap.stands[fl.stand], fl.len)).point(Infinity);
-  return !f.flights.some((o) => {
-    if (o === fl) return false;
-    if (o.phase === 'hook' || o.phase === 'pushback' || o.phase === 'unhook') return true;
+// The flight's route itself is the reservation. Switching to taxiOut or
+// removing a flight releases it without a separate lock or expiry timer.
+const reserving = (fl: Flight) => !fl.finished && (fl.phase === 'hook' || fl.phase === 'pushback' || fl.phase === 'unhook');
+
+function occupied(f: Field, fl: Flight, path: Path, radius: number): boolean {
+  return f.flights.some(o => o !== fl && !o.finished && (o.phase === 'taxiIn' || o.phase === 'taxiOut') &&
+    path.within(o.path.point(o.s), radius));
+}
+
+/** Let traffic already passing the stand clear before reserving the corridor. */
+function pushClear(f: Field, fl: Flight, path: Path): boolean {
+  const end = path.point(Infinity);
+  return !occupied(f, fl, path, TAXI_BUFFER) && !f.flights.some((o) => {
+    if (o === fl || o.finished) return false;
     if (o.phase !== 'taxiIn' && o.phase !== 'taxiOut') return false;
     const p = o.path.point(o.s);
     return Math.hypot(p.x - end.x, p.y - end.y) < PUSH_CLEAR;

@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 736, date: '2026-12-17', title: 'Room for pushback', items: [
+    'Airliners wait clear of the full pushback path until the tug releases, then resume taxiing.',
+    'Departures hold farther back from the runway, and early arrivals follow the same taxi direction as late departures.',
+  ] },
   { id: 735, date: '2026-12-17', title: 'Reunited semis clear the yard', items: [
     'Drivers collecting heavy vehicles take a shorter walk when the nearest corner leads away from the yard.',
     'Traffic gives a reversing semi room for its trailer. Once straight in the lane, the driver pulls forward instead of backing toward the intersection.',

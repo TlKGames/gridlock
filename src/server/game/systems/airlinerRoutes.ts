@@ -19,6 +19,16 @@ export class Path {
     for (let i = 1; i < this.pts.length; i++) this.at.push(this.at[i - 1] + Math.hypot(this.pts[i].x - this.pts[i - 1].x, this.pts[i].y - this.pts[i - 1].y));
   }
   get length(): number { return this.at[this.at.length - 1]; }
+  /** Test the whole rounded path, including the straight between distant points. */
+  within(p: Pt, radius: number): boolean {
+    for (let i = 1; i < this.pts.length; i++) {
+      const a = this.pts[i-1], b = this.pts[i];
+      const dx = b.x-a.x, dy = b.y-a.y, x = p.x-a.x, y = p.y-a.y;
+      const t = Math.max(0, Math.min(1, (x*dx+y*dy) / (dx*dx+dy*dy || 1)));
+      if ((x-t*dx)**2 + (y-t*dy)**2 <= radius*radius) return true;
+    }
+    return false;
+  }
   /** The point `s` m along, and the way it's heading there. */
   point(s: number): Pt & { heading: number } {
     const n = this.pts.length;
