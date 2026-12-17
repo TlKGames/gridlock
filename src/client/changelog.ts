@@ -3,6 +3,9 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 731, date: '2026-12-17', title: 'Fishing pay follows your character', items: [
+    'If your crew sells a catch while you are offline and the host deletes the game before you return, your share goes into your bank when you next join a game. A notice shows the amount and the game it came from.',
+  ] },
   { id: 730, date: '2026-12-17', title: 'Telescopes over Bayhaven', items: [
     'Find binoculars and three telescopes at Second Chance Pawn. Right-click one in your bag and choose Set up tripod on clear ground or a rooftop.',
     'Press E nearby to look through it. Drag or use the arrows to aim and scroll to zoom. On the Meridian, press T to track the next sky target.',

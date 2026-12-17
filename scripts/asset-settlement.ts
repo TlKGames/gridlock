@@ -26,6 +26,33 @@ const stand = { id: 1, owner, bought: true, item: "optic_auto", x: 1, y: 2, alt:
 assert.deepEqual(restored(settle({ ...base, optics: [stand] })), [{ i: stand.item, b: 1 }]);
 assert.deepEqual(restored(settle({ ...base, optics: [{ ...stand, bought: false }] })), []);
 try {
+  // Offline crew cannot claim from a room after it has been deleted.
+  const { notes, ...plain } = profile;
+  const fishing = { ...base, profiles: {
+    'character:hand': { ...plain, fishingDue: 875 },
+    'character:combined': { ...profile, fishingDue: 875, refund: 123 },
+    'character:paid': plain,
+    'guest:hand': { ...plain, fishingDue: 875 },
+  } };
+  saveRoom('FISH', fishing);
+  const deletion = settleForDelete('Harbor');
+  assert.equal(await store.deleteWorld('FISH', 'Harbor', deletion), null);
+  assert.equal(await store.deleteWorld('FISH', 'Harbor', deletion), null);
+  for (const [id, amount] of [['hand', 875], ['combined', 998]] as const) {
+    const pass = store.joinPassSync(id, UNIVERSE.id, 'NEXT');
+    assert.equal(pass.refund, amount, 'include the offline fishing share once');
+    assert.equal(pass.handovers.length, 1);
+    const messages = pass.handovers[0].notes;
+    assert.equal(messages.filter(n => /Harbor.*fishing.*\$875/.test(n)).length, 1);
+    if (id === 'combined') assert.ok(messages.includes('Existing note'));
+    assert.equal(store.joinPassSync(id, UNIVERSE.id, 'NEXT').refund, 0);
+    const elsewhere = store.joinPassSync(id, UNIVERSE.id, 'ELSE');
+    assert.equal(elsewhere.refund, 0);
+    assert.equal(elsewhere.handovers.length, 0);
+  }
+  assert.equal(store.unrecorded('paid').length, 0);
+  console.log('PASS offline fishing share alone and with a refund, deletion retry and cross-world claims');
+
   // Validate the fixture survived the real saved-gear loader before testing settlement.
   const checked = saveGrid(loadGrid(rows(packed(gun)), RULES.stashGrid));
   assert.equal(checked[0][3].in?.[0][0][3].g, pistol);
@@ -67,19 +94,22 @@ try {
   console.log('PASS full-bail + offer refunds: deletion retry, paid once, claimed by one game');
 
   // The world-version reset uses the same settlement, without handing the bail back a second time.
-  saveRoom('RSET', { ...save, version: 19 /* last incompatible city layout */ as never });
+  saveRoom('RSET', { ...save, profiles: { [owner]: { ...profile, fishingDue: 875 } }, version: 19 /* last incompatible city layout */ as never });
   const room = new Room('RSET', RULES.citySeed); room.stop();
   try {
     const c = sanitizeCharacter({ id: 'settlement', name: 'Settlement', universe: UNIVERSE.id, bank: 100 })!;
     const pl = room.join(c.name, { send() {}, close() {} }, c); room.stop();
     assert.ok(typeof pl !== 'string');
     assert.equal(pl.bank, 100 + expected);
+    assert.equal(pl.cash, c.cash + 875, 'reset retains the ordinary cash payout');
     await room.persist();
+    assert.equal(loadRoom('RSET')!.profiles[owner].fishingDue, undefined);
     assert.deepEqual(loadRoom('RSET')!.bails, [], 'settled bail cannot be paid again by the new world');
     room.leave(pl);
-    const again = room.join(c.name, { send() {}, close() {} }, { ...c, bank: pl.bank }); room.stop();
+    const again = room.join(c.name, { send() {}, close() {} }, { ...c, bank: pl.bank, cash: pl.cash }); room.stop();
     assert.ok(typeof again !== 'string');
     assert.equal(again.bank, 100 + expected);
+    assert.equal(again.cash, pl.cash, 'rejoining after reset cannot pay the share twice');
   } finally { room.stop(); }
   console.log('PASS real world-version reset and rejoin preserve bail exactly once');
 } finally { /* nothing on disk */ }

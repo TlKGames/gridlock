@@ -35,9 +35,16 @@ export function settleSave(name: string, raw: Record<string, unknown> | null): S
     return per.get(id) ?? per.set(id, { refund: 0, notes: [], stashes: [], vehicles: [] }).get(id)!;
   };
   for (const [key, p] of Object.entries(s.profiles)) {
-    if (!p.refund && !p.notes?.length) continue;
+    // A surviving room pays the crew in cash on rejoin. On deletion only,
+    // include unpaid shares in the store's once-only handover credit.
+    const due = p.fishingDue ?? 0;
+    const share = Number.isSafeInteger(due) && due > 0 ? due : 0;
+    if (!p.refund && !share && !p.notes?.length) continue;
     const h = of(key);
-    if (h) { h.refund += p.refund ?? 0; h.notes.push(...p.notes ?? []); }
+    if (!h) continue;
+    h.refund += (p.refund ?? 0) + share;
+    h.notes.push(...p.notes ?? []);
+    if (share) h.notes.push(`${name} was deleted. Your fishing share of $${share.toLocaleString('en-US')} went into your bank.`);
   }
   for (const [key, rows] of s.stashes) of(key.split('|')[0])?.stashes.push([key, rows]);
   for (const r of s.vehicles) of(r.owner.slice('player:'.length))?.vehicles.push(r);
