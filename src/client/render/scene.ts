@@ -9,6 +9,7 @@ import { haloFogDepth } from './lightHalo';
 import { cullDetail } from './detailReach';
 import { SkyDome, type StarSight, type SunSight } from './skyDome';
 import { UNIVERSE } from '../../shared/packs';
+import { moonFill, nightSky } from '../../shared/nightSky';
 import { daylight, EQUINOX, sunHour } from '../../shared/daylight';
 import { SHADOW_ONLY } from './shadowLayer';
 
@@ -65,6 +66,9 @@ export class Stage {
   private overcast = new THREE.Color();
   /** The sky overhead at eye level (skyDome.ts). */
   private sky: SkyDome;
+  private skyDay = NaN;
+  private skyMinute = NaN;
+  private skyYearT = NaN;
   /** How far through the year (the sun's hours follow it: setTime) and how faint a star shows where
    *  you are (the game sets them each frame; without a game, the equinox). */
   readonly stars: StarSight = { yearT: EQUINOX, limit: UNIVERSE.sky.stars };
@@ -216,6 +220,15 @@ export class Stage {
   /** Sun arc, colors and ambient from the in-game clock (minutes since midnight), on the day of the
    *  year `stars.yearT`: the sun rises later and sets earlier in winter (shared/daylight.ts). */
   setTime(gameMinutes: number, focusX: number, focusY: number): void {
+    // Sample once per changed clock reading, including restores and month changes.
+    const { day: date, yearT } = this.stars;
+    if (date !== undefined && UNIVERSE.id === 'bayhaven' &&
+        (date !== this.skyDay || gameMinutes !== this.skyMinute || yearT !== this.skyYearT)) {
+      this.stars.bodies = nightSky(date, gameMinutes, UNIVERSE.sky.latitude);
+      this.skyDay = date;
+      this.skyMinute = gameMinutes;
+      this.skyYearT = yearT;
+    }
     this.lighting.hour = gameMinutes / 60; // the clock's (the stars turn by it)
     const { rise, set } = daylight(this.stars.yearT, UNIVERSE.sky.latitude);
     // The rest by the sun's own hours: 6 at sunrise, 18 at sunset.
@@ -264,6 +277,7 @@ export class Stage {
     const n = this.lighting.night, grey = Math.max(s.cloud, s.fog);
     watchEyeLevel(this.camera);
     this.sun.intensity *= 1 - 0.88 * s.cloud;
+    if (this.stars.bodies) this.hemi.intensity += moonFill(this.stars.bodies, n, grey);
     this.hemi.intensity += (0.3 * s.cloud - 0.15 * s.rain) * (1 - n);
     this.scene.environmentIntensity *= 1 - 0.5 * s.cloud;
     const fog = this.scene.fog as THREE.Fog;

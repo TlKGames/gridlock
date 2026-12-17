@@ -8,6 +8,8 @@
 // glow sinks and narrows toward where it set, then fades before the stars come out.
 import * as THREE from 'three';
 import { atEyeLevel } from './eyeLevel';
+import type { NightSky } from '../../shared/nightSky';
+import { NightBodies } from './nightBodies';
 import { StarMap } from './starMap';
 
 /** Inside the camera's far plane (scene.ts: 900 m). */
@@ -15,7 +17,7 @@ const R = 820;
 
 /** Where the stars are seen from: how far through the year (shared/calendar.ts; the stage's daylight
  *  follows it too: scene.ts), and the faintest magnitude its lights let through (starMap.ts starLimit). */
-export interface StarSight { yearT: number; limit: number }
+export interface StarSight { yearT: number; limit: number; day?: number; bodies?: NightSky }
 
 /** Where the sun is: the direction the scene's light comes from (scene.ts sunDir; only its bearing
  *  is read) and how high it is on its arc (-1 midnight, 0 on the horizon, 1 noon). */
@@ -42,6 +44,7 @@ export class SkyDome {
     uShade: { value: new THREE.Color('#2a3558') }, uBelt: { value: new THREE.Color('#c99aa6') },
   };
   private mesh: THREE.Mesh;
+  private bodies: NightBodies;
   private stars: StarMap;
   private zenithDay = new THREE.Color('#3f74c4');
   private zenithGrey = new THREE.Color();
@@ -94,6 +97,7 @@ export class SkyDome {
     this.mesh.renderOrder = -10;
     this.mesh.visible = false;
     scene.add(this.mesh);
+    this.bodies = new NightBodies(scene);
     this.stars = new StarMap(scene);
   }
 
@@ -106,6 +110,7 @@ export class SkyDome {
     // haze soon hides them.
     const dark = smooth(night, 0.6, 1), clear = 1 - smooth(grey, 0, 0.3);
     this.stars.update(camera, this.mesh.visible ? dark * dark * clear : 0, sight.yearT, hour, sight.limit, px);
+    this.bodies.update(camera, this.mesh.visible ? sight.bodies : undefined, night, grey, px);
     if (!this.mesh.visible) return;
     this.mesh.position.copy(camera.position);
     const u = this.uniforms;

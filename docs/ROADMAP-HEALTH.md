@@ -1,6 +1,6 @@
 # Gridlock roadmap health
 
-**December 17, 2026 · TlKGames/gridlock · [original audit at c0e149c](https://github.com/TlKGames/gridlock/tree/c0e149cd4efeef6c593be208032dbe3e909a7614) · Branch review through #728**
+**December 17, 2026 · TlKGames/gridlock · [original audit at c0e149c](https://github.com/TlKGames/gridlock/tree/c0e149cd4efeef6c593be208032dbe3e909a7614) · Branch review through #729**
 
 ## Fireworks over Bayhaven · #721
 
@@ -68,14 +68,14 @@ The [in-game roadmap](../src/client/roadmap.ts) has **nine planned cards** and *
 
 ## Original backlog
 
-Of the 56 cards on the [original roadmap](https://github.com/TlKGames/gridlock/blob/c0e149cd4efeef6c593be208032dbe3e909a7614/src/client/roadmap.ts), **51 meet their original goals and five still need work**. The original list tracked upcoming work, so these counts measure only that backlog. Each card counts once regardless of size. They cannot tell us the percentage of the whole game built or how many weeks remain.
+Of the 56 cards on the [original roadmap](https://github.com/TlKGames/gridlock/blob/c0e149cd4efeef6c593be208032dbe3e909a7614/src/client/roadmap.ts), **52 meet their Bayhaven goals and four still need work**. The original list tracked upcoming work, so these counts measure only that backlog. Each card counts once regardless of size. They cannot tell us the percentage of the whole game built or how many weeks remain.
 
 | Stage | Cards | Evidence required | In-game location |
 |---|---:|---|---|
-| Shipped | 51 | The original player experience works, even if follow-ups remain | What’s New |
+| Shipped | 52 | The original player experience works, even if follow-ups remain | What’s New |
 | Close | 0 | One specific behavior remains to finish or verify | In progress |
 | Partial | 0 | A promised part works, with substantial gameplay still missing | In progress |
-| Foundation | 2 | A relevant asset, setting or related system exists | Planned |
+| Foundation | 1 | A relevant asset, setting or related system exists | Planned |
 | Planned | 3 | No dedicated implementation found on main | Planned |
 
 ## What to tackle next
@@ -149,14 +149,14 @@ Branch counts below describe each release at the time. Use the live totals above
 | Menus | 1 | 0 | 0 | 0 | 0 | 1 |
 | Getting around | 7 | 0 | 0 | 0 | 0 | 7 |
 | Seasons and holidays | 8 | 0 | 0 | 0 | 0 | 8 |
-| The city | 8 | 0 | 0 | 1 | 1 | 10 |
+| The city | 9 | 0 | 0 | 0 | 1 | 10 |
 | Crime and the law | 6 | 0 | 0 | 0 | 0 | 6 |
 | Work and money | 8 | 0 | 0 | 0 | 0 | 8 |
 | You and your phone | 4 | 0 | 0 | 0 | 0 | 4 |
 | The people of Bayhaven | 4 | 0 | 0 | 0 | 0 | 4 |
 | Story | 4 | 0 | 0 | 0 | 0 | 4 |
 | Game modes | 1 | 0 | 0 | 1 | 2 | 4 |
-| Total | 51 | 0 | 0 | 2 | 3 | 56 |
+| Total | 52 | 0 | 0 | 1 | 3 | 56 |
 
 ### Menus
 
@@ -201,7 +201,7 @@ Branch counts below describe each release at the time. Use the live totals above
 | Something in the corn | Shipped | 722 · Seasonal encounter in the eastern fields. | Check multiplayer, harvest and reload with `corn-event`. |
 | Traffic lights in the night haze | Shipped | 494, 581 · Signal colors stay synchronized beyond the pole cutoff at night and fade into fog. | Check the approach from both street cameras when changing draw distance. |
 | Arcade cabinets, upgraded | Shipped | 727 · Paper arcs, jumps and a Sunday report. Mudline has eight courses, three vehicles and race audio. | [Cabinet checks](../scripts/arcade-upgrades.ts) cover deliveries, linked choices, all courses and score isolation. |
-| The Moon and planets | Foundation | 369 · `starMap.ts` and sky rendering support stars. | Add lunar phases, light and planet positions. The dark-sky extension belongs to the parked world. |
+| The Moon and planets | Shipped | 729 · Bayhaven has lunar phases, moonlight and five moving planets. The Redrock Milky Way remains deferred. | [Night sky checks](../scripts/night-sky.ts) compare two players over a lunar cycle and after a restart. |
 | Telescopes | Planned | No telescope item or viewing mode found. | Link placed optics to sky and street views, visibility, reactions and resale. |
 
 ### Crime and the law

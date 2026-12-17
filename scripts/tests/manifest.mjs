@@ -195,6 +195,7 @@ export const CHECKS = [
   { script: 'molotov-fire', covers: ['src/server/game/combat/**', 'src/server/game/systems/projectiles.ts'] },
   { script: 'boom-sounds', covers: ['src/server/game/combat/damage.ts', 'src/server/game/systems/projectiles.ts', 'src/client/audio/{glass,sound}.ts', 'src/client/game/fxRouter.ts'] },
   { script: 'grenades', covers: ['src/server/game/combat/**', 'src/shared/sim/lob.ts', 'src/server/game/systems/{projectiles,players}.ts'] },
+  { script: 'night-sky', covers: ['src/shared/{nightSky,calendar,daylight}.ts', 'src/client/render/{scene,skyDome,starMap,nightBodies}.ts', 'src/server/savedCalendar.ts'] },
   { script: 'calendar', covers: ['src/shared/{calendar,daylight,gameTime}.ts', 'src/shared/world/weather.ts', 'src/server/game/systems/{weather,cheats}.ts'] },
   { script: 'starting-month', covers: ['src/shared/calendar.ts', 'src/server/game/systems/{startingMonth,weather,roadSnow}.ts', 'src/server/{lobby,room,roomHost,workerRoom,roomWorker,persist}.ts'] },
   { script: 'december-flyover', weight: 2, covers: ['src/server/{room,persist}.ts', 'src/server/game/{world,combat/damage,systems/{flyover,snapshot,movement,economy}}.ts', 'src/client/game/game.ts', 'src/client/render/{groundItem,worldView}.ts', 'src/universes/bayhaven/vehicles.ts'] },

@@ -1466,6 +1466,7 @@ export class Game {
     const forced = (window as unknown as { __forceTime?: number }).__forceTime;
     // The time of year (game/season.ts): the sun's hours, the stars and the foliage follow it.
     const season = setSeason(this.calendarDay, this.gameMinutes);
+    this.stage.stars.day = this.calendarDay;
     this.stage.stars.yearT = season.yearT;
     const area=REGIONS[this.map.city.region??DEFAULT_REGION];
     this.weather.freezing = area.cold && freezes(season.season);

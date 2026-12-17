@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 729, date: '2026-12-17', title: 'Moonlight over Bayhaven', items: [
+    'Look up from street level to follow the Moon from a slim crescent to full and back. A high, bright Moon lights the ground a little on clear nights.',
+    'Watch for Mercury, Venus, Mars, Jupiter and Saturn among the stars. The planets shine steadily while the stars twinkle.',
+    'The sky follows the room clock and calendar. Friends see the same phase and positions when they join, and the sky picks up where you left off after a save.',
+  ] },
   { id: 728, date: '2026-12-17', title: 'Three on three at the rink', items: [
     'Join hockey at a park skate hut from December through February. Stay nearby until six players sign up. Loaner skates are free for the match.',
     'Skate onto the puck to take it. Point and shoot with left click. Press R to pass toward a teammate or to steal from a nearby opponent.',

@@ -193,7 +193,11 @@ export class Backdrop {
   private pose(cs: CityView, dt: number): void {
     this.t += dt;
     // A saved game's clock stays at its last observed time; only a first visit has the film's drift.
-    if (!this.preview.room) this.clock = (this.clock + dt * LIGHT_RATE) % 1440;
+    if (!this.preview.room) {
+      this.clock += dt * LIGHT_RATE;
+      this.cday += Math.floor(this.clock / 1440);
+      this.clock %= 1440;
+    }
     if (this.t > SHOT) this.cut();
     const shot = this.shot!, k = this.t / SHOT;
     const cam = cs.stage.camera;
@@ -207,6 +211,7 @@ export class Backdrop {
     cs.ground.update({ x0: f.x - r, y0: f.y - r, x1: f.x + r, y1: f.y + r });
     cs.stage.fitShadow(170);
     const season = setSeason(this.cday, this.clock);
+    cs.stage.stars.day = this.cday;
     cs.stage.stars.yearT = season.yearT;
     cs.stage.setTime(this.clock, f.x, f.y);
     // The sun and seasonal scenery move slowly. Refresh immediately at a cut and periodically

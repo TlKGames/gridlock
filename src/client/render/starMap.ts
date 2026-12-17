@@ -6,7 +6,7 @@
 // downtown's lights, the whole catalog at the dark edge of town.
 import * as THREE from 'three';
 import { UNIVERSE, ZONES } from '../../shared/packs';
-import { SOLSTICE } from '../../shared/daylight';
+import { sidereal } from '../../shared/nightSky';
 import type { CityMap } from '../../shared/world/city';
 import { STAR_COUNT, STAR_DATA } from './starCatalog';
 
@@ -14,8 +14,6 @@ import { STAR_COUNT, STAR_DATA } from './starCatalog';
 const R = 790;
 /** How bright a magnitude 0 star is (Vega; Sirius, at -1.5, a little more): most are far fainter. */
 const PEAK = 0.7;
-/** The sun's right ascension (hours) at the winter solstice: Orion high at midnight. */
-const SUN_RA0 = 18;
 const DEG = Math.PI / 180;
 
 /** The faintest magnitude seen from (x, y): its zone's, or the universe's. */
@@ -122,7 +120,7 @@ export class StarMap {
     // Local sidereal time: the sun's right ascension (around the sky once a game year, with the
     // calendar's seasons: shared/daylight.ts) and the hour angle the clock gives it; turns the
     // celestial sphere into the city's sky.
-    const sunRa = SUN_RA0 + (yearT + SOLSTICE) * 24, lst = ((sunRa + hour - 12) / 24) * 2 * Math.PI;
+    const lst = sidereal(yearT, hour);
     const lat = UNIVERSE.sky.latitude;
     skyDir(0, 0, lst, lat, this.ex); skyDir(Math.PI / 2, 0, lst, lat, this.ey); skyDir(0, Math.PI / 2, lst, lat, this.ez);
     this.points.quaternion.setFromRotationMatrix(this.m.makeBasis(this.ex, this.ey, this.ez));
