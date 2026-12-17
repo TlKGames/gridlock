@@ -3,7 +3,7 @@
 // the crossroads halfway, the training course past the finish; papers in flight and where they fell.
 import { DAYS, mirror, OBSTACLES, STREET } from '../../shared/arcade/route/data';
 import { present } from '../../shared/arcade/route/hazards';
-import type { RouteState } from '../../shared/arcade/route/index';
+import { bikeHeight, type RouteState } from '../../shared/arcade/route/index';
 import { BONUS_S0, BONUS_S1, CROSS_S0, CROSS_S1, FINISH, type Hazard, type House } from '../../shared/arcade/route/street';
 import type { ArcadeLook } from './look';
 import { scoreText, text } from './pixelFont';
@@ -104,7 +104,7 @@ function bike(g: CanvasRenderingContext2D, s: RouteState): void {
     g.fillStyle = '#d9a27a'; g.fillRect(x + 6, BIKE_Y - 4, 2, 2);
     return;
   }
-  const lift = s.air > 0 ? 2 : 0;
+  const lift = Math.round(bikeHeight(s.air) * 9);
   // Wheels in line, the bars, the rider (blue jacket, the bag of papers at the hip), the cap.
   g.fillStyle = '#1b1d22'; g.fillRect(x, BIKE_Y - 7 - lift, 2, 14);
   g.fillStyle = '#c0c4ca'; g.fillRect(x - 3, BIKE_Y - 5 - lift, 8, 1);
@@ -158,8 +158,13 @@ export const ROUTE_LOOK: ArcadeLook<RouteState> = {
     for (const h of s.hazards) if (near(h.s) && present(h)) hazard(g, h, y(h.s), s.t);
     bike(g, s);
     for (const p of s.flying) {
-      const spin = Math.floor(p.t * 20) & 1;
-      g.fillStyle = '#f4f1e8'; g.fillRect(sx(p.x) - (spin ? 2 : 1), y(p.s) - (spin ? 1 : 2), spin ? 4 : 2, spin ? 2 : 4);
+      const x = sx(p.x), floor = y(p.s);
+      g.fillStyle = '#17213199'; g.fillRect(x - 2, floor, 5, 2);
+      g.save(); g.translate(x, floor - Math.round(p.z * 8)); g.rotate(p.t * p.vx);
+      g.fillStyle = '#202735'; g.fillRect(-4, -2, 8, 5);
+      g.fillStyle = '#fffde8'; g.fillRect(-3, -1, 6, 3);
+      g.fillStyle = '#c8342c'; g.fillRect(0, -1, 1, 3);
+      g.restore();
     }
     for (const p of s.pops) text(g, p.text, sx(p.x), y(p.s) - Math.round((1 - p.t) * 14) - 4, p.text === 'CANCEL' ? '#ff6b5a' : '#ffe66b', 1, 'center');
     // The dawn over all of it, warmer up the street.
@@ -176,9 +181,25 @@ export const ROUTE_LOOK: ArcadeLook<RouteState> = {
     text(g, `SUBS ${s.houses.filter((h) => h.sub).length}`, W - 4, H - 10, '#e9b44c', 1, 'right');
     if (s.phase === 'intro') {
       text(g, day, W / 2, 120, '#e9b44c', 2, 'center');
-      text(g, `${s.day >= DAYS.length ? `WEEK ${Math.floor(s.day / DAYS.length) + 1}  ` : ''}SUBSCRIBERS ${s.houses.filter((h) => h.sub).length}`, W / 2, 142, '#f4f1e8', 1, 'center');
+      text(g, `SUBSCRIBERS ${s.houses.filter((h) => h.sub).length}`, W / 2, 142, '#f4f1e8', 1, 'center');
     } else if (s.phase === 'bonus' && s.s < BONUS_S0) text(g, 'TRAINING COURSE', W / 2, 120, '#e9b44c', 1, 'center');
     if (s.phase === 'tally' && s.tally) {
+      if (s.week.length === DAYS.length) {
+        g.fillStyle = '#111b2bed'; g.fillRect(10, 47, 220, 221);
+        g.fillStyle = '#e9b44c'; g.fillRect(10, 47, 220, 3); g.fillRect(10, 265, 220, 3);
+        text(g, 'SUNDAY EDITION', 120, 62, '#ffe69a', 2, 'center');
+        text(g, 'DAY      KEPT  LOST    POINTS', 27, 91, '#73ded2');
+        s.week.forEach((d, i) => {
+          const y = 108 + 16 * i;
+          if (!(i % 2)) { g.fillStyle = '#21334a'; g.fillRect(20, y - 4, 200, 15); }
+          text(g, DAYS[i].name.slice(0, 3), 27, y, '#fffde8');
+          text(g, String(d.kept), 101, y, '#fffde8', 1, 'right');
+          text(g, String(d.lost), 137, y, d.perfect ? '#73ded2' : '#ff987a', 1, 'right');
+          text(g, String(d.score - (s.week[i - 1]?.score ?? 0)), 205, y, '#fffde8', 1, 'right');
+        });
+        text(g, `WEEK  ${scoreText(s.score)}`, 120, 232, '#ffe69a', 2, 'center');
+        return;
+      }
       g.fillStyle = 'rgba(10,12,16,0.85)'; g.fillRect(28, 96, W - 56, 96);
       text(g, `${day} DONE`, W / 2, 104, '#e9b44c', 1, 'center');
       text(g, `DELIVERED ${s.tally.kept}`, W / 2, 124, '#f4f1e8', 1, 'center');

@@ -27,13 +27,6 @@ export interface RoadmapItem {
 export const ROADMAP: RoadmapItem[] = [
   // Getting around
   // The city
-  { id: 'arcade-cabinets', group: 'The city', title: 'Arcade cabinets, upgraded', state: 'Planned',
-    summary: 'More tracks and cars in the arcade racer, and a better paper route.',
-    details: 'The off-road racer cabinet gets more of its tracks, a pick of vehicles and proper sound. The paper route gets arcing papers, a real jump and the week ending on Sunday with a results card.',
-    progress: [
-      { change: 244, line: 'Mudline opened with four dirt tracks.' },
-      { change: 255, line: 'Paper Route joined the arcade with deliveries on both sides of the street.' },
-    ] },
   { id: 'moon-and-planets', group: 'The city', title: 'The Moon and planets', state: 'Planned',
     summary: 'The Moon in its phases, the bright planets, and the Milky Way in Redrock.',
     details: 'The Moon rises and sets with its real phases, and lights the night a little when it\'s up. The bright planets join the stars, and out in Redrock\'s dark sky the Milky Way shows.',

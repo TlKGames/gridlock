@@ -2,6 +2,7 @@
 // bezel (client/arcade/screen.ts runs it), its marquee over it, and along the foot the coin slot. While
 // a game's on the screen takes the keys and the pad; walking away ends it. The board by the arcade's
 // door opens here too: every cabinet's best scores.
+import type { Sound } from '../audio/sound';
 import { arcadeGame } from '../../shared/arcade';
 import { TABLES } from '../../shared/packs';
 import type { YouState } from '../../shared/protocol';
@@ -14,12 +15,12 @@ import { cashLine, type TableScreen } from './cardTable';
 import { esc, money as $, type TableSend } from './tableFelt';
 import './arcade.css';
 
-export function arcadeScreen(city: City, spot: TableSpot, you: YouState, send: TableSend, changed: () => void): TableScreen {
+export function arcadeScreen(city: City, spot: TableSpot, you: YouState, send: TableSend, changed: () => void, audio?: Sound['out']): TableScreen {
   const spec = TABLES[spot.spec], game = arcadeGame(spec.cabinet);
   if (!game) return boardScreen(city, spot, you);
   const [play, prize] = spec.stakes;
   const run = cabinet({
-    table: spot.id, game, price: $(play), rows: () => arcadeBoard(city, spot.id), changed,
+    table: spot.id, game, audio, price: $(play), rows: () => arcadeBoard(city, spot.id), changed,
     score: (p, s, n) => send({ op: 'arcScore', table: spot.id, n: p, m: s, s: n }),
     op: (m) => send({ ...m, table: spot.id }),
   });

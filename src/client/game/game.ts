@@ -720,7 +720,7 @@ export class Game {
     }
     // An arcade cabinet (or its board): no seat; a coin, and the game on its screen.
     if (TABLES[spot.spec].game === 'arcade') {
-      this.tables.open({ screen: () => arcadeScreen(this.map.city, spot, this.you!, send, () => this.tables.refresh()), leave: () => {}, close: () => { stopCabinet(); this.input.enabled = true; } });
+      this.tables.open({ screen: () => arcadeScreen(this.map.city, spot, this.you!, send, () => this.tables.refresh(), this.sound.out), leave: () => {}, close: () => { stopCabinet(); this.input.enabled = true; } });
       return;
     }
     // A keno screen: no seat either; fill in a ticket and buy it.
@@ -1974,6 +1974,7 @@ export class Game {
 
   private leave(): void {
     this.fishing.equip();
+    stopCabinet();
     this.keyboardMode.dispose();
     this.performancePanel.remove();
     this.objectiveBadge.remove();

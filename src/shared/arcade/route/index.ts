@@ -6,18 +6,22 @@
 // Past the finish, a training course of targets, ramps and cones. Three falls and it's over, or no
 // subscribers left.
 import { type ArcadeGame, rand, STEP } from '../types';
-import { BIKE, LIVES, mirror, PAPERS, SCORE, STREET, THROW } from './data';
+import { BIKE, DAYS, LIVES, mirror, OBSTACLES, PAPERS, SCORE, STREET, THROW } from './data';
 import { routeDemo } from './demo';
 import { hits, stepHazard, struck } from './hazards';
 import { BONUS_S1, FINISH, layHazards, layHouses, layThings, type Hazard, type House, type Thing } from './street';
 
 /** How far a paper flies across the street (m), and the bike's reach across both sides. */
 export const PAPER_RANGE = 16;
+const FLIGHT = PAPER_RANGE / THROW.side;
+export const JUMP = 0.78;
+export const bikeHeight = (air: number) => 8 * air * (JUMP - air);
+const obstacleHeight = (type: string) => OBSTACLES[type].box ? 1.6 : type === 'jogger' ? 1.7 : type === 'cone' ? 0.4 : 0.8;
 export const RIDE_MIN = STREET.rideMin, RIDE_MAX = mirror(STREET.rideMin);
 /** Steps the day's name shows before the ride, and the tally after. */
 const INTRO = 100, TALLY = 240;
 
-export interface Paper { x: number; s: number; vx: number; vs: number; t: number; side: 0 | 1 }
+export interface Paper { z: number; launch: number; x: number; s: number; vx: number; vs: number; t: number; side: 0 | 1 }
 export interface Pop { x: number; s: number; text: string; t: number }
 export interface RouteState {
   rng: number; t: number; day: number; lives: number; score: number; papers: number;
@@ -28,6 +32,7 @@ export interface RouteState {
   houses: House[]; hazards: Hazard[]; things: Thing[]; flying: Paper[];
   landed: { x: number; s: number }[]; pops: Pop[];
   tally: { kept: number; lost: number; perfect: boolean } | null;
+  week: { kept: number; lost: number; perfect: boolean; score: number }[];
   over: boolean;
 }
 
@@ -62,7 +67,8 @@ function endDay(s: RouteState): void {
     if (free.length) free[Math.floor(rand(s) * free.length)].sub = true;
   }
   s.tally = { kept, lost, perfect };
-  s.phase = 'tally'; s.timer = TALLY;
+  s.week.push({ ...s.tally, score: s.score });
+  s.phase = 'tally'; s.timer = s.day === DAYS.length - 1 ? 600 : TALLY;
 }
 
 function crash(s: RouteState): void {
@@ -78,9 +84,11 @@ const houseAt = (s: RouteState, side: number, at: number) => s.houses.find((h) =
 function fly(s: RouteState, p: Paper, dt: number): boolean {
   const l0 = p.side ? mirror(p.x) : p.x;
   p.x += p.vx * dt; p.s += p.vs * dt; p.t += dt;
+  const u = Math.min(1, p.t / FLIGHT);
+  p.z = (1 - u) * (p.launch + 5 * u);
   const l1 = p.side ? mirror(p.x) : p.x;
   for (const h of s.hazards) {
-    if (h.stun > 0) continue;
+    if (h.stun > 0 || p.z > obstacleHeight(h.type)) continue;
     const pts = struck(h, p.x, p.s);
     if (pts >= 0) { add(s, pts, p.x, p.s); return true; }
   }
@@ -102,7 +110,7 @@ function fly(s: RouteState, p: Paper, dt: number): boolean {
     }
     return true;
   }
-  return p.t >= PAPER_RANGE / THROW.side;
+  return p.z <= 0;
 }
 
 function ride(s: RouteState, input: { x: number; y: number; a: boolean; b: boolean }): void {
@@ -115,7 +123,7 @@ function ride(s: RouteState, input: { x: number; y: number; a: boolean; b: boole
       if (s.phase === 'bonus') { endDay(s); return; }
     }
   } else {
-    const want = input.y < -0.3 ? BIKE.fast : input.y > 0.3 ? BIKE.slow : BIKE.cruise;
+    const want = BIKE.cruise - input.y * (input.y < 0 ? BIKE.fast - BIKE.cruise : BIKE.cruise - BIKE.slow);
     s.v += clamp(want - s.v, -BIKE.accel * dt, BIKE.accel * dt);
     s.xv += (input.x * BIKE.steer - s.xv) * Math.min(1, BIKE.steerResponse * dt);
     s.x = clamp(s.x + s.xv * dt, RIDE_MIN, RIDE_MAX);
@@ -124,9 +132,12 @@ function ride(s: RouteState, input: { x: number; y: number; a: boolean; b: boole
     s.air = Math.max(0, s.air - dt);
     s.cool -= dt;
     const a = input.a && !s.aWas, b = input.b && !s.bWas;
-    if ((a || b) && s.cool <= 0 && s.papers > 0) {
+    if (input.a && input.b && (a || b)) {
+      if (!s.air) s.air = JUMP;
+    } else if ((a || b) && s.cool <= 0 && s.papers > 0) {
       const side = a ? 0 : 1;
-      s.flying.push({ x: s.x, s: s.s, vx: side ? THROW.side : -THROW.side, vs: s.v * THROW.carry, t: 0, side });
+      const launch = 1 + bikeHeight(s.air);
+      s.flying.push({ launch, z: launch, x: s.x, s: s.s, vx: side ? THROW.side : -THROW.side, vs: s.v * THROW.carry, t: 0, side });
       s.papers--; s.cool = THROW.cooldown;
     }
   }
@@ -142,11 +153,11 @@ function ride(s: RouteState, input: { x: number; y: number; a: boolean; b: boole
   for (const t of s.things) {
     if (t.done || Math.abs(t.s - s.s) > 1.5) continue;
     const d = Math.hypot(t.x - s.x, t.s - s.s);
-    if (t.kind === 'bundle' && d < 1.2) { t.done = true; s.papers = Math.min(PAPERS.max, s.papers + PAPERS.bundle); add(s, SCORE.bundle, t.x, t.s); }
-    else if (t.kind === 'ramp' && Math.abs(t.x - s.x) < 1 && Math.abs(t.s - s.s) < 0.6) { t.done = true; s.air = 0.7; add(s, SCORE.ramp, t.x, t.s); }
-    else if (t.kind === 'cone' && s.air <= 0 && s.grace <= 0 && d < 0.25 + BIKE.radius) { t.done = true; crash(s); return; }
+    if (t.kind === 'bundle' && !s.air && d < 1.2) { t.done = true; s.papers = Math.min(PAPERS.max, s.papers + PAPERS.bundle); add(s, SCORE.bundle, t.x, t.s); }
+    else if (t.kind === 'ramp' && !s.air && Math.abs(t.x - s.x) < 1 && Math.abs(t.s - s.s) < 0.6) { t.done = true; s.air = JUMP; add(s, SCORE.ramp, t.x, t.s); }
+    else if (t.kind === 'cone' && bikeHeight(s.air) < 0.4 && s.grace <= 0 && d < 0.25 + BIKE.radius) { t.done = true; crash(s); return; }
   }
-  if (s.grace <= 0 && s.air <= 0 && s.hazards.some((h) => hits(h, s.x, s.s, BIKE.radius))) { crash(s); return; }
+  if (s.grace <= 0 && s.hazards.some((h) => bikeHeight(s.air) < obstacleHeight(h.type) && hits(h, s.x, s.s, BIKE.radius))) { crash(s); return; }
   if (s.phase === 'ride' && s.s >= FINISH) { s.phase = 'bonus'; pop(s, s.x, s.s + 6, 'TRAINING COURSE'); }
   else if (s.phase === 'bonus' && s.s >= BONUS_S1) { add(s, SCORE.bonusFinish, s.x, s.s); endDay(s); }
 }
@@ -156,7 +167,7 @@ export const ROUTE: ArcadeGame<RouteState> = {
   name: 'PAPER ROUTE',
   genre: 'Delivery run',
   colors: { main: '#e9b44c', accent: '#2f5d7c' },
-  howTo: ['STICK: STEER, UP FASTER, DOWN SLOWER', 'A: THROW LEFT    B: THROW RIGHT', 'MAILBOX 250  DOORSTEP 100', 'MISS A SUBSCRIBER, THEY CANCEL'],
+  howTo: ['STICK: STEER, UP FASTER, DOWN SLOWER', 'A: THROW LEFT    B: THROW RIGHT', 'C OR BOTH BUTTONS TO JUMP', 'MAILBOX 250  DOORSTEP 100'],
   w: 240, h: 320,
   maxPerSec: 500,
   seed: [['INK', 60000], ['BAG', 45000], ['SUN', 34000], ['DOG', 26000], ['MRS', 20000], ['RTE', 15000], ['BOX', 11000], ['AMY', 8000], ['TOM', 5000], ['JOE', 2500]],
@@ -164,7 +175,7 @@ export const ROUTE: ArcadeGame<RouteState> = {
     const s = {
       rng: seed | 0, t: 0, day: -1, lives: LIVES, score: 0, papers: 0, phase: 'intro', timer: 0,
       x: 0, s: 0, v: 0, xv: 0, crash: 0, grace: 0, air: 0, cool: 0, aWas: false, bWas: false,
-      houses: [], hazards: [], things: [], flying: [], landed: [], pops: [], tally: null, over: false,
+      houses: [], hazards: [], things: [], flying: [], landed: [], pops: [], week: [], tally: null, over: false,
     } as RouteState;
     s.houses = layHouses(() => rand(s));
     nextDay(s);
@@ -178,7 +189,7 @@ export const ROUTE: ArcadeGame<RouteState> = {
     if (s.phase === 'intro') { if (--s.timer <= 0) s.phase = 'ride'; s.aWas = input.a; s.bWas = input.b; return; }
     if (s.phase === 'tally') {
       if (--s.timer > 0) return;
-      if (!s.houses.some((h) => h.sub)) { s.over = true; return; }
+      if (s.day === DAYS.length - 1 || !s.houses.some((h) => h.sub)) { s.over = true; return; }
       nextDay(s);
       return;
     }

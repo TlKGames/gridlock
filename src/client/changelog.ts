@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 727, date: '2026-12-17', title: 'Paper Route and Mudline', items: [
+    'Throw left with Z or right with X. Papers arc over low obstacles. Press C or both cabinet buttons to jump, then finish Sunday to see your whole week of deliveries.',
+    'Mudline has eight circuits. The first player chooses the opening course with Left and Right. Each driver uses Up and Down to choose a vehicle, then presses Space to get ready.',
+    'Hold Space for gas and tap X for nitro. Listen for the start lights, engine revs and cash pickups.',
+  ] },
   { id: 726, date: '2026-12-17', title: 'Nicky Claus over Bayhaven', items: [
     'Follow the gold star at 8 PM on December nights. Nicky and his reindeer drop wrapped cash gifts along their route. Walk or drive over a parcel after it lands.',
     'One police helicopter goes after the sleigh. Two more can join the chase. Shoot down the pursuit to help Nicky escape, or bring the sleigh down yourself.',

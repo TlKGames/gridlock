@@ -172,6 +172,7 @@ export class Arcades {
 
   /** A player walking away from a cabinet (or the server): the others play on, their seat playing itself. */
   private leaveTable(pl: Player, table: number): void {
+    if (this.plays.get(pl.ownerKey)?.table === table) this.plays.delete(pl.ownerKey);
     const open = this.waits.get(table), i = open ? open.pls.indexOf(pl) : -1;
     if (open && i >= 0) {
       open.pls.splice(i, 1); open.plays.splice(i, 1);
@@ -186,6 +187,7 @@ export class Arcades {
   }
 
   leave(pl: Player): void {
+    this.plays.delete(pl.ownerKey);
     for (const [table, w] of [...this.waits]) if (w.pls.includes(pl)) this.leaveTable(pl, table);
     for (const [table, seats] of [...this.games]) if (seats.includes(pl)) this.leaveTable(pl, table);
   }

@@ -71,15 +71,24 @@ function raster(layers: Rect[][], body: RGB, flat: boolean): HTMLCanvasElement {
 }
 
 const sheets = new Map<number, { sheet: HTMLCanvasElement; shadow: HTMLCanvasElement }>();
-function sheetFor(paint: number): { sheet: HTMLCanvasElement; shadow: HTMLCanvasElement } {
-  let s = sheets.get(paint);
-  if (!s) sheets.set(paint, (s = { sheet: raster(LAYERS, PAINTS[paint % PAINTS.length].rgb, false), shadow: raster([LAYERS.slice(0, 4).flat()], [0, 0, 0], true) }));
+function sheetFor(paint: number, ride: number): { sheet: HTMLCanvasElement; shadow: HTMLCanvasElement } {
+  const key = paint + ride * PAINTS.length;
+  let s = sheets.get(key);
+  if (s) return s;
+  const layers = LAYERS.slice();
+  if (ride === 1) {
+    layers.splice(3, 3, [[-6, -2.4, 6, 2.4, 'body']], [[-5, -2, 5, 2, 'body', 1.3]]);
+    layers[layers.length - 1] = [[-2, -2, 2, 2, 'chassis'], [-6, -4, -4, 4, 'body']];
+  } else if (ride === 2) {
+    layers.push([[-6, -3.5, 3, 3.5, 'body', 1.15], [-4, -3, -3, 3, 'tread'], [-1, -3, 0, 3, 'tread']]);
+  }
+  sheets.set(key, (s = { sheet: raster(layers, PAINTS[paint % PAINTS.length].rgb, false), shadow: raster([LAYERS.slice(0, 4).flat()], [0, 0, 0], true) }));
   return s;
 }
 
 /** A truck in a paint at (x, y), heading `h`, `lift` px above its shadow. */
-export function drawTruck(g: CanvasRenderingContext2D, paint: number, x: number, y: number, h: number, lift: number): void {
-  const s = sheetFor(paint);
+export function drawTruck(g: CanvasRenderingContext2D, paint: number, x: number, y: number, h: number, lift: number, ride = 0): void {
+  const s = sheetFor(paint, ride);
   let f = Math.round((h / (Math.PI * 2)) * ANGLES) % ANGLES;
   if (f < 0) f += ANGLES;
   g.drawImage(s.shadow, f * FRAME, 0, FRAME, FRAME, Math.round(x - CX + 1 + lift * 0.4), Math.round(y - CY + 2), FRAME, FRAME);

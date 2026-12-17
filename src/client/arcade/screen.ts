@@ -3,6 +3,9 @@
 // seed, game/arcadeState.ts) starts a game, stepped 60 times a second by the keys or the pad; at game
 // over a score that makes the table asks for your initials, arcade style, and goes back to the server
 // with them (systems/arcade.ts).
+import type { RacerState } from '../../shared/arcade/racer';
+import type { Sound } from '../audio/sound';
+import { RaceAudio } from './racer/audio';
 import { type ArcadeGame, type ArcadeRow, type PadIn, placeOf, STEP } from '../../shared/arcade/types';
 import { type ArcadePlay, takeArcadePlay } from '../game/arcadeState';
 import { focused } from '../game/gamepad';
@@ -15,6 +18,7 @@ import { scoreText, text } from './pixelFont';
 export type CabMode = 'attract' | 'coin' | 'wait' | 'play' | 'initials' | 'over';
 
 export interface CabinetCtx {
+  audio?: Sound['out'];
   table: number;
   game: ArcadeGame;
   rows: () => ArcadeRow[];
@@ -37,6 +41,17 @@ const BTN_A = new Set(['Space', 'Enter', 'KeyZ', 'KeyJ']);
 const BTN_B = new Set(['KeyX', 'KeyK', 'ShiftLeft', 'ShiftRight']);
 
 class Cabinet {
+  private audio?: RaceAudio;
+  private blur = () => {
+    this.keys.clear();
+    this.presses = [];
+    this.silence();
+  };
+
+  private silence(): void {
+    this.audio?.stop();
+    this.audio = undefined;
+  }
   mode: CabMode = 'attract';
   private demo: Demo;
   private state: unknown = null;
@@ -49,6 +64,7 @@ class Cabinet {
   private place = -1;
   private letters = [0, 0, 0];
   private pos = 0;
+  private releaseStart = false;
   private keys = new Set<string>();
   private presses: string[] = [];
   private padWas = { up: false, down: false, left: false, right: false, a: false, b: false };
@@ -67,7 +83,7 @@ class Cabinet {
     this.keys.add(e.code);
     if (this.mode !== 'play' && this.mode !== 'initials' && this.mode !== 'wait') return;
     if (MOVE.has(e.code) || BTN_A.has(e.code) || BTN_B.has(e.code)) e.preventDefault();
-    if (!e.repeat) this.presses.push(e.code);
+    if (!e.repeat && this.mode !== 'play') this.presses.push(e.code);
   };
   private up = (e: KeyboardEvent) => { this.keys.delete(e.code); };
 
@@ -75,19 +91,23 @@ class Cabinet {
     this.demo = new Demo(ctx.game, ctx.table * 7919 + 1);
     window.addEventListener('keydown', this.down, true);
     window.addEventListener('keyup', this.up, true);
+    window.addEventListener('blur', this.blur);
     this.raf = requestAnimationFrame((ms) => this.frame(ms));
   }
 
   stop(): void {
     // Walking away from a game for several: the others play on (or stop waiting for you).
-    if (this.mode === 'wait' || (this.link && this.mode === 'play')) this.ctx.op({ op: 'arcLeave' });
+    this.blur();
+    window.removeEventListener('blur', this.blur);
+    takeArcadePlay(this.ctx.table);
+    if (this.mode !== 'attract' && this.mode !== 'over') this.ctx.op({ op: 'arcLeave' });
     cancelAnimationFrame(this.raf);
     window.removeEventListener('keydown', this.down, true);
     window.removeEventListener('keyup', this.up, true);
   }
 
   /** Coin in (or joining someone's game): wait for the server's seed. */
-  coin(): void { if (this.mode === 'attract' || this.mode === 'over') { this.coinT = this.t; this.set('coin'); } }
+  coin(): void { if (this.mode === 'attract' || this.mode === 'over') { takeArcadePlay(this.ctx.table); this.coinT = this.t; this.set('coin'); } }
   private coinT = 0;
 
   /** Don't wait for more players (only the first coin's player can). */
@@ -106,6 +126,8 @@ class Cabinet {
     this.state = game.start(p.seed, seats);
     this.link = seats > 1 ? new Link(table, p.seat ?? 0, seats, (n, s) => this.ctx.op({ op: 'arcIn', n, s })) : null;
     this.k = 0; this.acc = 0; this.presses = [];
+    // Starting a linked race and confirming the vehicle share a button.
+    this.releaseStart = game.id === 'racer' && ([...BTN_A].some(c => this.keys.has(c)) || padState().a);
     this.set('play');
   }
 
@@ -142,11 +164,14 @@ class Cabinet {
 
   private input(): PadIn {
     const k = this.keys, pad = padState();
+    const action = [...BTN_A].some(c => k.has(c)) || pad.a;
+    if (!action) this.releaseStart = false;
+    const jump = this.ctx.game.id === 'route' && k.has('KeyC');
     const x = (k.has('ArrowRight') || k.has('KeyD') ? 1 : 0) - (k.has('ArrowLeft') || k.has('KeyA') ? 1 : 0) + pad.x;
     const y = (k.has('ArrowDown') || k.has('KeyS') ? 1 : 0) - (k.has('ArrowUp') || k.has('KeyW') ? 1 : 0) + pad.y;
     return {
       x: Math.max(-1, Math.min(1, x)), y: Math.max(-1, Math.min(1, y)),
-      a: [...BTN_A].some((c) => k.has(c)) || pad.a, b: [...BTN_B].some((c) => k.has(c)) || pad.b,
+      a: jump || (action && !this.releaseStart), b: jump || [...BTN_B].some((c) => k.has(c)) || pad.b,
     };
   }
 
@@ -155,7 +180,7 @@ class Cabinet {
     const p = padState();
     const now = { up: p.y < -0.5, down: p.y > 0.5, left: p.x < -0.5, right: p.x > 0.5, a: p.a, b: p.b };
     const code = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', a: 'Space', b: 'KeyX' } as const;
-    for (const k of Object.keys(now) as (keyof typeof now)[]) if (now[k] && !this.padWas[k]) this.presses.push(code[k]);
+    for (const k of Object.keys(now) as (keyof typeof now)[]) if (this.mode !== 'play' && now[k] && !this.padWas[k]) this.presses.push(code[k]);
     this.padWas = now;
   }
 
@@ -186,7 +211,12 @@ class Cabinet {
         const inp = this.input();
         while (this.acc >= STEP && !game.over(this.state)) { this.acc -= STEP; game.step(this.state, inp); }
       }
+      if (game.id === 'racer' && this.ctx.audio && focused()) {
+        this.audio ??= new RaceAudio(this.ctx.audio);
+        this.audio.update(this.state as RacerState, this.link?.seat ?? 0);
+      }
       if (game.over(this.state)) {
+        this.silence();
         this.final = game.score(this.state, this.link?.seat ?? 0);
         this.link = null;
         this.place = placeOf(this.ctx.rows(), this.final);

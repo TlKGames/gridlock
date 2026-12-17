@@ -1,6 +1,7 @@
 // MUDLINE's look on the cabinet (its rules: shared/arcade/racer/): the painted track with the tire
 // marks building up on it, the pickups bobbing, dust and spray, the trucks (lifted off their shadows
 // in the air), MUDLINE's driver boxes along the top, the start lights, and the pit board between races.
+import { grid } from './grid';
 import { prizeOf, type RacerState, you } from '../../../shared/arcade/racer';
 import type { Race } from '../../../shared/arcade/racer/race';
 import { TRACKS } from '../../../shared/arcade/racer/tracks';
@@ -85,11 +86,12 @@ function pitBoard(g: CanvasRenderingContext2D, s: RacerState, seat: number): voi
       if (p >= 0) text(g, p === last || s.out[i] ? 'OUT' : s.earned[i] ? `+ ${s.earned[i]}` : '', W / 2 + 140, y, p === last || s.out[i] ? '#ff5040' : '#58c8ff', 1, 'right');
     }
   }
-  if (!s.out.every(Boolean)) text(g, `NEXT  ${TRACKS[(s.round + 1) % TRACKS.length].name}`, W / 2, 176, '#f4cc30', 1, 'center');
+  if (!s.out.every(Boolean)) text(g, `NEXT  ${TRACKS[(s.course + s.round + 1) % TRACKS.length].name}`, W / 2, 176, '#f4cc30', 1, 'center');
 }
 
 export const RACER_LOOK: ArcadeLook<RacerState> = {
   draw(g, s, hi, seat = 0) {
+    if (s.stage === 'select') return grid(g, s, seat);
     const race = s.race;
     g.drawImage(groundOf(race), 0, 0);
     for (const p of race.pickups) {
@@ -106,7 +108,7 @@ export const RACER_LOOK: ArcadeLook<RacerState> = {
       g.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
     }
     g.globalAlpha = 1;
-    for (const t of [...race.trucks].sort((a, b) => a.y - b.y)) drawTruck(g, t.color, t.x, t.y, t.h, t.z * 1.6);
+    for (const t of [...race.trucks].sort((a, b) => a.y - b.y)) drawTruck(g, t.color, t.x, t.y, t.h, t.z * 1.6, s.rides[t.slot]);
     hud(g, s, hi, seat);
     if (s.stage === 'result') pitBoard(g, s, seat);
   },
