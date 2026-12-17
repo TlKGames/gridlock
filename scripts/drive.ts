@@ -41,15 +41,26 @@ const ctl = (o: Partial<Controls> = {}): Controls => ({ mx: 0, my: 0, throttle: 
 const at = (angle: number, speed = 0): Body => ({ x: 0, y: 0, angle, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, av: 0, alt: 0 });
 const along = (b: Body, dir: number) => b.vx * Math.cos(dir) + b.vy * Math.sin(dir);
 
-// The controls, exactly as before.
+// Gas stays immediate. Steering builds, reverses and recenters.
 const st = new Steering();
 const out = (input: Input) => st.step(input, { mode: Mode.Driver, vt: car, body: [0, 0, 0, 0, 0, 0, 0, 0] } as unknown as YouState, 0, DT, { x: 0, y: 0 }, () => null);
 let o = out(fake(['gas', 'steerRight']));
-check(o.throttle === 1 && o.steer === 1, 'W is gas, D steers right');
-o = out(fake(['brake', 'steerLeft']));
+check(o.throttle === 1 && o.steer > 0 && o.steer < .3, 'W is gas, D steers right');
+for (let i=0; i<10; i++) o=out(fake(['steerRight']));
+check(o.steer === 1, 'held key reaches full lock');
+for (let i=0; i<15; i++) o=out(fake(['brake', 'steerLeft']));
 check(o.throttle === -1 && o.steer === -1, 'S brakes / reverses, A steers left');
-o = out(fake([], { rt: 0.6, lt: 0.2, lx: -0.4 }));
+for (let i=0; i<8; i++) o = out(fake([], { rt: 0.6, lt: 0.2, lx: -0.4 }));
 check(Math.abs(o.throttle - 0.4) < 1e-9 && Math.abs(o.steer + 0.4) < 1e-9, 'pad: RT - LT, the left stick steers');
+
+const {setSens}=await import('../src/client/game/viewSettings');
+const onset=(pct:number,vx:number)=>{
+  setSens('driving',pct);
+  return new Steering().step(fake(['steerRight']),{mode:Mode.Driver,vt:car} as YouState,
+    0,DT,{x:0,y:0,vx},()=>null).steer;
+};
+check(onset(50,25)<onset(100,25) && onset(100,25)<onset(100,0),'sensitivity and speed govern steering response');
+setSens('driving',100);
 
 // Shooting from a car: the mouse aims without holding Aim; out of the windows, never behind you.
 {

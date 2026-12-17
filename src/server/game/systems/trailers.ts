@@ -1,3 +1,4 @@
+import { throwPed } from '../../../shared/sim/pedImpact';
 // Articulated trailers: swing behind the tractor (shared/sim/trailer.ts, as the client predicts
 // them), stop or drag the rig against walls, shove cars, flatten people.
 import { flies, floats } from '../../../shared/sim/kinds';
@@ -7,7 +8,7 @@ import { obbVsCircle } from '../../../shared/world/collision';
 import { bump, vehicleContact } from '../../../shared/sim/dynamic';
 import { tunedSpec } from '../../../shared/sim/tuning';
 import { settleTrailerContacts } from './contacts';
-import { damagePed, wallCrash } from '../combat/damage';
+import { damagePed, protectedPlayer, wallCrash } from '../combat/damage';
 import type { Vehicle } from '../entities';
 import type { World } from '../world';
 import { untouchable } from '../../../shared/kids';
@@ -60,14 +61,13 @@ function jackknife(w: World, v: Vehicle, bound: boolean, hit: boolean): void {
  * body or run the regular vehicle collision solver. */
 function shove(w: World, v: Vehicle, x: number, y: number, c: number, s: number,
     hl: number, hw: number, remember: (v: Vehicle) => void): void {
-  const speed = Math.hypot(v.body.vx, v.body.vy);
   const t = v.spec.trailer!;
   const trailer = { x, y, angle: v.trailer, hl, hw };
   // The trailer's own mass acts at its box. The tractor is connected by a
   // hitch constraint and already participates in separate cab collisions;
   // counting its mass here again overstates the force of trailer impacts.
   const mass = { mass: t.mass ?? v.spec.mass * .5, length: t.length,
-    width: t.width, movement: 'wheels' };
+    width: t.width, height: t.height, movement: 'wheels' };
   // The index holds vehicle centers in 16 m cells. Include their possible
   // lengths, not only the trailer half-length, before exact OBB testing.
   w.vehHash.query(x, y, hl + 24, (o) => {
@@ -98,20 +98,23 @@ function shove(w: World, v: Vehicle, x: number, y: number, c: number, s: number,
     v.body.x += proxy.x - trailer.x; v.body.y += proxy.y - trailer.y;
     trailer.x = proxy.x; trailer.y = proxy.y;
     v.body.vx += proxy.vx - fromVx; v.body.vy += proxy.vy - fromVy;
+    v.body.flight = proxy.flight; v.body.spin = proxy.spin;
     v.body.av += (proxy.av - fromAv) * 0.5;
     remember(o);
   });
   w.pedHash.query(trailer.x, trailer.y, hl + 2, (p) => {
-    if (p.vehicle || p.dead || p.jumpT > 0) return;
+    if (p.body.tumble !== undefined || p.vehicle || p.dead || p.jumpT > 0) return;
     const foot = w.statics.groundAt(p.body.x, p.body.y) + p.body.alt;
     const bottom = w.statics.groundAt(trailer.x, trailer.y) + v.body.alt;
     if (foot >= bottom + t.height || foot + 1.8 <= bottom) return;
     const h = obbVsCircle(trailer.x, trailer.y, c, s, hl, hw, { x: p.body.x, y: p.body.y, r: PED_RADIUS });
     if (!h) return;
     p.body.x -= h.nx * h.depth; p.body.y -= h.ny * h.depth;
-    if (speed > (p.player ? 7 : 5) && !untouchable(p.spec)) {
+    const closing = -v.body.vx*h.nx-v.body.vy*h.ny;
+    if (closing > (p.player ? 7 : 5) && !untouchable(p.spec) && !protectedPlayer(w,p,v.seats[0])) {
+      throwPed(p.body,v.spec,v.body.vx,v.body.vy,-h.nx,-h.ny);
       p.down = Math.max(p.down, 1.2);
-      damagePed(w, p, speed * speed * 0.3, v.seats[0], { vehicle: true });
+      damagePed(w, p, closing * closing * 0.3, v.seats[0], { vehicle: true });
     }
   });
 }

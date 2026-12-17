@@ -68,6 +68,9 @@ function heldWeapon(p: Ped): number {
  *  render/gunBuild.ts draws them), sent only when there's something. */
 function pedRow(row: number[], p: Ped, worn: number): number[] {
   const parts = row[7] >= 0 ? p.weapons[p.wi].parts : undefined;
+  // Downed pedestrians cannot dive or revive. Send vertical velocity
+  // in cm/s while tumbling, offset to keep the entire range negative.
+  if (!row[8] && p.body.tumble !== undefined) row[9]=-10000+Math.round(p.body.tumble*100);
   // On foot negative values in the revive slot encode submersion in cm.
   if (!row[8] && !row[9] && p.body.dive?.[0]) row[9]=-Math.round(p.body.dive[0]*100);
   if (parts?.length) row.push(worn, ...parts);
@@ -113,7 +116,7 @@ export function pedFlags(p: Ped): number {
   if (p.ai?.task === 'pee' && p.ai.workT > 0) f |= PF.pee; // at the wall (ai/relief.ts)
   if (p.spec.rover && roverOpen(p)) f |= PF.open; // its lid broken open (systems/rovers.ts)
   if (p.spec.rover && isAwake(p)) f |= PF.awake; // woken up (systems/roverMinds.ts)
-  if (!p.vehicle && p.body.alt > ROOF_MIN) f |= PF.roof; // drawn up on the roof under them
+  if (!p.vehicle && p.body.tumble === undefined && p.body.alt > ROOF_MIN) f |= PF.roof; // drawn up on the roof under them
   if (p.vehicle && p.armAcross) f |= PF.across; // the driver's gun arm across the car (shared/sim/leanOut.ts)
   if (p.crying) f |= PF.cry; // a kid (kids/kidMinds.ts)
   if (p.grieving) f |= PF.grief;
@@ -124,6 +127,7 @@ export function pedFlags(p: Ped): number {
 
 function vehFlags(w: World, v: Vehicle): number {
   let f = 0;
+  if (v.body.roll || v.body.spin) f |= VF.rolling;
   if (v.body.flight !== undefined) f |= VF.flight;
   if (v.tie && !v.wrecked) f |= VF.moored;
   if (v.liftedEnd && !v.spec.hitchAs) f |= v.liftedEnd === 1 ? VF.liftFront : VF.liftRear;
@@ -276,6 +280,10 @@ export function buildSnapshot(w: World, pl: Player, shared?: SnapshotRows): S2C 
         else if (v.body.flight !== undefined) row.push(a2(v.body.flight));
         else if (v.forkReach) row.push(a2(v.forkReach), a2(v.forkHeight ?? 0));
         else if (tack && v.tack) row.push(tackCode(v.tack));
+        if (flags & VF.rolling) {
+          while (row.length < 16) row.push(0);
+          row.push(a2(v.body.roll ?? 0), a2(v.body.spin ?? 0));
+        }
       }
       e.push(row);
       shared?.cars.set(v.id, row);
@@ -417,6 +425,7 @@ function youState(w: World, pl: Player, p: Ped | undefined, stalls: YouState['st
     ...(v?.spec.movement === 'plane' ? { climbRate: v.body.vz ?? 0 } : {}),
     ...(!v && p?.body.dive ? {dive:p.body.dive} : {}),
     ...(v?.spec.movement==='boat' ? {payload:v.body.payload ?? 0} : {}),
+    ...(v && (v.body.roll || v.body.spin) ? { roll: [v.body.roll ?? 0, v.body.spin ?? 0] as [number,number] } : {}),
     ...(v && v.body.flight !== undefined ? { flight: v.body.flight } : {}),
     ...(v && onSkis(v.spec) ? { sl: [a2(v.body.vz ?? 0), v.body.bed ?? -1] as [number, number] } : {}),
     vt: v ? v.type : -1, vhp: v ? Math.max(0, Math.round((v.hp / v.spec.hp) * 100) / 100) : 0,

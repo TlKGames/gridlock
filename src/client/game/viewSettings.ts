@@ -18,10 +18,10 @@ export const FOV_MIN = 60, FOV_MAX = 110;
 export const SENS_MIN = 20, SENS_MAX = 300;
 
 export type AimAssistMode = 'off' | 'controller' | 'all';
-export interface ViewPrefs { aimAssist: AimAssistMode; fov: number; look: number; aim: number; pad: number; invert: boolean }
-type Sens = 'look' | 'aim' | 'pad';
+export interface ViewPrefs { aimAssist: AimAssistMode; fov: number; look: number; aim: number; driving: number; pad: number; invert: boolean }
+type Sens = 'look' | 'aim' | 'pad' | 'driving';
 
-const DEFAULTS: ViewPrefs = { aimAssist: 'controller', fov: BASE_FOV, look: 100, aim: 100, pad: 100, invert: false };
+const DEFAULTS: ViewPrefs = { aimAssist: 'controller', fov: BASE_FOV, look: 100, aim: 100, driving: 100, pad: 100, invert: false };
 const clampTo = (v: unknown, lo: number, hi: number, def: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : def);
 
 let prefs: ViewPrefs | null = null;
@@ -32,6 +32,7 @@ export function viewPrefs(): ViewPrefs {
   try { raw = JSON.parse(localStorage.getItem(KEY) ?? 'null'); } catch { /* private window, or not ours */ }
   return prefs = {
     fov: clampTo(raw?.fov, FOV_MIN, FOV_MAX, DEFAULTS.fov),
+    driving: clampTo(raw?.driving, SENS_MIN, SENS_MAX, 100),
     look: clampTo(raw?.look, SENS_MIN, SENS_MAX, 100), aim: clampTo(raw?.aim, SENS_MIN, SENS_MAX, 100), pad: clampTo(raw?.pad, SENS_MIN, SENS_MAX, 100),
     invert: raw?.invert === true,
     aimAssist: raw?.aimAssist === 'off' || raw?.aimAssist === 'all' ? raw.aimAssist : 'controller',
@@ -70,6 +71,7 @@ export const VIEW_ABOUT = {
   fov: `How wide you see in first person, on foot and in a vehicle's seat (as on a 16:9 screen; the game's own is ${FOV_DEFAULT}°).`,
   look: 'How far the mouse turns your head looking around, in first person and the chase view.',
   aim: 'How far the mouse or the stick turns you while you aim, against your look sensitivity.',
+  driving: 'How quickly the steering reaches full lock with keys or a stick. Lower for gentler turns at speed.',
   pad: 'How fast the right stick turns your head, in first person and the chase view.',
   invert: 'Mouse and stick: push up to look down.',
 };

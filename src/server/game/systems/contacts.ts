@@ -1,3 +1,4 @@
+import { throwPed } from '../../../shared/sim/pedImpact';
 import { sameCell } from '../spatial';
 import { drivePath, firstImpact } from './pedestrianSweep';
 // Dynamic contacts: vehicle-vehicle, vehicle-ped and ped-ped.
@@ -95,7 +96,7 @@ export function resolveContacts(w: World): void {
   let orientationReady = false;
   let path: ReturnType<typeof drivePath>;
   const pedestrianContact = (p: Ped) => {
-    if (p.vehicle || p.jumpT > 0) return; // hopping peds clear the car
+    if (p.body.tumble !== undefined || p.vehicle || p.jumpT > 0) return; // hopping peds clear the car
     if (Math.abs(p.body.x - A.x) > pedestrianReach || Math.abs(p.body.y - A.y) > pedestrianReach) return;
     if (!orientationReady) {
       c = Math.cos(A.angle);
@@ -126,7 +127,7 @@ export function resolveContacts(w: World): void {
     if (rel > (p.player ? 7 : 5)) {
       const driver = a.seats[0];
       if (protectedPlayer(w, p, driver)) return;
-      p.body.vx = vx * 0.8 - h.nx * rel * 0.3; p.body.vy = vy * 0.8 - h.ny * rel * 0.3;
+      throwPed(p.body,a.spec,vx,vy,-h.nx,-h.ny);
       p.down = Math.max(p.down, 1.2);
       damagePed(w, p, rel * rel * 0.32 * clamp(a.spec.mass / 1400, 0.4, 3), driver, { vehicle: true });
       A.vx *= 0.97; A.vy *= 0.97;

@@ -9,7 +9,7 @@ import type { Landscape } from '../../shared/landscape';
 import {setTide,waterLevel} from '../../shared/world/coastHeight';
 import { WaterArms } from '../render/waterPose';
 // Client game: owns rendering, input, prediction and HUD for one connected session.
-import { launchProfile } from '../../shared/sim/launch';
+import { roadBody } from '../../shared/sim/launch';
 import { KeyboardMode } from '../hud/keyboardMode';
 import { BTN, type BuyKind, type ChoirSong, EK, type GearView, HEDGE_STEPS, type InputMsg, LIFT_CLOSE, Mode, PF, type PlayerInfo, type Profile, type S2C, type TableView, TICK_HZ, type YouState } from '../../shared/protocol';
 import type { CityMap } from '../../shared/world/city';
@@ -1173,7 +1173,7 @@ export class Game {
       const lerp = (u: number, v: number) => u + (v - u) * alpha;
       return { pid: y.pid, vid: y.vid, driving: y.mode === Mode.Driver, x: lerp(a.x, b.x) + p.errX, y: lerp(a.y, b.y) + p.errY,
         angle: y.mode === Mode.Driver ? a.angle + Math.atan2(Math.sin(b.angle - a.angle), Math.cos(b.angle - a.angle)) * alpha : this.aimAngle, alt: lerp(a.alt, b.alt), vx: b.vx, vy: b.vy,
-        drop:lerp(a.dive?.[0]??0,b.dive?.[0]??0), diveRate:b.dive?.[1],
+        roll:b.roll, flight:b.flight, drop:lerp(a.dive?.[0]??0,b.dive?.[0]??0), diveRate:b.dive?.[1],
         crouched: p.crouched, pose: blendPose(p.prevPose, p.pose, alpha), trailer: p.prevTrailer + Math.atan2(Math.sin(p.trailer - p.prevTrailer), Math.cos(p.trailer - p.prevTrailer)) * alpha };
     }
     const ent = this.store.all.get(y.vid || y.pid);
@@ -1443,7 +1443,7 @@ export class Game {
     if (eyes && ride && own) {
       // rideOf is from the previous render. Sample this frame's ramp
       // height during flight so the camera never adds a stale downslope.
-      eyes.floor = (own.alt > 0 && riding && launchProfile(riding) ? heightAt(own.x, own.y) : ride.z) + own.alt;
+      eyes.floor = (own.alt > 0 && riding && roadBody(riding) ? heightAt(own.x, own.y) : ride.z) + own.alt;
       if (eyes.back === undefined) eyes.pitch = (eyes.pitch ?? 0) - ride.p;
     }
     // Aiming at eye level up against a wall or a car: hug it, lean out past its edge (game/coverView.ts).

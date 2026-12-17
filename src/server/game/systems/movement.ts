@@ -1,3 +1,4 @@
+import { stepThrown } from '../../../shared/sim/pedImpact';
 import { stepDive } from '../../../shared/sim/diving';
 import { weighBoat } from './boatLoad';
 import { holdLines } from './marinas';
@@ -34,7 +35,11 @@ const SPILL_S = 1.6;
 export function stepPedBody(w: World, p: Ped, dt: number, speed: number): void {
   const b = p.body;
   const ox = b.x, oy = b.y;
-  if (p.down > 0 || p.dead || (p.stagger ?? 0) > 0) {
+  if (b.tumble !== undefined) {
+    stepThrown(b,dt,w.statics);
+    p.down = Math.max(.42,p.down-dt);
+    if (b.alt > 0) return;
+  } else if (p.down > 0 || p.dead || (p.stagger ?? 0) > 0) {
     // Floored or reeling: no control, sliding to a stop with whatever knocked you.
     p.down = Math.max(0, p.down - dt);
     if (p.stagger) p.stagger = Math.max(0, p.stagger - dt);
@@ -139,7 +144,7 @@ export function updateVehicles(w: World, dt: number): void {
         delete v.recoveryPose;
       } else if (!driven && !load && v.spec.movement === 'wheels' && !v.spec.gaits &&
           vx === 0 && vy === 0 && v.body.av === 0 && !v.body.skid &&
-          v.body.flight === undefined && parkedLevel(w, v)) {
+          !v.body.roll && !v.body.spin && v.body.flight === undefined && parkedLevel(w, v)) {
         // No force or turn at rest. Still resolve freshly placed obstacles,
         // then run contacts, occupants, fires, water and all timers as usual.
         v.surface = 0;
@@ -147,7 +152,11 @@ export function updateVehicles(w: World, dt: number): void {
       } else {
         const { x, y, angle } = v.body;
         if (v.spec.movement === 'boat') weighBoat(w,v);
-        wallCrash(w, v, stepVehicle(v.body, tunedSpec(v.spec, v.mods), v.ctl, dt, w.statics, driven, undefined, wearOf(v.hp / v.spec.hp, v.id, v.parts), surfaceUnder(w, v, driven), w.fences.strike), vx, vy);
+        // A stranded NPC uses the same righting maneuver as a player,
+        // including the rest and angular speed requirements in stepRoll.
+        const controls = driven && driver?.ai && Math.abs(v.body.roll ?? 0) > .8
+          ? { ...v.ctl, throttle: 1, handbrake: true } : v.ctl;
+        wallCrash(w, v, stepVehicle(v.body, tunedSpec(v.spec, v.mods), controls, dt, w.statics, driven, undefined, wearOf(v.hp / v.spec.hp, v.id, v.parts), surfaceUnder(w, v, driven), w.fences.strike), vx, vy);
         landingDamage(w, v);
         w.fences.commit(v);
         recordDrive(v, w.time, x, y, angle, vx, vy, dt);

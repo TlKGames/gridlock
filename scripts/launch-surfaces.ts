@@ -57,11 +57,11 @@ for (const id of ['streetbike','sedan','boxtruck','monster']) {
   assert(jumps.every(j => j.hits === 1 && j.peak > 0));
   assert(jumps[2].y > bridge.y1);
 }
-assert(ramp('monster').peak > ramp('streetbike').peak);
-assert(ramp('streetbike').peak > ramp('sedan').peak);
-assert(ramp('sedan').peak > ramp('boxtruck').peak);
-for (const id of ['semi','semi_cab','semi_trailer','towtruck','wrecker','bus']) assert.equal(ramp(id).hits,0,id);
-assert.equal(run('sedan',bx,by-12,Math.PI/2,16,95).hits,0);
+// At the same speed on this sharp crest each supported body leaves on
+// the same tangent. No class-specific boost or ban on coupled vehicles.
+assert(Math.abs(ramp('monster').peak-ramp('sedan').peak)<.02);
+for (const id of ['semi','semi_cab','towtruck','wrecker','bus']) assert(ramp(id).peak>0,id);
+assert.equal(run('sedan',bx,by-12,Math.PI/2,7,140).hits,0);
 assert.equal(run('sedan',bx,by+14,-Math.PI/2,30,60).hits,1);
 const boat = run('speedboat',bx-16,by,0,18,76);
 assert(boat.x > bridge.x1 && boat.hits === 0);
@@ -83,16 +83,9 @@ for (const block of w.city.blocks) {
       return b.flight;
     };
     if (e.drops.some(([a,b])=>u>a && u<b)) { assert.equal(test(22,10),undefined); cuts++; }
-    if (test(22,10)) {
-      assert.equal(test(0,28),undefined);
-      assert.equal(test(11,8),undefined);
-      if (!curbs) {
-        for (const id of ['streetbike','sedan','boxtruck','monster']) {
-          const jump = run(id,x-.35,y-.16,Math.atan2(10,22),Math.hypot(22,10),32);
-          console.log('Curb',x,y,id,jump.peak);
-          assert.equal(jump.hits,1);
-        }
-      }
+    else {
+      // No launch into a rising face.
+      assert.equal(test(22,10),undefined);
       curbs++;
     }
     // The car moves parallel to the curb on the street, never up the face.

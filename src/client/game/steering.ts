@@ -4,6 +4,8 @@
 // right stick points where you aim (on foot, out of a car window, or a turret), triggers for fire
 // or gas and brake. On a touch screen the thumb points where to go in a vehicle too, as on foot
 // (game/pointDrive.ts). Weapons fire the way you aim, with auto-aim onto the nearest target in a cone.
+import { viewPrefs } from './viewSettings';
+import { roadBody } from '../../shared/sim/launch';
 import { VEHICLES } from '../../shared/packs';
 import { flies } from '../../shared/sim/kinds';
 import { canFireFrom, withinArc } from '../../shared/sim/firingArc';
@@ -30,6 +32,8 @@ const FP_PAD_ASSIST = 4 * DEG;
 export type AimAssist = (x: number, y: number, facing: number, cone?: number) => number | null;
 
 export class Steering {
+  private wheel = 0;
+  private car = 0;
   facing = 0;
   private turret = 0;
   private lastMode = -1;
@@ -42,6 +46,8 @@ export class Steering {
   /** One sim tick. `heading` is the current vehicle (or ped) angle, `from` the player's position. */
   step(input: Input, you: YouState, heading: number, dt: number, from: { x: number; y: number; vx?: number; vy?: number }, assist: AimAssist): SteerOut {
     const mode = you.mode;
+    if (mode !== Mode.Driver || this.car !== you.vid || input.driveStick) this.wheel = 0;
+    this.car = you.vid;
     const inCar = mode === Mode.Driver || mode === Mode.Passenger;
     if (mode !== this.lastMode) {
       // Out of a vehicle you face the way it was facing, out of your own eyes too (where you'd
@@ -114,7 +120,16 @@ export class Steering {
         return { mx: 0, my: 0, throttle: d.throttle, steer: d.steer, aim };
       }
       // Pad: left stick steers in proportion, RT/LT are progressive gas and brake.
-      return { mx: 0, my: 0, throttle: clamp1(fwd + pad.rt - pad.lt), steer: clamp1(turn + pad.lx), aim };
+      const target = clamp1(turn + pad.lx);
+      let steer = target;
+      if (spec && roadBody(spec)) {
+        const speed = Math.hypot(from.vx ?? 0, from.vy ?? 0);
+        const rate = (5 - Math.min(2.6,speed*.09))*viewPrefs().driving/100;
+        const step = dt*(target*this.wheel <= 0 ? Math.max(7,rate) : rate);
+        const limit = !this.wheel ? rate*dt : step;
+        steer = this.wheel += Math.max(-limit, Math.min(limit,target-this.wheel));
+      }
+      return { mx: 0, my: 0, throttle: clamp1(fwd + pad.rt - pad.lt), steer, aim };
     }
     // First person (\): W/S walk the way you look, A/D sidestep; the mouse turns you (game/input.ts).
     // On a controller the left stick walks and sidesteps the same way, analog (push further to go

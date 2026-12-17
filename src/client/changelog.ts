@@ -3,6 +3,12 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 743, date: '2026-12-17', title: 'Jumps, rollovers and smoother steering', items: [
+    'Speed, slope and load determine when wheels leave the road. Even a loaded rig can catch air over a crest.',
+    'Hard hits can lift or roll a car. Once stopped, hold gas and handbrake together to right it.',
+    'Pedestrians struck by vehicles tumble, bounce and slide to a stop.',
+    'Adjust Driving sensitivity in Controls for gentler or quicker steering with keys or a controller.',
+  ] },
   { id: 742, date: '2026-12-17', title: 'Bayhaven replay checks', items: [
     'Camera tests now wait for a free draw slot and include that wait in frame times.',
     'New tests track six players across Bayhaven and check for duplicate refunds, vehicles and deposits after a failed save and restart.',

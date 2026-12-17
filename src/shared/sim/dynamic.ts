@@ -2,6 +2,7 @@
 // (systems/contacts.ts); the client's prediction of its own car or ped (client/game/predict.ts) uses
 // `blockBy` to stop at other vehicles where they're drawn, instead of driving or walking into them
 // and being pulled back out by the server a moment later.
+import { rigMass, strikeBody } from './launch';
 import { obbVsCircle, rayAabb } from '../world/collision';
 import { contactImpulse } from './impact';
 import type { Body } from './physics';
@@ -124,7 +125,7 @@ export function movingVehicleContact(a: Obb, b: Obb, avx: number, avy: number,
 
 /** What a vehicle brings to a bump: its mass; a tank (`crushes`) counts others as a tenth; how it
  *  moves and its length (wheeled cars scrape and turn by the geometry of the hit: sim/impact.ts). */
-export interface Heft { mass: number; crushes?: boolean; movement?: string; length?: number; width?: number; height?: number }
+export interface Heft { gaits?: unknown; trailer?: {mass?:number}; mass: number; crushes?: boolean; movement?: string; length?: number; width?: number; height?: number }
 
 /** The two masses a bump works with (a crusher against anything else: the other at a tenth). */
 /** Keep designed vehicle masses (including armor and upgrades), but scale
@@ -135,7 +136,7 @@ export interface Heft { mass: number; crushes?: boolean; movement?: string; leng
 export function collisionMass(h: Heft): number {
   const footprint = Math.max(0.5, (h.length ?? 4.5) * (h.width ?? 1.8));
   const scale = Math.max(0.65, Math.min(1.8, Math.sqrt(footprint / 8.1)));
-  return Math.max(1, h.mass) * scale;
+  return Math.max(1, rigMass(h)) * scale;
 }
 
 export function bumpMasses(a: Heft, b: Heft): [number, number] {
@@ -220,6 +221,10 @@ export function bump(a: Body, ha: Heft, b: Body, hb: Heft, h: Hit, afloat = fals
     const torqueB = contactTorque(b, hb, a, -ix, -iy);
     a.vx += ka * ix; a.vy += ka * iy;
     b.vx -= kb * ix; b.vy -= kb * iy;
+    if (!afloat) {
+      if (!rigA) strikeBody(a, ha, ka*ix, ka*iy, hb.height ?? 1.5);
+      if (!rigB) strikeBody(b, hb, -kb*ix, -kb*iy, ha.height ?? 1.5);
+    }
     const inertiaA = Math.max(1, ((ha.length ?? 4.5) ** 2 + (ha.width ?? 1.8) ** 2) / 12);
     const inertiaB = Math.max(1, ((hb.length ?? 4.5) ** 2 + (hb.width ?? 1.8) ** 2) / 12);
     if (!rigA) a.av += Math.max(-2.5, Math.min(2.5, torqueA * ka / inertiaA));

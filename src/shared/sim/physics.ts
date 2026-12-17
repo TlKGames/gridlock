@@ -1,7 +1,7 @@
 import {floodDepth,head as floodHead} from '../world/flood';
 // Deterministic movement steps shared by the server simulation and client prediction.
 import { stepTrainer } from './trainer';
-import { takeoff } from './launch';
+import { takeoff, stepRoll, roadBody } from './launch';
 import { GRAVITY } from '../world/practiceRamp';
 import { approach, clamp, wrapAngle } from '../math';
 import { CROUCH_PACE } from './combatStance';
@@ -52,12 +52,14 @@ const HELI_PAD = 0.8;
 const ROLL = 9.8 * 0.6;
 
 export interface Body {
-  /** Vertical velocity in world space, defined only in free flight. alt is clearance. */
+  roll?: number; spin?: number;
+  tumble?: number; // vertical speed of a pedestrian thrown by a vehicle
   dive?: import('./diving').Dive;
   payload?: number; // boat crew, carried items and catch in kg
+  /** Vertical velocity in world space, defined only in free flight. alt is clearance. */
   flight?: number;
   crashed?: boolean; // trainer awaiting server recovery
-  /** Downward speed on this step's touchdown, consumed once by the server. */
+  /** Normal speed on this step's touchdown, consumed once by the server. */
   landing?: number;
   x: number; y: number; angle: number;
   vx: number; vy: number; av: number;
@@ -90,6 +92,7 @@ export const newBody = (x: number, y: number, angle = 0): Body => ({ x, y, angle
 
 export function copyBody(dst: Body, src: Body): Body {
   dst.x = src.x; dst.y = src.y; dst.angle = src.angle; dst.vx = src.vx; dst.vy = src.vy; dst.av = src.av; dst.alt = src.alt;
+  dst.roll = src.roll; dst.spin = src.spin; dst.tumble = src.tumble;
   dst.crashed = src.crashed;
   dst.dive = src.dive;
   dst.payload = src.payload; dst.flight = src.flight; dst.landing = src.landing;
@@ -166,17 +169,32 @@ export function stepVehicle(b: Body, spec: VehicleSpec, c: Controls, dt: number,
     const z = world.flightFloor(b.x, b.y) + b.alt;
     b.x += b.vx * dt; b.y += b.vy * dt;
     b.angle += b.av * dt;
+    stepRoll(b, spec, dt, 0, false);
     fall(b, world, z, dt);
     return collideStatic(b, spec, world, b.alt);
   }
-  const x = b.x, y = b.y;
+  if (Math.abs(b.roll ?? 0) > .8) {
+    if (strike) strike.runs.length = 0;
+    const drag = Math.max(0, 1 - .65*GRAVITY*dt/Math.max(.01,speedOf(b)));
+    b.vx *= drag; b.vy *= drag; b.av *= drag;
+    b.x += b.vx*dt; b.y += b.vy*dt; b.angle += b.av*dt;
+    stepRoll(b, spec, dt, 0, driven && c.handbrake && c.throttle > 0);
+    return collideStatic(b, spec, world, 0);
+  }
+  const x = b.x, y = b.y, vx = b.vx, vy = b.vy;
   const impact = stepSurface(b, spec, c, dt, world, driven, onRoad, wear, snow, strike);
-  if (!impact && world.launchMap) {
+  if (roadBody(spec)) {
+    const lateral = ((b.vy-vy)*Math.cos(b.angle)-(b.vx-vx)*Math.sin(b.angle))/Math.max(.001,dt);
+    // Yaw assist and axle pivots can change velocity faster than tire
+    // friction can load the springs. Only transmit the available grip.
+    const limit = Math.min(spec.grip, spec.maxLateral ?? Infinity);
+    stepRoll(b, spec, dt, impact ? 0 : clamp(lateral,-limit,limit), false);
+  }
+  if (!impact) {
     const left = takeoff(world, spec, b, x, y);
     if (b.flight !== undefined) {
       const z = world.flightFloor(b.x + (x-b.x)*left, b.y + (y-b.y)*left);
-      // A curb has a near-vertical face. Leave from its top, never below the sidewalk.
-      fall(b, world, Math.max(z, world.flightFloor(b.x, b.y)), dt * left);
+      fall(b, world, z, dt * left);
     }
   }
   return impact;
@@ -184,10 +202,15 @@ export function stepVehicle(b: Body, spec: VehicleSpec, c: Controls, dt: number,
 
 function fall(b: Body, world: StaticWorld, z: number, dt: number): void {
   const up = b.flight!;
-  b.alt = z + (up - GRAVITY * dt / 2) * dt - world.flightFloor(b.x, b.y);
+  const floor = world.flightFloor(b.x, b.y), rise = floor - (z-b.alt);
+  b.alt = z + (up - GRAVITY * dt / 2) * dt - floor;
   b.flight = up - GRAVITY * dt;
-  if (b.alt <= 0 && b.flight <= 0) {
-    b.landing = Math.sqrt(Math.max(0, b.flight ** 2 + 2 * GRAVITY * b.alt));
+  if (b.alt <= 0) {
+    // Resolve the velocity into the landing slope, including a rising
+    // road catching the chassis before the top of its arc.
+    const roadRate = rise/Math.max(dt,1e-6);
+    const grade = roadRate/Math.max(.01,speedOf(b));
+    b.landing = Math.sqrt(Math.max(0,(b.flight-roadRate)**2 + 2*GRAVITY*b.alt)/(1+grade*grade));
     b.alt = 0;
     b.flight = undefined;
   }
@@ -296,7 +319,7 @@ function stepSurface(b: Body, spec: VehicleSpec, c: Controls, dt: number, world:
   const lat = vl + b.av * pivot;
   b.vx = nfx * vf - nfy * lat;
   b.vy = nfy * vf + nfx * lat;
-  moveOnGround(b, dt, world);
+  moveOnGround(b, dt, world, spec);
   if (!strike || spec.movement !== 'wheels') return collideStatic(b, spec, world, 0);
   strike.vx = b.vx; strike.vy = b.vy;
   const impact = collideStatic(b, spec, world, 0, strike);
@@ -333,7 +356,7 @@ function stepHandbrake(b: Body, spec: VehicleSpec, c: Controls, dt: number, worl
   const targetAv = c.steer * spec.turnRate * HANDBRAKE_SPIN * clamp(speed / 2, 0, 1);
   b.av += (targetAv - b.av) * Math.min(1, 10 * dt);
   b.angle += b.av * dt;
-  moveOnGround(b, dt, world);
+  moveOnGround(b, dt, world, spec);
   return collideStatic(b, spec, world, 0);
 }
 
@@ -359,7 +382,7 @@ function stepBurnout(b: Body, spec: VehicleSpec, c: Controls, dt: number, world:
   const fx = Math.cos(b.angle), fy = Math.sin(b.angle);
   b.vx = fx * vf - fy * vl;
   b.vy = fy * vf + fx * vl;
-  moveOnGround(b, dt, world);
+  moveOnGround(b, dt, world, spec);
   return collideStatic(b, spec, world, 0);
 }
 
@@ -400,11 +423,20 @@ function stepHeli(b: Body, spec: VehicleSpec, c: Controls, dt: number, world: St
 
 /** Moves a body on the ground by its velocity; a cliff (world/terrain.ts) stops it like a wall,
  *  sliding along the edge, with no crash (nothing hit hard). */
-export function moveOnGround(b: Body, dt: number, world: StaticWorld): void {
+export function moveOnGround(b: Body, dt: number, world: StaticWorld, spec?: VehicleSpec): void {
   const px = b.x, py = b.y;
   b.x += b.vx * dt;
   b.y += b.vy * dt;
+  const x = b.x, y = b.y;
   const hit = world.cliff(b, px, py);
+  // Ground walkers stop at a cliff. A rolling body can clear a descending
+  // edge if the same contact test used for ordinary hills unloads its tires.
+  if (hit && spec && roadBody(spec) && world.flightFloor &&
+      world.flightFloor(x,y) < world.flightFloor(px,py)) {
+    const probe = { ...b, x, y };
+    takeoff(world,spec,probe,px,py);
+    if (probe.flight !== undefined) { b.x=x; b.y=y; return; }
+  }
   if (!hit) return;
   const vn = b.vx * hit.nx + b.vy * hit.ny;
   if (vn < 0) { b.vx -= vn * hit.nx; b.vy -= vn * hit.ny; }

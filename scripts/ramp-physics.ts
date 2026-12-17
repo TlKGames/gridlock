@@ -58,7 +58,7 @@ function run(speed: number, offset = 0, model = spec) {
 }
 assert.equal(run(32, 16).peak, 0);
 assert.equal(run(10).peak, 0);
-assert.equal(run(30, 0, VEHICLES[vehicleIndex('bus')]).peak, 0);
+assert(run(30, 0, VEHICLES[vehicleIndex('bus')]).peak > 0);
 assert.equal(run(-28).hits, 1);
 const hard = run(33), soft = run(17);
 assert(hard.peak > 3 && hard.impact > 8 && soft.impact < 8 && hard.hits === 1 && soft.hits === 1);
@@ -132,7 +132,8 @@ try {
       else if (seen && !touchdown) {
         touchdown = tick;
         assert(landed > 0);
-        touchdownError = Math.hypot(remote.x - frames[landed].x, remote.y - frames[landed].y);
+        // Compare at the rendered fraction of a tick. At 30 m/s a full tick spans a meter.
+        touchdownError = Math.hypot(delta(a.x,next.x,remote.x),delta(a.y,next.y,remote.y));
       }
     }
     rideOver(ride, spec, p.x, p.y, p.angle, Math.hypot(p.vx,p.vy), DT, p.alt);

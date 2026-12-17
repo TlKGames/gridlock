@@ -38,7 +38,7 @@ export function trailerCentre(b: { x: number; y: number; angle: number }, spec: 
   return { x: hx - Math.cos(trailerAngle) * half, y: hy - Math.sin(trailerAngle) * half };
 }
 
-interface RigBody { x: number; y: number; angle: number; vx: number; vy: number; av: number }
+interface RigBody { flight?: number; roll?: number; alt?: number; x: number; y: number; angle: number; vx: number; vy: number; av: number }
 
 /** What a trailer step did: its new heading; `bound`, backed into the fold stop (the rig binds);
  *  `folded`, against it at all; `wall`, how hard the trailer hit a wall (m/s into it, 0 for none). */
@@ -65,10 +65,16 @@ export function stepTrailer(b: RigBody, spec: VehicleSpec, trailerAngle: number,
   const t = spec.trailer;
   if (!t) return { angle: b.angle, bound: false, folded: false, wall: 0 };
   const off = hitchOffset(spec), axle = trailerAxle(spec), m = drive.motion;
+  const unsupported = b.flight !== undefined || Math.abs(b.roll ?? 0) > .8;
   // The axle can't slide sideways, so the trailer turns about it as the hitch moves across it.
   const follow = hitchAcross(b, off, trailerAngle) / axle;
   let a: number;
-  if (m) {
+  if (unsupported) {
+    // Keep the hitch and its fold stop, with no tire or brake forces.
+    const rate = b.flight !== undefined ? m?.rate ?? b.av : b.av;
+    a = trailerAngle + rate*dt;
+    if (m) Object.assign(m, restMotion(b, off, a, Math.min(t.length/2, axle*.9), rate));
+  } else if (m) {
     const d = Math.min(t.length / 2, axle * 0.9);
     // Network trailer angles are quantized. Small mismatches must not reset
     // the full pin/axle velocity state on every predicted tick, or the hitch
@@ -84,7 +90,7 @@ export function stepTrailer(b: RigBody, spec: VehicleSpec, trailerAngle: number,
   if (Math.abs(rel) > fold) {
     a = b.angle + Math.sign(rel) * fold;
     folded = true;
-    if (b.vx * Math.cos(b.angle) + b.vy * Math.sin(b.angle) < 0) {
+    if (!unsupported && b.vx * Math.cos(b.angle) + b.vy * Math.sin(b.angle) < 0) {
       bound = true;
       b.vx *= BIND; b.vy *= BIND; b.av *= BIND;
     }
@@ -110,7 +116,7 @@ const moving = (b: RigBody): boolean => b.vx * b.vx + b.vy * b.vy > 0.0025 || Ma
 function trailerWalls(b: RigBody, spec: VehicleSpec, angle: number, world: StaticWorld, m?: TrailerMotion): number {
   const t = spec.trailer!;
   const at = trailerCentre(b, spec, angle), probe = { x: at.x, y: at.y, angle };
-  if (!world.resolveObb(probe, t.length / 2, t.width / 2, TRAILER_CLEAR)) return 0;
+  if (!world.resolveObb(probe, t.length / 2, t.width / 2, TRAILER_CLEAR + (b.alt ?? 0))) return 0;
   const dx = probe.x - at.x, dy = probe.y - at.y, depth = Math.hypot(dx, dy);
   if (depth < 1e-6) return 0;
   b.x += dx; b.y += dy;

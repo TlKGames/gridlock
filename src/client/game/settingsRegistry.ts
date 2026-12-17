@@ -71,7 +71,7 @@ function volume(h: SettingsHost, k: VolumeKind, label: string, about: string): S
   });
 }
 
-function sensitivity(id: 'look' | 'aim' | 'pad', label: string): SliderSetting {
+function sensitivity(id: 'look' | 'aim' | 'pad' | 'driving', label: string): SliderSetting {
   return slider('controls', {
     id: `view.${id}`, label, about: VIEW_ABOUT[id], min: SENS_MIN, max: SENS_MAX, nudge: 10, format: (v) => `${v}%`,
     get: () => viewPrefs()[id], set: (v) => setSens(id, v), reset: () => setSens(id, 100),
@@ -101,6 +101,7 @@ export function allSettings(h: SettingsHost = {}): Setting[] {
       reset: () => setAimAssistMode('controller') }),
     sensitivity('look', 'Mouse look'),
     sensitivity('aim', 'Aiming'),
+    sensitivity('driving', 'Driving sensitivity'),
     sensitivity('pad', 'Controller look'),
     toggle('controls', { id: 'view.invert', label: 'Invert up and down', about: VIEW_ABOUT.invert,
       get: () => viewPrefs().invert, set: setInvert, reset: () => setInvert(false) }),

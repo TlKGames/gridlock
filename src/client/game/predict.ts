@@ -179,6 +179,7 @@ export class Predictor {
         }
         if (!h) continue;
         const other = this.other;
+        other.spin = other.roll = other.flight = undefined;
         other.x = o.x; other.y = o.y; other.angle = o.angle; other.vx = o.vx ?? 0; other.vy = o.vy ?? 0; other.av = 0;
         // A local input cannot know the whole authoritative contact island.
         // It predicts first contact and impulse, not a guessed penetration
@@ -345,7 +346,7 @@ export class Predictor {
     b.x = x; b.y = y; b.angle = angle; b.vx = vx; b.vy = vy; b.av = av; b.alt = alt; b.skid = skid ?? 0;
     // A snowmobile's jump and the depth it last rode on (shared/sim/sled.ts).
     b.dive = you.dive;
-    b.payload = you.payload; b.flight = you.flight; b.landing = undefined;
+    b.payload = you.payload; b.flight = you.flight; b.roll = you.roll?.[0]; b.spin = you.roll?.[1]; b.landing = undefined;
     b.crashed = undefined;
     b.vz = you.climbRate ?? you.sl?.[0] ?? 0; b.bed = you.sl && you.sl[1] >= 0 ? you.sl[1] : undefined;
     this.trailer = trailer ?? angle;

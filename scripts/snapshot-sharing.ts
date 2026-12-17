@@ -1,7 +1,8 @@
+import { updateVehicles } from '../src/server/game/systems/movement';
 import { processPlayers } from '../src/server/game/systems/players';
 import { resolveContacts } from '../src/server/game/systems/contacts';
 import { PED_RADIUS } from '../src/shared/sim/physics';
-import { PF } from '../src/shared/protocol';
+import { PF, VF } from '../src/shared/protocol';
 // A broadcast can share entity rows without sharing what each player knows.
 import assert from 'node:assert/strict';
 import { Room } from '../src/server/room';
@@ -135,9 +136,24 @@ assert.equal(hit.lastHitBy, driver.id);
 w.peds.set(hit.id, hit);
 Object.assign(center, { x, y });
 w.rebuildHashes();
+assert(hit.body.tumble!>0);
+car.body.roll = 1.25; car.body.spin = -2.5;
 const afterImpact = new SnapshotRows();
 for (const pl of [a, b]) {
   buildSnapshot(w, pl, afterImpact);
+  assert(pl.sent.get(hit.id)![9] < -5000);
+  const row = pl.sent.get(car.id)!;
+  assert(row[7] & VF.rolling);
+  assert.deepEqual(row.slice(16),[1.25,-2.5]);
   assert(pl.sent.get(hit.id)![6] & (PF.down | PF.dead));
 }
 console.log('Bumper impact, driver credit, near misses, jumping and replicated impact passed.');
+
+// A responding driver can still leave after an overturned ambulance stops.
+const ambulance = spawnVehicle(w, vehicleIndex('ambulance'), x, y, 0);
+const npc = spawnPed(w, pedIndex('civilian'), x, y);
+seatPed(w,npc,ambulance,0);
+ambulance.body.roll = -Math.PI/2;
+for (let i=0; i<180; i++) updateVehicles(w,1/30);
+assert(!ambulance.body.roll && !ambulance.body.spin);
+console.log('Stranded NPC righted the ambulance.');

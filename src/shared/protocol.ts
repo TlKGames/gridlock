@@ -215,7 +215,8 @@ export const EK = { Ped: 0, Veh: 1, Proj: 2, Pickup: 3, Fire: 4 } as const;
  *  index + 1, plus the backpack's index + 1 times this (server snapshot wornCode). */
 export const WORN_PACK = 1024;
 /** A ped row's [8] is the vehicle they're in (0: on foot) and [9] their seat in it; on foot [9] is how
- *  far they are through getting someone up, 1..101. Zero is idle and negative values give a diver's drop in cm. */
+ *  far they are through getting someone up, 1..101. Zero is idle. Negative values give a diver's drop in cm.
+ *  While down/dead, values below -5000 encode vertical impact speed in cm/s minus 10000. */
 export const REVIVE_SLOT = 9;
 
 /** `roof`: up on a roof (body.alt), drawn at the roof's height under them. `pole`: dancing on a
@@ -250,8 +251,8 @@ export const PEE_OFF = 0.8;
  *  (16384 was the rear tires burning after a burnout; nothing sets it now.) */
 /** `work`: a work vehicle at work (VehicleSpec.works): blade down, spinners turning, beacons flashing. */
 // VF.flight appends vertical speed at vehicle row index 14 during a jump.
-// The observer can locate touchdown between two snapshots.
-export const VF = { siren: 1, wreck: 2, burning: 4, brake: 8, lights: 16, driven: 32, smoke: 64, reverse: 128, rearing: 256, lame: 512, burnout: 1024, liftFront: 2048, liftRear: 4096, tune: 8192, rims: 32768, steam: 65536, doors: 131072, tack: 262144, reined: 524288, work: 1048576, flight: 2097152, moored: 4194304 } as const;
+// VF.rolling places roll and angular velocity at indices 16 and 17.
+export const VF = { siren: 1, wreck: 2, burning: 4, brake: 8, lights: 16, driven: 32, smoke: 64, reverse: 128, rearing: 256, lame: 512, burnout: 1024, liftFront: 2048, liftRear: 4096, tune: 8192, rims: 32768, steam: 65536, doors: 131072, tack: 262144, reined: 524288, work: 1048576, flight: 2097152, moored: 4194304, rolling: 8388608 } as const;
 /** `tack`: a horse that's someone's own wears its saddle and bridle (the model's `tack` part), in a
  *  universe without tack of its own (packs TACK: then the vehicle row carries its tack code).
  *  `reined`: (YouState.ml only) your mount's in a halter, no faster than a canter. */
@@ -356,6 +357,7 @@ export interface YouState {
   climbRate?: number;      // fixed-wing vertical velocity in m/s
   dive?: import('./sim/diving').Dive;
   payload?: number; // boat crew, carried items and catch in kg
+  roll?: [number, number]; // angle and angular velocity
   flight?: number;         // car vertical velocity, including zero at the apex
   sl?: [number, number];   // your snowmobile: [speed up in the air off a berm, the depth it last rode on] (sim/sled.ts), absent: not on one
   ms?: number;             // how sharply your mount answers a turn (× its breed's; by the mane, less), absent: as bred
