@@ -26,6 +26,35 @@ const stand = { id: 1, owner, bought: true, item: "optic_auto", x: 1, y: 2, alt:
 assert.deepEqual(restored(settle({ ...base, optics: [stand] })), [{ i: stand.item, b: 1 }]);
 assert.deepEqual(restored(settle({ ...base, optics: [{ ...stand, bought: false }] })), []);
 try {
+  const { BOATS } = await import('../src/shared/commercial');
+  const { holdingsOf } = await import('../src/server/holdings');
+  const { settleSave } = await import('../src/server/deleteGame');
+  const fleet = (boat: number) => ({ vin: 'hull-' + boat, boat,
+    gear: [{ x: 1, y: 1, tag: 'pot', index: 0, ready: 720, quantity: 2 }],
+    lots: [{ index: 0, quantity: 4, hands: ['character:hand'] }] });
+  const harbor = { ...base, profiles: Object.fromEntries(BOATS.map((_, i) =>
+    ['character:captain' + i, { ...profile, fleet: fleet(i), fishingDue: 75 }])) };
+  const reset = settle(harbor);
+  const preview = holdingsOf(harbor);
+  assert.equal(preview.length, BOATS.length);
+  saveRoom('BOAT', harbor);
+  const remove = settleForDelete('Quay');
+  for (let i = 0; i < 2; i++) assert.equal(await store.deleteWorld('BOAT', 'Quay', remove), null);
+  for (const [i, spec] of BOATS.entries()) {
+    const character = 'captain' + i, saved = reset.profiles['character:' + character];
+    assert.deepEqual(saved.fleet, fleet(i));
+    assert.equal(saved.refund, undefined);
+    assert.deepEqual(preview.find(h => h.character === character), { character, kind: 'boat', name: spec.name, value: spec.price });
+    const pass = store.joinPassSync(character, UNIVERSE.id, 'NEXT');
+    assert.equal(pass.refund, spec.price + 75);
+    assert.equal(pass.handovers[0].vehicles.length, 0);
+    assert.equal(pass.handovers[0].notes.filter(n => n.includes(spec.name)).length, 1);
+    assert.equal(store.joinPassSync(character, UNIVERSE.id, 'NEXT').refund, 0);
+    assert.equal(store.joinPassSync(character, UNIVERSE.id, 'ELSE').handovers.length, 0);
+  }
+  assert.equal(store.unrecorded('hand').length, 0);
+  console.log('PASS commercial hulls, room-only gear and cargo, crew pay, reset and retry');
+
   // Offline crew cannot claim from a room after it has been deleted.
   const { notes, ...plain } = profile;
   const fishing = { ...base, profiles: {
@@ -73,6 +102,22 @@ try {
   const vin = 'settlement-car';
   const vehicles = [{ vin, model: VEHICLES.find((v) => !!v.price)!.id, owner: 'player:' + owner,
     color: 0, hp: 100, angle: 0, at: { x: 1, y: 1 }, parked: { x: 1, y: 1 }, taken: false, reported: false, disguised: false }];
+  // Original audit case, with neither cargo nor any other credit or notice.
+  const empty = { ...fleet(2), gear: [], lots: [] };
+  const moored = { ...base, profiles: { [owner]: { ...plain, fleet: empty } } };
+  const hullOnly = settleSave('Quay', moored);
+  assert.ok(hullOnly instanceof Map);
+  assert.equal(hullOnly.get('settlement')!.refund, 9000);
+  assert.equal(holdingsOf(moored)[0].value, 9000);
+  const duplicate = { ...base, profiles: { ...moored.profiles, 'character:copy': { ...plain, fleet: empty } } };
+  assert.equal(holdingsOf(duplicate).length, 1);
+  const registered = { ...base, profiles: { [owner]: { ...profile, fleet: fleet(2) } },
+    vehicles: [{ ...vehicles[0], vin: fleet(2).vin, model: BOATS[2].model }] };
+  assert.deepEqual(holdingsOf(registered).map(h => h.kind), ['car']);
+  const carried = settleSave('Quay', registered);
+  assert.ok(carried instanceof Map);
+  assert.equal(carried.get('settlement')!.refund, 0);
+  assert.deepEqual(carried.get('settlement')!.vehicles.map(v => v.vin), [fleet(2).vin]);
   assert.deepEqual(restored(settle({ ...base, vehicles, stashes: [[trunkKey(vin, [6, 6]), checked]] })), [gun]);
   console.log('PASS nested purchases, intact purchased bags, found-item policy, deposits and owned trunks');
 

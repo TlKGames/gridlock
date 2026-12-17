@@ -9,7 +9,7 @@ const CHARACTER = 'character:';
 
 export interface Holding {
   character: string;
-  kind: 'property' | 'home' | 'firm' | 'zoo' | 'business' | 'car' | 'things';
+  kind: 'property' | 'home' | 'firm' | 'zoo' | 'business' | 'car' | 'boat' | 'things';
   name: string;
   /** What it would refund (0 for cars and things: they're carried over, not refunded). */
   value: number;
@@ -30,6 +30,6 @@ export function holdingsOf(save: Partial<RoomSave>, ownership?: Ownership[]): Ho
     const holding = { character, kind, name: name.slice(0, 80), value: Math.max(0, Math.round(value)) };
     if (ref !== undefined) ownership?.push({ ...holding, ref: String(ref) });
     if (n <= MAX_EACH) out.push(holding);
-  });
+  }, 'delete');
   return out;
 }

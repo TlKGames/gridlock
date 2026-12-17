@@ -95,7 +95,7 @@ export const CHECKS = [
   { script: 'nearby-playback', engine: false, covers: ['src/client/net/entities.ts', 'src/client/game/obstacles.ts'] },
   { script: 'collision-chain', engine: false, covers: ['src/server/game/systems/contacts.ts', 'src/shared/sim/dynamic.ts', 'src/client/game/{game,obstacles}.ts', 'src/server/game/spatial.ts'] },
   { script: 'room-geometry', covers: INDOORS },
-  { script: 'asset-settlement', covers: ['src/server/{reset,deleteGame,handovers,persist}.ts', 'src/server/game/items/{gear,gearSave,stashes,trunks}.ts'] },
+  { script: 'asset-settlement', covers: ['src/server/{reset,deleteGame,handovers,persist,holdings}.ts', 'src/server/game/items/{gear,gearSave,stashes,trunks}.ts'] },
   { script: 'trade-parts', covers: ['src/server/game/items/{inventory,trade,gear,gearGuns,gearSave}.ts'] },
   { script: 'insurance-claims', covers: ['src/server/characters.ts', 'src/server/game/systems/{insurance,carDelivery}.ts', 'src/shared/cover.ts', 'src/client/hud/phoneCover.ts', 'src/client/lobby/{characterStore,characterPersistence}.ts'] },
   { script: 'character-alias', engine: false, covers: ['src/client/front/builder/builder.ts', 'src/server/game/story/story.ts', 'content/story/act1/1.6.json'] },
@@ -173,7 +173,7 @@ export const CHECKS = [
   { script: 'persistence', covers: [...SERVER_TOP, 'src/server/game/items/gearSave.ts'] },
   { script: 'durable-transfers', covers: [...SERVER_TOP, 'src/server/handovers.ts'], weight: 3 },
   { script: 'save-off-tick', covers: [...SERVER_TOP], serial: true },
-  { script: 'delete-games', covers: [...SERVER_TOP, 'src/server/game/items/{stashes,gearSave}.ts', 'src/server/game/vehicleRegistry.ts'] },
+  { script: 'delete-games', covers: [...SERVER_TOP, 'src/client/front/{rooms,screens/gameList}.ts', 'src/server/game/items/{stashes,gearSave}.ts', 'src/server/game/vehicleRegistry.ts'] },
   // What a character held in a game, each released its own way (server/startOver.ts clearHoldings).
   // (Serial: it listens on a port.)
   { script: 'start-over', serial: true, covers: [...SERVER_TOP, 'src/server/game/{housing,rentals,firmBook,ownedServices,sellow,sellowDeals,movingOut,vehicleRegistry}.ts',

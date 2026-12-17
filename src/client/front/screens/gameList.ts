@@ -5,7 +5,7 @@
 import type { CharacterSave, PlayedGame } from '../../../shared/packs';
 import { card, type Front } from '../context';
 import type { Row, Screen } from '../menu';
-import { fetchAbout, LiveRooms, requestDelete } from '../rooms';
+import { fetchAbout, fetchHoldings, type Held, LiveRooms, requestDelete } from '../rooms';
 import { gameName } from '../../../shared/roomSettings';
 import { forgetGames, gamesOf } from '../../lobby/characterStore';
 
@@ -24,6 +24,8 @@ export function gameListScreen(f: Front): Screen {
   const live = new LiveRooms(() => mine().map((x) => x.code));
   let hosted: Set<string> | null = null;
   const who = f.character();
+  let held: Record<string, Held[]> | null = null;
+  if (who) void fetchHoldings(who.id).then((games) => { held = games; f.menu.refresh(); });
   if (who) void checkGames(who).then((h) => { hosted = h ?? new Set(); f.menu.refresh(); });
   /** Waiting on the server for a game (deleting it). */
   let busy = '';
@@ -39,6 +41,7 @@ export function gameListScreen(f: Front): Screen {
         detail: () => card(`Remove ${name}`, [`Takes ${name} (code ${x.code}) off your games.`, 'It stays for its host and everyone who plays in it. You can join it again with its code.']),
       };
     }
+    const hull = held?.[x.code]?.find(h => h.kind === 'boat');
     const players = r?.players ?? 0;
     return {
       label: `Delete ${name}`,
@@ -56,7 +59,10 @@ export function gameListScreen(f: Front): Screen {
       },
       detail: () => card(`Delete ${name}`, [
         `${name} (code ${x.code}) and its world go for good, for everyone who plays in it.`,
-        'What anyone bought there is kept: places refunded into the bank, things in a safe deposit box at any bank, their own cars in storage. They find it in the next game they join.',
+        'On next join, players get property refunds, purchased items in a safe deposit box and their vehicles in storage.',
+        hull ? `Your ${hull.name} hull refund at last save was $${hull.value.toLocaleString('en-US')}.`
+          : 'Commercial fishing hulls are refunded at full price unless carried into storage.',
+        'Unpaid crew shares go to the bank. Deployed gear and unsold catch are lost.',
         'This can\'t be undone.',
       ]),
     };

@@ -46,11 +46,8 @@ export function heldLines(held: Held[]): string[] {
 
 /** Asks the server to delete a game its host started: null when it's gone, or why not. */
 export async function requestDelete(code: string, id: string, name: string): Promise<string | null> {
-  try {
-    const r = await fetch('/api/games/delete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code, id, name }) });
-    const m = (await r.json().catch(() => ({}))) as { error?: string };
-    return r.ok ? null : m.error ?? 'That game couldn\'t be deleted just now.';
-  } catch { return 'That game couldn\'t be deleted: the server can\'t be reached.'; }
+  const result = await api<{ ok?: boolean }>('/api/games/delete', 'POST', { code, id, name });
+  return result.ok ? null : result.error ?? "That game couldn't be deleted just now.";
 }
 
 /** A list that refreshes itself every few seconds while its screen is up; `changed` once per new list. */

@@ -11,6 +11,7 @@
 //     kept in storage, to be called from the phone's Cars app (systems/carDelivery.ts) or, a horse,
 //     whistled for (systems/horseboxes.ts storedHorse), free; no home needed.
 // Each is told what happened when they next join (room.ts join, profile `notes`).
+import { BOATS } from '../shared/commercial';
 import { PROPERTIES, RULES, SERVICES, type SavedPlaced, VEHICLES } from '../shared/packs';
 import type { ZooSpec } from '../shared/packs/zooTypes';
 import { firmPrice, staffOf } from './game/firms';
@@ -61,11 +62,11 @@ function boughtThings(t: Thing): Thing[] {
 
 /** What a player holds in a world, as settling finds it (server/holdings.ts): its kind, its name, and
  *  what it's worth (what it would refund; 0 for cars and things, which are carried, not refunded). */
-export type Own = (key: string, kind: 'property' | 'home' | 'firm' | 'zoo' | 'business' | 'car' | 'things', name: string, value: number, ref?: number | string) => void;
+export type Own = (key: string, kind: 'property' | 'home' | 'firm' | 'zoo' | 'business' | 'car' | 'boat' | 'things', name: string, value: number, ref?: number | string) => void;
 
 /** `why` opens each note: the city changed, or the game was deleted (server/deleteGame.ts). `own`
  *  hears of each thing a player holds as it's settled. */
-export function settle(old: Partial<RoomSave>, why = 'The city changed', own: Own = () => {}): Settled {
+export function settle(old: Partial<RoomSave>, why = 'The city changed', own: Own = () => {}, mode: 'reset' | 'delete' = 'reset'): Settled {
   const profiles: Record<string, SavedProfile> = {};
   for (const [key, p] of Object.entries(old.profiles ?? {})) if (p && typeof p === 'object') profiles[key] = { ...p, journal: undefined, owned: [], ...(p.notes ? { notes: [...p.notes] } : {}) };
   const profile = (key: string) => (profiles[key] ??= { cash: RULES.startCash, garage: [], owned: [], felonies: {}, deaths: 0 });
@@ -74,6 +75,24 @@ export function settle(old: Partial<RoomSave>, why = 'The city changed', own: Ow
     p.refund = (p.refund ?? 0) + Math.max(0, Math.round(sum));
     (p.notes ??= []).push(note);
   };
+
+  const vehicles = storedCars(old);
+  // A reset keeps the fleet on the room profile. Only deletion (and its preview)
+  // settles the hull. Upgrades charge the price difference. Unsold lots and
+  // deployed gear have no cash value, and earned crew shares settle separately.
+  if (mode === 'delete') {
+    const accounted = new Set(vehicles.map(r => r.vin));
+    for (const [key, p] of Object.entries(profiles)) {
+      const f = p.fleet;
+      if (!key.startsWith('character:') || !f || typeof f.vin !== 'string' || !f.vin.trim() || accounted.has(f.vin)) continue;
+      const hull = Number.isInteger(f.boat) && BOATS[f.boat];
+      if (!hull) continue;
+      accounted.add(f.vin);
+      own(key, 'boat', hull.name, hull.price, f.vin);
+      refund(key, hull.price, `${why}. Your ${hull.name} hull was refunded ${$(hull.price)} into your bank.`);
+      delete p.fleet;
+    }
+  }
 
   // The new city has no old listings. Return outstanding bids and unpaid proceeds, including rent.
   for (const offer of old.deals?.offers ?? []) {
@@ -166,7 +185,6 @@ export function settle(old: Partial<RoomSave>, why = 'The city changed', own: Ow
     profile(owner);
     (profiles[owner].notes ??= []).push(`${why}: ${g.at.length} thing${g.at.length === 1 ? '' : 's'} you'd bought ${g.at.length === 1 ? 'is' : 'are'} in a safe deposit box at any bank.`);
   }
-  const vehicles = storedCars(old);
   // Told by kind: what's driven or towed is brought when called for, a trailer too
   // (systems/carDelivery.ts); a horse comes to the whistle (systems/horseboxes.ts storedHorse).
   const names = new Map<string, [string[], string[]]>();

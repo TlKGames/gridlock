@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 732, date: '2026-12-17', title: 'Fishing boat refunds', items: [
+    'When a host deletes a game, the boatyard refunds your commercial hull at full price on your next join. A boat already going into storage stays yours instead.',
+    'Check Games for your hull value. Haul in your gear and sell your catch before deletion. Unpaid crew shares are credited separately.',
+  ] },
   { id: 731, date: '2026-12-17', title: 'Fishing pay follows your character', items: [
     'If your crew sells a catch while you are offline and the host deletes the game before you return, your share goes into your bank when you next join a game. A notice shows the amount and the game it came from.',
   ] },

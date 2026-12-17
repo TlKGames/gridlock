@@ -17,6 +17,26 @@ const check = (ok: boolean, what: string) => { console.log(`${ok ? 'ok  ' : 'FAI
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const saved = (code: string) => store.savesSync(code).length > 0;
 
+// Exercise the actual menu request. The HTTP route requires the browser account
+// header even when the character is the host.
+const { requestDelete } = await import('../src/client/front/rooms');
+const { useAccountKey, ACCOUNT_HEADER } = await import('../src/client/lobby/account');
+const originalFetch = globalThis.fetch;
+try {
+  useAccountKey('test-host');
+  globalThis.fetch = async (url, init) => {
+    const authorized = new Headers(init?.headers).get(ACCOUNT_HEADER) === 'test-host';
+    const valid = url === '/api/games/delete' && init?.method === 'POST' && JSON.parse(String(init.body)).code === 'DLGA';
+    return authorized && valid ? Response.json({ ok: true }) : Response.json({ error: 'Denied' }, { status: 401 });
+  };
+  check(await requestDelete('DLGA', 'dg-ann', 'Test Town') === null, 'menu submits an authenticated deletion');
+  globalThis.fetch = async () => Response.json({ error: 'Busy' }, { status: 409 });
+  check(await requestDelete('DLGA', 'dg-ann', 'Test Town') === 'Busy', 'menu preserves deletion errors');
+} finally {
+  globalThis.fetch = originalFetch;
+  useAccountKey('');
+}
+
 /** A socket stand-in: keeps what the server sends. */
 class FakeWs extends EventEmitter {
   OPEN = 1; readyState = 1; bufferedAmount = 0; got: { t: string; reason?: string; text?: string }[] = [];

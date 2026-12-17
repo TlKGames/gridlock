@@ -27,7 +27,7 @@ export function settleSave(name: string, raw: Record<string, unknown> | null): S
   const save = raw as Partial<RoomSave> | null;
   if (!save) return { error: 'That game isn\'t saved on this server.' };
   if ((save.universe ?? UNIVERSE.id) !== UNIVERSE.id) return { error: 'Only Bayhaven games can be deleted here.' };
-  const s = settle(save, `${name} was deleted`);
+  const s = settle(save, `${name} was deleted`, undefined, 'delete');
   const per = new Map<string, Handover>();
   const of = (key: string): Handover | null => {
     if (!key.startsWith(CHARACTER)) return null; // an unsaved player has no character to carry it
