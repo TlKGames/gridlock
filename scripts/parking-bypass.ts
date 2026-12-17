@@ -1,76 +1,95 @@
-// Seed 1340 changes a resident's destination during the turn into bay 1371.
-// Run the obstructed variant in a fresh process to preserve the original spawn order.
+// Switch a minivan's destination mid-turn. Run both aisle conditions in every check.
+import { actor, checkSpace, dt, trace, fixture } from './junction-fixture';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Room } from '../src/server/room';
-import { deterministic } from '../src/server/game/determinism';
 import { spawnVehicle, removeVehicle } from '../src/server/game/factory';
 import type { Vehicle } from '../src/server/game/entities';
 import { bypassClear } from '../src/server/game/ai/manoeuvres';
 import { vehicleIndex } from '../src/shared/packs';
-import { Rng } from '../src/shared/rng';
-import { observers, checkSpace } from './junction-fixture';
+import { destination } from '../src/server/game/ai/commute';
+import { cruise } from '../src/server/game/ai/driving';
+import { laneOf } from '../src/server/game/ai/route';
+import { resolveContacts } from '../src/server/game/systems/contacts';
+import { updateVehicles } from '../src/server/game/systems/movement';
+import { lotLayout } from '../src/shared/world/parkingLayout';
 
 const dir = mkdtempSync(join(tmpdir(), 'gridlock-bypass-'));
 process.env.GRIDLOCK_DATA = dir;
 try {
-  deterministic();
-  const rng = new Rng(1340);
-  Math.random = () => rng.next();
-  const room = new Room('TRAF', 1340);
-  room.stop();
-  observers(room);
-  const w = room.world;
-  const blocked = process.argv.includes('--blocked');
-  const row = new Map([[942, 1369], [322, 1367], [321, 1365]]);
-  const start = new Map<number, { x: number; y: number }>();
-  let obstruction: Vehicle | undefined;
-  let movement = 0, contacts = 0, exited = 0, cleared = 0, reversed = false;
-  const change = 129 * 30 + 3;
-  w.traceContact = (a, b) => {
-    if (w.time >= 129 && (row.has(a.id) || row.has(b.id) || a === obstruction || b === obstruction)) contacts++;
+  const w = fixture(1340, 210);
+  const index = w.city.parking.findIndex(p => Math.hypot(p.x - 954.78, p.y - 776.08) < 0.5);
+  assert(index >= 0);
+  const spot = w.city.parking[index], lot = spot.lot!;
+  const gate = lotLayout(w.city.lots[lot])!;
+  assert(gate.fy === 1 && gate.rows === 2 && Math.cos(spot.angle) > 0.99);
+  const street = w.map.nearestSegment(gate.x, gate.y + 3).seg;
+  const approach = laneOf(w, street, -1, 0);
+  const arrival = {
+    lot, street, entrance: gate, curb: gate, pullOver: gate, indoors: false,
+    publicLot: { ...gate, street, bays: [{ spot, index }] }
   };
-  w.traceStep = (subject, phase) => {
-    if (subject !== 'room' || phase !== 'Entity collisions' || w.time < 129 || cleared) return;
-    const v = w.vehicles.get(1129)!;
-    assert(v && v.spec.id === 'minivan' && v.seats[0] === 1130 && !v.towedBy);
-    checkSpace(w, v);
-    if (v.departureBay === 1371 && v.body.vx < -0.5) reversed = true;
-    if (obstruction) assert(v.body.y < obstruction.body.y);
-    if (v.body.y > 797 && !exited) exited = w.time;
-    if (exited && v.body.x < 930) {
-      assert.equal(w.peds.get(1130)?.commute?.lot, 1200);
-      assert.equal(v.departureBay, undefined);
-      cleared = w.time;
+  const next = destination(w, 1200);
+  assert(next.lot !== lot);
+  for (const blocked of [false, true]) {
+    w.vehicles.clear(); w.peds.clear(); w.time = 0;
+    const row = w.city.parking.flatMap((p, i) => {
+      if (p.lot !== lot || Math.abs(p.x - spot.x) > 0.1 || p.y <= spot.y) return [];
+      const car = spawnVehicle(w, vehicleIndex('wagon'), p.x, p.y, p.angle);
+      car.spot = i; car.ctl.handbrake = true;
+      return [{ car, i, p }];
+    });
+    assert.equal(row.length, 3);
+    for (const [i, p] of w.city.parking.entries()) if (p.lot === lot && p.x < gate.x && p.y > spot.y) {
+      const car = spawnVehicle(w, vehicleIndex('sedan'), p.x, p.y, p.angle);
+      car.spot = i; car.ctl.handbrake = true; row.push({ car, i, p });
     }
-  };
-  for (let tick = 0; tick < 210 * 30; tick++) {
-    if (tick === change) {
-      assert.equal(w.vehicles.get(1129)?.parkingTarget?.index, 1371);
-      assert.equal(w.peds.get(1130)?.commute?.lot, 1200);
-      for (const id of row.keys()) start.set(id, { ...w.vehicles.get(id)!.body });
-      if (blocked) {
-        obstruction = spawnVehicle(w, vehicleIndex('sedan'), 947.58, 782, 0);
-        obstruction.ctl.handbrake = true;
+    assert.equal(row.length, 6);
+    const { car: v, ped } = actor(w, 'minivan', gate.x + 10, approach.sy, Math.PI);
+    ped.commute = arrival;
+    let obstruction: Vehicle | undefined;
+    let movement = 0, contacts = 0, exited = 0, cleared = 0, reversed = false, change = -1;
+    w.traceContact = (a, b) => { if (a === v || b === v || a === obstruction || b === obstruction || row.some(r => r.car === a || r.car === b)) contacts++; };
+    for (let tick = 0; tick < 81 * 30; tick++) {
+      if (change < 0 && v.body.y < gate.y && v.body.x > spot.x - 2.5 && Math.cos(v.body.angle) > 0.9) {
+        assert.equal(v.parkingTarget?.index, index);
+        change = tick;
+        ped.commute = next;
+        if (blocked) {
+          obstruction = spawnVehicle(w, vehicleIndex('sedan'), gate.x, gate.y - 10, 0);
+          obstruction.ctl.handbrake = true;
+          assert(obstruction.spec.id === 'sedan' && obstruction.body.y > v.body.y && obstruction.body.y < gate.y);
+        }
+      }
+      if (obstruction && tick === change + 300) { removeVehicle(w, obstruction); obstruction = undefined; }
+      w.time += dt; w.rebuildHashes();
+      cruise(w, v, ped, dt, false, ped.commute);
+      updateVehicles(w, dt);
+      w.rebuildHashes();
+      checkSpace(w, v);
+      resolveContacts(w);
+      if (tick % 60 === 0) trace(w, v, obstruction ?? row[2].car);
+      assert(v.seats[0] === ped.id && !v.towedBy);
+      if (v.departureBay === index && v.body.vx < -0.5) reversed = true;
+      if (obstruction) assert(v.body.y < obstruction.body.y);
+      if (change >= 0 && v.body.y > 797 && !exited) exited = w.time;
+      for (const { car, i, p } of row) {
+        assert(w.vehicles.has(car.id) && !car.seats[0] && car.spot === i);
+        movement = Math.max(movement, Math.hypot(car.body.x - p.x, car.body.y - p.y));
+      }
+      if (exited && v.body.x < 930) {
+        assert.equal(ped.commute?.lot, 1200);
+        assert.equal(v.departureBay, undefined);
+        cleared = w.time;
+        break;
       }
     }
-    if (obstruction && tick === change + 300) {
-      removeVehicle(w, obstruction);
-      obstruction = undefined;
-    }
-    room.tick();
-    for (const [id, origin] of start) {
-      const car = w.vehicles.get(id)!;
-      assert(car && !car.seats[0] && car.spot === row.get(id));
-      movement = Math.max(movement, Math.hypot(car.body.x - origin.x, car.body.y - origin.y));
-    }
+    console.log({ blocked, change, contacts, movement, reversed, exited, cleared });
+    assert(change >= 0 && reversed && exited && cleared && cleared - change * dt < 41);
+    assert.equal(contacts, 0);
+    assert(movement < 0.01);
   }
-  console.log({ blocked, contacts, movement, reversed, exited, cleared });
-  assert(reversed && exited && cleared && cleared < 170);
-  assert.equal(contacts, 0);
-  assert(movement < 0.01);
 
   // Recreate the stopped pose just before the old bypass. The full-lock
   // turn clips the wagon even though the adjacent lane is empty.

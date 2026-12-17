@@ -1,11 +1,9 @@
+import { approach, arm, advance, trace, fixture } from './junction-fixture';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Room } from '../src/server/room';
-import { deterministic } from '../src/server/game/determinism';
-import { Rng } from '../src/shared/rng';
-import { observers, checkSpace } from './junction-fixture';
+import { removeVehicle } from '../src/server/game/factory';
 
 const dir = mkdtempSync(join(tmpdir(), 'gridlock-exit-'));
 process.env.GRIDLOCK_DATA = dir;
@@ -13,42 +11,40 @@ process.env.GRIDLOCK_DATA = dir;
 // The compact passes on the west arm while its old route still targets the south line.
 // Follow the actual eastbound queue too, since later spawn IDs change as traffic clears.
 function exitReplay() {
-  deterministic();
-  const random = new Rng(1338);
-  Math.random = () => random.next();
-  const run = new Room('TRAF', 1338);
-  run.stop();
-  observers(run);
-  const w = run.world, node = w.city.nodes[252];
-  const waiting = new Map<number, number>(), passed = new Set<number>();
+  const w = fixture(1338, 105, 'west'), n = w.map.nearestNode(688, 892);
+  const south = arm(w, n, 'south'), west = arm(w, n, 'west'), east = arm(w, n, 'east');
+  const compact = approach(w, 'compact', south, west, 3);
+  // The driver has drifted into the oncoming lane with the old stop still queued.
+  const out = west.exit;
+  compact.d.pts.push({ x: out.sx, y: out.sy }, { x: out.ex, y: out.ey, axis: 'h', stop: out.to.id });
+  compact.d.seg = west.road.id; compact.d.dir = -1;
+  Object.assign(compact.car.body, { x: n.x - 3, y: west.entry.ey, angle: Math.PI });
+  const line = ['sedan', 'wagon', 'hatchback'].map((model, i) => approach(w, model, west, east, 1 + 9 * i));
+  const waiting = [compact, ...line], passed = new Set<number>();
   let sawPass = false;
-  w.traceStep = (subject, phase) => {
-    if (subject !== 'room' || phase !== 'Entity collisions' || w.time < 20) return;
-    for (const v of w.vehicles.values()) {
-      if (passed.has(v.id)) continue;
-      const b = v.body, d = w.peds.get(v.seats[0])?.ai?.drive;
-      const westbound = v.id === 732;
-      if (!waiting.has(v.id)) {
-        if (w.time > 85 || (!westbound && !(b.x > node.x - 32 && b.x < node.x - 6 &&
-          b.y > node.y && b.y < node.y + 4 && Math.cos(b.angle) > 0.9 && d?.pts[0]?.stop === node.id))) continue;
-        waiting.set(v.id, w.time);
-      }
-      checkSpace(w, v);
-      if (westbound && d?.why === 'head-on standoff' && d.pts[0]?.stop === node.id) sawPass = true;
-      if (westbound ? b.x < node.x - 28 : b.x > node.x + 12 || Math.abs(b.y - node.y) > 12) {
-        assert(d && v.seats[0] && !v.towedBy);
-        if (westbound) assert.equal(d.pts[0]?.stop, 251);
-        console.log('Exit replay cleared', v.id, v.spec.id, w.time.toFixed(2), 's');
-        waiting.delete(v.id);
-        passed.add(v.id);
+  for (let i = 0; i < 105 * 30 && waiting.length; i++) {
+    advance(w, waiting);
+    if (i === 0) {
+      assert.equal(compact.d.why, 'head-on standoff');
+      assert.equal(line[0].d.why, 'head-on standoff');
+      assert.equal(compact.d.pts[0].stop, n.id);
+      assert(Math.cos(compact.car.body.angle) < -0.99);
+    }
+    if (i % 60 === 0) for (const a of waiting) trace(w, a.car, a === compact ? line[0].car : compact.car);
+    for (const a of [...waiting]) {
+      const b = a.car.body;
+      if (a === compact && a.d.why === 'head-on standoff' && a.d.pts[0]?.stop === n.id) sawPass = true;
+      if (a === compact ? b.x < n.x - 28 : b.x > n.x + 12) {
+        assert.equal(a.d.pts[0]?.stop, a === compact ? out.to.id : east.exit.to.id);
+        passed.add(a.car.id);
+        waiting.splice(waiting.indexOf(a), 1);
+        removeVehicle(w, a.car);
       }
     }
-  };
-  for (let k = 0; k < 105 * 30; k++) run.tick();
-  w.traceStep = undefined;
+  }
   assert(sawPass);
-  for (const id of [732, 760, 764, 674]) assert(passed.has(id), 'missing exit ' + id);
-  assert.deepEqual([...waiting.keys()], []);
+  for (const a of [compact, ...line]) assert(passed.has(a.car.id), 'missing exit ' + a.car.spec.id);
+  assert.deepEqual(waiting, []);
 }
 
 try { exitReplay(); } finally { rmSync(dir, { recursive: true, force: true }); }

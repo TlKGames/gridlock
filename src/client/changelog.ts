@@ -3,6 +3,9 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 733, date: '2026-12-17', title: 'Safer junctions', items: [
+    'Drivers who dodge oncoming traffic while crossing an intersection now continue straight ahead once they are back in their lane, instead of turning back toward the queue.',
+  ] },
   { id: 732, date: '2026-12-17', title: 'Fishing boat refunds', items: [
     'When a host deletes a game, the boatyard refunds your commercial hull at full price on your next join. A boat already going into storage stays yours instead.',
     'Check Games for your hull value. Haul in your gear and sell your catch before deletion. Unpaid crew shares are credited separately.',

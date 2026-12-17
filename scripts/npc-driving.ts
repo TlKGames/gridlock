@@ -8,7 +8,7 @@ import { Breakables } from '../src/shared/world/breakables';
 import { LEVEL_BAND } from '../src/shared/world/levels';
 import { hasStopSign, lightState } from '../src/shared/world/traffic';
 import { impoundAt } from '../src/shared/world/impound';
-import { STREET_PROPS, VEHICLES } from '../src/shared/packs';
+import { STREET_PROPS, VEHICLES, WEAPONS } from '../src/shared/packs';
 import assert from 'node:assert/strict';
 import { mock } from 'node:test';
 import { updateVehicles } from '../src/server/game/systems/movement';
@@ -22,6 +22,9 @@ import { planJunctionPass } from '../src/server/game/ai/junctionPass';
 import { mayEnter, commitJunction, nextJunction } from '../src/server/game/ai/junctions';
 import { findRoute, laneOf } from '../src/server/game/ai/route';
 import { giveWeapon, removeVehicle, seatPed, spawnPed, spawnVehicle } from '../src/server/game/factory';
+import { Rng } from '../src/shared/rng';
+import { FX } from '../src/shared/protocol';
+import { hitscan } from '../src/server/game/combat/ranged';
 import { tryFire } from '../src/server/game/combat/fire';
 import { Room } from '../src/server/room';
 
@@ -175,19 +178,43 @@ for (let tick = 0; tick < 30 * 45; tick++) {
 }
 assert(queues.every(q => q.crossed), 'all eight drivers get a turn through the intersection');
 
-w.vehicles.clear(); w.peds.clear();
-const target = driver(lane.sx + 40, lane.sy, 0);
-const shooter = spawnPed(w, pedIndex('civilian'), target.car.body.x - 22, lane.sy);
-shooter.wi = giveWeapon(shooter, weaponIndex('pistol'), 20);
-shooter.trigger = true; shooter.aim = 0;
-w.rebuildHashes();
-// A steady hand: whether a civilian's shot lands is a roll on the world's dice (combat/fire.ts), and
-// this is about what a hit does to the driver.
-shooter.spec = { ...shooter.spec, accuracy: 1 };
-tryFire(w, shooter);
-assert(target.car.hp < target.car.spec.hp && target.ped.ai!.panicT > 0, 'a direct hit spooks a driver beyond the close gunfire radius');
-cruise(w, target.car, target.ped, 1/30, true);
-assert(target.car.ctl.throttle > 0 && !target.car.ctl.handbrake, 'the driver accelerates with a clear escape lane');
+for (const shot of ['miss', 'direct', 'aimed']) {
+  w.vehicles.clear(); w.peds.clear(); w.fx.length = 0;
+  const target = driver(lane.sx + 40, lane.sy, 0);
+  const shooter = spawnPed(w, pedIndex('civilian'), target.car.body.x - 22, lane.sy);
+  const pistol = weaponIndex('pistol');
+  shooter.wi = giveWeapon(shooter, pistol, 20);
+  shooter.trigger = true;
+  shooter.aim = shot === 'miss' ? 0.3 : 0;
+  shooter.spec = { ...shooter.spec, accuracy: 1 };
+  w.rebuildHashes();
+  // A fixed, mid-door-height ray isolates the impact response from trigger spread.
+  if (shot === 'direct') hitscan(w, shooter, shooter.body.x, shooter.body.y, 0.7, 0, WEAPONS[pistol], pistol, 0);
+  else {
+    // Accuracy removes aim error, but the gun still has a spread cone. Use
+    // the same near-center draw for both trigger pulls, independent of traffic.
+    const rng = w.rng;
+    w.rng = new Rng(98);
+    try { tryFire(w, shooter); } finally { w.rng = rng; }
+  }
+  const event = w.fx.find(e => e[0] === FX.Shot && e[7] === shooter.id);
+  assert(event, 'pistol fired');
+  const [, x, y, endX, endY, , material, , endZ, z] = event;
+  const damage = target.car.spec.hp - target.car.hp, panic = target.ped.ai!.panicT;
+  console.log({ shot, ray: [x, y, z, endX, endY, endZ], material, vehicle: damage ? target.car.id : null, damage, panic });
+  if (shot === 'miss') {
+    assert.equal(damage, 0);
+    assert.equal(panic, 0);
+    continue;
+  }
+  assert(Math.abs(endX - (target.car.body.x - target.car.spec.length / 2)) < 0.02);
+  assert(Math.abs(endY - target.car.body.y) < target.car.spec.width / 2);
+  assert(endZ >= 0 && endZ <= target.car.spec.height);
+  assert(damage > 0, 'bullet must hit the target vehicle');
+  assert(panic >= 6, 'a direct hit spooks a driver beyond the close gunfire radius');
+  cruise(w, target.car, target.ped, 1/30, true);
+  assert(target.car.ctl.throttle > 0 && !target.car.ctl.handbrake, 'the driver accelerates with a clear escape lane');
+}
 console.log('Blocked exits, restored traffic, four-way lines and driver gunfire reactions passed');
 
 // A crooked parked car narrows a one-lane approach. A line of cars can pass inside

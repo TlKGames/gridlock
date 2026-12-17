@@ -763,9 +763,9 @@ function advanceLane(w: World, v: Vehicle, p: Ped, d: DriveState, P: ReturnType<
 }
 
 // Avoidance can carry a driver through a junction while route tracking is paused.
-// Resume on the planned exit only once the whole car is beyond the junction.
+// Keep the exit waypoint until the whole car is beyond the junction.
 // Keep the next stop, destination and service route, and run normal clearance below.
-function resumeAfterPass(v: Vehicle, d: DriveState): void {
+function resumeAfterPass(w: World, v: Vehicle, d: DriveState): void {
   const entry = d.pts[0];
   if (!entry?.axis || v.spec.trailer || v.wheelLoad) return;
   const i = d.pts.findIndex((pt, k) => k > 0 && pt.stop !== undefined);
@@ -785,14 +785,28 @@ function resumeAfterPass(v: Vehicle, d: DriveState): void {
   const across = horizontal ? p.y - start.y : p.x - start.x;
   const heading = dir * (horizontal ? Math.cos(b.angle) : Math.sin(b.angle));
   const radius = Math.hypot(v.spec.length, v.spec.width) / 2;
-  if (heading < 0.5 || Math.abs(across) > LANE_W / 2 || along <= radius || along >= Math.abs(length) - radius) return;
+  if (heading < 0.5 || Math.abs(across) > LANE_W / 2 || along >= Math.abs(length) - radius) return;
   if (d.why === 'head-on avoidance') {
     // Leave nearby points to advanceLane. A driver straddling lanes may
     // still be passing, so require the entire footprint in the planned lane.
     if (Math.hypot(p.x - entry.x, p.y - entry.y) < 10) return;
     const lateral = Math.abs(horizontal ? Math.sin(b.angle) : Math.cos(b.angle));
     if (2 * Math.abs(across) + heading * v.spec.width + lateral * v.spec.length > LANE_W) return;
-  }
+    // A dodge can end inside the junction, beyond advanceLane's 10 m
+    // capture radius. Keep following the straight exit instead of steering
+    // back to the entry. Only commit once past the center in the correct lane.
+    if (along <= radius) {
+      if (entry.stop === undefined || i < 2) return;
+      const node = w.city.nodes[entry.stop];
+      if (dir * (horizontal ? p.x - node.x : p.y - node.y) <= 0) return;
+      for (let k = 1; k < i; k++) if (d.pts[k].axis !== end.axis) return;
+      commitJunction(w, v, node);
+      signStops.delete(v);
+      d.pts.splice(0, i - 1);
+      d.junctionWait = 0;
+      return;
+    }
+  } else if (along <= radius) return;
   d.pts.splice(0, i);
   d.junctionWait = 0;
 }
@@ -837,7 +851,7 @@ export function cruise(w: World, v: Vehicle, p: Ped, dt: number, panic = false, 
     d.why = 'yielding to detour'; return;
   }
   if (resolveStandoff(w,v,dt)) { d.why = 'head-on standoff'; return; }
-  if (d.why === 'head-on standoff') resumeAfterPass(v, d);
+  if (d.why === 'head-on standoff') resumeAfterPass(w, v, d);
   const turn = d.pts[0] && !d.pts[0].axis ? d : undefined;
   w.traceStep?.(p.id, 'Check oncoming traffic');
   const avoiding = avoidHeadOn(w, v, dt, turn);
@@ -847,7 +861,11 @@ export function cruise(w: World, v: Vehicle, p: Ped, dt: number, panic = false, 
     d.why = 'head-on avoidance';
     return;
   }
-  if (d.why === 'head-on avoidance') resumeAfterPass(v, d);
+  if (d.why === 'head-on avoidance') {
+    // A driver may have started dodging before the first route preview.
+    if (d.pts.length === 1 && d.pts[0].stop !== undefined) extend(w, d, goal);
+    resumeAfterPass(w, v, d);
+  }
   if (recovering(w, v, d, dt)) { d.why = 'detour'; return; }
   const b = v.body;
   // The lane points are ground coordinates.

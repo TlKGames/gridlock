@@ -1,67 +1,67 @@
 // Replay the four idle observers from traffic.ts, monitoring the stop line before
 // contact resolution. A stationary vehicle disappearing cannot count as passing.
+import { advance, approach, arm, trace, fixture } from './junction-fixture';
 import assert from 'node:assert/strict';
+import { commitJunction } from '../src/server/game/ai/junctions';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Room } from '../src/server/room';
-import { deterministic } from '../src/server/game/determinism';
-import { Rng } from '../src/shared/rng';
-import { observers, checkSpace } from './junction-fixture';
 import { stepVehicle } from '../src/shared/sim/physics';
 import { lightState } from '../src/shared/world/traffic';
 import { vehicleIndex, pedIndex } from '../src/shared/packs';
-import { spawnPed, spawnVehicle, seatPed } from '../src/server/game/factory';
+import { removeVehicle, spawnPed, spawnVehicle, seatPed } from '../src/server/game/factory';
 import { cruise, newDrive } from '../src/server/game/ai/driving';
 import { laneOf } from '../src/server/game/ai/route';
 import { yieldToTurn } from '../src/server/game/ai/manoeuvres';
 
 const dir = mkdtempSync(join(tmpdir(), 'gridlock-queue-'));
 process.env.GRIDLOCK_DATA = dir;
-deterministic();
-const rng = new Rng(1337);
-Math.random = () => rng.next();
-const room = new Room('TRAF', 1337);
-room.stop();
-const w = room.world, dt = 1 / 30;
+const w = fixture(1337, process.argv.includes('--controls') ? 0 : 180, 'south'), dt = 1 / 30;
 function replay() {
-  observers(room);
-  const n = w.city.nodes[252], waiting = new Map<number, number>();
+  const n = w.map.nearestNode(690, 867);
+  assert(!n.lights && n.stopAxis === 'all');
+  const south = arm(w, n, 'south'), north = arm(w, n, 'north'), east = arm(w, n, 'east');
+  const front = approach(w, 'hatchback', south, north, 2.515);
+  const follower = approach(w, 'sedan', south, north, 12);
+  const turn = approach(w, 'pickup', east, south, 3);
+  // Commit the pickup to its left turn, with its nose across the stop line.
+  const exit = south.exit;
+  Object.assign(turn.car.body, { x: n.x + 6.48, y: n.y + 8.415, angle: 2.79 });
+  turn.d.pts = [{ x: exit.sx, y: exit.sy }, { x: exit.ex, y: exit.ey, axis: 'v', stop: exit.to.id }];
+  turn.d.seg = south.road.id; turn.d.dir = 1;
+  front.car.ctl.handbrake = turn.car.ctl.handbrake = true;
+  commitJunction(w, turn.car, n);
+  const queue = [front, turn, follower];
+  const origin = front.car.body.y;
+  let backed = 0, joined = false;
   const passed = new Set<number>();
-  // Earlier events elsewhere in the city can change the next spawn ID.
-  // Require the actual follower to join the queue before the hatchback clears.
-  let follower: number | undefined;
-  let backed = 0, checks = 0;
-  w.traceStep = (subject, phase) => {
-    if (subject !== 'room' || phase !== 'Entity collisions' || w.time < 16) return;
-    checks++;
-    for (const v of w.vehicles.values()) {
-      const b = v.body;
-      if (passed.has(v.id)) continue;
-      const approach = b.x > n.x && b.x < n.x + 4 && b.y > n.y + 6 && b.y < n.y + 24 &&
-        Math.sin(b.angle) < -0.9 && w.peds.get(v.seats[0])?.ai?.drive?.pts[0]?.stop === n.id;
-      if (!waiting.has(v.id) && (v.id === 732 || approach && w.time < 150)) waiting.set(v.id, w.time);
-      if (!waiting.has(v.id)) continue;
-      if (approach && v.id !== 738 && waiting.has(738) && b.y > w.vehicles.get(738)!.body.y) follower ??= v.id;
-      if (v.id === 738) backed = Math.max(backed, b.y - 877.58);
-      checkSpace(w, v);
-      if (v.id === 732 ? b.y > n.y + 18 && b.x < n.x : b.y < n.y - 12 || Math.abs(b.x - n.x) > 12) {
-        console.log('Cleared', v.id, v.spec.id, w.time.toFixed(2), 's after', (w.time - waiting.get(v.id)!).toFixed(2), 's in area');
-        passed.add(v.id);
-        waiting.delete(v.id);
+  for (let i = 0; i < 180 * 30 && queue.length; i++) {
+    advance(w, queue);
+    if (i === 0) {
+      assert.equal(front.d.blocker, turn.car.id);
+      assert.equal(turn.d.blocker, front.car.id);
+      assert.equal(front.d.pts.at(-1)?.stop, north.exit.to.id);
+    }
+    if (i % 60 === 0) for (const a of queue) trace(w, a.car, a === front ? turn.car : front.car);
+    if (queue.includes(front)) {
+      joined ||= follower.car.body.y > front.car.body.y && follower.d.blocker === front.car.id;
+      backed = Math.max(backed, front.car.body.y - origin);
+    }
+    for (const a of [...queue]) {
+      const b = a.car.body;
+      if (a === turn ? b.y > n.y + 18 && b.x < n.x : b.y < n.y - 12) {
+        passed.add(a.car.id);
+        queue.splice(queue.indexOf(a), 1);
+        removeVehicle(w, a.car);
       }
     }
-  };
-  for (let i = 0; i < 180 * 30; i++) room.tick();
-  w.traceStep = undefined;
-  assert(checks > 4800);
+  }
+  console.log({ backed, joined, passed });
   assert(backed > 2 && backed < 3);
-  assert(follower !== undefined, 'missing queued follower');
-  for (const id of [732, 738, follower]) assert(passed.has(id), 'missing crossing ' + id);
-  assert.deepEqual([...waiting.keys()], []);
-  console.log('Junction 252', checks, 'checks, retreat', backed.toFixed(2), 'm');
+  assert(joined, 'missing queued follower');
+  for (const a of [front, turn, follower]) assert(passed.has(a.car.id));
+  assert.deepEqual(queue, []);
 }
-
 function driver(x: number, y: number, angle: number, model = 'sedan') {
   const car = spawnVehicle(w, vehicleIndex(model), x, y, angle);
   const ped = spawnPed(w, pedIndex('civilian'), x, y);
