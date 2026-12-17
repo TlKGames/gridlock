@@ -1,3 +1,5 @@
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { lightState, hasStopSign } from '../src/shared/world/traffic';
 import { lotLayout } from '../src/shared/world/parkingLayout';
 import { legallyParked } from '../src/server/game/ai/parking';
@@ -29,155 +31,162 @@ import { mayEnter, obstructedTurn } from '../src/server/game/ai/junctions';
 import { obstructsRoad } from '../src/server/game/ai/roadObstruction';
 import { footDestination } from '../src/server/game/ai/commute';
 
-// Each scene runs in its own function: variables in a top-level block stay alive for the whole
-// module, so a block-scoped World per scene would pile up until the script ran out of memory.
-function isolated(run: () => void) { run(); }
-
-const w = new World(1337), yard = impound(w.city)!;
-assert(yard);
-const census = createCensus(w.city, w.seed);
-w.registry.setCensus(census);
-// The owners: the household nearest the yard with someone home on a weekday morning (a retiree:
-// the town's working adults are all employed, and the shop counters hire anyone who isn't).
-const retired = new Set(census.residents.filter(r => !r.deceased && (r.age ?? 30) >= RETIRE && outAlone(r)).map(r => r.household));
-const home = census.households.filter(h => retired.has(h.id)).reduce((a, b) => {
-  function distance(lot: number) { const p = footDestination(w, lot).entrance; return Math.hypot(p.x - yard.x, p.y - yard.y); }
-  return distance(a.lot) < distance(b.lot) ? a : b;
-});
-const node = w.map.nearestNode(yard.x + 420, yard.y - 250);
-const car = spawnVehicle(w, vehicleIndex('suv'), node.x, node.y, 0.3, 3, { owner: 'house:' + home.id });
-// Abandon a Bastion at a junction with a stationary line of cars on the shortest approach.
-const player = spawnPed(w, pedIndex('civilian'), node.x, node.y);
-player.player = { id: 1, pid: player.id, ownerKey: 'driver', gear: newGear() } as import('../src/server/game/entities').Player;
-seatPed(w, player, car, 0);
-unseatPed(w, player, false);
-player.body.x = node.x + node.wv; player.body.y = node.y + node.wh;
-const route = findRoute(w, w.map.nearestNode(yard.x, yard.y).id, node.id);
-const incoming = w.city.segs[node.segs.find(id => {
-  const s = w.city.segs[id]; return s.a === route[route.length - 2] || s.b === route[route.length - 2];
-})!];
-const lane = laneOf(w, incoming, incoming.b === node.id ? 1 : -1, 0);
-for (const gap of [2, 9, 16]) {
-  const vehicle = spawnVehicle(w, vehicleIndex('van'), lane.ex - gap * lane.hx, lane.ey - gap * lane.hy, Math.atan2(lane.hy, lane.hx));
-  const occupant = spawnPed(w, pedIndex('civilian'), vehicle.body.x, vehicle.body.y);
-  seatPed(w, occupant, vehicle, 0);
-  occupant.player = player.player; // Keep the test line stationary.
+// Worlds retain large city and collision graphs. Give each group a fresh
+// heap and collect all failures, including a child killed by the OS.
+const groups = new Set<string>();
+const selected = process.argv[2];
+function isolated(group: string, run: () => void) {
+  groups.add(group);
+  if (selected === group) run();
 }
-const record = w.registry.get(car)!;
-record.taken = record.reported = true;
-let hitched = false, tracked = false, lifting = false, lowering = false;
-assert.equal(activeTow(w), undefined);
-updateTowing(w, 1 / 30);
-const standbyTruck = [...w.vehicles.values()].find(v => v.recoveryDriver)!;
-const standby = {x: standbyTruck.body.x, y: standbyTruck.body.y};
-const sideOffset = Math.abs((standby.x - yard.x) * yard.fy - (standby.y - yard.y) * yard.fx);
-assert(sideOffset - standbyTruck.spec.width / 2 > 2.5, 'entire flatbed clears the five-meter drive aisle');
-assert(yard.reserved.every(i => !yard.bays.includes(i)), 'dispatch never allocates the oversized bay');
-assert((yard.x - standby.x) * yard.fx + (yard.y - standby.y) * yard.fy > standbyTruck.spec.length / 2);
-for (let i = 0; i < 30 * 295; i++) {
-  const before = {x: car.body.x, y: car.body.y, alt: car.body.alt};
-  w.time += 1 / 30; w.rebuildHashes(); updateAi(w, 1 / 30); updateTowing(w, 1 / 30);
-  if (car.body.alt < before.alt) {
-    lowering = true;
-    const dx = car.body.x-before.x, dy = car.body.y-before.y;
-    const hx = Math.cos(standbyTruck.body.angle), hy = Math.sin(standbyTruck.body.angle);
-    assert(dx*hx + dy*hy <= 0.001, 'load rolls off the rear of the bed');
-    assert(Math.abs(dy*hx - dx*hy) < 0.001, 'load stays on the bed axis');
-    assert(Math.cos(car.body.angle-standbyTruck.body.angle) > 0.999, 'load keeps its heading while descending');
-    assert(Math.hypot(car.body.x-before.x, car.body.y-before.y) < 0.4, 'unload continuously into the bay');
+
+isolated('dispatch', () => {
+  const w = new World(1337), yard = impound(w.city)!;
+  assert(yard);
+  const census = createCensus(w.city, w.seed);
+  w.registry.setCensus(census);
+  // The owners: the household nearest the yard with someone home on a weekday morning (a retiree:
+  // the town's working adults are all employed, and the shop counters hire anyone who isn't).
+  const retired = new Set(census.residents.filter(r => !r.deceased && (r.age ?? 30) >= RETIRE && outAlone(r)).map(r => r.household));
+  const home = census.households.filter(h => retired.has(h.id)).reduce((a, b) => {
+    function distance(lot: number) { const p = footDestination(w, lot).entrance; return Math.hypot(p.x - yard.x, p.y - yard.y); }
+    return distance(a.lot) < distance(b.lot) ? a : b;
+  });
+  const node = w.map.nearestNode(yard.x + 420, yard.y - 250);
+  const car = spawnVehicle(w, vehicleIndex('suv'), node.x, node.y, 0.3, 3, { owner: 'house:' + home.id });
+  // Abandon a Bastion at a junction with a stationary line of cars on the shortest approach.
+  const player = spawnPed(w, pedIndex('civilian'), node.x, node.y);
+  player.player = { id: 1, pid: player.id, ownerKey: 'driver', gear: newGear() } as import('../src/server/game/entities').Player;
+  seatPed(w, player, car, 0);
+  unseatPed(w, player, false);
+  player.body.x = node.x + node.wv; player.body.y = node.y + node.wh;
+  const route = findRoute(w, w.map.nearestNode(yard.x, yard.y).id, node.id);
+  const incoming = w.city.segs[node.segs.find(id => {
+    const s = w.city.segs[id]; return s.a === route[route.length - 2] || s.b === route[route.length - 2];
+  })!];
+  const lane = laneOf(w, incoming, incoming.b === node.id ? 1 : -1, 0);
+  for (const gap of [2, 9, 16]) {
+    const vehicle = spawnVehicle(w, vehicleIndex('van'), lane.ex - gap * lane.hx, lane.ey - gap * lane.hy, Math.atan2(lane.hy, lane.hx));
+    const occupant = spawnPed(w, pedIndex('civilian'), vehicle.body.x, vehicle.body.y);
+    seatPed(w, occupant, vehicle, 0);
+    occupant.player = player.player; // Keep the test line stationary.
   }
-  updateVehicles(w, 1 / 30); w.rebuildHashes(); resolveContacts(w);
-  const marker = activeTow(w);
-  if (marker) {
-    const truck = [...w.vehicles.values()].find(o => o.recoveryDriver)!;
-    assert.equal(truck.id, standbyTruck.id);
-    assert.deepEqual([marker.x, marker.y], [truck.body.x, truck.body.y]);
-    assert.equal(marker.loaded, !!car.towedBy);
-    if (!tracked) {
-      assert(towStatus(w).includes('target #' + car.id) && towStatus(w).includes('since moving 1 m'));
-      const observer = {pid: player.id, sent: new Map(), snapCount: 0, respect: {}} as import('../src/server/game/entities').Player;
-      const snapshot = buildSnapshot(w, observer);
-      assert(snapshot.t === 's' && snapshot.you.towTruck?.x === marker.x, 'dispatch is visible across town');
+  const record = w.registry.get(car)!;
+  record.taken = record.reported = true;
+  let hitched = false, tracked = false, lifting = false, lowering = false;
+  assert.equal(activeTow(w), undefined);
+  updateTowing(w, 1 / 30);
+  const standbyTruck = [...w.vehicles.values()].find(v => v.recoveryDriver)!;
+  const standby = {x: standbyTruck.body.x, y: standbyTruck.body.y};
+  const sideOffset = Math.abs((standby.x - yard.x) * yard.fy - (standby.y - yard.y) * yard.fx);
+  assert(sideOffset - standbyTruck.spec.width / 2 > 2.5, 'entire flatbed clears the five-meter drive aisle');
+  assert(yard.reserved.every(i => !yard.bays.includes(i)), 'dispatch never allocates the oversized bay');
+  assert((yard.x - standby.x) * yard.fx + (yard.y - standby.y) * yard.fy > standbyTruck.spec.length / 2);
+  for (let i = 0; i < 30 * 295; i++) {
+    const before = {x: car.body.x, y: car.body.y, alt: car.body.alt};
+    w.time += 1 / 30; w.rebuildHashes(); updateAi(w, 1 / 30); updateTowing(w, 1 / 30);
+    if (car.body.alt < before.alt) {
+      lowering = true;
+      const dx = car.body.x-before.x, dy = car.body.y-before.y;
+      const hx = Math.cos(standbyTruck.body.angle), hy = Math.sin(standbyTruck.body.angle);
+      assert(dx*hx + dy*hy <= 0.001, 'load rolls off the rear of the bed');
+      assert(Math.abs(dy*hx - dx*hy) < 0.001, 'load stays on the bed axis');
+      assert(Math.cos(car.body.angle-standbyTruck.body.angle) > 0.999, 'load keeps its heading while descending');
+      assert(Math.hypot(car.body.x-before.x, car.body.y-before.y) < 0.4, 'unload continuously into the bay');
     }
-    tracked ||= !marker.loaded;
+    updateVehicles(w, 1 / 30); w.rebuildHashes(); resolveContacts(w);
+    const marker = activeTow(w);
+    if (marker) {
+      const truck = [...w.vehicles.values()].find(o => o.recoveryDriver)!;
+      assert.equal(truck.id, standbyTruck.id);
+      assert.deepEqual([marker.x, marker.y], [truck.body.x, truck.body.y]);
+      assert.equal(marker.loaded, !!car.towedBy);
+      if (!tracked) {
+        assert(towStatus(w).includes('target #' + car.id) && towStatus(w).includes('since moving 1 m'));
+        const observer = {pid: player.id, sent: new Map(), snapCount: 0, respect: {}} as import('../src/server/game/entities').Player;
+        const snapshot = buildSnapshot(w, observer);
+        assert(snapshot.t === 's' && snapshot.you.towTruck?.x === marker.x, 'dispatch is visible across town');
+      }
+      tracked ||= !marker.loaded;
+    }
+    if (car.towedBy && car.body.alt > 0 && car.body.alt < 1) {
+      lifting = true;
+      assert(standbyTruck.ctl.handbrake, 'flatbed holds position while winching');
+    }
+    if (car.towedBy && !hitched) {
+      const pins: { x: number; y: number; label: string }[] = [];
+      const ctx = new Proxy({}, { get: () => () => {} }) as CanvasRenderingContext2D;
+      drawTow(ctx, marker, (x,y) => [x,y], false, pins);
+      assert.equal(pins[0].label, 'Tow truck — returning to impound');
+      const restarted = new World(1337);
+      restarted.registry.load(structuredClone(w.registry.save()));
+      const recovered = restarted.registry.find(car.vin)!;
+      assert.equal(recovered.slot, 'parking:' + record.impoundBay);
+      assert(recovered.reported && recovered.taken);
+      hitched = true;
+    }
+    if (record.impoundBay !== undefined && record.slot) break;
   }
-  if (car.towedBy && car.body.alt > 0 && car.body.alt < 1) {
-    lifting = true;
-    assert(standbyTruck.ctl.handbrake, 'flatbed holds position while winching');
+  assert(tracked && !activeTow(w), 'dispatch clears after delivery');
+  assert(hitched && lifting && lowering, 'truck winched the car on and lowered it at the yard');
+  assert(record.slot && record.impoundBay !== undefined, 'truck deposited the car at the impound');
+  for (let i = 0; i < 1800; i++) {
+    w.time += 1 / 30; w.rebuildHashes(); updateTowing(w, 1 / 30); updateVehicles(w, 1 / 30);
   }
-  if (car.towedBy && !hitched) {
-    const pins: { x: number; y: number; label: string }[] = [];
-    const ctx = new Proxy({}, { get: () => () => {} }) as CanvasRenderingContext2D;
-    drawTow(ctx, marker, (x,y) => [x,y], false, pins);
-    assert.equal(pins[0].label, 'Tow truck — returning to impound');
-    const restarted = new World(1337);
-    restarted.registry.load(structuredClone(w.registry.save()));
-    const recovered = restarted.registry.find(car.vin)!;
-    assert.equal(recovered.slot, 'parking:' + record.impoundBay);
-    assert(recovered.reported && recovered.taken);
-    hitched = true;
+  assert(w.vehicles.has(standbyTruck.id) && standbyTruck.ctl.handbrake);
+  assert(Math.hypot(standbyTruck.body.x - standby.x, standbyTruck.body.y - standby.y) < 0.1, 'same truck parks back inside the yard');
+  const saved = structuredClone(w.registry.save());
+  const reloaded = new World(1337); reloaded.registry.load(saved);
+  assert.equal(reloaded.registry.find(car.vin)?.slot, record.slot);
+  assert.equal(reloaded.registry.find(car.vin)?.angle, car.body.angle);
+  assert.equal(reloaded.registry.find(car.vin)?.owner, record.owner);
+  // Reload a pre-side-bay save with one VIN in the converted row and another
+  // already occupying the first regular stall. Neither claim may replace the other.
+  const legacy = structuredClone(saved.find(r => r.vin === car.vin)!);
+  legacy.vin += '-legacy';
+  legacy.impoundBay = w.city.parking.length + 10;
+  legacy.slot = 'parking:' + legacy.impoundBay;
+  const migratedWorld = new World(1337);
+  migratedWorld.registry.load([legacy, ...structuredClone(saved)]);
+  const migrated = migratedWorld.registry.find(legacy.vin)!;
+  assert(yard.bays.includes(migrated.impoundBay!) && migrated.impoundBay !== record.impoundBay);
+  assert.equal(migratedWorld.registry.atSlot(migrated.slot!)?.vin, legacy.vin);
+  assert.equal(migratedWorld.registry.atSlot(record.slot!)?.vin, car.vin);
+  const pool = new ResidentPool(w, census, new HouseholdParking(w, census));
+  const second = spawnVehicle(w, vehicleIndex('sedan'), node.x, node.y, -0.4, 3, {owner: 'test:second'});
+  const secondRecord = w.registry.get(second)!;
+  const site = w.city.lots[yard.lot].rect;
+  let claimedByOwner = false, clearedYard = false, secondLoaded = false;
+  for (let i = 0; i < 30 * 500; i++) {
+    w.time += 1 / 30; w.rebuildHashes();
+    if (i % 15 === 0) pool.update();
+    updateAi(w, 1 / 30); updateNpcPeds(w, 1 / 30); updateTowing(w, 1 / 30);
+    updateVehicles(w, 1 / 30); w.rebuildHashes(); resolveContacts(w);
+    claimedByOwner ||= w.peds.get(car.seats[0])?.resident?.household === home.id;
+    clearedYard ||= claimedByOwner && (car.body.x < site.x0 || car.body.x > site.x1 || car.body.y < site.y0 || car.body.y > site.y1);
+    secondLoaded ||= second.towedBy === standbyTruck.id;
+    if (clearedYard && secondRecord.slot && secondLoaded && Math.hypot(standbyTruck.body.x - standby.x, standbyTruck.body.y - standby.y) < 0.1) break;
   }
-  if (record.impoundBay !== undefined && record.slot) break;
-}
-assert(tracked && !activeTow(w), 'dispatch clears after delivery');
-assert(hitched && lifting && lowering, 'truck winched the car on and lowered it at the yard');
-assert(record.slot && record.impoundBay !== undefined, 'truck deposited the car at the impound');
-for (let i = 0; i < 1800; i++) {
-  w.time += 1 / 30; w.rebuildHashes(); updateTowing(w, 1 / 30); updateVehicles(w, 1 / 30);
-}
-assert(w.vehicles.has(standbyTruck.id) && standbyTruck.ctl.handbrake);
-assert(Math.hypot(standbyTruck.body.x - standby.x, standbyTruck.body.y - standby.y) < 0.1, 'same truck parks back inside the yard');
-const saved = structuredClone(w.registry.save());
-const reloaded = new World(1337); reloaded.registry.load(saved);
-assert.equal(reloaded.registry.find(car.vin)?.slot, record.slot);
-assert.equal(reloaded.registry.find(car.vin)?.angle, car.body.angle);
-assert.equal(reloaded.registry.find(car.vin)?.owner, record.owner);
-// Reload a pre-side-bay save with one VIN in the converted row and another
-// already occupying the first regular stall. Neither claim may replace the other.
-const legacy = structuredClone(saved.find(r => r.vin === car.vin)!);
-legacy.vin += '-legacy';
-legacy.impoundBay = w.city.parking.length + 10;
-legacy.slot = 'parking:' + legacy.impoundBay;
-const migratedWorld = new World(1337);
-migratedWorld.registry.load([legacy, ...structuredClone(saved)]);
-const migrated = migratedWorld.registry.find(legacy.vin)!;
-assert(yard.bays.includes(migrated.impoundBay!) && migrated.impoundBay !== record.impoundBay);
-assert.equal(migratedWorld.registry.atSlot(migrated.slot!)?.vin, legacy.vin);
-assert.equal(migratedWorld.registry.atSlot(record.slot!)?.vin, car.vin);
-const pool = new ResidentPool(w, census, new HouseholdParking(w, census));
-const second = spawnVehicle(w, vehicleIndex('sedan'), node.x, node.y, -0.4, 3, {owner: 'test:second'});
-const secondRecord = w.registry.get(second)!;
-const site = w.city.lots[yard.lot].rect;
-let claimedByOwner = false, clearedYard = false, secondLoaded = false;
-for (let i = 0; i < 30 * 500; i++) {
-  w.time += 1 / 30; w.rebuildHashes();
-  if (i % 15 === 0) pool.update();
-  updateAi(w, 1 / 30); updateNpcPeds(w, 1 / 30); updateTowing(w, 1 / 30);
-  updateVehicles(w, 1 / 30); w.rebuildHashes(); resolveContacts(w);
-  claimedByOwner ||= w.peds.get(car.seats[0])?.resident?.household === home.id;
-  clearedYard ||= claimedByOwner && (car.body.x < site.x0 || car.body.x > site.x1 || car.body.y < site.y0 || car.body.y > site.y1);
-  secondLoaded ||= second.towedBy === standbyTruck.id;
-  if (clearedYard && secondRecord.slot && secondLoaded && Math.hypot(standbyTruck.body.x - standby.x, standbyTruck.body.y - standby.y) < 0.1) break;
-}
-assert(claimedByOwner && clearedYard, 'owner retrieves the original VIN and drives out while towing runs');
-assert.equal(record.impoundBay, undefined);
-assert(secondLoaded && secondRecord.slot && yard.bays.includes(secondRecord.impoundBay!), 'same truck completes second delivery');
-assert(Math.hypot(standbyTruck.body.x - standby.x, standbyTruck.body.y - standby.y) < 0.1, 'parks clear after second call');
-console.log('Two consecutive tows completed and the owner drove out of the impound.');
+  assert(claimedByOwner && clearedYard, 'owner retrieves the original VIN and drives out while towing runs');
+  assert.equal(record.impoundBay, undefined);
+  assert(secondLoaded && secondRecord.slot && yard.bays.includes(secondRecord.impoundBay!), 'same truck completes second delivery');
+  assert(Math.hypot(standbyTruck.body.x - standby.x, standbyTruck.body.y - standby.y) < 0.1, 'parks clear after second call');
+  console.log('Two consecutive tows completed and the owner drove out of the impound.');
 
-const j = w.city.nodes.find(n => n.lights && n.segs.length === 4 && n.wv >= 12 && n.wh >= 12)!;
-const approach = spawnVehicle(w, vehicleIndex('sedan'), j.x - j.wv / 2 - 5, j.y + 1.8, 0);
-const exit = { x: j.x + j.wv / 2 + 1, y: j.y + 1.8 };
-const van = spawnVehicle(w, vehicleIndex('van'), j.x + j.wv / 2 - 0.25, j.y - j.wh / 2 + 0.25, 1.1);
-w.rebuildHashes();
-assert(obstructsRoad(w, van.body.x, van.body.y, van.body.angle, van.spec));
-assert(mayEnter(w, approach, j, 'h', exit));
-assert(!obstructedTurn(w, approach, j, [exit]), 'crosswalk obstruction leaves straight movement open');
-assert(obstructedTurn(w, approach, j, [van.body]), 'driver must avoid the blocked turn');
+  const j = w.city.nodes.find(n => n.lights && n.segs.length === 4 && n.wv >= 12 && n.wh >= 12)!;
+  const approach = spawnVehicle(w, vehicleIndex('sedan'), j.x - j.wv / 2 - 5, j.y + 1.8, 0);
+  const exit = { x: j.x + j.wv / 2 + 1, y: j.y + 1.8 };
+  const van = spawnVehicle(w, vehicleIndex('van'), j.x + j.wv / 2 - 0.25, j.y - j.wh / 2 + 0.25, 1.1);
+  w.rebuildHashes();
+  assert(obstructsRoad(w, van.body.x, van.body.y, van.body.angle, van.spec));
+  assert(mayEnter(w, approach, j, 'h', exit));
+  assert(!obstructedTurn(w, approach, j, [exit]), 'crosswalk obstruction leaves straight movement open');
+  assert(obstructedTurn(w, approach, j, [van.body]), 'driver must avoid the blocked turn');
+});
 
 // An occupied line of cars lies between the truck and its pickup. Check real contact
 // resolution too: even a low throttle floor can shove a whole row of cars.
-isolated(() => {
+isolated('approach', () => {
   const scene = new World(1337);
   const s = scene.city.segs.find(s => s.axis === 'h' && s.lanes === 1 && !s.alley && s.x1 - s.x0 > 100)!;
   const x = s.x0 + 25, y = s.y0 + 1.8;
@@ -201,7 +210,7 @@ isolated(() => {
 });
 
 // A pickup across the centerline must yield to the sedan approaching that lane.
-isolated(() => {
+isolated('approach', () => {
   const scene = new World(1337);
   const s = scene.city.segs.find(s => s.axis === 'h' && s.lanes === 1 && !s.alley && s.x1 - s.x0 > 100)!;
   const x = s.x0 + 35;
@@ -227,7 +236,7 @@ isolated(() => {
 
 // A parked neighbor is just inside the flatbed's side safety margin at a
 // mid-block driveway. Pulling straight ahead opens the gap without contact.
-isolated(() => {
+isolated('approach', () => {
   const scene = new World(1337);
   const road = scene.city.segs.find(s => s.axis === 'h' && s.parking && s.x1-s.x0 > 100)!;
   const x = road.x0 + 40, y = road.y0 + 1.8;
@@ -250,7 +259,7 @@ isolated(() => {
 });
 
 // Also start bumper-close, where a forward lane change cannot clear the line.
-isolated(() => { for (const tight of [false, true]) {
+isolated('approach', () => { for (const tight of [false, true]) {
   const scene = new World(1337);
   const road = scene.city.segs.find(s => s.axis === 'h' && s.lanes === 1 && !s.alley && s.x1 - s.x0 > 100)!;
   const x = road.x0 + 25, y = road.y0 + 1.8;
@@ -279,7 +288,7 @@ isolated(() => { for (const tight of [false, true]) {
 } });
 
 // An oncoming van enters only after the truck is alongside the line.
-isolated(() => {
+isolated('approach', () => {
   const scene = new World(1337);
   const road = scene.city.segs.find(s => s.axis === 'h' && s.lanes === 1 && !s.alley && s.x1-s.x0 > 110)!;
   const x = road.x0+25, y = road.y0+1.8;
@@ -316,7 +325,7 @@ isolated(() => {
 
 // Even when the destination is around a corner, keep the incoming lane
 // throughout the open block. Check both axes and both directions.
-isolated(() => { for (const axis of ['h', 'v'] as const) for (const dir of [-1, 1] as const) {
+isolated('approach', () => { for (const axis of ['h', 'v'] as const) for (const dir of [-1, 1] as const) {
   const scene = new World(1337);
   const road = scene.city.segs.find(s => s.axis === axis && s.x1 - s.x0 + s.y1 - s.y0 > 115 &&
     scene.city.nodes[dir === 1 ? s.b : s.a].segs.length >= 3)!;
@@ -468,15 +477,17 @@ function crosswalk(blocked: boolean) {
 }
 // One ordinary run plus scarce planning time. Keep the same driving,
 // clearance, delivery deadline and waiting-traffic assertions at every rate.
-for (const rate of [0, 2, 5]) for (const blocked of [false, true]) {
-  let stamp = 0;
-  const clock = rate ? mock.method(performance, 'now', () => stamp += rate) : undefined;
-  try { crosswalk(blocked); } finally { clock?.mock.restore(); }
-}
+isolated('crosswalk', () => {
+  for (const rate of [0, 2, 5]) for (const blocked of [false, true]) {
+    let stamp = 0;
+    const clock = rate ? mock.method(performance, 'now', () => stamp += rate) : undefined;
+    try { crosswalk(blocked); } finally { clock?.mock.restore(); }
+  }
+});
 
 // A flatbed angled across the western crosswalk, with a van beside
 // its rear quarter and another car behind the van (night-time playtest).
-isolated(() => { for (const leg of ['pickup', 'delivery', 'standby']) {
+isolated('merges', () => { for (const leg of ['pickup', 'delivery', 'standby']) {
   const loaded = leg === 'delivery';
   const scene = new World(1337);
   const yard = impound(scene.city)!;
@@ -515,7 +526,7 @@ isolated(() => { for (const leg of ['pickup', 'delivery', 'standby']) {
 
 // The center is outside the old recovery radius, but the tail covers the
 // western crosswalk. Neither bumper has clearance until the lead taxi moves.
-isolated(() => { for (const loaded of [false, true]) {
+isolated('merges', () => { for (const loaded of [false, true]) {
   const scene = new World(1337);
   const node = scene.city.nodes.find(n => n.lights && n.segs.length === 4)!;
   const x = node.x - node.wv / 2 - 4, y = node.y - 1.8;
@@ -558,7 +569,7 @@ isolated(() => { for (const loaded of [false, true]) {
 
 // A car left diagonally in a lot entrance is outside the travel lanes.
 // A manually parked neighbor has no slot claim but fits within its stripes.
-isolated(() => { for (const angledExit of [false, true]) {
+isolated('merges', () => { for (const angledExit of [false, true]) {
   const scene = new World(1337), yard = impound(scene.city)!;
   const [lot, gate] = [...driveways(scene.map)].filter(([id]) => id !== yard.lot)
     .sort(([,a], [,b]) => Math.hypot(a.x-yard.x, a.y-yard.y) - Math.hypot(b.x-yard.x, b.y-yard.y))[0];
@@ -628,7 +639,7 @@ isolated(() => { for (const angledExit of [false, true]) {
 
 // Stage the reported pickup with the truck's center already in the street
 // and the target at its tail. Drive both approaches during the winch and merge.
-isolated(() => {
+isolated('driveways', () => {
   const scene = new World(1337), yard = impound(scene.city)!;
   const [, gate] = [...driveways(scene.map)].filter(([id]) => id !== yard.lot)
     .sort(([,a], [,b]) => Math.hypot(a.x-yard.x, a.y-yard.y) - Math.hypot(b.x-yard.x, b.y-yard.y))[0];
@@ -673,7 +684,7 @@ isolated(() => {
 });
 
 // The cab straddles the curb at hitch time, with a parked taxi ahead.
-isolated(() => {
+isolated('driveways', () => {
   const scene = new World(1337);
   const gate = [...driveways(scene.map).values()].find(g => g.fy === 1 &&
     Math.abs(scene.map.nearestNode(g.x, g.y).x - g.x) > 30)!;
@@ -709,7 +720,7 @@ isolated(() => {
 
 // A driveway pickup one block from a flatbed whose rear corner overhangs
 // the sidewalk. The lead sedan clears after six seconds of bumper-to-bumper traffic.
-isolated(() => {
+isolated('driveways', () => {
   const scene = new World(1337), yard = impound(scene.city)!;
   const [, gate] = [...driveways(scene.map)].filter(([id, g]) => {
     const road = scene.map.nearestSegment(g.x, g.y).seg;
@@ -751,7 +762,7 @@ isolated(() => {
 });
 
 // Civilian AI asks for the shared planner before municipal services each tick.
-isolated(() => {
+isolated('driveways', () => {
   const scene = new World(1337), yard = impound(scene.city)!;
   const spot = scene.city.parking.find(s => s.lot !== undefined && Math.hypot(s.x-yard.x, s.y-yard.y) > 100)!;
   const commuter = spawnVehicle(scene, vehicleIndex('sedan'), spot.x, spot.y, spot.angle + 0.3);
@@ -785,7 +796,7 @@ isolated(() => {
 
 // In a saved Bayhaven room a sedan stopped across the flatbed's lane
 // 36 m before an all-way stop. The truck still owes a full stop after passing.
-isolated(() => {
+isolated('driveways', () => {
   const scene = new World(1337);
   const node = scene.map.nearestNode(1381, 850);
   const road = scene.city.segs[node.segs.find(i => scene.city.segs[i].axis === 'h' && scene.city.segs[i].b === node.id)!];
@@ -818,7 +829,7 @@ isolated(() => {
 
 // The flatbed approaches a driveway on the next street. A stationary line of cars
 // fills the exit lane. Depending on the scenario it clears or forces a detour.
-isolated(() => { for (const scenario of ['queue opens', 'queue stays', 'plan alternate', 'original reopens']) {
+isolated('queues', () => { for (const scenario of ['queue opens', 'queue stays', 'plan alternate', 'original reopens']) {
   const persistentQueue = scenario !== 'queue opens';
   const scene = new World(1337);
   const [gate, road, node] = [...driveways(scene.map).values()].flatMap(gate => {
@@ -919,7 +930,7 @@ isolated(() => { for (const scenario of ['queue opens', 'queue stays', 'plan alt
 
 // A previously valid curb slot at a corner stays addressable in old saves,
 // but an empty car there is dispatched for towing. A legal neighbor stays.
-isolated(() => {
+isolated('curbs', () => {
   const scene = new World(1337);
   const curb = scene.city.parking.filter(p => p.lot === undefined);
   const spec = VEHICLES[vehicleIndex('sedan')];
@@ -936,7 +947,7 @@ isolated(() => {
 });
 
 // Recover an unoccupied sedan deep in a full public lot through its driveway.
-isolated(() => {
+isolated('curbs', () => {
   const scene = new World(1337), yard = impound(scene.city)!;
   const [lot, gate] = [...driveways(scene.map)].filter(([id]) => id !== yard.lot && lotLayout(scene.city.lots[id])!.length > 18)
     .sort(([,a], [,b]) => Math.hypot(a.x-yard.x, a.y-yard.y) - Math.hypot(b.x-yard.x, b.y-yard.y))[0];
@@ -958,7 +969,7 @@ isolated(() => {
 
 // A driver boxed against the side of a stopped flatbed must check the
 // adjacent lane, then steer out when the oncoming vehicle clears.
-isolated(() => {
+isolated('curbs', () => {
   const scene = new World(1337);
   const road = scene.city.segs.find(s => s.axis === 'h' && s.parking && s.lanes === 1 && !s.alley && s.x1-s.x0 > 70)!;
   const lane = laneOf(scene, road, -1, 0), x = (road.x0+road.x1)/2;
@@ -986,7 +997,7 @@ isolated(() => {
 
 // Dispatch to a truck-sized obstruction near a junction, with the flatbed
 // already parallel to it and another vehicle occupying the curb strip.
-isolated(() => {
+isolated('curbs', () => {
   const scene = new World(1337), yard = impound(scene.city)!;
   const road = scene.city.segs.filter(s => s.axis === 'h' && s.parking && s.x1-s.x0 > 70)
     .sort((a,b) => Math.hypot(a.x0-yard.x,a.y0-yard.y)-Math.hypot(b.x0-yard.x,b.y0-yard.y))[0];
@@ -1011,7 +1022,7 @@ isolated(() => {
 
 // Loaded flatbed across a two-way street, parked car by its cab and lines of cars
 // approaching from both sides. Let each driver run its own normal controller.
-isolated(() => { for (const [angle, atCurb] of [[1.3,false], [2.88,false], [2.88,true]] as const) {
+isolated('loaded', () => { for (const [angle, atCurb] of [[1.3,false], [2.88,false], [2.88,true]] as const) {
   const scene = new World(1337), yard = impound(scene.city)!;
   const road = scene.city.segs.filter(s => s.axis === 'h' && s.parking && s.lanes === 1 && !s.alley && s.x1-s.x0 > 95)
     .sort((a,b) => Math.hypot(a.x0-yard.x,a.y0-yard.y)-Math.hypot(b.x0-yard.x,b.y0-yard.y))[0];
@@ -1065,7 +1076,7 @@ isolated(() => { for (const [angle, atCurb] of [[1.3,false], [2.88,false], [2.88
 } });
 // A stationary car immediately in front leaves the angled bed over the line.
 // The only clear way back into lane starts behind the truck.
-isolated(() => { for (const leg of ['pickup', 'standby']) {
+isolated('loaded', () => { for (const leg of ['pickup', 'standby']) {
   const scene = new World(1337);
   const road = scene.city.segs.find(s => s.axis === 'h' && s.lanes === 1 && !s.alley && s.x1-s.x0 > 80 && scene.city.nodes[s.b].lights)!;
   const lane = laneOf(scene,road,1,0);
@@ -1111,7 +1122,7 @@ isolated(() => { for (const leg of ['pickup', 'standby']) {
 } });
 // A normal line at a signal is not a recovery job. Hold for longer than the
 // road-escape timer, then follow both cars across when they move on green.
-isolated(() => { for (const control of ['queue', 'red', 'stop']) {
+isolated('loaded', () => { for (const control of ['queue', 'red', 'stop']) {
   const scene = new World(1337);
   const node = scene.city.nodes.find(n => n.segs.length === 4 &&
     (control === 'stop' ? hasStopSign(n, 'h') : n.lights))!;
@@ -1153,7 +1164,7 @@ isolated(() => { for (const control of ['queue', 'red', 'stop']) {
 
 // A dispatched flatbed and a civilian approach two occupied cars wedged
 // diagonally in a signalized box. Test both an open path and a blocked exit.
-isolated(() => { for (const scenario of ['clear lane', 'blocked exit', 'all exits blocked']) {
+isolated('signals', () => { for (const scenario of ['clear lane', 'blocked exit', 'all exits blocked', 'held load']) {
   const blockedExit = scenario !== 'clear lane';
   const sealed = scenario === 'all exits blocked';
   const scene = new World(1337), yard = impound(scene.city)!;
@@ -1173,6 +1184,8 @@ isolated(() => { for (const scenario of ['clear lane', 'blocked exit', 'all exit
   while (record.towReservation === undefined && scene.time < 120) {
     scene.time += dt; scene.rebuildHashes(); updateTowing(scene, dt);
   }
+  const westbound = laneOf(scene, outgoing, -1, 0);
+  const dispatched = scene.time;
   const bay = record.towReservation;
   assert(bay !== undefined, 'flatbed accepted the original call');
   // Start the assigned unit on the approach. Everything after this uses the
@@ -1197,7 +1210,8 @@ isolated(() => { for (const scenario of ['clear lane', 'blocked exit', 'all exit
   driver.ai!.drive = newDrive(scene, follower);
   driver.ai!.drive.serviceRoads = [incoming.id, outgoing.id];
   const box = (v: Vehicle) => ({...v.body, hl: v.spec.length/2, hw: v.spec.width/2});
-  let diverted = false, pickedUp = false, civilianCleared = false;
+  let diverted = false, pickedUp = false, civilianCleared = false, shifted = false;
+  let lastReason = '';
   // Four minutes: a detour around the wedged cars and the block back to the yard are each a lap of
   // Bayhaven's long blocks.
   for (let tick = 0; tick < 240/dt && !record.slot; tick++) {
@@ -1219,9 +1233,43 @@ isolated(() => { for (const scenario of ['clear lane', 'blocked exit', 'all exit
     resolveContacts(scene);
     if (!pickedUp && !target.towedBy) diverted ||= Math.abs(truck.body.y-node.y) > node.wh/2+4;
     pickedUp ||= target.towedBy === truck.id;
+    const drive = scene.peds.get(truck.seats[0])?.ai?.drive;
+    if (pickedUp && drive && drive.route[0] === node.id && drive.why !== lastReason) {
+      lastReason = drive.why;
+      console.log(scenario, (scene.time - dispatched).toFixed(2), drive.why,
+        { signal: lightState(node, 'h', scene.time), next: drive.route[1], blocker: drive.blocker,
+          stopLineGap: truck.body.x - westbound.ex - truck.spec.length / 2,
+          occupied: blockers.filter(v => Math.abs(v.body.y - westbound.ey) < node.wh / 2).map(v => v.id) });
+    }
+    if (pickedUp && drive?.why === 'changing lanes before blocked junction') {
+      shifted = true;
+      const b = truck.body;
+      const front = b.x - (Math.abs(Math.cos(b.angle)) * truck.spec.length + Math.abs(Math.sin(b.angle)) * truck.spec.width) / 2;
+      assert(front >= westbound.ex - 0.01, 'stay behind the westbound stop line during the lane change');
+    }
+    if (pickedUp && !record.slot) {
+      assert.equal(record.impoundBay, bay);
+      assert.equal(target.towedBy, truck.id);
+    }
+    if (scenario === 'held load' && pickedUp && drive?.why === 'yielding at junction' && truck.ctl.handbrake) {
+      // Skip the stationary interval only in this extra watchdog check.
+      updateTowing(scene, dt);
+      scene.time += 301;
+      updateTowing(scene, dt);
+      assert(activeTow(scene)?.loaded && target.towedBy === truck.id && record.impoundBay === bay);
+      break;
+    }
     civilianCleared ||= follower.body.x > node.x+node.wv/2+6 || Math.abs(follower.body.y-node.y) > node.wh/2+6;
     assert(record.slot || activeTow(scene), 'keep the call until delivery');
   }
+  const seconds = scene.time - dispatched;
+  console.log(scenario, { bay, diverted, pickedUp, civilianCleared, shifted, seconds });
+  if (scenario === 'held load') {
+    assert(seconds > 300, 'exercise the stalled-load watchdog');
+    continue;
+  }
+  assert(seconds <= 240 + 1e-6);
+  if (scenario === 'blocked exit') assert(shifted, 'replan the loaded return');
   assert.equal(diverted, blockedExit && !sealed, 'take a side street only when the exit is obstructed');
   assert(pickedUp && civilianCleared, 'both the tow call and following traffic make progress');
   assert.equal(record.slot, 'parking:' + bay, 'deliver the dispatched vehicle to the reserved bay');
@@ -1229,8 +1277,9 @@ isolated(() => { for (const scenario of ['clear lane', 'blocked exit', 'all exit
 
 // A canceled job left an empty flatbed diagonally on a forecourt. A second
 // report must survive the drive back to standby and result in a real delivery.
-isolated(() => {
-  const scene = new World(1337);
+isolated('cancellation', () => {
+  const scene = new World(1337), yard = impound(scene.city)!;
+  const node = scene.map.nearestNode(yard.x + 420, yard.y - 250);
   const first = spawnVehicle(scene, vehicleIndex('sedan'), node.x,node.y,0,3,{owner:'test:first'});
   function tick() {
     scene.time += 1/30; scene.rebuildHashes();
@@ -1267,7 +1316,7 @@ isolated(() => {
 });
 
 // A flatbed boxed in beside an intersection pickup releases the VIN and remains visible on its return.
-isolated(() => {
+isolated('cancellation', () => {
   const city = new World(1337), lot = impound(city.city)!;
   const crossing = city.map.nearestNode(lot.x+180,lot.y);
   const abandoned = spawnVehicle(city,vehicleIndex('sedan'),crossing.x,crossing.y,0,-1,{owner:'house:1'});
@@ -1291,12 +1340,12 @@ isolated(() => {
   assert.equal(abandoned.towedBy,undefined);
   assert.equal(recoveryMarker(city,'regular')?.state,'returning');
   assert(city.vehicles.has(bed.id) && city.vehicles.has(abandoned.id));
+  console.log('A blocked flatbed yields the pickup and retains its map marker.');
 });
-console.log('A blocked flatbed yields the pickup and retains its map marker.');
 
 // One block upstream, price a junction held by two opposed drivers. A signal
 // wait and a newly reported standoff still take the direct route.
-isolated(() => {
+isolated('cancellation', () => {
   const scene = new World(1337);
   scene.time = 45;
   const junction = scene.map.nearestNode(1123,850);
@@ -1318,3 +1367,16 @@ isolated(() => {
     assert.equal(driver.ai!.drive.route.includes(junction.id),direct,reason+' for '+seconds+' seconds');
   }
 });
+
+if (selected) {
+  assert(groups.has(selected), 'unknown npc-tow group ' + selected);
+} else {
+  const failed: string[] = [];
+  for (const group of groups) {
+    console.log('Running npc-tow', group);
+    const result = spawnSync(process.execPath, ['--max-old-space-size=1536', '--import', 'tsx',
+      fileURLToPath(import.meta.url), group], { stdio: 'inherit' });
+    if (result.status !== 0) failed.push(group + ' (' + (result.error ?? result.signal ?? result.status) + ')');
+  }
+  assert.deepEqual(failed, [], 'npc-tow failures: ' + failed.join(', '));
+}

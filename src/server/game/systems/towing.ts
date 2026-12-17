@@ -339,10 +339,12 @@ function updateUnit(w: World, dt: number, yard: Yard, service: Service, heavyUni
   delete service.job.clearance;
   const driver = w.peds.get(truck.seats[0]), record = w.registry.get(car);
   const target = w.city.parking[bay];
+  // Expire an abandoned approach only. A secured load keeps its original
+  // dispatch and bay during long waits, unless the rig or call becomes invalid.
   const boxed = !heavyUnit && !car.towedBy && w.time-lastMove.at > 50 &&
     Math.hypot(truck.body.x-car.body.x,truck.body.y-car.body.y) < 20;
   if (!driver || driver.dead || truck.wrecked || truck.burning >= 0 || car.wrecked || !record ||
-    !w.vehicles.has(truck.id) || !w.vehicles.has(car.id) || car.burning >= 0 || !empty(car) || boxed || w.time - lastMove.at > 300 ||
+    !w.vehicles.has(truck.id) || !w.vehicles.has(car.id) || car.burning >= 0 || !empty(car) || boxed || (car.towedBy !== truck.id && w.time - lastMove.at > 300) ||
     (!car.towedBy && (legallyParked(w, car) || !!car.spec.hitch !== (record.trailerBay !== undefined)))) {
     if (boxed) service.since.set(car.vin,w.time+30); // Try other calls while the junction clears.
     car.persistent = originalPersistent;

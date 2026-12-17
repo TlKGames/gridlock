@@ -8,10 +8,15 @@ import { foldedRig } from './freightClearance';
 import type { Vehicle } from '../entities';
 import type { World } from '../world';
 import { clearBody, following, offset, type Pose } from './wheelLift';
+import type { LanePoints } from './route';
 import { aiNow } from '../determinism';
 
 interface Step extends Pose { load?: Pose; cost: number; parent: number; direction: number }
+// Flatbed cargo is secured on deck, unlike a rolling wheel-lift load.
+// A lane change at a blocked light must stay behind the stop line.
+interface DeckShift { load: Vehicle; line: LanePoints }
 interface Search {
+  shift?: DeckShift;
   nodes: Step[]; open: Heap; costs: Map<string, number>; retry: number; goal: Pose;
   work?: Generator<'pose' | 'node', void>; car?: Vehicle;
   leavingLot?: boolean; tight?: boolean; path?: Pose[]; loadGoal?: Pose; gate?: Apron; lot?: number;
@@ -72,7 +77,15 @@ function allowed(w: World, s: Search, v: Vehicle, p: Pose, partner?: Vehicle, fr
 }
 
 function advance(w: World, s: Search, truck: Vehicle, car: Vehicle | undefined, node: Step, target: Pose) {
-  if (!allowed(w, s, truck, target, car, node)) return;
+  if (s.shift) {
+    const { line, load } = s.shift;
+    const ahead = (line.ex - target.x) * line.hx + (line.ey - target.y) * line.hy;
+    const c = Math.cos(target.angle), sn = Math.sin(target.angle);
+    const extent = Math.abs(c * line.hx + sn * line.hy) * truck.spec.length / 2 +
+      Math.abs(c * line.hy - sn * line.hx) * truck.spec.width / 2;
+    if (load.towedBy !== truck.id || ahead < extent) return;
+  }
+  if (!allowed(w, s, truck, target, car ?? s.shift?.load, node)) return;
   let load: Pose | undefined;
   if (car && node.load) {
     load = following(truck, car, target, node.load);
@@ -196,7 +209,7 @@ export function holdWrecker(v: Vehicle) {
 }
 
 export function manoeuvre(w: World, truck: Vehicle, goal: Pose, dt: number,
-  options: { car?: Vehicle; loadGoal?: Pose; lot?: number; leavingLot?: boolean } = {}): boolean {
+  options: { shift?: DeckShift; car?: Vehicle; loadGoal?: Pose; lot?: number; leavingLot?: boolean } = {}): boolean {
   const { car, loadGoal, lot } = options;
   let s = searches.get(truck);
   holdWrecker(truck);
@@ -204,7 +217,7 @@ export function manoeuvre(w: World, truck: Vehicle, goal: Pose, dt: number,
     const first: Step = { ...truck.body, load: car && { ...car.body }, cost: 0, parent: -1, direction: 0 };
     const open = new Heap(); open.push(0, 0);
     s = {
-      nodes: [first], open, costs: new Map([[key(first), 0]]), retry: 0, goal, car, loadGoal, leavingLot: options.leavingLot,
+      nodes: [first], open, costs: new Map([[key(first), 0]]), retry: 0, goal, car, loadGoal, shift: options.shift, leavingLot: options.leavingLot,
       tight: s?.goal === goal && s.tight, lot, gate: lot === undefined ? undefined : driveways(w.map).get(lot)
     };
     searches.set(truck, s);

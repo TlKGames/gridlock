@@ -1380,7 +1380,7 @@ interface TowDiversion { car: Vehicle | undefined; tx: number; ty: number; desti
 const towDiversions = new WeakMap<DriveState, TowDiversion>();
 const blockedReturns = new WeakMap<DriveState, Map<RoadNode, {blocker: Vehicle; until: number}>>();
 const loadedPass = new WeakMap<Vehicle, { x: number; y: number; angle: number; load: Vehicle; until: number }>();
-const returnTurns = new WeakMap<DriveState, { x: number; y: number; angle: number; until: number }>();
+const returnTurns = new WeakMap<DriveState, { x: number; y: number; angle: number; until: number; shift?: { load: Vehicle; line: LanePoints } }>();
 const towWaits = new WeakMap<DriveState, { node: RoadNode; blocker: Vehicle; since: number; seen: number }>();
 
 function divertFlatbed(w: World, v: Vehicle, d: DriveState, entry: LanePoints, incoming: Segment,
@@ -1419,6 +1419,18 @@ function divertFlatbed(w: World, v: Vehicle, d: DriveState, entry: LanePoints, i
         !obstructedTurn(w, v, node, cornerPoints(entry, exit), true)) exits.add(id);
   }
   if (!exits.size) {
+    // No turn fits. A loaded flatbed can back into another same-direction
+    // lane and request crossing clearance again from there.
+    if (goal.load && goal.load.towedBy === v.id && incoming.lanes > 1 && blocked.axis === incoming.axis) {
+      const dir = incoming.b === node.id ? 1 : -1;
+      const outer = laneOf(w, incoming, dir, incoming.lanes - 1);
+      if (outer.ex !== entry.ex || outer.ey !== entry.ey) {
+        const back = v.spec.length / 2 + 2;
+        returnTurns.set(d, { x: outer.ex - outer.hx * back, y: outer.ey - outer.hy * back,
+          angle: Math.atan2(outer.hy, outer.hx), until: w.time + 20, shift: { load: goal.load, line: outer } });
+      }
+      return;
+    }
     // A stopped bus can occupy every path through the box. Turn an empty
     // returning truck around on its own block, checking each arc for traffic.
     if (goal.returning && !goal.load && !goal.pickup && w.map.onRoad(v.body.x, v.body.y)) {
@@ -1599,9 +1611,11 @@ function streetRoute(w: World, v: Vehicle, d: DriveState, tx: number, ty: number
   }
   const turn = returnTurns.get(d);
   if (turn) {
-    if (opts.returning && !opts.load && !opts.pickup && !v.wheelLoad && w.time < turn.until) {
-      d.why = 'turning back from blocked junction';
-      if (!manoeuvre(w, v, turn, dt)) return dist;
+    const valid = turn.shift ? turn.shift.load === opts.load && turn.shift.load.towedBy === v.id :
+      opts.returning && !opts.load && !opts.pickup;
+    if (valid && !v.wheelLoad && w.time < turn.until) {
+      d.why = turn.shift ? 'changing lanes before blocked junction' : 'turning back from blocked junction';
+      if (!manoeuvre(w, v, turn, dt, { shift: turn.shift })) return dist;
     }
     returnTurns.delete(d);
     towCorners.delete(d);

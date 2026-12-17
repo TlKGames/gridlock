@@ -27,6 +27,7 @@ export interface HeavyRecovery {
   nextHookCheck?: number;
   nextExitCheck?: number;
   nextCurbCheck?: number;
+  curbBlocker?: number;
   nextYieldCheck?: number;
   junctionYield?: { goals: Pose[]; index: number; started: number; cleared?: number; waiting: Vehicle };
 }
@@ -126,7 +127,9 @@ function loadedCurbExit(w: World, truck: Vehicle, car: Vehicle, blocker?: Vehicl
     const front = (Math.abs(Math.cos(yaw)) * blocker.spec.length + Math.abs(Math.sin(yaw)) * blocker.spec.width) / 2;
     const rear = Math.hypot(car.spec.length, car.spec.width) / 2;
     const reach = Math.max(front, blocker.spec.length / 2) + truck.spec.length / 2 + car.spec.length / 2 + rear + 1;
-    if (ahead <= 0 || ahead > 15 || !opposingLaneClear(w, truck, blocker, lane.hx, lane.hy, start, ahead, reach)) return;
+    if (ahead <= 0 || ahead > 15) return;
+    // null means yield and retry. An invalid curb pose falls back to road routing.
+    if (!opposingLaneClear(w, truck, blocker, lane.hx, lane.hy, start, ahead, reach)) return null;
     finish = (blocker.body.x-lane.sx)*lane.hx + (blocker.body.y-lane.sy)*lane.hy + reach;
   }
   const goal = offset(start, finish);
@@ -196,12 +199,49 @@ export function clearTowJunction(w: World, truck: Vehicle, driver: Ped, job: Hea
 // Keep the local planner in control while backing into the entrance, even
 // if its first arc takes the cab back outside the approach radius.
 const parkingAtYard = new WeakSet<Vehicle>();
+const homeProgress = new WeakMap<Vehicle, { since: number; x: number; y: number; goal?: Pose }>();
+
+// The road controller can alternate between a stopped driver and a failed
+// escape search. Measure actual movement across those changes of controller.
+function clearReturnLane(w: World, truck: Vehicle, driver: Ped, dt: number) {
+  const b = truck.body;
+  let state = homeProgress.get(truck);
+  if (!state || (!state.goal && dist(b, state) > 1)) {
+    homeProgress.set(truck, { since: w.time, x: b.x, y: b.y });
+    return false;
+  }
+  if (!state.goal) {
+    const d = driver.ai?.drive;
+    if (w.time - state.since < 6 || !d?.blocker || d.why !== 'tow waiting for clearance') return false;
+    const obstacle = w.vehicles.get(d.blocker);
+    if (!obstacle || obstacle.seats[0] || Math.hypot(obstacle.body.vx, obstacle.body.vy) >= 0.3) return false;
+    // Rejoin the same lane before the next stop line. The local planner
+    // checks the swept truck against live traffic on every movement step.
+    const road = w.map.nearestSegment(b.x, b.y).seg;
+    const heading = road.axis === 'h' ? Math.cos(b.angle) : Math.sin(b.angle);
+    const lane = laneOf(w, road, heading > 0 ? 1 : -1, 0);
+    const along = (b.x - lane.sx) * lane.hx + (b.y - lane.sy) * lane.hy;
+    const end = along + 14;
+    if (along < truck.spec.length || end > Math.hypot(lane.ex - lane.sx, lane.ey - lane.sy) - truck.spec.length) return false;
+    state.goal = { x: lane.sx + end * lane.hx, y: lane.sy + end * lane.hy, angle: Math.atan2(lane.hy, lane.hx) };
+    state.since = w.time;
+  }
+  if (w.time - state.since < 25 && !manoeuvre(w, truck, state.goal, dt)) return true;
+  cancelManoeuvre(truck, state.goal);
+  homeProgress.delete(truck);
+  driver.ai!.drive = null;
+  resetTowRecovery(truck);
+  return false;
+}
+
 export function heavyHome(w: World, yard: Yard, truck: Vehicle, driver: Ped, dt: number, standby = yard.standby) {
   if ((!parkingAtYard.has(truck) || dist(truck.body, yard) > 36) && dist(truck.body, yard) > 12 && !rectContains(w.city.lots[yard.lot].rect, truck.body.x, truck.body.y)) {
+    if (clearReturnLane(w, truck, driver, dt)) return false;
     const { pose, seg } = street(w, yard);
     driveTo(w, truck, driver, pose.x, pose.y, dt, { stopAt: 1, ram: false, speed: 12, frontage: seg, returning: true });
     return false;
   }
+  homeProgress.delete(truck);
   parkingAtYard.add(truck);
   if (!manoeuvre(w, truck, standby, dt, { lot: yard.lot })) return false;
   parkingAtYard.delete(truck);
@@ -358,18 +398,27 @@ export function heavyRecovery(w: World, yard: Yard, truck: Vehicle, car: Vehicle
     case 'haul': {
       w.traceStep?.(truck.spec.id, 'Check loaded junction exits');
       if (!job.exit) {
-        // A stalled curb departure can alternate between queue and recovery
-        // steering. Check the actual obstruction separately from the junction timer.
         const drive = driver.ai?.drive;
-        const other = stationaryFor > 4 && drive?.blocker ? w.vehicles.get(drive.blocker) : undefined;
+        // Road recovery clears the drive blocker while planning. Remember the
+        // departing vehicle through a yield, but recheck its live geometry and
+        // oncoming traffic before starting or resuming a search.
+        const id = drive?.blocker ?? job.curbBlocker;
+        const other = id && stationaryFor > 4 ? w.vehicles.get(id) : undefined;
         const stalled = drive?.why === 'tow recovery waiting for space' ||
           (drive?.why === 'waiting for traffic' && stationaryFor > 12 && other && other.idleT > 8);
-        const blocker = stalled && other?.departureBay !== undefined && w.time >= (job.nextCurbCheck ?? 0) ? other : undefined;
+        if (other?.departureBay === undefined || dist(b, other.body) > 16 || !other.seats[0]) delete job.curbBlocker;
+        else if (stalled) job.curbBlocker = other.id;
+        const blocker = stalled && job.curbBlocker && w.time >= (job.nextCurbCheck ?? 0) ? other : undefined;
         const checkJunction = job.nextExitCheck === undefined || (stationaryFor > 4 && w.time >= job.nextExitCheck);
         if (blocker || job.tightCurb || checkJunction) {
           if (blocker) job.nextCurbCheck = w.time + 0.25;
           const curb = job.tightCurb || blocker ? loadedCurbExit(w, truck, car, blocker) : undefined;
           if (blocker) w.traceStep?.(truck.spec.id, curb ? 'Curb pass eligible' : 'Curb pass unavailable');
+          if (curb === null) {
+            resetTowRecovery(truck);
+            holdWrecker(truck);
+            return false;
+          }
           delete job.tightCurb;
           if (checkJunction) job.nextExitCheck = w.time + 5;
           let goals: Pose[] = [];

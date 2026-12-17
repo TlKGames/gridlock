@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 734, date: '2026-12-17', title: 'Tow trucks finish the job', items: [
+    'Loaded flatbeds can change lanes before a blocked intersection and keep the original impound bay through long waits.',
+    'Heavy wreckers retry curb passes after oncoming traffic clears and can work around parked cars on the way home after a canceled call.',
+  ] },
   { id: 733, date: '2026-12-17', title: 'Safer junctions', items: [
     'Drivers who dodge oncoming traffic while crossing an intersection now continue straight ahead once they are back in their lane, instead of turning back toward the queue.',
   ] },
