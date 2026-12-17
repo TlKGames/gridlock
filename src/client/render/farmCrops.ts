@@ -6,7 +6,7 @@
 //   - Autumn (Sep-Nov): full-height golden-tan corn, shimmering harvest wheat, rich mature sunflowers
 //                       rippling in traveling wind waves before late-November harvest plow-down!
 import * as THREE from 'three';
-import { plots, type FieldView } from '../../shared/cultivation';
+import { plots, pass, type FieldView } from '../../shared/cultivation';
 import { Rng } from '../../shared/rng';
 import type { City } from '../../shared/world/cityTypes';
 import { groundAt } from '../../shared/world/terrain';
@@ -84,7 +84,7 @@ function cropPatchGeo(): THREE.BufferGeometry {
 }
 
 /** 4-season growing & wind-rippling material for Corn, Wheat, or Sunflowers. */
-function cropMaterial(kind: CropKind, crop?: { value: THREE.Vector4 }): THREE.MeshLambertMaterial {
+function cropMaterial(kind: CropKind, crop?: { value: THREE.Vector4; cut: THREE.Vector3 }): THREE.MeshLambertMaterial {
   const hit = cachedMats.get(kind);
   if (hit && !crop) return hit;
   const growing = cropTexture(kind);
@@ -100,12 +100,14 @@ function cropMaterial(kind: CropKind, crop?: { value: THREE.Vector4 }): THREE.Me
   mat.onBeforeCompile = (sh, renderer) => {
     prev(sh, renderer);
     sh.uniforms.uCropSeason = crop ?? cropSeason;
+    if (crop) sh.uniforms.uCut = { value: crop.cut };
     if (kind === 'corn') sh.uniforms.uStubbleHeight = stubbleHeight;
     sh.uniforms.uWind = windState;
     sh.uniforms.uWinterFrost = winterFrost;
 
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
+        ${crop ? 'uniform vec3 uCut;' : ''}
         attribute float aCropPart;
         ${kid === 0 ? 'uniform float uStubbleHeight;' : ''}
         uniform vec4 uCropSeason;
@@ -152,6 +154,7 @@ function cropMaterial(kind: CropKind, crop?: { value: THREE.Vector4 }): THREE.Me
             transformed.z *= mix(0.62, 1.0, smoothstep(0.18, 0.68, grow));
           }
 
+          ${crop ? 'if (dot(wp, uCut.xy) < uCut.z) transformed = vec3(0.0);' : ''}
           vec4 rw = vec4(transformed, 1.0);
           #ifdef USE_INSTANCING
             rw = instanceMatrix * rw;
@@ -231,7 +234,7 @@ function cropMaterial(kind: CropKind, crop?: { value: THREE.Vector4 }): THREE.Me
           diffuseColor.rgb = c;
         }`);
   };
-  mat.customProgramCacheKey = () => `${prevKey()}|farmCrop-${kind}v4`;
+  mat.customProgramCacheKey = () => `${prevKey()}|farmCrop-${kind}v5${crop ? "-worked" : ""}`;
   if (crop) return mat;
   cachedMats.set(kind, mat);
   farmCropMats.push({ mat, growing, cut: kind === 'corn' ? cropTexture('stubble') : undefined });
@@ -239,13 +242,15 @@ function cropMaterial(kind: CropKind, crop?: { value: THREE.Vector4 }): THREE.Me
 }
 
 // Worked strips carry their own growth uniform, independent of decorative seasonal crops.
-interface Strip { mat: THREE.Material; value: THREE.Vector4 }
+interface Strip { mat: THREE.Material; value: THREE.Vector4; cut: THREE.Vector3; line: ReturnType<typeof pass> }
 const strips = new WeakMap<City, Map<string, Strip>>();
 export function showFields(city: City, fields: FieldView[]) {
-  strips.get(city)?.forEach(({ mat, value }, id) => {
+  strips.get(city)?.forEach(({ mat, value, cut, line }, id) => {
     const f = fields.find(v => v.id === id);
     mat.visible = !!f && (f.stage === 'sown' || f.stage === 'treated' || f.stage === 'ready');
     const growth = f?.growth ?? 0;
+    const progress = f?.job?.task === 'harvest' ? f.job.progress : 0;
+    cut.z = progress ? line.x * line.dx + line.y * line.dy + line.length * progress / 100 : -1e8;
     value.set(.12 + .88 * growth, Math.max(0, 2 * growth - 1), 0, 1 - growth);
   });
 }
@@ -278,9 +283,10 @@ export function buildFarmCrops(scene: THREE.Scene, city: City): void {
 
       if (plot) {
         const value = new THREE.Vector4();
-        const mat = cropMaterial(kind, { value });
+        const line = pass(plot), cut = new THREE.Vector3(line.dx, line.dy, -1e8);
+        const mat = cropMaterial(kind, { value, cut });
         mat.visible = false;
-        worked.set(plot.id, { mat, value });
+        worked.set(plot.id, { mat, value, cut, line });
         batch = new Batch(geo, mat, { cast: false, receive: true });
       }
       const baseRot = f.rowsX ? 0 : Math.PI / 2;

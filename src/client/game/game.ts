@@ -341,7 +341,7 @@ export class Game {
   private owners = new Map<number, string>();
   private fleet = new FleetPanel(this.pane,msg=>this.conn.send(msg),()=>this.input.pressEnter());
   private fishing = new FishingPanel(this.pane, msg => this.conn.send(msg),()=>this.fleet.open(),s=>this.hud.notify(s,'info'),()=>this.phone.refreshReel());
-  private fields = new FieldPanel(this.pane, msg => this.conn.send(msg), p => this.bigMap.onWaypoint(p));
+  private fields = new FieldPanel(this.pane, msg => this.conn.send(msg), p => this.bigMap.onWaypoint(p), () => this.gameDay);
   private fieldSite?: ReturnType<typeof fieldAt>;
   private fishAction?: string;
   private boatCastOffset=0;
@@ -775,6 +775,7 @@ export class Game {
         if (this.downNear) break; // held, it's getting them up (input.ts sends it held)
         if (this.builder.active) { this.builder.place(); break; }
         if (this.you?.workboat || this.fishAction==='Boatyard') { this.fleet.open(); break; }
+        if (this.fields.openDriver(this.map.city)) break;
         if (this.fieldSite) { this.fields.open(this.map.city, this.fieldSite); break; }
         if (this.fishAction==='Fish market' && this.you?.mode === Mode.Foot) { this.fishing.open(); break; }
         if (this.you) {
@@ -922,7 +923,9 @@ export class Game {
         setFlood(this.map.city,m.flood);
         if(m.flood && (m.flood[0]>350 || m.flood[1]>0))prepareFlood(this.map);
         this.fishing.clock(m.gt);
+        const newDay = m.gd !== undefined && m.gd !== this.gameDay;
         this.gameDay = m.gd ?? this.gameDay;
+        if (newDay && this.pane.isOpen) this.pane.refresh();
         this.calendarDay = m.cd ?? this.gameDay;
         syncMarket(this.map.city, this.statics, m.gd, m.gt);
         this.weather.set(m.wx);
@@ -1736,6 +1739,7 @@ export class Game {
     }
     const keel=own.vid && VEHICLES[you.vt]?.movement==='boat' ? soundings(this.map,{...own,payload:you.payload},VEHICLES[you.vt]) : '';
     this.hud.setFlight(flight || [keel,course,this.fleet.course(own,!!you.workboat)].filter(Boolean).join('\n'));
+    const fieldPrompt = this.fields.driverPrompt(this.map.city, own);
     const freeOnFoot = you.mode === Mode.Foot && own.alt <= .2 && !swimming(this.map,own) && !you.down && !this.pane.isOpen && !this.builder.active && !this.downNear;
     this.fieldSite = freeOnFoot ? fieldAt(this.map.city, own.x, own.y) : undefined;
     const nearbyFish = freeOnFoot ? (atYard(this.map.city,own.x,own.y) ? 'Boatyard' : this.fishing.near(this.map,own.x,own.y)) : undefined;
@@ -1748,6 +1752,7 @@ export class Game {
       : trainer && sortie ? 'Flight options'
       : trainer ? (own.alt <= 0 && airspeed < 1 ? (you.ownPlane ? 'Store Skylark' : 'Return trainer') : null)
       : you.mode === Mode.Foot && atDesk(this.map.city,own.x,own.y) ? 'Flight school & hangars'
+      : fieldPrompt ? fieldPrompt
       : this.fieldSite ? (this.fieldSite.buyer ? 'Grain buyer' : 'Work wheat field')
       : this.fishAction ? this.fishAction
       : this.builder.active ? build

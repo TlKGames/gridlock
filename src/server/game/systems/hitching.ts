@@ -37,7 +37,7 @@ export function toggleHitch(w: World, pl: Player, v: Vehicle): void {
 }
 
 /** Changes a vehicle's type in place: health as the same share, riders past its seats put out. */
-function retype(w: World, v: Vehicle, type: number): void {
+export function retype(w: World, v: Vehicle, type: number): void {
   const spec = VEHICLES[type];
   for (let s = seatCount(spec); s < v.seats.length; s++) {
     const p = v.seats[s] ? w.peds.get(v.seats[s]) : undefined;

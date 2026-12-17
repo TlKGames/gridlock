@@ -397,7 +397,7 @@ export class Room {
     w.useDoor = (p) => this.doorways.use(p);
     this.robberies = new Robberies(w, this.econ.owners, this.business);
     this.lapDances = new LapDances(w);
-    this.cultivation = new Cultivation(w, save?.cultivation, pl => { this.sendSave(pl); this.checkpoint(); });
+    this.cultivation = new Cultivation(w, save?.cultivation, pl => { if (pl) this.sendSave(pl); this.checkpoint(); });
     this.fishing = new ShoreFishing(w,()=>this.checkpoint(),()=>this.profiles);
     this.rinks = new Rinks(w);
     this.races = new Races(w);
@@ -761,6 +761,7 @@ export class Room {
 
   leave(pl: Player): void | Promise<void> {
     const w = this.world;
+    this.cultivation.leave(pl);
     this.fishing.leave(pl);
     this.commercial.leave(pl);
     endLesson(w, pl, true);
@@ -1715,7 +1716,7 @@ export class Room {
     g.run('Grow', () => this.grow.tick());
     // Who's on skates on a rink, before anyone moves (game/systems/rinks.ts).
     g.run('Rinks', () => this.rinks.update());
-    this.cultivation.update();
+    g.run('Field work', () => this.cultivation.update());
     this.fishing.update();
     g.run('Players', () => processPlayers(w, DT, Math.floor(this.acc / TICK_MS + 1e-7)));
     mark?.('Player inputs and doorways');

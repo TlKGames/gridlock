@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { Room } from '../src/server/room';
-import { fieldAt, plots, type FieldCommand, type FieldView } from '../src/shared/cultivation';
+import { bid, fieldAt, plots, type FieldCommand, type FieldView } from '../src/shared/cultivation';
 import { newBody } from '../src/shared/sim/physics';
 import { dateOf } from '../src/shared/calendar';
 import { loadRoom } from './saveStore';
@@ -102,7 +102,7 @@ async function cycle(code: string, reload: boolean) {
   g.move(g.plot.buyer);
   g.act('sell', 4);
   g.act('sell');
-  assert.equal(g.pl.cash + g.pl.bank, 35 + 5 * bushels);
+  assert.equal(g.pl.cash + g.pl.bank, 35 + bid(g.plot, g.w.gameDay, false) * bushels);
   const records = g.room.cultivation.save();
   assert.equal(records[0].version, 5);
   g.move(g.plot.center);

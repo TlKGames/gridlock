@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 716, date: '2026-12-17', title: 'From tractor to grain truck', items: [
+    'Walk into a W field and choose a tractor pass. Drive straight to work the strip. Stop to detach or refit the plow, seeder or sprayer. Return equipment at the end of each pass.',
+    'Hire a hand for 45 game minutes or drive the combine yourself. Interrupted passes resume at the field without another charge.',
+    'Load your harvest, compare daily bids and mark a grain buyer. Stop the truck near G to sell for an extra $2 per bushel. Unsold grain returns to the field if you leave the truck.',
+  ] },
   { id: 715, date: '2026-12-17', title: 'Your first wheat harvest', items: [
     'Look for W on the map east of Bayhaven. Walk into the field to lease and plow it, then sow wheat. Treatment increases the harvest by about a quarter.',
     'Check the field for time until harvest. Wheat grows faster in summer and keeps growing while you are away as long as the room clock advances.',

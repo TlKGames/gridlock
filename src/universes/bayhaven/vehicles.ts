@@ -172,6 +172,19 @@ const PUBLIC_WORKS: VehicleSpec[] = [
   { ...heavy, id: 'sweeper', name: 'Street Sweeper', length: 6.3, width: 2.45, height: 3.0, mass: 9000, maxSpeed: 18, accel: 4, hp: 900, seats: 1, price: 0, colors: [0], roles: [], works: true, model: M.sweeper() },
 ];
 
+// Mounted tools use the same rear lift and tractor wheelbase. Append variants to
+// keep the vehicle indices in existing garages and saved rooms stable.
+const farmEquipment: VehicleSpec[] = [
+  ...(['plow', 'sow', 'treat'] as const).map((task) => ({
+    ...COUNTRY[0], id: 'field_' + task, name: 'Fieldhand ' + ({ plow: 'Plow', sow: 'Seeder', treat: 'Sprayer' })[task],
+    roles: [], model: M.mountedTool(task), maxSpeed: 7,
+  })),
+  { ...COUNTRY[0], id: 'field_harvest', name: 'Prairie Combine', length: 6.8, width: 3.8, height: 3.5,
+    shape: undefined, wheelRadii: [.88, .55], mass: 9500, roles: [], model: M.combine() },
+  { ...heavy, id: 'field_grain', name: 'Grain Truck', seats: 1, price: 0, colors: [0], roles: [],
+    length: 6.6, height: 2.9, mass: 8200, model: M.grainTruck() },
+];
+
 /** Each with its dash screen's bezel (dashes.ts). */
 export const VEHICLES: VehicleSpec[] = LIST.map((v) => (DASHES[v.id] ? { ...v, dash: DASHES[v.id] } : v))
   // The zoo's animals, after everything else so no vehicle's index moves (zooAnimals.ts); then
@@ -181,4 +194,4 @@ export const VEHICLES: VehicleSpec[] = LIST.map((v) => (DASHES[v.id] ? { ...v, d
   // (snowmobiles.ts); then Public Works' plows and sweeper. New vehicles go on the end, so saved
   // garages' type indices keep their meaning.
   .concat(ZOO_ANIMALS, PETS, HORSES, [...WORKBOATS, ...HORSE_TRUCKS].map((v) => (DASHES[v.id] ? { ...v, dash: DASHES[v.id] } : v)), AIRPORT_VEHICLES, SNOWMOBILES,
-    PUBLIC_WORKS.map((v) => (DASHES[v.id] ? { ...v, dash: DASHES[v.id] } : v)), COUNTRY, TRAINER, FLIGHT_PLANES);
+    PUBLIC_WORKS.map((v) => (DASHES[v.id] ? { ...v, dash: DASHES[v.id] } : v)), COUNTRY, TRAINER, FLIGHT_PLANES, farmEquipment);

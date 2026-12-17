@@ -2,9 +2,19 @@
 
 **December 17, 2026 · TlKGames/gridlock · [original audit at c0e149c](https://github.com/TlKGames/gridlock/tree/c0e149cd4efeef6c593be208032dbe3e909a7614) · Branch review through #704**
 
+## Farm operations · #716
+
+At a wheat strip, choose a tractor or combine pass. Drive straight ahead. Stop, open the equipment menu and detach the implement. Moving without it must leave progress unchanged. Reattach and back up to the last worked section, or return the machine and resume from the field. Each paid tractor task costs $5 less than hand work. The combine is free.
+
+A farmhand reserves one pass for 45 game minutes for the normal cost plus $12. The reservation survives leaving and rejoining. Try starting a second pass during that window and check for a single charge. The room clock controls unattended work.
+
+Grain buyers bid $4–8 per bushel each day. Load a truck at the field, mark a buyer and stop within 8 m of G for an extra $2 per bushel. Leaving the truck keeps unsold grain on the lease. Verify the final balance after a reload.
+
+Run `node scripts/test-all.mjs farm-equipment field-cycle trailer-backing ranch-business economy-payroll`.
+
 ## One field · #715
 
-On foot, use a W marker to lease and plow one wheat strip for $30. Sow for $20 and optionally treat for $15. Check the countdown, leave the field and return after the season changes. Harvest and follow the field menu’s waypoint to the matching G marker. Sell for $5 per bushel. The lease ends at sale.
+On foot, use a W marker to lease and plow one wheat strip for $30. Sow for $20 and optionally treat for $15. Check the countdown, leave the field and return after the season changes. Harvest and follow the field menu’s waypoint to the matching G marker. Check the current bid before selling. The lease ends at sale.
 
 For the save and multiplayer checks, run `node scripts/test-all.mjs field-cycle farm-home calendar-persistence determinism`. The field check crosses August into September and compares uninterrupted play with a reload at every stage, including immediately before harvest.
 
@@ -18,13 +28,13 @@ The [in-game roadmap](../src/client/roadmap.ts) has **16 planned cards** and **o
 
 ## Original backlog
 
-Of the 56 cards on the [original roadmap](https://github.com/TlKGames/gridlock/blob/c0e149cd4efeef6c593be208032dbe3e909a7614/src/client/roadmap.ts), **40 meet their original goals and 16 still need work**. The original list tracked upcoming work, so these counts measure only that backlog. Each card counts once regardless of size. They cannot tell us the percentage of the whole game built or how many weeks remain.
+Of the 56 cards on the [original roadmap](https://github.com/TlKGames/gridlock/blob/c0e149cd4efeef6c593be208032dbe3e909a7614/src/client/roadmap.ts), **41 meet their original goals and 15 still need work**. The original list tracked upcoming work, so these counts measure only that backlog. Each card counts once regardless of size. They cannot tell us the percentage of the whole game built or how many weeks remain.
 
 | Stage | Cards | Evidence required | In-game location |
 |---|---:|---|---|
-| Shipped | 40 | The original player experience works, even if follow-ups remain | What’s New |
+| Shipped | 41 | The original player experience works, even if follow-ups remain | What’s New |
 | Close | 0 | One specific behavior remains to finish or verify | In progress |
-| Partial | 1 | A promised part works, with substantial gameplay still missing | In progress |
+| Partial | 0 | A promised part works, with substantial gameplay still missing | In progress |
 | Foundation | 8 | A relevant asset, setting or related system exists | Planned |
 | Planned | 7 | No dedicated implementation found on main | Planned |
 
@@ -32,7 +42,7 @@ Of the 56 cards on the [original roadmap](https://github.com/TlKGames/gridlock/b
 
 1. **Playtest Weed Grow** with two players. Check the time to the first order, payroll and the balance between runner deliveries and rival interference.
 2. **Check performance in a busy multiplayer room.** The airport separation and ranch staff checks both pass on the default seed. Keep them in the regular suite.
-3. **Split the largest proposals into playable milestones.** Build farm machinery on the saved field cycle and start hockey with one two-team match.
+3. **Split the largest proposals into playable milestones.** Start hockey with one two-team match.
 
 ## Evidence and limits
 
@@ -101,12 +111,12 @@ Branch counts below describe each release at the time. Use the live totals above
 | Seasons and holidays | 4 | 0 | 0 | 1 | 3 | 8 |
 | The city | 5 | 0 | 0 | 4 | 1 | 10 |
 | Crime and the law | 6 | 0 | 0 | 0 | 0 | 6 |
-| Work and money | 5 | 0 | 1 | 1 | 1 | 8 |
+| Work and money | 6 | 0 | 0 | 1 | 1 | 8 |
 | You and your phone | 4 | 0 | 0 | 0 | 0 | 4 |
 | The people of Bayhaven | 4 | 0 | 0 | 0 | 0 | 4 |
 | Story | 4 | 0 | 0 | 0 | 0 | 4 |
 | Game modes | 0 | 0 | 0 | 2 | 2 | 4 |
-| Total | 40 | 0 | 1 | 8 | 7 | 56 |
+| Total | 41 | 0 | 0 | 8 | 7 | 56 |
 
 ### Menus
 
@@ -172,7 +182,7 @@ Branch counts below describe each release at the time. Use the live totals above
 | Ranching | Shipped | 256, 277, 482, 589 · Raise cattle, sheep and chickens. Sell at auction or the packing plant. | A hired hauler delivers each batch. Check prices and growth times during playtesting. |
 | Weed grow | Shipped | 220, 593, 594 · The Grow app connects placed equipment to harvests, named mixes, repeat customers, resident shifts, crew sales and rivals. | Test prices and pacing. Dedicated storefronts and visible runner journeys remain follow-ups. |
 | Fishing | Shipped | 251, 274, 287, 697, 698 · [Shore catches](FISHING-697-AUDIT.md), [boats, commercial gear, warden checks and crew settlement](COMMERCIAL-698-AUDIT.md). | Playtest the offshore guidance and payouts with friends. |
-| A farm | Partial | 715 · A leased wheat field persists through seasonal growth, harvest and sale. | Add implements, hauling, market prices and hired hands. |
+| A farm | Shipped | 715, 716 · Lease wheat strips, drive implements and combines, hire hands and haul grain to competing buyers. | Check resumed passes and bids across midnight. |
 | Character name changes | Shipped | 506 · Character edits retain identity. Act 1 mission 1.6 uses the remembered name. | Original card covered. Keep alias, late-save, rejoin and reset checks. |
 | The Swiftbox warehouse | Foundation | 116 · Trucks, parcels and a depot exist. | Build a shared editable line with jams, targets and unlocks. |
 | Ships | Planned | Port scenery exists. No scheduled playable voyage found. | Run a dock-to-dock voyage with player transfers, crew work and passenger return. |

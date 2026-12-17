@@ -319,6 +319,7 @@ export const CHECKS = [
   { script: 'interiors', weight: 3, covers: INDOORS },
   { script: 'plain-interiors', serial: true, covers: [...INDOORS, 'src/shared/world/buildingUse.ts'] },
   { script: 'storeys-walk', weight: 12, covers: [...INDOORS, 'src/shared/world/barnLayout.ts'] },
+  { script: 'farm-equipment', weight: 4, covers: ['src/shared/cultivation.ts', 'src/server/game/systems/{cultivation,hitching}.ts', 'src/client/hud/cultivation.ts', 'src/universes/bayhaven/{vehicles,vehicleModels}.ts'] },
   { script: 'field-cycle', weight: 4, covers: ['src/shared/cultivation.ts', 'src/server/game/systems/cultivation.ts', 'src/client/hud/cultivation.ts', 'src/shared/world/farms.ts', 'src/client/render/farmCrops.ts'] },
   { script: 'farm-home', weight: 4, covers: ['src/server/room.ts', 'src/server/game/{housing,firmBook,sellow,items/stashes}.ts'] },
   { script: 'housing', weight: 4, covers: ['src/server/game/{housing,sellow,movingOut}.ts'] },
