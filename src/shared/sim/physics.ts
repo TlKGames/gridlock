@@ -14,7 +14,7 @@ import { stepBoat } from './boat';
 import { stepMount } from './mount';
 import { handbrakeTurns, onSkis } from './kinds';
 import { type Wear, wearPull, wearSpec } from './wear';
-import { cornerLimit, snowSpec } from './snow';
+import { cornerLimit, snowDepthIn, snowSpec } from './snow';
 import { airborne, kick, sledDrag, sledSpec, stepAir } from './sled';
 export { type Wear, wearOf } from './wear';
 export { backingSteer, hitchOffset, stepTrailer, trailerAxle, trailerBraking, trailerCentre, trailerFold, type TrailerMotion, type TrailerStep } from './trailer';
@@ -209,7 +209,7 @@ function stepSurface(b: Body, spec: VehicleSpec, c: Controls, dt: number, world:
   if (wear) { pull = wearPull(spec, b, wear); spec = wearSpec(spec, wear); }
   // A ridden animal moves in gaits (sim/mount.ts); Sprint asks for a gallop (the caller clears it
   // when the mount is blown).
-  if (spec.gaits) return stepMount(b, spec, c, dt, world, driven);
+  if (spec.gaits) return stepMount(b, spec, c, dt, world, driven, snowDepthIn(snow));
   if (spec.movement === 'rotor') return stepHeli(b, spec, c, dt, world, driven);
   if (spec.movement === 'boat') return stepBoat(b, spec, c, dt, world, driven);
   if (driven && c.handbrake && handbrakeTurns(spec)) {

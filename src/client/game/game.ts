@@ -1132,7 +1132,7 @@ export class Game {
         crouched: p.crouched, pose: blendPose(p.prevPose, p.pose, alpha), trailer: p.prevTrailer + Math.atan2(Math.sin(p.trailer - p.prevTrailer), Math.cos(p.trailer - p.prevTrailer)) * alpha };
     }
     const ent = this.store.all.get(y.vid || y.pid);
-    if (ent) return { pid: y.pid, vid: y.vid, driving: false, x: ent.x, y: ent.y, angle: ent.angle, alt: ent.alt, vx: ent.vx, vy: ent.vy, pose: ent.pose };
+    if (ent) return { pid: y.pid, vid: y.vid, driving: false, x: ent.x, y: ent.y, angle: ent.angle, alt: ent.alt, vx: ent.vx, vy: ent.vy, trailer: ent.trailer, pose: ent.pose };
     return { pid: y.pid, vid: y.vid, driving: false, x: y.body[0], y: y.body[1], angle: y.body[2], alt: y.body[6], vx: 0, vy: 0 };
   }
 

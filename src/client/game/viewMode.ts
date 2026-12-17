@@ -54,11 +54,17 @@ export function viewSpot(mode: ViewMode, own: OwnState, at: { x: number; y: numb
       return spot;
     }
     const e = riding ? eyePoint(riding, seat) : { x: 0.12, y: 0, z: 1.3 };
+    if (riding?.runners && own.trailer !== undefined) {
+      const hitch = riding.trailer!.hitch!;
+      base.x -= hitch * Math.cos(own.angle);
+      base.y -= hitch * Math.sin(own.angle);
+      e.x += hitch;
+    }
     // A passenger looks out through the nearest window, clear of the next car.
     const look = head.step(input, riding ? restPitch(riding) : 0, rail ? Math.sign(e.y) * 1.25 : 0);
     // Your head goes with the car's pull: out of a turn, forward when it brakes.
     const s = riding ? sway.step(riding, own.angle, own.vx, own.vy) : sway;
-    return { ...base, angle: own.angle, eye: e.z - (riding ? afloat(riding) : 0), fwd: e.x - SEAT_BACK + s.fwd, side: e.y + s.side, turn: look.yaw, pitch: look.pitch + s.pitch };
+    return { ...base, angle: riding?.runners ? own.trailer ?? own.angle : own.angle, eye: e.z - (riding ? afloat(riding) : 0), fwd: e.x - SEAT_BACK + s.fwd, side: e.y + s.side, turn: look.yaw, pitch: look.pitch + s.pitch };
   }
   // The chase boom shortens against the ceiling while the player's look stays free.
   const back = CHASE_FOOT * zoom;

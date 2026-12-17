@@ -1,6 +1,6 @@
 # Gridlock roadmap health
 
-**December 17, 2026 · TlKGames/gridlock · [original audit at c0e149c](https://github.com/TlKGames/gridlock/tree/c0e149cd4efeef6c593be208032dbe3e909a7614) · Branch review through #724**
+**December 17, 2026 · TlKGames/gridlock · [original audit at c0e149c](https://github.com/TlKGames/gridlock/tree/c0e149cd4efeef6c593be208032dbe3e909a7614) · Branch review through #725**
 
 ## Fireworks over Bayhaven · #721
 
@@ -68,14 +68,14 @@ The [in-game roadmap](../src/client/roadmap.ts) has **nine planned cards** and *
 
 ## Original backlog
 
-Of the 56 cards on the [original roadmap](https://github.com/TlKGames/gridlock/blob/c0e149cd4efeef6c593be208032dbe3e909a7614/src/client/roadmap.ts), **47 meet their original goals and nine still need work**. The original list tracked upcoming work, so these counts measure only that backlog. Each card counts once regardless of size. They cannot tell us the percentage of the whole game built or how many weeks remain.
+Of the 56 cards on the [original roadmap](https://github.com/TlKGames/gridlock/blob/c0e149cd4efeef6c593be208032dbe3e909a7614/src/client/roadmap.ts), **48 meet their original goals and eight still need work**. The original list tracked upcoming work, so these counts measure only that backlog. Each card counts once regardless of size. They cannot tell us the percentage of the whole game built or how many weeks remain.
 
 | Stage | Cards | Evidence required | In-game location |
 |---|---:|---|---|
-| Shipped | 47 | The original player experience works, even if follow-ups remain | What’s New |
+| Shipped | 48 | The original player experience works, even if follow-ups remain | What’s New |
 | Close | 0 | One specific behavior remains to finish or verify | In progress |
 | Partial | 0 | A promised part works, with substantial gameplay still missing | In progress |
-| Foundation | 5 | A relevant asset, setting or related system exists | Planned |
+| Foundation | 4 | A relevant asset, setting or related system exists | Planned |
 | Planned | 4 | No dedicated implementation found on main | Planned |
 
 ## What to tackle next
@@ -148,7 +148,7 @@ Branch counts below describe each release at the time. Use the live totals above
 |---|---:|---:|---:|---:|---:|---:|
 | Menus | 1 | 0 | 0 | 0 | 0 | 1 |
 | Getting around | 7 | 0 | 0 | 0 | 0 | 7 |
-| Seasons and holidays | 6 | 0 | 0 | 1 | 1 | 8 |
+| Seasons and holidays | 7 | 0 | 0 | 0 | 1 | 8 |
 | The city | 7 | 0 | 0 | 2 | 1 | 10 |
 | Crime and the law | 6 | 0 | 0 | 0 | 0 | 6 |
 | Work and money | 8 | 0 | 0 | 0 | 0 | 8 |
@@ -156,7 +156,7 @@ Branch counts below describe each release at the time. Use the live totals above
 | The people of Bayhaven | 4 | 0 | 0 | 0 | 0 | 4 |
 | Story | 4 | 0 | 0 | 0 | 0 | 4 |
 | Game modes | 0 | 0 | 0 | 2 | 2 | 4 |
-| Total | 47 | 0 | 0 | 5 | 4 | 56 |
+| Total | 48 | 0 | 0 | 4 | 4 | 56 |
 
 ### Menus
 
@@ -187,7 +187,7 @@ Branch counts below describe each release at the time. Use the live totals above
 | Snowmen in yards | Shipped | 486, 491, 581 · Yards and park lawns share the snow visibility and distance models. | Keep walks, fountains and skating rinks clear as park layouts change. |
 | Snowballs | Shipped | 724 · Pack loose snow and throw at friends, traffic or passersby. | Run `snowballs` for plowed strips, harmless impacts, replies and thaw. |
 | Deep-winter snow | Shipped | 387, 433, 582 · Ground snow lasts through dry winter spells, accumulates across storms and returns on reload. | Keep rain, spring thaw and independent road clearing covered by regression tests. |
-| Horse-drawn sleighs | Foundation | Horses and `art/sleigh.py` exist separately. | Connect hitching, runners, passenger seats and synchronized handling on snow. |
+| Horse-drawn sleighs | Shipped | 725 · Ranch cutters and bobsleighs use local snow under the runners and articulated benches. | [Ride check](../scripts/sleighs.ts) covers both sides, turns, hitching, thaw, dismounts and reconnects. |
 
 ### The city
 

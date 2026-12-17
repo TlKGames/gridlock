@@ -12,7 +12,7 @@ import { stepSkate } from '../../shared/sim/skate';
 import { rinkAt } from '../../shared/world/rinks';
 import { driveSpec } from '../../shared/sim/tuning';
 import { BTN, INPUT_HISTORY, type InputMsg, Mode, VF, type YouState } from '../../shared/protocol';
-import { type Body, type Controls, copyBody, DT, emptyControls, fenceDrag, footPace, newBody, PED_RADIUS, stepFoot, stepTrailer, stepVehicle, trailerBraking, type TrailerMotion, wearOf } from '../../shared/sim/physics';
+import { type Body, type Controls, copyBody, DT, emptyControls, fenceDrag, footPace, newBody, PED_RADIUS, stepFoot, stepTrailer, stepVehicle, trailerCentre, trailerBraking, type TrailerMotion, wearOf } from '../../shared/sim/physics';
 import { unpackParts } from '../../shared/sim/parts';
 import { RoadSnow } from '../../shared/sim/snow';
 import { blockBy, bump, movingVehicleContact, type Obb, vehicleContact } from '../../shared/sim/dynamic';
@@ -142,7 +142,8 @@ export class Predictor {
       // Its parts as the server fits them (shared/sim/tuning.ts): tires, engine, suspension, and
       // nitrous while the gallop action's held (the bottle as the server last said).
       const spec = driveSpec(VEHICLES[this.vtype], this.mods, (btn & BTN.sprint) !== 0, throttle);
-      const surface = this.snow.at(this.map, b.x, b.y);
+      const at = spec.runners ? trailerCentre(b, spec, this.trailer) : b;
+      const surface = this.snow.at(this.map, at.x, at.y);
       // Keep the previous center only for this tick's nearby collision checks.
       // Deep end-of-tick SAT intersections can otherwise eject the driver's
       // car sideways or through the car it just struck.

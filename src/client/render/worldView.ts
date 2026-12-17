@@ -466,8 +466,9 @@ export class WorldView {
     const saddle = spec?.saddles?.[seat];
     const arm = armsOut(spec ?? VEHICLES[0], seat);
     if (!bike || !spec || (!saddle && !leansOut(spec, seat) && !arm)) return false;
-    const newSeat = v.root.parent !== bike.root;
-    if (newSeat) bike.root.add(v.root);
+    const parent = spec.runners && bike.trailer ? bike.trailer : bike.root;
+    const newSeat = v.root.parent !== parent;
+    if (newSeat) parent.add(v.root);
     if (newSeat || v.weapon !== d[7] || (v.weaponParts ?? '') !== partsOf(d)) {
       setPedWeapon(v, d[7], partsOf(d));
       setVesselOrder(v.root, spec.movement === 'boat' ? -2 : 0);
@@ -495,7 +496,8 @@ export class WorldView {
     if (!saddle) { v.root.visible = false; return true; }
     v.root.quaternion.identity();
     v.root.visible = bike.root.visible;
-    ridePed(v, saddle, !!(d[6] & PF.aim), spec.movement === 'wheels' && !!spec.openTop, seat === 0 ? bike.stirrup : undefined);
+    ridePed(v, saddle, !!(d[6] & PF.aim), !!spec.runners || (spec.movement === 'wheels' && !!spec.openTop), seat === 0 ? bike.stirrup : undefined);
+    if (spec.runners) v.root.position.x += spec.trailer!.hitch!;
     const tag = tags.get(e.id);
     if (tag && !this.tagged.has(e.id)) this.addTag(e.id, v, tag, false);
     return true;

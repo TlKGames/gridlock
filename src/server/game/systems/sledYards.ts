@@ -4,7 +4,7 @@
 // is the yard's own (owner `home:<lot>` / `farm:<lot>`), never counted as the household's car. And
 // while there's snow on the ground the odd resident goes out riding one in traffic (population.ts),
 // a sled that's gone again with the snow.
-import { type Rect } from '../../../shared/math';
+import { rectCx, rectCy, type Rect } from '../../../shared/math';
 import { paletteFor, pedIndex, VEHICLES, vehicleIndex, ZONES } from '../../../shared/packs';
 import type { VehicleSpec } from '../../../shared/packs/types';
 import { Rng } from '../../../shared/rng';
@@ -34,6 +34,7 @@ export function tickSledYards(w: World, census: Census): void {
   if (!s) state.set(w, (s = { seeded: false, out: w.snow.ground >= OUT, next: 0 }));
   if (w.time < s.next) return;
   s.next = w.time + EVERY;
+  if (w.snow.ground >= OUT) offerSleighs(w);
   s.out = s.out ? w.snow.ground >= IN : w.snow.ground >= OUT;
   if (!s.seeded) { seed(w, census, s.out); s.seeded = true; }
   for (const r of [...w.registry.registrations()]) {
@@ -114,4 +115,29 @@ export function sledRider(w: World, residents: ResidentPool | undefined, type: n
   v.authorizedDriver = d.id;
   seatPed(w, d, v, 0);
   setTask(d, 'drive');
+}
+
+// One of each rig per ranch per room. Keep the same team through thaws,
+// split hitches and reconnects. A blocked yard can retry on the next pass.
+const offered = new WeakMap<World, Set<string>>();
+function offerSleighs(w: World): void {
+  let out = offered.get(w);
+  if (!out) offered.set(w, out = new Set());
+  for (const g of w.city.grounds ?? []) {
+    if (g.kind !== 'ranch' || !g.yard) continue;
+    const yard = g.yard;
+    const angle = Math.atan2(g.gate.y - rectCy(yard), g.gate.x - rectCx(yard));
+    for (const id of ['bob_sleigh', 'cutter_sleigh']) {
+      const key = g.place + ':' + id;
+      if (out.has(key)) continue;
+      const type = vehicleIndex(id), spec = VEHICLES[type];
+      for (let i = 0; i < 24; i++) {
+        const x = rectCx(yard) + (i % 6 - 2.5) * 4, y = rectCy(yard) + (Math.floor(i / 6) - 1.5) * 5;
+        if (w.map.isWater(x, y) || !parkingFits(w, spec, { x, y, angle })) continue;
+        spawnVehicle(w, type, x, y, angle).persistent = true;
+        out.add(key);
+        break;
+      }
+    }
+  }
 }

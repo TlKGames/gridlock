@@ -121,6 +121,8 @@ export interface VehicleSpec {
    *  spends in sight of one of its `prey` (ped ids) out in the street, it comes out of nowhere at
    *  him, pounces and mauls him, then runs off (or is shot). */
   stalks?: { prey: string[]; every: number };
+  /** Horse-drawn runners with seats pivoting on the trailer hitch. */
+  runners?: boolean;
   /** A team-drawn wagon: unhitching (the Hitch key, stopped) leaves the wagon standing as
    *  `wagon` and you driving the bare `team` (vehicle ids). */
   hitch?: { team: string; wagon: string };

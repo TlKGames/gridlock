@@ -31,10 +31,6 @@ export const ROADMAP: RoadmapItem[] = [
     summary: 'Nicky Claus over the city in December.',
     details: 'Look up on a December night and you might catch Nicky Claus and his reindeer crossing the sky over Bayhaven, with the police giving chase. Help him on his way, or bring him down.',
     progress: [] },
-  { id: 'horse-drawn-sleighs', group: 'Seasons and holidays', title: 'Horse-drawn sleighs', state: 'Planned',
-    summary: 'Sleighs pulled by horses, for a ride across the snow.',
-    details: 'Hitch a horse to a sleigh and glide across the snow, with room for friends on the bench behind you.',
-    progress: [] },
   // The city
   { id: 'arcade-cabinets', group: 'The city', title: 'Arcade cabinets, upgraded', state: 'Planned',
     summary: 'More tracks and cars in the arcade racer, and a better paper route.',

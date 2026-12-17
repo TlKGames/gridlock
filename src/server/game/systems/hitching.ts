@@ -20,7 +20,7 @@ const FREIGHT_REACH = 3.2, FREIGHT_LATERAL = 1.25;
 export function toggleHitch(w: World, pl: Player, v: Vehicle): void {
   if (v.spec.comesWhenCalled) { loadHorse(w, pl, v); return; } // riding: up a horse trailer's ramp
   if (!v.spec.hitch && !VEHICLES.some((s) => s.hitch?.team === v.spec.id)) return; // nothing here hitches
-  if (Math.hypot(v.body.vx, v.body.vy) > (v.spec.movement === 'wheels' ? 0.6 : STILL)) { w.notify('info', 'Stop first.', pl); return; }
+  if (Math.hypot(v.body.vx, v.body.vy) > (v.spec.roles.includes('sleighTeam') ? 0.3 : v.spec.movement === 'wheels' ? 0.6 : STILL)) { w.notify('info', 'Stop first.', pl); return; }
   if (v.spec.movement === 'wheels' && !w.registry.get(v)) {
     w.registry.registerSpawn(v);
     // Inventory and older untitled vehicles also need a durable cab identity
@@ -29,10 +29,13 @@ export function toggleHitch(w: World, pl: Player, v: Vehicle): void {
   }
   if (v.spec.hitch) {
     const freight = v.spec.movement === 'wheels';
+    const runners = v.spec.runners;
     unhitch(w, v);
+    if (runners) w.notify('info', 'Runners parked. Back up to the pole and press Hitch to reconnect.', pl);
     if (freight) w.notify('info', 'Trailer unhitched.', pl);
   }
   else if (!hitch(w, v)) w.notify('info', v.spec.movement === 'wheels' ? 'Back the fifth wheel closer to the front of the trailer.' : 'Back up to a wagon’s pole to hitch on.', pl);
+  else if (v.spec.runners) w.notify('info', 'Sleigh hitched. The runners need snow to move.', pl);
   else if (v.spec.movement === 'wheels') w.notify('info', 'Trailer hitched.', pl);
 }
 
@@ -58,6 +61,7 @@ export function unhitch(w: World, v: Vehicle): Vehicle {
   const saved = cab?.freight;
   const wagon = spawnVehicle(w, vehicleIndex(v.spec.hitch!.wagon), c.x, c.y, v.trailer, saved?.color ?? v.color,
     v.spec.movement === 'wheels' ? {vin:saved?.vin, owner:saved?.owner ?? cab?.owner} : {});
+  if (v.spec.runners) wagon.persistent = v.persistent;
   wagon.owner = v.owner;
   const record = w.registry.get(wagon);
   if (record && saved) { Object.assign(record,saved); wagon.hp = saved.hp; }
@@ -86,6 +90,10 @@ export function hitch(w: World, v: Vehicle, target?: Vehicle): boolean {
       const lateral = Math.abs((tx-px)*Math.sin(o.body.angle)-(ty-py)*Math.cos(o.body.angle));
       const aligned = {x:px+Math.cos(v.body.angle)*off,y:py+Math.sin(v.body.angle)*off,angle:v.body.angle};
       if (square > FREIGHT_ANGLE || lateral > FREIGHT_LATERAL || d > FREIGHT_REACH || !parkingFits(w,v.spec,aligned,v,o)) continue;
+    }
+    if (VEHICLES[as].runners) {
+      const aligned = { x: px + Math.cos(v.body.angle) * off, y: py + Math.sin(v.body.angle) * off, angle: v.body.angle };
+      if (d > 1.5 || !parkingFits(w, v.spec, aligned, v, o)) continue;
     }
     if (d < bd && square < SQUARE) { bd = d; best = { wagon: o, as }; }
   }

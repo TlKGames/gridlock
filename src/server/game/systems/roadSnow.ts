@@ -1,3 +1,4 @@
+import { trailerCentre } from '../../../shared/sim/physics';
 import { REGIONS } from '../../../shared/regions';
 // How deep the snow lies on each street (shared/sim/snow.ts RoadSnow), which drives grip for
 // everyone (sim/physics.ts) and is drawn by the client. It builds while it snows (a blizzard
@@ -238,7 +239,8 @@ export function setSnow(w: World, inches: number): number {
 export function surfaceUnder(w: World, v: Vehicle, driven: boolean): number {
   const f = w.snow.field;
   const b = v.body;
-  return (v.surface = f.live && (driven || b.vx || b.vy) ? f.at(w.map, b.x, b.y) : 0);
+  const at = v.spec.runners ? trailerCentre(b, v.spec, v.trailer) : b;
+  return (v.surface = f.live && (driven || b.vx || b.vy) ? f.at(w.map, at.x, at.y) : 0);
 }
 
 /** For player `pl`'s snapshot: nothing if they've seen it all, the streets that just changed if

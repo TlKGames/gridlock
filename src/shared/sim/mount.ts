@@ -25,18 +25,21 @@ export function gaitTurnRate(spec: VehicleSpec, speed: number): number {
   return g.turnSlow + (g.turnFast - g.turnSlow) * k;
 }
 
-export function stepMount(b: Body, spec: VehicleSpec, c: Controls, dt: number, world: StaticWorld, driven: boolean): number {
+export function stepMount(b: Body, spec: VehicleSpec, c: Controls, dt: number, world: StaticWorld, driven: boolean, inches = 0): number {
   const g = spec.gaits!;
   const fx = Math.cos(b.angle), fy = Math.sin(b.angle);
   let v = b.vx * fx + b.vy * fy;
-  const throttle = driven ? c.throttle : 0;
-  const steer = driven ? c.steer : 0;
+  // On thin cover the runners drag. On bare ground rein in smoothly,
+  // including in reverse. The driver can still disconnect and ride away.
+  const glide = spec.runners ? Math.min(1, inches / 2) : 1;
+  const throttle = driven && glide ? c.throttle : 0;
+  const steer = driven && glide ? c.steer : 0;
   if (throttle < 0) {
     // Reined in hard while moving; at a standstill, a few slow steps back.
-    v = v > 0.3 ? approach(v, 0, g.slow * 2.5 * dt) : approach(v, -g.back, g.accel * 0.5 * dt);
+    v = v > 0.3 ? approach(v, 0, g.slow * 2.5 * dt) : approach(v, -g.back * glide, g.accel * 0.5 * dt);
   } else {
     // A climb holds it back, a descent lets it out a little (world/terrain.ts).
-    const want = targetSpeed(spec, throttle, driven && c.sprint, c.pace) * slopeFactor(world.gradeAt(b.x, b.y, fx, fy));
+    const want = glide * targetSpeed(spec, throttle, driven && c.sprint, c.pace) * slopeFactor(world.gradeAt(b.x, b.y, fx, fy));
     v = approach(v, want, (v < want ? g.accel : want === 0 ? g.slow : g.slow * 0.7) * dt);
   }
   const targetAv = steer * gaitTurnRate(spec, v) * (v < -0.1 ? -1 : 1);

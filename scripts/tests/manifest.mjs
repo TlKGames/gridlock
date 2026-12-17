@@ -308,6 +308,7 @@ export const CHECKS = [
   // All of world generation: a change there re-rolls the city and with it the hedges tried.
   { script: 'fence-runs', weight: 2, covers: ['src/shared/world/**', 'src/shared/sim/physics.ts', 'src/server/game/systems/fences.ts', 'src/server/game/systems/movement.ts', 'src/server/game/systems/players.ts', 'src/server/game/ai/footNavigation.ts', 'src/client/render/fenceView.ts'] },
   { script: 'hedges', weight: 2, covers: ['src/shared/world/**', 'src/server/game/systems/hedges.ts', 'src/server/game/ai/footNavigation.ts', 'src/shared/sim/physics.ts', 'src/universes/*/hedge.ts'] },
+  { script: 'sleighs', covers: ['src/universes/bayhaven/sleighs.ts', 'src/server/game/{factory,systems/{sledYards,hitching,players,roadSnow,trailers}}.ts', 'src/shared/sim/{mount,physics}.ts', 'src/client/game/{predict,viewMode}.ts', 'src/client/render/worldView.ts'] },
   { script: 'snowballs', covers: ['src/server/game/systems/{snowballs,players,snapshot,roadSnow}.ts', 'src/shared/{protocol,sim/snow}.ts', 'src/client/game/{controls,input,layouts,game,fxRouter}.ts', 'src/client/render/{snowballs,effects,fpWeapon}.ts'] },
   { script: 'snow-state', engine: false, covers: ['src/shared/sim/snow.ts', 'src/client/game/game.ts', 'src/client/render/{ground,groundAtlas,groundDetail,roadSnowLook,roadSnowMap,seasonLook}.ts'] },
   { script: 'snow-driving', weight: 2, covers: ['src/shared/sim/{snow,physics}.ts', 'src/server/game/systems/{roadSnow,roadUse}.ts', 'src/server/game/ai/driving.ts', 'src/shared/world/weather.ts'] },

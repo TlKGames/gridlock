@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 725, date: '2026-12-17', title: 'Horse-drawn sleigh rides', items: [
+    'Look in Bayhaven ranch yards after three inches of snow. The red cutter seats two and the green bobsleigh seats six, including the driver.',
+    'Press E or F from either side of the bench to board. Steer with the driving controls and hold Shift to gallop. Thin snow slows the runners and bare ground stops them.',
+    'Stop and press G to park the runners and let passengers off. Back the matching team up to the pole and press G to hitch again. Getting out as driver lets everyone off together.',
+  ] },
   { id: 724, date: '2026-12-17', title: 'Snowball fights', items: [
     'On foot, press G in loose snow to pack a snowball. Aim and press G again to throw it. Look beside the road if a plow has been through.',
     'Hits leave a puff of snow without hurting people or damaging traffic. Some passersby throw one back.',

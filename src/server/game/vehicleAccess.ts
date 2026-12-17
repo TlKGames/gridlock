@@ -106,6 +106,8 @@ export function vehicleAccess(w: World, p: Ped, target: Target, seat = 0): Acces
   }
   if (v?.raceLoaner) return deny('This car belongs to the speedway.');
   if (owner) return permit('owner');
+  // Ranch sleigh teams are shared, including after parking the runners.
+  if (!r && v?.spec.roles.includes('sleighTeam') && !v.owner) return permit('service');
   if (v?.authorizedDriver === p.id) return permit('service');
   if (p.player && holdsKey(p.player.gear, target.vin)) return permit('key');
   // A returning driver keeps the same stolen vehicle. A key never erases its report.

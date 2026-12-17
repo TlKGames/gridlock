@@ -4,9 +4,10 @@ import { newVin } from './vehicleRegistry';
 import { generateName } from '../../shared/packs/characters';
 import { Rng } from '../../shared/rng';
 import { PEDS, UNARMED, VEHICLES, WEAPONS, paletteFor, weaponIndex } from '../../shared/packs';
-import { emptyControls, newBody } from '../../shared/sim/physics';
+import { emptyControls, newBody, trailerCentre } from '../../shared/sim/physics';
 import { freshParts } from '../../shared/sim/parts';
 import { onRoof, ROOF_MIN } from '../../shared/sim/roofWalk';
+import { obbVsCircle } from '../../shared/world/collision';
 import { flies } from '../../shared/sim/kinds';
 import { cabSeats, seatCount } from '../../shared/sim/truckBed';
 import type { Ai, HeldWeapon, Ped, Vehicle } from './entities';
@@ -117,11 +118,21 @@ export function unseatPed(w: World, p: Ped, place = true): void {
 
 function leaveSeat(w: World, p: Ped, v: Vehicle | undefined, place: boolean): void {
   if (v) {
+    if (v.spec.runners && p.seat === 0 && v.seats[0] === p.id) {
+      v.body.vx = v.body.vy = v.body.av = 0;
+      v.ctl = emptyControls();
+      delete v.trailerMotion;
+      for (const id of v.seats.slice(1)) {
+        const rider = w.peds.get(id);
+        if (rider?.vehicle === v.id) unseatPed(w, rider);
+      }
+    }
     const curbExit = p.seat === 0 && !!v.parkingTarget;
     if (p.seat === 0) { v.pump = undefined; v.parkingTarget = undefined; v.departureBay = undefined; }
     if (v.seats[p.seat] === p.id) v.seats[p.seat] = 0;
     if (v.spec.movement === 'boat') weighBoat(w,v);
-    if (place) placeBeside(w, p, v, p.seat % 2 === 0 && !curbExit ? -1 : 1, v.spec.saddles?.[p.seat]?.x ?? 0);
+    if (place && v.spec.runners) stepOffBench(w, p, v);
+    else if (place) placeBeside(w, p, v, p.seat % 2 === 0 && !curbExit ? -1 : 1, v.spec.saddles?.[p.seat]?.x ?? 0);
     // Out facing the way the vehicle was.
     p.body.angle = v.body.angle;
   }
@@ -201,4 +212,35 @@ export function removeVehicle(w: World, v: Vehicle, unload = false, deferParking
     if (!p.player) removePed(w, p);
   }
   w.vehicles.delete(v.id);
+}
+
+// Follow the swung bench, checking both sides and successive rows for
+// solid ground. Each released passenger reserves their own landing space.
+function stepOffBench(w: World, p: Ped, v: Vehicle): void {
+  const t = v.spec.trailer!, seat = v.spec.saddles![p.seat];
+  const at = trailerCentre(v.body, v.spec, v.trailer);
+  const c = Math.cos(v.trailer), s = Math.sin(v.trailer);
+  const along = seat.x + t.hitch! + t.length / 2;
+  const side = Math.sign(seat.y!);
+  for (let row = 0; row < 8; row++) for (const sign of [side, -side]) {
+    const a = along - Math.floor(row / 2) * 0.9, b = sign * (t.width / 2 + 0.75 + row % 2);
+    const x = at.x + a * c - b * s, y = at.y + a * s + b * c;
+    if (w.map.isWater(x, y) || w.statics.resolveCircle({ x, y }, 0.4)) continue;
+    const foot = { x, y, r: 0.4 };
+    let busy = false;
+    w.vehiclesNear(x, y, 20, other => {
+      const b = other.body, spec = other.spec;
+      if (b.alt > 2 || busy) return;
+      if (obbVsCircle(b.x, b.y, Math.cos(b.angle), Math.sin(b.angle), spec.length / 2, spec.width / 2, foot)) busy = true;
+      if (spec.trailer) {
+        const ctr = trailerCentre(b, spec, other.trailer);
+        if (obbVsCircle(ctr.x, ctr.y, Math.cos(other.trailer), Math.sin(other.trailer), spec.trailer.length / 2, spec.trailer.width / 2, foot)) busy = true;
+      }
+    });
+    for (const other of w.peds.values()) if (!other.vehicle && Math.hypot(other.body.x - x, other.body.y - y) < 0.8) { busy = true; break; }
+    if (busy) continue;
+    Object.assign(p.body, { x, y, alt: 0, vx: 0, vy: 0 });
+    return;
+  }
+  placeBeside(w, p, v, side);
 }

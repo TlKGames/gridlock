@@ -14,7 +14,7 @@ import { flies, floats, onRails } from '../../../shared/sim/kinds';
 import { busEnter, busLeave } from './buses';
 import { stationEnter, trainLeave } from './trains';
 import { BTN, EDGE_BUTTONS, type InputMsg, Mode, type S2C } from '../../../shared/protocol';
-import { footPace, stepVehicle, wearOf } from '../../../shared/sim/physics';
+import { footPace, stepVehicle, trailerCentre, wearOf } from '../../../shared/sim/physics';
 import { driveSpec, nitroOn } from '../../../shared/sim/tuning';
 import { surfaceUnder } from './roadSnow';
 import { damagePed, killPed, landingDamage, wallCrash } from '../combat/damage';
@@ -253,7 +253,9 @@ function nearestVehicle(w: World, p: Ped): Vehicle | null {
     // A train is boarded at a station (systems/trains.ts), not like a car.
     // Only at your own height: a helicopter in the air is out of reach, and from a roof, the street's are.
     if (v.voyageDock || v.spec.movement === 'plane' || v.towedBy || v.recoveryDriver || v.feeder || v.wrecked || v.burning >= 0 || v.spec.seats === 0 || onRails(v.spec) || Math.abs(v.body.alt - p.body.alt) > 1) return;
-    const d = dist(p.body.x, p.body.y, v.body.x, v.body.y) - Math.max(v.spec.length, v.spec.width) / 2;
+    const at = v.spec.runners ? trailerCentre(v.body, v.spec, v.trailer) : v.body;
+    const size = v.spec.runners ? v.spec.trailer! : v.spec;
+    const d = dist(p.body.x, p.body.y, at.x, at.y) - Math.max(size.length, size.width) / 2;
     if (d < 1.8 && d < bd) { bd = d; best = v; }
   });
   return best;
@@ -284,6 +286,10 @@ function toggleVehicle(w: World, pl: Player, p: Ped): void {
       if (v.seats[0] === 0) { v.ctl.throttle = 0; v.ctl.steer = 0; tieUp(w,v,pl); }
       return;
     }
+    if (v?.spec.runners && Math.hypot(v.body.vx, v.body.vy) > 1) {
+      w.notify('info', 'Stop the sleigh before getting out.', pl);
+      return;
+    }
     // Bailing out on the move: step out at a crawl, get thrown down and hurt faster, and at speed
     // it's the last thing you do. The vehicle rolls on without you.
     const speed = v ? Math.hypot(v.body.vx, v.body.vy) : 0;
@@ -303,6 +309,10 @@ function toggleVehicle(w: World, pl: Player, p: Ped): void {
   const v = nearestVehicle(w, p);
   // No car to hand: at a station, take the train.
   if (!v) { stationEnter(w, pl, p); return; }
+  if (v.spec.runners && Math.hypot(v.body.vx, v.body.vy) > 1) {
+    w.notify('info', 'Wait for the sleigh to stop.', pl);
+    return;
+  }
   const driver = v.seats[0] ? w.peds.get(v.seats[0]) : undefined;
   if (driver?.player) {
     // The cab full, into the back of a pickup (shared/sim/truckBed.ts).
@@ -321,6 +331,7 @@ function toggleVehicle(w: World, pl: Player, p: Ped): void {
     return;
   }
   takeWheel(w, pl, p, v, access.role);
+  if (v.spec.runners) w.notify('info', 'Ride on snow. Stop and use Hitch to park the runners, or get out to let everyone off.', pl);
 }
 
 function takeWheel(w: World, pl: Player, p: Ped, v: Vehicle, role: Access['role']): void {
