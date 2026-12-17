@@ -186,6 +186,7 @@ import { headroom, onRoomFloor } from './headroom';
 import { StairEye } from './stairEye';
 import { DoorLeaves } from '../render/doorLeaves';
 import { cabinBox } from './carEye';
+import { CornView } from '../render/cornEvent';
 import { Fireworks } from '../render/fireworks';
 import { atEyeLevel } from '../render/eyeLevel';
 import { WeatherView } from '../render/weather';
@@ -298,6 +299,7 @@ export class Game {
   private fpWeapon = new FpWeapon();
   /** \ or L3 steps through the views: top-down, first person, chase (game/viewMode.ts). */
   private viewMode: ViewMode = pickView(null);
+  private corn: CornView;
   private fireworks: Fireworks;
   private weather: WeatherView;
   private weatherSound = new WeatherSound();
@@ -505,6 +507,7 @@ export class Game {
     });
     this.seats = new SeatPrompt(city, this.store);
     this.weather = new WeatherView(this.stage.scene);
+    this.corn = new CornView(this.stage.scene);
     this.fireworks = new Fireworks(this.stage.scene, port(city), code);
     this.crosshair = new Crosshair(this.hud.root);
     this.coverHint = new CoverHint(this.hud.root);
@@ -946,6 +949,7 @@ export class Game {
         this.gameDay = m.gd ?? this.gameDay;
         if (newDay && this.pane.isOpen) this.pane.refresh();
         this.calendarDay = m.cd ?? this.gameDay;
+        this.corn.sync(m.corn);
         this.fireworks.sync(this.calendarDay, m.gt, m.st);
         syncMarket(this.map.city, this.statics, m.gd, m.gt);
         this.weather.set(m.wx);
@@ -1962,6 +1966,7 @@ export class Game {
     this.ground.far?.stopWorker();
     this.combatDebug.dispose();
     this.frames.dispose();
+    this.corn.dispose();
     this.fireworks.dispose();
     this.view.dispose();
     this.inspect.remove();

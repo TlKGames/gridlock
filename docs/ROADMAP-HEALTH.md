@@ -1,6 +1,6 @@
 # Gridlock roadmap health
 
-**December 17, 2026 · TlKGames/gridlock · [original audit at c0e149c](https://github.com/TlKGames/gridlock/tree/c0e149cd4efeef6c593be208032dbe3e909a7614) · Branch review through #721**
+**December 17, 2026 · TlKGames/gridlock · [original audit at c0e149c](https://github.com/TlKGames/gridlock/tree/c0e149cd4efeef6c593be208032dbe3e909a7614) · Branch review through #722**
 
 ## Fireworks over Bayhaven · #721
 
@@ -64,18 +64,18 @@ For the save and multiplayer checks, run `node scripts/test-all.mjs field-cycle 
 
 ## Historical snapshot at #701
 
-The [in-game roadmap](../src/client/roadmap.ts) has **16 planned cards** and **one in progress** (travel by sea). [Reel Deal](REGIONAL-FISHING-699.md) replaces the shoreline menu with an equipped rod and phone setup. Three rod holders are available on the coast, on piers and aboard stopped boats. Deep-sea rod fishing moved to What’s New in #713. [Fishing](COMMERCIAL-698-AUDIT.md) moved to What’s New in #698. [Work at the airport](CHARTER-696-AUDIT.md) moved to What’s New in #696. [Fly your own plane](HANGAR-695-AUDIT.md) moved to What’s New in #695 after [free practice](TRAINER-694-AUDIT.md) in #694. [Cars that take off](LAUNCH-693-AUDIT.md) moved to What’s New in #693. [Garages and back yards](SUBURBS-691-AUDIT.md) moved to What’s New in #691. [Drive through fences](FENCES-689-AUDIT.md) moved to What’s New in #689. [House Money](CASINO-688-AUDIT.md) moved to What’s New in #688. [Winter shelters](WINTER-687-AUDIT.md) moved to What’s New in #687. [Camp sweeps](CAMP-686-AUDIT.md) moved to What’s New in #686. [Street workers](NIGHT-685-AUDIT.md) moved to What’s New in #685. [New gangs](TURF-684-AUDIT.md) moved to What’s New in #684. [Residents’ health](HEALTH-683-AUDIT.md) moved to What’s New in #683. [Walk styles](GAITS-682-AUDIT.md) moved to What’s New in #682. [Rush hour](REGIONAL-681-AUDIT.md) moves regional commuting to What’s New in #681. [Outside hires](OUTSIDE-680-AUDIT.md) began filling business vacancies in #680. Airport work now includes [paid ramp shifts](RAMP-678-AUDIT.md) in #678 and [airport staff](AIRPORT-679-AUDIT.md) in #679. The court card moves to What’s New with ordinary fines in #675, hearings in #676 and good behavior and parole in #677. Overdue fine enforcement remains a separate follow-up. Gas station extras moved to What’s New with kiosks in #673 and fuel gauges and pump reactions in #674. Swiftbox moved to What’s New with doorstep deliveries in #671 and shop counters in #672. Send cash moved to What’s New with server settlement in #669 and O-Me in #670. Locked cars moved to What’s New with access rules in #667 and both skills in #668. Street races moved to What’s New with five selectable Bayhaven routes in #666. The separate Speedway follow-up from #639 moves to What’s New. Pit tuning arrived in #663. Update #664 adds class selection, rating checks and temporary loaners. See the [Speedway design](SPEEDWAY.md) and [class checks](../scripts/race-classes.ts). The original backlog below counts Speedway only once.
+The [in-game roadmap](../src/client/roadmap.ts) has **11 planned cards** and **nine in progress**. [Reel Deal](REGIONAL-FISHING-699.md) replaces the shoreline menu with an equipped rod and phone setup. Three rod holders are available on the coast, on piers and aboard stopped boats. Deep-sea rod fishing moved to What’s New in #713. [Fishing](COMMERCIAL-698-AUDIT.md) moved to What’s New in #698. [Work at the airport](CHARTER-696-AUDIT.md) moved to What’s New in #696. [Fly your own plane](HANGAR-695-AUDIT.md) moved to What’s New in #695 after [free practice](TRAINER-694-AUDIT.md) in #694. [Cars that take off](LAUNCH-693-AUDIT.md) moved to What’s New in #693. [Garages and back yards](SUBURBS-691-AUDIT.md) moved to What’s New in #691. [Drive through fences](FENCES-689-AUDIT.md) moved to What’s New in #689. [House Money](CASINO-688-AUDIT.md) moved to What’s New in #688. [Winter shelters](WINTER-687-AUDIT.md) moved to What’s New in #687. [Camp sweeps](CAMP-686-AUDIT.md) moved to What’s New in #686. [Street workers](NIGHT-685-AUDIT.md) moved to What’s New in #685. [New gangs](TURF-684-AUDIT.md) moved to What’s New in #684. [Residents’ health](HEALTH-683-AUDIT.md) moved to What’s New in #683. [Walk styles](GAITS-682-AUDIT.md) moved to What’s New in #682. [Rush hour](REGIONAL-681-AUDIT.md) moves regional commuting to What’s New in #681. [Outside hires](OUTSIDE-680-AUDIT.md) began filling business vacancies in #680. Airport work now includes [paid ramp shifts](RAMP-678-AUDIT.md) in #678 and [airport staff](AIRPORT-679-AUDIT.md) in #679. The court card moves to What’s New with ordinary fines in #675, hearings in #676 and good behavior and parole in #677. Overdue fine enforcement remains a separate follow-up. Gas station extras moved to What’s New with kiosks in #673 and fuel gauges and pump reactions in #674. Swiftbox moved to What’s New with doorstep deliveries in #671 and shop counters in #672. Send cash moved to What’s New with server settlement in #669 and O-Me in #670. Locked cars moved to What’s New with access rules in #667 and both skills in #668. Street races moved to What’s New with five selectable Bayhaven routes in #666. The separate Speedway follow-up from #639 moves to What’s New. Pit tuning arrived in #663. Update #664 adds class selection, rating checks and temporary loaners. See the [Speedway design](SPEEDWAY.md) and [class checks](../scripts/race-classes.ts). The original backlog below counts Speedway only once.
 
 ## Original backlog
 
-Of the 56 cards on the [original roadmap](https://github.com/TlKGames/gridlock/blob/c0e149cd4efeef6c593be208032dbe3e909a7614/src/client/roadmap.ts), **44 meet their original goals and 12 still need work**. The original list tracked upcoming work, so these counts measure only that backlog. Each card counts once regardless of size. They cannot tell us the percentage of the whole game built or how many weeks remain.
+Of the 56 cards on the [original roadmap](https://github.com/TlKGames/gridlock/blob/c0e149cd4efeef6c593be208032dbe3e909a7614/src/client/roadmap.ts), **45 meet their original goals and 11 still need work**. The original list tracked upcoming work, so these counts measure only that backlog. Each card counts once regardless of size. They cannot tell us the percentage of the whole game built or how many weeks remain.
 
 | Stage | Cards | Evidence required | In-game location |
 |---|---:|---|---|
-| Shipped | 44 | The original player experience works, even if follow-ups remain | What’s New |
+| Shipped | 45 | The original player experience works, even if follow-ups remain | What’s New |
 | Close | 0 | One specific behavior remains to finish or verify | In progress |
 | Partial | 0 | A promised part works, with substantial gameplay still missing | In progress |
-| Foundation | 7 | A relevant asset, setting or related system exists | Planned |
+| Foundation | 6 | A relevant asset, setting or related system exists | Planned |
 | Planned | 5 | No dedicated implementation found on main | Planned |
 
 ## What to tackle next
@@ -149,14 +149,14 @@ Branch counts below describe each release at the time. Use the live totals above
 | Menus | 1 | 0 | 0 | 0 | 0 | 1 |
 | Getting around | 7 | 0 | 0 | 0 | 0 | 7 |
 | Seasons and holidays | 5 | 0 | 0 | 1 | 2 | 8 |
-| The city | 5 | 0 | 0 | 4 | 1 | 10 |
+| The city | 6 | 0 | 0 | 3 | 1 | 10 |
 | Crime and the law | 6 | 0 | 0 | 0 | 0 | 6 |
 | Work and money | 8 | 0 | 0 | 0 | 0 | 8 |
 | You and your phone | 4 | 0 | 0 | 0 | 0 | 4 |
 | The people of Bayhaven | 4 | 0 | 0 | 0 | 0 | 4 |
 | Story | 4 | 0 | 0 | 0 | 0 | 4 |
 | Game modes | 0 | 0 | 0 | 2 | 2 | 4 |
-| Total | 44 | 0 | 0 | 7 | 5 | 56 |
+| Total | 45 | 0 | 0 | 6 | 5 | 56 |
 
 ### Menus
 
@@ -198,7 +198,7 @@ Branch counts below describe each release at the time. Use the live totals above
 | Lightning bolts | Shipped | 592 · The server picks shared strike points, including couriers. Forked bolts precede distance-timed thunder. | Check storm visibility with reduced flashes. |
 | Something at the salvage yard | Shipped | 592 · A storm can start a shared disposal job. | Visit Dorsey Salvage on foot with the job active. |
 | Corn fields | Shipped | 557, 581 · Seasonal rows leave cut stalks through winter. Snow covers them and spring growth replaces them. | Working the fields yourself is tracked separately under A farm. |
-| Something in the corn | Foundation | 557 · The seasonal field is available as a setting. | Implement and test the encounter independently of the crop renderer. |
+| Something in the corn | Shipped | 722 · Seasonal encounter in the eastern fields. | Check multiplayer, harvest and reload with `corn-event`. |
 | Traffic lights in the night haze | Shipped | 494, 581 · Signal colors stay synchronized beyond the pole cutoff at night and fade into fog. | Check the approach from both street cameras when changing draw distance. |
 | Arcade cabinets, upgraded | Foundation | 244, 255 · Mudline has four circuits and Paper Route has daily scoring. | Add track and vehicle choices, sound, throw arcs, jumping and a final Sunday results screen. |
 | The Moon and planets | Foundation | 369 · `starMap.ts` and sky rendering support stars. | Add lunar phases, light and planet positions. The dark-sky extension belongs to the parked world. |

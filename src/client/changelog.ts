@@ -3,6 +3,9 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 722, date: '2026-12-17', title: 'Something in the corn', items: [
+    'Take a walk east of Bayhaven while the corn is tall.',
+  ] },
   { id: 721, date: '2026-12-17', title: 'Fireworks over Bayhaven', items: [
     'Look up to the north from the V pier in first person or chase view at midnight as January 1 begins, or at 10 PM on July 4. Shorter Julys use their last night.',
     'The room shares one 50-minute show in game time. Join midway to catch the remaining bursts and the five-shell finale.',

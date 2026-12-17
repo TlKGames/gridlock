@@ -46,12 +46,6 @@ export const ROADMAP: RoadmapItem[] = [
     progress: [
       { change: 535, line: 'Busy feeder stops have Bayhaven Transit shelters.' },
     ] },
-  { id: 'something-in-the-corn', group: 'The city', title: 'Something in the corn', state: 'Planned',
-    summary: 'Something in the corn.',
-    details: 'Something in the corn.',
-    progress: [
-      { change: 557, line: 'Rows of corn now grow on farms east of town.' },
-    ] },
   { id: 'arcade-cabinets', group: 'The city', title: 'Arcade cabinets, upgraded', state: 'Planned',
     summary: 'More tracks and cars in the arcade racer, and a better paper route.',
     details: 'The off-road racer cabinet gets more of its tracks, a pick of vehicles and proper sound. The paper route gets arcing papers, a real jump and the week ending on Sunday with a results card.',

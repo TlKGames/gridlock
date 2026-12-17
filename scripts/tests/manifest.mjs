@@ -107,6 +107,7 @@ export const CHECKS = [
   { script: 'hud-layout', engine: false, covers: ['src/client/hud/{hudLayout,objectiveBadge,missionHud,performancePanel,raceHud,menu,compass}.ts', 'src/client/hud/{raceHud,hotbar}.css', 'src/client/style.css'] },
   { script: 'map-navigation', covers: ['src/client/hud/{bigMap,mapPlayers,mapTouch}.ts', 'src/client/game/{waypoint,route}.ts', 'src/server/room.ts'] },
   { script: 'display-units', engine: false, covers: ['src/client/game/{units,settingsRegistry,mirrorSettings}.ts', 'src/client/hud/**', 'src/client/render/dashFace.ts'] },
+  { script: 'corn-event', covers: ['src/shared/seasonalFields.ts', 'src/server/game/systems/{cornEvent,snapshot}.ts', 'src/client/render/{cornEvent,farmCrops,seasonLook}.ts', 'src/shared/world/farms.ts'] },
   { script: 'seasonal-scenery', engine: false, covers: ['src/client/render/{farmCrops,farmCropArt,seasonLook,holidayLights,holidayView}.ts', 'src/shared/world/{rinks,parkLayout}.ts'] },
   { script: 'camera-switch', engine: false, covers: ['src/client/game/{game,viewMode,cameraZoom,viewSettings}.ts', 'src/client/render/{seatView,camera}.ts'] },
   { script: 'bayhaven-readability', engine: false, covers: ['src/client/models/*.glb', 'src/universes/bayhaven/{pets,zones}.ts', 'src/client/render/{buildingStreetFloor,cityMeshes,roadMarkings,roadSnowLook}.ts'] },

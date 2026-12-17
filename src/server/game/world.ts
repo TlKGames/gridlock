@@ -4,6 +4,7 @@ import {setTide} from '../../shared/world/coastHeight';
 // World: all runtime state of one room's simulation, plus small shared helpers.
 import { FuelStations } from './systems/fuel';
 import { FX, HIT } from '../../shared/protocol';
+import { CornEvent } from './systems/cornEvent';
 import { calendarFor, type CalendarSpec } from '../../shared/calendar';
 import { dist2 } from '../../shared/math';
 import { Rng } from '../../shared/rng';
@@ -42,6 +43,7 @@ export class World {
   readonly stables: Stables;
   readonly fuel: FuelStations;
   readonly registry: VehicleRegistry;
+  readonly corn: CornEvent;
   readonly city: City;
   readonly map: CityMap;
   readonly statics: StaticWorld;
@@ -146,6 +148,7 @@ export class World {
 
   constructor(readonly seed: number, suburbanLayout: 1 | 2 = 2, landscape?: Landscape) {
     this.city = generateCity(seed, { suburbanLayout, landscape });
+    this.corn = new CornEvent(this.city);
     if(this.city.landscape)this.settings.landscape=this.city.landscape;
     this.fuel = new FuelStations(this.city);
     this.stables = new Stables(this);

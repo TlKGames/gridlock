@@ -1736,6 +1736,7 @@ export class Room {
     g.run('Field work', () => this.cultivation.update());
     this.fishing.update();
     g.run('Players', () => processPlayers(w, DT, Math.floor(this.acc / TICK_MS + 1e-7)));
+    w.corn.update(w);
     mark?.('Player inputs and doorways');
     g.run('NPC AI', () => updateAi(w, DT, traceWalk));
     mark?.('NPC AI');

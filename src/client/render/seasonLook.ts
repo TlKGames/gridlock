@@ -9,6 +9,7 @@
 //   stay as they are. Lawns go from fresh green to deep to yellowing to a dry winter brown.
 // How much the seasons show is the universe's (SkySpec.seasons): the desert hardly changes.
 import * as THREE from 'three';
+import { HARVEST, SOWING } from '../../shared/seasonalFields';
 import { UNIVERSE } from '../../shared/packs';
 import { roadSnowUniforms } from './roadSnowMap';
 import { ROAD_SNOW_GLSL } from './roadSnowLook';
@@ -93,14 +94,14 @@ export function updateSeason(dt: number, yearT: number, cold: number, snow: numb
   //   Dec-Feb cut corn and plowed soil | Mar-May tiny spring sprouts -> growing green rows
   //   Jun-Aug nearly full summer height + glowing sunflower blooms | Sep-Oct peak golden harvest
   //   Late November harvest. Leave stalks until spring planting, including across New Year.
-  const sprout = ss(y, 0.19, 0.27);
+  const sprout = ss(y, SOWING, 0.27);
   const grow = sprout * (0.24 + 0.76 * ss(y, 0.25, 0.68)) * (1 - ss(y, 0.86, 0.92));
   const ripen = ss(y, 0.58, 0.78);
   const cropBloom = ss(y, 0.37, 0.48) * (1 - ss(y, 0.86, 0.92));
   const cropFresh = sprout * (1 - ss(y, 0.36, 0.48));
   cropSeason.value.set(k * grow + (1 - k) * 0.85, k * ripen, k * cropBloom + (1 - k) * 0.85, k * cropFresh);
   const showCrops = cropSeason.value.x > 0.03;
-  const harvested = k === 1 && (y >= 0.89 || y < 0.19);
+  const harvested = k === 1 && (y >= HARVEST || y < SOWING);
   // Ten inches buries the cut rows. Stop drawing them until the thaw uncovers the tips.
   stubbleHeight.value = harvested ? 0.135 * Math.max(0, 1 - (lying ?? 0) / 10) : 0;
   for (const { mat, growing, cut } of farmCropMats) {

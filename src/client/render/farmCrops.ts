@@ -15,7 +15,7 @@ import { FARM_ROW } from './farmPaint';
 import { Batch } from './instancing';
 import { stubbleHeight, cropSeason, farmCropMats, windState, winterFrost, withSnow } from './seasonLook';
 
-const KINDS: CropKind[] = ['corn', 'wheat', 'sunflower'];
+import { CROPS, fieldCrop } from '../../shared/seasonalFields';
 
 /** Mature harvest height (m) and per-patch subtle color variety per crop species. */
 const SPEC: Record<CropKind, { h: number; tints: string[]; id: number }> = {
@@ -271,7 +271,7 @@ export function buildFarmCrops(scene: THREE.Scene, city: City): void {
   for (const farm of farms) {
     farm.fields.forEach((f, fi) => {
       const plot = plots(city).find(p => p.field === f);
-      const kind = plot ? 'wheat' : KINDS[(farm.lot * 5 + fi) % KINDS.length];
+      const kind = fieldCrop(farm, fi, !!plot);
       const sp = SPEC[kind];
       let batch = batches[kind];
       const r = f.rect;
@@ -306,5 +306,5 @@ export function buildFarmCrops(scene: THREE.Scene, city: City): void {
     });
   }
 
-  for (const kind of KINDS) batches[kind].build(scene);
+  for (const kind of CROPS) batches[kind].build(scene);
 }
