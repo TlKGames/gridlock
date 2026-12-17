@@ -120,6 +120,7 @@ export class FpWeapon {
       if (e[0] === FX.Shot && !firstDischarge(e, seen)) continue;
       if (e[0] === FX.Shot && e[7] === me) this.shot(e[5]);
       else if (e[0] === FX.Swing && e[1] === me) this.blow({ windUp: e[4] / 1000, active: e[5] / 1000, recovery: e[6] / 1000 }, !!e[3], e[7]);
+      else if (e[0] === FX.SnowThrow && e[3] === me) { this.throwT = 0; this.windUp = 0; }
       else if (e[0] === FX.Throw && e[1] === me) {
         if (WEAPONS[e[2]]?.kind === 'projectile') this.shot(e[2]);
         else { this.throwT = 0; this.windUp = 0; }

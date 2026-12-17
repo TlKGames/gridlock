@@ -186,6 +186,7 @@ import { headroom, onRoomFloor } from './headroom';
 import { StairEye } from './stairEye';
 import { DoorLeaves } from '../render/doorLeaves';
 import { cabinBox } from './carEye';
+import { SnowballView } from '../render/snowballs';
 import { CornView } from '../render/cornEvent';
 import { Fireworks } from '../render/fireworks';
 import { atEyeLevel } from '../render/eyeLevel';
@@ -299,6 +300,7 @@ export class Game {
   private fpWeapon = new FpWeapon();
   /** \ or L3 steps through the views: top-down, first person, chase (game/viewMode.ts). */
   private viewMode: ViewMode = pickView(null);
+  private snowballs: SnowballView;
   private corn: CornView;
   private fireworks: Fireworks;
   private weather: WeatherView;
@@ -507,6 +509,7 @@ export class Game {
     });
     this.seats = new SeatPrompt(city, this.store);
     this.weather = new WeatherView(this.stage.scene);
+    this.snowballs = new SnowballView(this.stage.scene);
     this.corn = new CornView(this.stage.scene);
     this.fireworks = new Fireworks(this.stage.scene, port(city), code);
     this.crosshair = new Crosshair(this.hud.root);
@@ -949,6 +952,7 @@ export class Game {
         this.gameDay = m.gd ?? this.gameDay;
         if (newDay && this.pane.isOpen) this.pane.refresh();
         this.calendarDay = m.cd ?? this.gameDay;
+        this.snowballs.sync(m.balls, m.st);
         this.corn.sync(m.corn);
         this.fireworks.sync(this.calendarDay, m.gt, m.st);
         syncMarket(this.map.city, this.statics, m.gd, m.gt);
@@ -961,6 +965,7 @@ export class Game {
         this.choirNow = m.ch ?? null;
         // In the game, or back from the hospital: the camera comes down onto you.
         if (this.you?.pid !== m.you.pid) this.cam.arrive();
+        if (m.you.snowball && !this.you?.snowball) this.hud.notify('Snowball packed', 'info');
         this.you = m.you;
         this.predict.reconcile(m.you, m.ack);
         this.net.snapshot(this.predict.pulled);
@@ -1530,6 +1535,7 @@ export class Game {
     this.sound.tyres(sq.k, sq.x, sq.y);
     const rim = this.view.skids.rim;
     this.sound.rims(rim.k, rim.x, rim.y);
+    this.snowballs.update(this.store.serverNow());
     this.fx.update(dt);
     this.furniture.update(dt, this.stage.camera.position);
     burstHydrants(this.furniture, this.fx, this.sound, dt, vr, disp);
@@ -1794,7 +1800,9 @@ export class Game {
       : this.seats.verb === 'stand' ? chat ?? seat
       : this.seats.verb === 'sit' && !spot && (!chat || this.faceTalk.rain) ? seat
       : this.interact.promptText(spot, this.owners, this.profile) ?? chat ?? seat ?? build;
-    this.hud.setPrompt(prompt);
+    const ballKey = !prompt && freeOnFoot && you.snowball ? this.input.bindings.keys('snowball')[0] : undefined;
+    if (ballKey) this.hud.setPrompt('Throw snowball', keyName(ballKey));
+    else this.hud.setPrompt(prompt);
     // Touch: one chip for whatever the action would do now (the E prompt's place without its
     // district, someone to talk to, or getting in/out). Hidden while the phone has the screen. Down,
     // held to respawn (systems/revive.ts).
@@ -1967,6 +1975,7 @@ export class Game {
     this.combatDebug.dispose();
     this.frames.dispose();
     this.weather.dispose();
+    this.snowballs.dispose();
     this.corn.dispose();
     this.fireworks.dispose();
     this.view.dispose();

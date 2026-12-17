@@ -313,7 +313,7 @@ export function buildSnapshot(w: World, pl: Player, shared?: SnapshotRows): S2C 
   w.traceStep?.(pl.pid, 'Build player state');
   const sn = snowWire(w, pl);
   const ch = w.choir?.wire(center);
-  return { t: 's', hf: recordHitFrame(w, pl, e), st: Math.round(w.time * 1000), ack: pl.ack, gt: Math.round(w.gameMinutes * 10) / 10, gd: w.gameDay, cd: w.calendarDay, wx: weatherWire(w), flood:floodWire(w.city), bolt: w.bolt, salvage: salvageMark(w, pl), corn: w.corn.near(center.x, center.y), awakened: w.salvage?.phase === 'awake' || undefined, ...(sn ? { sn } : {}), you: youState(w, pl, me, stalls), e: changed, k: kept, fx, names, ...(oc.length ? { oc } : {}), ...(ch ? { ch } : {}) };
+  return { t: 's', hf: recordHitFrame(w, pl, e), st: Math.round(w.time * 1000), ack: pl.ack, gt: Math.round(w.gameMinutes * 10) / 10, gd: w.gameDay, cd: w.calendarDay, wx: weatherWire(w), flood:floodWire(w.city), bolt: w.bolt, salvage: salvageMark(w, pl), corn: w.corn.near(center.x, center.y), balls: w.snowballs.nearby(w, center.x, center.y), awakened: w.salvage?.phase === 'awake' || undefined, ...(sn ? { sn } : {}), you: youState(w, pl, me, stalls), e: changed, k: kept, fx, names, ...(oc.length ? { oc } : {}), ...(ch ? { ch } : {}) };
 }
 
 /** Splits entities into changed (sent in full) and unchanged (sent as ids only). */
@@ -371,6 +371,7 @@ function youState(w: World, pl: Player, p: Ped | undefined, stalls: YouState['st
   const hangar = p && hangarView(w,pl,p);
   const flightJob = v?.spec.movement==='plane' && flightView(w,pl);
   return {
+    ...(w.snowballs.held(pl.pid) ? { snowball: true } : {}),
     ...(flightJob ? {flightJob} : {}),
     ...(hangar ? {hangar} : {}),
     ...(v?.voyageDock ? { voyage: true } : {}),

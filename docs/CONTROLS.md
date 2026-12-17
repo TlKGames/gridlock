@@ -34,6 +34,7 @@ Space/Shift, F/E, R, Tab, M, T and the mouse are already where players expect th
 | | Jump | Space | same |
 | | Sprint | Left Shift | same |
 | | Call your car / horse | H | same |
+| | Pack or throw a snowball | G | same |
 | Car | Accelerate / brake-reverse / steer | W S A D / arrows | same |
 | | Handbrake | Space | same |
 | | Horn / siren / music | H | same |

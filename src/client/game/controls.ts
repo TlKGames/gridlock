@@ -11,7 +11,7 @@ import { migrateCombatBindings, COMBAT_KEYS_VERSION } from './combatBindings';
 export type Action =
   | 'footUp' | 'footDown' | 'footLeft' | 'footRight' | 'jump' | 'sprint' | 'crouch'
   | 'rod1' | 'rod2' | 'rod3'
-  | 'coverHold' | 'call'
+  | 'coverHold' | 'call' | 'snowball'
   | 'gas' | 'brake' | 'steerLeft' | 'steerRight' | 'handbrake' | 'horn' | 'gallop' | 'hitch' | 'radioPrev'
   | 'heliForward' | 'heliBack' | 'heliLeft' | 'heliRight' | 'climb' | 'descend'
   | 'turretLeft' | 'turretRight'
@@ -42,6 +42,7 @@ export const ACTIONS: ActionDef[] = [
   A('precisionHead', 'Top view: aim at head (hold)', 'held', 'foot', 'Weapons', ['KeyV']),
   A('precisionLegs', 'Top view: aim at legs (hold)', 'held', 'foot', 'Weapons', ['KeyB']),
   A('sprint', 'Sprint', 'held', 'foot', 'On foot', ['ShiftLeft']),
+  A('snowball', 'Pack / throw snowball', 'edge', 'foot', 'On foot', ['KeyG']),
   A('call', 'Call your car / horse','edge', 'foot', 'On foot', ['KeyH']),
   A('gas', 'Accelerate', 'held', 'car', 'Car', ['KeyW', 'ArrowUp']),
   A('brake', 'Brake / reverse', 'held', 'car', 'Car', ['KeyS', 'ArrowDown']),

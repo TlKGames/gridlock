@@ -200,6 +200,9 @@ function applyPlayerInput(w: World, pl: Player, p: Ped, inp: InputMsg, dt: numbe
       if (armsOut(v.spec, 0) && (p.trigger || p.aimHeld)) p.armAcross = armAcross(v.spec, angleDiff(v.body.angle, aim), p.armAcross);
     }
   } else {
+    if ((btn & BTN.snowball) && !stanceLock && !(btn & BTN.fire)) {
+      w.snowballs.use(w, p, aim, btn & BTN.eye ? pitch ?? 0 : 0);
+    }
     // A whistle for your horse where there are horses; elsewhere your car is brought to you.
     if (btn & BTN.call) { if (VEHICLES.some((s) => s.comesWhenCalled)) callMount(w, pl); else callCar(w, pl); }
     // On a seat (systems/seating.ts) you stay on it till you move off.

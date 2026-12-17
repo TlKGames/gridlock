@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 724, date: '2026-12-17', title: 'Snowball fights', items: [
+    'On foot, press G in loose snow to pack a snowball. Aim and press G again to throw it. Look beside the road if a plow has been through.',
+    'Hits leave a puff of snow without hurting people or damaging traffic. Some passersby throw one back.',
+    'Packed snowballs last up to 30 seconds. You can rebind G under On foot.',
+  ] },
   { id: 723, date: '2026-12-17', title: 'Staying dry', items: [
     'Duck under the L, a bus shelter or a shop awning. Rain now hits the roof above you and keeps falling past its edges.',
     'Bridge decks, station canopies and gas station roofs also provide cover.',

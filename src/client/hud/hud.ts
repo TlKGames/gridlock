@@ -251,8 +251,8 @@ export class Hud {
     });
   }
 
-  setPrompt(text: string | null): void {
-    const key = text ? this.actionKey() : '';
+  setPrompt(text: string | null, binding?: string): void {
+    const key = text ? binding ?? this.actionKey() : '';
     // (Redrawn when the key changes too: picking up a controller, or rebinding.)
     this.put('prompt', text ? `${key}\n${text}` : '', (v) => {
       this.prompt.hidden = !v;

@@ -98,6 +98,8 @@ export function routeFx(events: number[][], fx: Effects, sound: Sound, store: En
         break;
       }
       case FX.Blood: fx.blood(e[1], e[2]); break;
+      case FX.SnowThrow: moves?.swing(e[3]); sound.play('throw', e[1], e[2]); break;
+      case FX.SnowHit: fx.snowHit(e[1], e[2], e[3]); sound.play('snowHit', e[1], e[2]); break;
       case FX.Splash: fx.splash(e[1], e[2]); sound.play('splash', e[1], e[2]); break;
       case FX.Spark: fx.spark(e[1], e[2]); sound.play('crash', e[1], e[2]); break;
       case FX.Rain: fx.rain(e[1], e[2], e[3], e[4] / 100, e[5], e[6]); break;

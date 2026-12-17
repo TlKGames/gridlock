@@ -15,6 +15,7 @@ const STORE = 'gridlock.layout.v1';
 
 /** The AAA layout for keyboard and mouse: what each action is on (two slots). */
 export const DEFAULT_KEYS: Record<Action, string[]> = {
+  snowball: ['KeyG'],
   rod1:['KeyJ'], rod2:['KeyK'], rod3:['KeyL'],
   footUp: ['KeyW', 'ArrowUp'], footDown: ['KeyS', 'ArrowDown'], footLeft: ['KeyA', 'ArrowLeft'], footRight: ['KeyD', 'ArrowRight'],
   coverHold: ['KeyC'], precisionHead: ['KeyV'], precisionLegs: ['KeyB'], jump: ['Space'], crouch: ['ControlLeft', 'ControlRight'], sprint: ['ShiftLeft'], call: ['KeyH'],

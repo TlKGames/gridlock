@@ -1779,6 +1779,7 @@ export class Room {
     w.traceStep?.('room', 'Trailer movement');
     g.run('Trailers', () => updateTrailers(w, DT));
     mark?.('Trailers');
+    w.snowballs.update(w, DT);
     g.run('Projectiles', () => updateProjectiles(w, DT));
     g.run('Fires', () => updateFires(w, DT));
     g.run('Wanted', () => updateWanted(w, DT));

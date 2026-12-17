@@ -24,6 +24,7 @@ const VOICES: Record<string, { file: string; gain: number; vary?: number; gap?: 
   launcher: { file: 'launcher', gain: 0.55, vary: 0.04 },
   rocket: { file: 'rocket', gain: 0.55, vary: 0.04 },
   cannon: { file: 'cannon', gain: 0.85, vary: 0.03 },
+  snowHit: { file: 'punch', gain: .2, rate: 1.5, vary: .1, gap: .08 },
   punch: { file: 'punch', gain: 0.45, vary: 0.1 },
   /** A boot on someone down: the punch, lower and heavier. */
   stomp: { file: 'punch', gain: 0.6, vary: 0.06, rate: 0.72 },

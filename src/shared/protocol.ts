@@ -41,6 +41,7 @@ export const BTN = {
   act: 65536, // the action key held (not just pressed): getting someone down up (server systems/revive.ts)
   steady: 131072, // deliberate on-foot aiming in every view: a slower walk, a tighter spread (sim/physics.ts footPace)
   preciseHead: 1048576, // top-down precision: aim at the head, never a promised hit
+  snowball: 16777216, // pack or throw on foot
   manualAim: 8388608, // player opted out of automatic target selection
   preciseLegs: 2097152, // top-down precision: aim at the legs
   cover: 4194304, // hold deliberate shelter; Aim peeks, Sprint/Jump disengage
@@ -48,7 +49,7 @@ export const BTN = {
   eye: 262144, // on foot at eye level (chase or first person): shots take the input's pitch (shared/sim/aimRay.ts)
 } as const;
 /** Edge-triggered buttons must not repeat when the server re-uses a stale input. */
-export const EDGE_BUTTONS = BTN.enter | BTN.interact | BTN.reload | BTN.next | BTN.prev | BTN.call | BTN.hitch | BTN.horn;
+export const EDGE_BUTTONS = BTN.enter | BTN.interact | BTN.reload | BTN.next | BTN.prev | BTN.call | BTN.hitch | BTN.horn | BTN.snowball;
 
 /** [seq, mx, my, throttle, steer, aim, buttons, weaponWish, pitch]: `pitch` the aim tipped down (rad,
  *  - up), used with BTN.eye; otherwise the server selects target height before spread. Optional tail: rendered server time
@@ -272,7 +273,7 @@ export const PK = { cash: 0, weapon: 1, health: 2, armor: 3, frenzy: 4, item: 5 
  *  from now), side (1, or -1 mirrored)]: a melee swing starting (server combat/melee.ts); sent again
  *  with heavy 1 when the trigger's held into a heavy one, its wind-up what's left of it. */
 /** Throw/launch: [7, ped, weapon, muzzle x, muzzle y, height, yaw]. Weapon kind selects arm throw or launcher recoil. */
-export const FX = { Shot: 0, Boom: 1, Blood: 2, Swing: 3, Horn: 4, Splash: 5, Spark: 6, Throw: 7, Hit: 8, Stomp: 9, Rain: 10, Lift: 11, Move: 12, Blowout: 13, Damage: 14, Outcome: 15 } as const;
+export const FX = { Shot: 0, Boom: 1, Blood: 2, Swing: 3, Horn: 4, Splash: 5, Spark: 6, Throw: 7, Hit: 8, Stomp: 9, Rain: 10, Lift: 11, Move: 12, Blowout: 13, Damage: 14, Outcome: 15, SnowThrow: 16, SnowHit: 17 } as const;
 /** Damage and Outcome payloads are defined in shared/combatEvents.ts; Shot appends attack ID [13] and input ack [14]. */
 /** Boom: [1, x, y, radius, kind (BOOM), height over terrain?]: something blowing up (server combat/damage.ts explode, a
  *  fire bomb bursting in systems/projectiles.ts). How it sounds goes by its kind: a `blast` (a car
@@ -295,7 +296,9 @@ export const HIT = { none: 0, flesh: 1, metal: 2, wall: 3 } as const;
 export const Mode = { Foot: 0, Driver: 1, Passenger: 2, Dead: 3, Busted: 4 } as const;
 export type Mode = (typeof Mode)[keyof typeof Mode];
 
+export const MAX_SNOWBALLS = 24;
 export interface YouState {
+  snowball?: boolean;
   /** Held throwable: [inventory slot, elapsed fuse time, total fuse]; absent until accepted. */
   cook?: [number, number, number];
   /** Authoritative action phase and elapsed time; rounds transfer at the shared reload load point. */
@@ -520,7 +523,7 @@ export type S2C =
   /** e: changed/new entities; k: ids still in view and unchanged since the last snapshot. gd: the
    *  game day; cd: the calendar day (shared/calendar.ts: gd plus the `month` cheat's shift). sn:
    *  the snow on the streets when it's changed (shared/sim/snow.ts RoadSnow.wire). */
-  | { t: 's'; st: number; hf?: number; ack: number; gt: number; gd?: number; cd?: number; bolt?: [number, number, number, number]; salvage?: SalvageMark; corn?: import('./seasonalFields').FieldPose; awakened?: boolean; wx?: [number, number, number]; flood?: import('./world/flood').FloodWire; sn?: number[]; you: YouState; e: number[][]; k: number[]; names?: [number, string][]; fx: number[][];
+  | { t: 's'; st: number; hf?: number; ack: number; gt: number; gd?: number; cd?: number; bolt?: [number, number, number, number]; salvage?: SalvageMark; corn?: import('./seasonalFields').FieldPose; balls?: number[]; awakened?: boolean; wx?: [number, number, number]; flood?: import('./world/flood').FloodWire; sn?: number[]; you: YouState; e: number[][]; k: number[]; names?: [number, string][]; fx: number[][];
       /** Who sits in a vehicle, when it changes (server systems/occupants.ts): [vehicle, then per seat
        *  ped (0: empty), archetype, resident]. */
       oc?: number[][];

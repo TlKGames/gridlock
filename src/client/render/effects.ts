@@ -128,6 +128,14 @@ export class Effects {
     this.flash(x, y, g + 6, big ? 60 : 15, big ? 0.5 : 0.25);
   }
 
+  snowHit(x: number, y: number, z: number): void {
+    for (let i = 0; i < 14; i++) {
+      const a = i * 2.4, speed = rnd(.6, 3);
+      this.blastSmoke.spawn({ x, y, z: z + .06, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed,
+        vz: rnd(.5, 2.8), fall: 9.8, size: rnd(.12, .32), grow: .3, max: .38, r: .88, g: .95, b: 1, a: .95 });
+    }
+  }
+
   splash(x: number, y: number): void {
     for (let k = 0; k < 10; k++) {
       const a = rnd(0, Math.PI * 2);
