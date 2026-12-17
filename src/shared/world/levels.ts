@@ -2,21 +2,11 @@
 // strip east of the city per floor. Everything spatial (collision, bullets, sight, explosions, who's
 // near whom) keeps floors apart for free because they really are far apart; drawing maps them back
 // over their building, raised by FLOOR_H per floor. Floor 0 is the street and every ground floor.
-import { MAP_W } from './cityTypes';
+import { LEVEL_BAND, MAX_FLOORS } from './worldSpec';
+export { LEVEL_BAND, MAX_FLOORS, MAX_WAYS, WORLD_X } from './worldSpec';
 
-/** Each floor's strip: 2560 m, or on a map wider than that its width and a sea's gap more (sized
- *  when this loads, after the universe is installed: worldSpec.ts). */
-export const LEVEL_BAND = MAP_W <= 2560 ? 2560 : Math.ceil((MAP_W + 512) / 256) * 256;
 export const FLOOR_H = 3.2;
-/** Most floors above the lobby a building gets (the collision grid is sized for them): the tallest
- *  towers are nine stories. */
-export const MAX_FLOORS = 8;
-/** After the floors come the strips raised ways live on (an elevated railway: world/wayTypes.ts),
- *  one per way. */
 export const WAY0 = MAX_FLOORS + 1;
-export const MAX_WAYS = 3;
-/** How far east the world reaches (the collision grid's width). */
-export const WORLD_X = MAP_W + LEVEL_BAND * (MAX_FLOORS + MAX_WAYS);
 
 /** Which floor a world x is on (0 = street level; WAY0 and up: a way's strip). */
 export const floorOf = (x: number): number => (x < LEVEL_BAND ? 0 : Math.floor(x / LEVEL_BAND));

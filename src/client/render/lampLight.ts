@@ -10,7 +10,8 @@ import { lightHalo } from './lightHalo';
 export const lampHeadMaterial = new THREE.MeshLambertMaterial({ emissive: '#ffd9a0', emissiveIntensity: 0 });
 
 /** The head's height (packs streetProps: the lamp part's y), the halo's size (m), how bright. */
-const HEAD_Y = 6.55, HALO = 2.6, HALO_A = 0.55;
+export const HEAD_Y = 6.55;
+const HALO = 2.6, HALO_A = 0.55;
 
 export class LampLight {
   private pos: Float32Array;

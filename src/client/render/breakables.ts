@@ -9,7 +9,7 @@ import type { Breakables } from '../../shared/world/breakables';
 import { CityMap } from '../../shared/world/city';
 import { groundAt } from '../../shared/world/terrain';
 import { byTile, TILE, UNIT } from './instancing';
-import { lampHeadMaterial } from './lampLight';
+import { HEAD_Y, lampHeadMaterial } from './lampLight';
 import { propPieces, stopSign, streetVertexColored } from './propParts';
 import { signalPoleMeshes } from './signalPole';
 import type { BatchSlot, TileBatches } from './tileBatches';
@@ -115,7 +115,8 @@ export class StreetPropsView {
         if (!part.lamp) continue;
         this.lampOf.set(i, this.lamps.length);
         // A lamp on a wall hangs lower than a street lamp's head, a dim bulb lighting a small pool.
-        const h = STREET_PROPS[p.kind].onWall ? { h: part.y ?? 0, dim: WALL_LAMP_DIM } : {};
+        const z = groundAt(p.x,p.y);
+        const h = STREET_PROPS[p.kind].onWall ? { h: z+(part.y ?? 0), dim: WALL_LAMP_DIM } : {h:HEAD_Y+z};
         this.lamps.push({ x: p.x + p.ox * (part.out ?? 0), y: p.y + p.oy * (part.out ?? 0), ...h });
       }
       this.place(i);

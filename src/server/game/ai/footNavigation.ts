@@ -106,7 +106,8 @@ function clear(w: World, a: Point, b: Point, sidewalk: boolean, rooms: Rooms, li
     const t = length / distance * i / count;
     point.x = a.x + dx * t; point.y = a.y + dy * t;
     for (let j = 0; j < cars.length; j++) if (touchesCar(point, cars[j])) return false;
-    if (w.map.isWater(point.x, point.y) || (sidewalk && !w.map.blockAt(point.x, point.y)) ||
+    // Garage court lanes count as road even though they lie inside a block.
+    if (w.map.isWater(point.x, point.y) || (sidewalk && w.map.onRoad(point.x, point.y)) ||
         (!vacant && w.statics.resolveCircle(point, PED_RADIUS))) return false;
     if (hedges && w.statics.hedges.densityAt(point.x, point.y, PED_RADIUS) > HEDGE_THICK) return false;
     const room = roomAt(w, point.x, point.y);
@@ -193,7 +194,9 @@ export function advanceFootRoutes(w: World): void {
       queue.waiting.set(walker, search);
     } else if (next.done && !next.value.length && search.cell !== FINE) {
       search.cell = FINE;
-      search.moves = detour(w, search.start, search.plan.goal, search.plan.sidewalk, FINE);
+      // The gap between a van and a court mouth can be under half a meter.
+      const court = search.plan.sidewalk && w.map.blockAt(search.start.x, search.start.y)?.court;
+      search.moves = detour(w, search.start, search.plan.goal, search.plan.sidewalk, court ? 0.2 : FINE);
       queue.waiting.set(walker, search);
     } else if (next.done) {
       search.plan.steps = next.value;
@@ -226,7 +229,7 @@ export function footDirection(w: World, p: Ped, goal: Point, speed: number): Poi
     detours.delete(p);
     plan = undefined;
   }
-  while (plan?.steps.length && Math.hypot(plan.steps[0].x - b.x, plan.steps[0].y - b.y) < 0.25) plan.steps.shift();
+  while (plan?.steps.length && Math.hypot(plan.steps[0].x - b.x, plan.steps[0].y - b.y) < (plan.sidewalk && w.map.blockAt(b.x, b.y)?.court ? 0.08 : 0.25)) plan.steps.shift();
   let target = plan?.steps[0] ?? goal;
   const recent = checked.get(p);
   const reuse = target === goal && recent && w.time < recent.until &&

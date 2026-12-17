@@ -1,3 +1,4 @@
+import {streetDrainage} from './streetDrainage';
 import {tidal,MEAN_SEA,TIDE_RANGE} from '../../shared/world/coastHeight';
 // Near the camera, detailed ground tiles are built a few milliseconds at a time. A flat city's
 // streets are painted citywide before play; local detail blends over that continuous surface.
@@ -101,6 +102,7 @@ export class Ground {
     this.sea.receiveShadow = this.land.receiveShadow = true;
     scene.add(this.sea, this.land);
     // paintCityGround leaves its canvas in map coordinates for the final paint layer.
+    if (overview) streetDrainage(scene,map);
     buildRoadMarkings(scene, map, overview?.getContext('2d') ?? undefined);
   }
 

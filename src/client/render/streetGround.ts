@@ -1,3 +1,4 @@
+import {streetGrades} from '../../shared/world/streetGrades';
 // A flat town's ground chunk at street level (shared/world/pavement.ts says how high): the land at 0
 // (sidewalks, lots, parks, quays), the road a curb's height below it, and the curb the step between.
 // Built as one mesh per chunk in place of a flat plane, all of it wearing the chunk's paint
@@ -24,6 +25,10 @@ export function streetGround(map: CityMap, X0: number, Y0: number, size: number)
   const X1 = X0 + size, Y1 = Y0 + size, cx = X0 + size / 2, cy = Y0 + size / 2;
   const pos: number[] = [], nrm: number[] = [], uv: number[] = [];
   const city = map.city, r = map.river;
+  const grades=streetGrades(map), {xs:xc,ys:yc}=grades.cuts(X0,Y0,size);
+  const cuts:[keyof Pick<V,'x'|'y'>,number][]=[];
+  for(const x of xc)cuts.push(['x',x]);
+  for(const y of yc)cuts.push(['y',y]);
   const hint = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
 
   // The pieces: the chunk cut at every street's, block's, quay's and bridge's edges.
@@ -159,6 +164,42 @@ export function streetGround(map: CityMap, X0: number, Y0: number, size: number)
       vs = out;
       if (vs.length < 3) return;
     }
+    if(cuts.length)split(vs,0);
+    else emit(vs);
+  }
+
+  // Keep paint coordinates and curb heights on both halves. A long road
+  // polygon can otherwise span a whole crest without a vertex on it.
+  function split(vs:V[],start:number):void {
+    for(let j=start;j<cuts.length;j++){
+      const [k,lim]=cuts[j];
+      if(!vs.some(p=>p[k]<lim-1e-7)||!vs.some(p=>p[k]>lim+1e-7))continue;
+      const a:V[]=[],b:V[]=[];
+      for(let i=0;i<vs.length;i++){
+        const p=vs[i],q=vs[(i+1)%vs.length];
+        if(p[k]<=lim)a.push(p);
+        if(p[k]>=lim)b.push(p);
+        if((p[k]-lim)*(q[k]-lim)<0){
+          const t=(lim-p[k])/(q[k]-p[k]);
+          const m=at(p.x+t*(q.x-p.x),p.y+t*(q.y-p.y),p.h+t*(q.h-p.h),p.sx+t*(q.sx-p.sx),p.sy+t*(q.sy-p.sy));
+          a.push(m);b.push(m);
+        }
+      }
+      split(a,j+1);split(b,j+1);return;
+    }
+    emit(vs);
+  }
+  function emit(vs:V[]){
+    // Miter the sloping sidewalk corners along their ridge. A fan across
+    // the other diagonal would cut through it at two of the four corners.
+    if(cuts.length&&vs.length===4&&hint.y>0){
+      const gap=(i:number)=>{
+        const a=vs[i],b=vs[i+2];
+        return Math.abs(grades.height((a.x+b.x)/2,(a.y+b.y)/2)-
+          (grades.height(a.x,a.y)+grades.height(b.x,b.y))/2);
+      };
+      if(gap(0)>gap(1)+1e-6)vs.push(vs.shift()!);
+    }
     for (let i = 1; i + 1 < vs.length; i++) tri(vs[0], vs[i], vs[i + 1]);
     // Close the exposed side of a raised tile where the next tile is still flat. Use the
     // clipped surface edge, including dropped curbs and ramps, so nothing rises above the paint.
@@ -181,14 +222,15 @@ export function streetGround(map: CityMap, X0: number, Y0: number, size: number)
   }
 
   function tri(a: V, b: V, c: V): void {
-    e1.set(b.x - a.x, b.h - a.h, b.y - a.y);
-    e2.set(c.x - a.x, c.h - a.h, c.y - a.y);
+    const h=(p:V)=>p.h+(cuts.length?grades.height(p.x,p.y):0);
+    e1.set(b.x - a.x, h(b) - h(a), b.y - a.y);
+    e2.set(c.x - a.x, h(c) - h(a), c.y - a.y);
     e1.cross(e2);
     if (e1.lengthSq() < 1e-12) return;
     if (e1.dot(hint) < 0) { e1.negate(); [b, c] = [c, b]; }
     e1.normalize();
     for (const p of [a, b, c]) {
-      pos.push(p.x - cx, p.h, p.y - cy);
+      pos.push(p.x - cx, h(p), p.y - cy);
       nrm.push(e1.x, e1.y, e1.z);
       // The paint sample, kept on this chunk's texture.
       uv.push(Math.min(1, Math.max(0, (p.sx - X0) / size)), 1 - Math.min(1, Math.max(0, (p.sy - Y0) / size)));

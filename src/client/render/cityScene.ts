@@ -1,3 +1,4 @@
+import {streetGrades} from '../../shared/world/streetGrades';
 import {coastLift,tidal} from '../../shared/world/coastHeight';
 // The city as drawn: generated from its seed, and everything standing in it (streets, buildings,
 // water, the railway, shopfronts, interiors). Built once: the front end's backdrop (front/backdrop.ts)
@@ -69,10 +70,11 @@ export function* cityBuild(seed: number, canvas: HTMLCanvasElement, suburbanLayo
   // The road a curb's height below the land (world/pavement.ts): everything on it stands on it, the
   // street props and trees built just below included.
   // A speedway's banked turns stand up off the flat too (world/circuit.ts).
+  const grades=streetGrades(map);
   const street = raisedPavements(map) ? (x: number, y: number) => streetLift(map, x, y) : null, circuits = city.circuits ?? [];
   const dock = loadingDock(city);
   installGroundLift(circuits.length || dock || tidal(city) ? (x, y) => (street ? street(x, y) : 0)
-    + coastLift(map,x,y) + circuitLift(circuits, x, y) + (dock ? dockHeight(dock,x,y) : 0) : street);
+    + grades.height(x,y) + coastLift(map,x,y) + circuitLift(circuits, x, y) + (dock ? dockHeight(dock,x,y) : 0) : street, (x,y)=>grades.height(x,y));
   yield null;
   const stage = new Stage(canvas);
   // A piece that throws takes its renderer with it: nothing half built is left on the canvas.

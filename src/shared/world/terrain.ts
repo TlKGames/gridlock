@@ -200,10 +200,16 @@ export function installTerrain(t: Terrain | undefined): void { installed = t; }
 export const installedTerrain = (): Terrain | undefined => installed;
 let lift: ((x: number, y: number) => number) | null = null;
 /** What stands on the ground, for drawing: the raised sidewalks (world/pavement.ts). */
-export function installGroundLift(f: ((x: number, y: number) => number) | null): void { lift = f; }
+export function installGroundLift(f: ((x: number, y: number) => number) | null, relief?: (x:number,y:number)=>number): void {
+  lift = f;
+  streetRelief = relief;
+}
+let streetRelief: ((x:number,y:number)=>number) | undefined;
 export const groundAt = (x: number, y: number): number => groundZ(installed, x, y) + (lift ? lift(x, y) : 0);
 /** The lowest ground under a footprint of radius r: where to stand a thing so no side floats. */
 export function groundUnder(x: number, y: number, r: number): number {
-  if (!installed) return 0;
+  // The generated trees and fixtures already stand clear of curbs. Avoid
+  // five street, dock and bridge searches per tree on otherwise flat land.
+  if (!installed && !streetRelief?.(x,y)) return 0;
   return Math.min(groundAt(x, y), groundAt(x - r, y), groundAt(x + r, y), groundAt(x, y - r), groundAt(x, y + r));
 }

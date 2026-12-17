@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 704, date: '2026-12-16', title: 'Rolling streets', items: [
+    'Drive up and down gentle grades at selected residential intersections. Sidewalks meet level home sites, and nearby streets rise and dip with the terrain.',
+    'Pedestrians can take a tighter route past parked vans without cutting through garage courts.',
+    'See Terrain and water on the roadmap for curved roads, river bends, marinas and diving.',
+  ] },
   { id: 703, date: '2026-12-16', title: 'Bayhaven tides and shorelines', items: [
     'The sea and river now rise and fall together below town. Check Reel Deal for the tide. High tides arrive at noon and midnight, low tides at 6 AM and 6 PM.',
     'Walk over raised beach berms or take the lower path down to the surf. Low tide uncovers wet sand. The slope continues underwater as you wade out.',
