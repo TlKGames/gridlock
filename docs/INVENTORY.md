@@ -5,6 +5,7 @@ Drag a loose container into a larger grid and use its labeled section below the 
 Loaded bags can be packed, worn and removed intact. A bag cannot go inside itself or a descendant.
 A path can contain up to three bags, including the worn pack. Moving a bag moves its contents, and the weight includes each item once.
 
+- **Main hand** accepts a fishing rod. Drag one there or double-click it. Configure the equipped rod in Reel Deal on the phone. Double-click it again to put it away.
 - **Guns live in the grid.** Every gun is a grid item with a size (pistol 2×1, rifle 4×2). Only guns in
   an equip slot can be used: **Primary**, **Secondary** (long guns), **Holster** (pistols), **Melee**,
   **Throwable**. Number keys 1-5 pick those slots; Z / X cycle them; fists are always there. Ammo stays

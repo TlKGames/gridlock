@@ -85,18 +85,20 @@ export class ShoreRod {
       this.float.add(cap);
     }
   }
-  draw(scene:Scene,camera:Camera,own:{x:number;y:number},s:LineState|undefined,power:number,lift:boolean,flight:number,wind=false){
+  draw(scene:Scene,camera:Camera,own:{x:number;y:number},s:LineState|undefined,power:number,lift:boolean,flight:number,wind=false,rig=0,speed=1){
     if(!this.root.parent)scene.add(this.root);
     this.stem.position.copy(camera.position);
     this.stem.quaternion.copy(camera.quaternion);
-    const load=s?.tension??0,now=performance.now(),dt=Math.min(.1,(now-this.last)/1000);
+    const now=performance.now(),bite=s?.phase==='bite';
+    const load=bite?.44+.32*Math.sin(now*.023):s?.tension??0;
+    const dt=Math.min(.1,(now-this.last)/1000);
     this.last=now;
     this.lift+=((lift?1:0)-this.lift)*Math.min(1,dt*12);
     const casting=s?(1-flight)**3:power;
     const rise=casting*.85+this.lift*.46+.012*Math.sin(now*.003);
     this.stem.position.add(this.delta.set(0,.09*rise,.03*casting).applyQuaternion(camera.quaternion));
     this.crank.position.set(.201,-.135,-.55);
-    if(wind)this.crank.rotation.x+=dt*11;
+    if(wind)this.crank.rotation.x+=dt*11*speed;
     this.grip.right.set(.222,-.16+.09*rise,-.388+.03*casting);
     this.grip.left.set(.061,-.135+.09*rise-.05*Math.sin(this.crank.rotation.x),-.55+.05*Math.cos(this.crank.rotation.x)+.03*casting);
     const length=[1.95,3.05,1.65][this.rod];
@@ -110,15 +112,25 @@ export class ShoreRod {
       p.quaternion.setFromUnitVectors(this.axis,this.delta.normalize());
       this.from.copy(this.tip);
     }
-    this.float.visible=this.line.visible=!!s;
+    this.line.visible=!!s;
+    this.float.visible=!!s && rig===0 && !s.fish;
+    this.catchModel.visible=false;
     if(!s)return;
     this.stem.localToWorld(this.tip);
     const target=this.float.position;
     target.set(own.x+Math.cos(s.angle)*s.distance,.09+.015*Math.sin(now*.005),own.y+Math.sin(s.angle)*s.distance);
-    if(s.phase==='bite')target.y+=.095*Math.sin(now*.027)-.075;
+    if(bite){
+      target.y+=.14*Math.sin(now*.016)-.1;
+      target.x+=Math.sin(s.angle)*.25*Math.sin(now*.012);
+      target.z-=Math.cos(s.angle)*.25*Math.sin(now*.012);
+    }
+    this.float.scale.setScalar(Math.max(1,s.distance/13));
     target.lerp(this.tip,1-flight);
     target.y+=Math.sin(flight*Math.PI)*1.8;
-    this.catchModel.follow(s.strike,target,s.angle,now*.001);
+    if(s.fish){
+      target.set(-.15,.22,-Math.max(1.15,(s.strike?.length??0)*1.25)).applyQuaternion(camera.quaternion).add(camera.position);
+      this.catchModel.follow(s.strike && {...s.strike,jump:false},target,s.angle+Math.PI/2,now*.001);
+    }else this.catchModel.follow(s.strike,target,s.angle,now*.001);
     const pos=this.line.geometry.attributes.position;
     pos.setXYZ(0,this.tip.x,this.tip.y,this.tip.z);
     this.delta.lerpVectors(this.tip,target,.5);
@@ -126,7 +138,7 @@ export class ShoreRod {
     pos.setXYZ(2,target.x,target.y,target.z);
     pos.needsUpdate=true;
   }
-  hide(){this.root.removeFromParent();}
+  hide(){this.root.removeFromParent();this.catchModel.visible=false;}
   dispose(){
     this.root.removeFromParent();
     this.root.traverse(o=>{if(o instanceof Mesh||o instanceof Line){o.geometry.dispose();o.material.dispose();}});

@@ -67,7 +67,7 @@ export class Anglers {
   private streams=new Map<number,CastPose>();
   receive(pose:AnglerPose,now:number){
     const current=this.streams.get(pose.pid);
-    if(current){current.pose=pose;current.last=now;return;}
+    if(current){if(current.pose.idle&&!pose.idle)current.start=now;current.pose=pose;current.last=now;return;}
     const rod=new Group(),line=new Mesh(blank,thread),tip=new Mesh(blank,graphite),float=new Mesh(blank,cork);
     float.scale.set(.085,.16,.085);
     const fish=new HookedFish();
@@ -93,12 +93,14 @@ export class Anglers {
     v.root.rotation.y=-p.angle;
     v.body.rotation.y=0;
     v.gun.visible=false;v.weapon=-2;
-    const pitch=.22+(1-u)**3*1.3+(p.lift?.45:0)-p.tension*.24;
+    s.line.visible=!p.idle;
+    s.float.visible=!p.idle && !p.rig;
+    const pitch=p.idle?.48:.22-(p.bite?.19+.12*Math.sin(now*23):0)+(1-u)**3*1.3+(p.lift?.45:0)-p.tension*.24;
     const len=[1.95,3.05,1.65][p.rod];
     tip.set(grip.x+Math.cos(pitch)*len,grip.y+Math.sin(pitch)*len,.06);
     span(s.tip,grip,tip,.028);
     s.float.position.set(p.distance,.09-v.root.position.y,0).lerp(tip,1-u);
-    s.float.position.y+=Math.sin(u*Math.PI)*1.8;
+    s.float.position.y+=Math.sin(u*Math.PI)*1.8+(p.bite?.14*Math.sin(now*16)-.1:0);
     s.fish.follow(p.strike,s.float.position,0,now);
     span(s.line,tip,s.float.position,.009);
     if(p.wind)s.crank+=dt*11;

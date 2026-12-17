@@ -119,6 +119,7 @@ export class WorldView {
   /** Tagged players, and whether their tag says they're down (it's redrawn when that changes). */
   private tagged = new Map<number, boolean>();
   private time = 0;
+  heldRod?:number;
   private anglers=new Anglers();
   angler(pose:import('../../shared/fishing').AnglerPose){this.anglers.receive(pose,this.time);}
   /** Your floor (world/levels.ts); people on other upper floors aren't drawn. */
@@ -407,7 +408,11 @@ export class WorldView {
       if(speed>.3 && Math.random()<dt*13)this.fx.alpha.spawn({x:x-.27*Math.cos(a),y:y-.27*Math.sin(a),z:.08,
         size:.18,grow:.52,max:.47,r:.78,g:.93,b:.99,a:.48,drag:1});
     } else if(v.head)v.head.rotation.z=0;
-    if(!isMe && flags&PF.player && !(flags&(PF.dead|PF.down|PF.sit)))this.anglers.draw(v,e.id,this.time,dt);
+    if((flags&PF.player) && !(flags&(PF.dead|PF.down|PF.sit)) && depth<SWIM_DEPTH){
+      if(isMe && this.heldRod!==undefined && !this.firstPerson)
+        this.anglers.receive({pid:e.id,rod:this.heldRod,angle:a,distance:0,idle:true,wind:false,lift:false,tension:0},this.time);
+      if(!isMe || (this.heldRod!==undefined && !this.firstPerson))this.anglers.draw(v,e.id,this.time,dt);
+    }
     pedShadowLod(v, !!own && (x - own.x) ** 2 + (y - own.y) ** 2 > SHADOW_NEAR ** 2);
     showPedestrianBody(v.shadow, v.root.position, v.root.visible && atEyeLevel() && !(flags & PF.player) && !isMe ? eyeCamera() : null);
     if (flags & PF.pee && v.root.visible) this.fx.pee(x, y, a, PED_S, dt);

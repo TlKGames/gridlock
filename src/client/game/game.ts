@@ -326,7 +326,7 @@ export class Game {
   private downNear: Patient | null = null;
   private owners = new Map<number, string>();
   private fleet = new FleetPanel(this.pane,msg=>this.conn.send(msg),()=>this.input.pressEnter());
-  private fishing = new FishingPanel(this.pane, msg => this.conn.send(msg),()=>this.fleet.open());
+  private fishing = new FishingPanel(this.pane, msg => this.conn.send(msg),()=>this.fleet.open(),s=>this.hud.notify(s,'info'),()=>this.phone.refreshReel());
   private fishAction?: string;
   private profile: Profile = { garage: [], owned: [] };
   /** Your inventory as the server last sent it (server game/items), and its screen (hud/inventory). */
@@ -440,6 +440,8 @@ export class Game {
     this.compass = new Compass(this.hud.root);
     this.compassPins = compassPins(city);
     this.phone = new Phone(this.hud.root);
+    this.phone.reel=this.fishing.app;
+    this.input.rodWheel=(dy,speed)=>this.fishing.reel?.adjust(dy,speed);
     this.talk = new Talk(this.hud.root, this.sound);
     this.faceTalk = new FaceTalk(this.store, this.talk);
     this.inspect = new Inspect(this.store, (m) => this.conn.send(m));
@@ -721,6 +723,10 @@ export class Game {
   }
 
   private ui(a: string): void {
+    if(this.fishing.reel?.fishing){
+      if(a==='menu'){this.fishing.reel.cancel();return;}
+      if(a==='action'||a==='view')return;
+    }
     // The city map open: only what works over it (closing it, the menu, the bag, chat, the scores).
     if (this.bigMap.isOpen && !OVER_MAP.has(a)) return;
     switch (a) {
@@ -733,7 +739,7 @@ export class Game {
         if (this.downNear) break; // held, it's getting them up (input.ts sends it held)
         if (this.builder.active) { this.builder.place(); break; }
         if (this.you?.workboat || this.fishAction==='Boatyard') { this.fleet.open(); break; }
-        if (this.fishAction && this.you?.mode === Mode.Foot) { this.fishing.open(); break; }
+        if (this.fishAction==='Fish market' && this.you?.mode === Mode.Foot) { this.fishing.open(); break; }
         if (this.you) {
           const o = this.ownState(1);
           if (this.you.mode === Mode.Foot && o && atDesk(this.map.city,o.x,o.y)) {
@@ -858,7 +864,7 @@ export class Game {
     if (this.jobs.onMessage(m) || this.phone.onMessage(m)) return;
     switch (m.t) {
       case 'perf': this.performancePanel.server(m.room); break;
-      case 'bag': this.bag = m; this.hud.setBag(m); this.inventory.set(m); break;
+      case 'bag': this.bag = m; this.fishing.equip(m.slots.hand); this.hud.setBag(m); this.inventory.set(m); break;
       // Someone you walked up to: their card, and what they say back (after your hello).
       case 'overheard':
         this.talk.reply(m.name, m.says, m.ped, true);
@@ -1059,6 +1065,8 @@ export class Game {
   private tick(own: OwnState | null): void {
     const inp = this.input;
     if (!this.you || !own) return;
+    const rod=this.you.mode===Mode.Foot && !this.you.down && this.you.hp>0 ? this.fishing.reel : undefined;
+    inp.rodHeld=!!rod;
     const c = this.steering.step(inp, this.you, own.angle, STEP, own, this.autoAim);
     // Helping a robot up: up to it if you're a step off, then still, facing it, as the server has you
     // (server systems/righting.ts; game/righting.ts).
@@ -1073,6 +1081,12 @@ export class Game {
       c.mx = step ? dx / d : 0; c.my = step ? dy / d : 0;
       c.aim = Math.atan2(dy, dx);
     }
+    if(rod){
+      const heading=inp.fp?inp.fpYaw:inp.mouseDirection()??c.aim;
+      rod.input(inp.held('fire'),inp.held('aim')||inp.scoped||!!inp.touch?.sprint,heading,
+        inp.enabled && !this.phone.isOpen && !this.bigMap.isOpen && !inp.navigating);
+      c.aim=rod.heading;
+    }else if(this.fishing.reel?.fishing)this.fishing.reel.cancel();
     this.aimAngle = c.aim;
     // On foot the gas slot carries how far you're aiming a throw, a share of its range (game/throwAim.ts).
     inp.crouchAvailable = this.you.mode === Mode.Foot && !this.you.stanceLock && !this.you.down && this.you.hp > 0;
@@ -1082,7 +1096,11 @@ export class Game {
       inp.takeButtons() | (aim ? BTN.eye : 0),
       inp.takeWeaponWish(),
     ];
-    if (aim) msg[8] = aim.pitch;
+    if(rod){
+      msg[6]&=~(BTN.fire|BTN.aim|BTN.steady|BTN.reload|BTN.next|BTN.prev|BTN.eye);
+      msg[7]=0;
+      if(rod.fishing)msg[1]=msg[2]=0;
+    }else if (aim) msg[8] = aim.pitch;
     if (this.hitFrame && Number.isFinite(this.store.renderTime)) {
       msg[8] ??= 0; msg[9] = Math.max(0, Math.round(this.store.renderTime)); msg[10] = this.hitFrame;
     }
@@ -1114,7 +1132,7 @@ export class Game {
     this.input.pollPad(dt, this.inventory.isOpen || this.pane.isOpen || this.bigMap.isOpen || this.garage.isOpen || this.shop.isOpen || this.smith.isOpen || this.tables.isOpen || (phonePad && !wheel), this.phone.ringingNow || (phonePad && wheel));
     // From above, on foot, a gun fires only aimed: no hip fire in the top view (game/input.ts held).
     const inHand = this.you?.w[this.you.wi], kind = inHand ? WEAPONS[inHand[0]]?.kind : undefined;
-    this.input.fireNeedsAim = this.viewMode === 'top' && this.you?.mode === Mode.Foot && (kind === 'hitscan' || kind === 'projectile' || kind === 'flame');
+    this.input.fireNeedsAim = !this.fishing.reel && this.viewMode === 'top' && this.you?.mode === Mode.Foot && (kind === 'hitscan' || kind === 'projectile' || kind === 'flame');
     this.predict.thrown = kind === 'thrown';
     this.predict.melee = kind === 'melee'; // jump with Aim held is a dodge (server combat/meleeGuard.ts)
     this.builder.padTick(); // every frame: the HUD's update, which moves the ghost, runs every other one
@@ -1226,7 +1244,8 @@ export class Game {
     // (Mid-move your eyes go with you at once, not eased as up stairs.)
     const stood = !own ? 0 : own.vid ? upH + own.alt : this.stairEye.step(myMove ? 60 : dt, upH + own.alt + this.statics.stairs.liftAt(own.x, own.y));
     const depth=own && !own.vid && own.alt<=.3 && !myMove && !sat?depthAt(this.map,own.x,own.y):0;
-    const rod=this.fishing.reel;
+    const rod=own && !own.vid && !sat && depth<SWIM_DEPTH && !this.you?.down && this.you?.mode===Mode.Foot ? this.fishing.reel : undefined;
+    this.view.heldRod=rod?.model;
     const cameraMode=rod?.fishing?'first':this.viewMode;
     const eyes = !sat && own && up && !shot && this.you?.mode !== Mode.Dead
       ? viewSpot(cameraMode, own, up, stood, this.input, walkIn, riding, seat, ceil, this.seatView) : null;
@@ -1426,8 +1445,8 @@ export class Game {
     this.choirSongs.update(dt, this.choirNow, lead ?? null, disp, this.sound.musicLevel);
     this.combatDebug.metrics = this.feel.telemetry.summary();
     this.combatDebug.frame(own);
-    if(own)rod?.draw(this.stage.scene,this.stage.camera,own);
-    const arms=own && this.view.firstPerson && !sat && !own.vid && (rod?.fishing || depth>=SWIM_DEPTH);
+    if(own)this.fishing.reel?.draw(this.stage.scene,this.stage.camera,own,!!rod && this.view.firstPerson);
+    const arms=own && this.view.firstPerson && !sat && !own.vid && (!!rod || depth>=SWIM_DEPTH);
     this.waterArms.show(this.stage.scene,this.stage.camera,dt,own?Math.hypot(own.vx,own.vy):0,
       arms && own ? this.fpState(own)?.who : undefined,rod?.grip);
     this.stage.render();
@@ -1612,10 +1631,9 @@ export class Game {
       ? seaCourse(own.x,own.y) : '';
     this.hud.setFlight(flight || [course,this.fleet.course(own,!!you.workboat)].filter(Boolean).join('\n'));
     const nearbyFish = you.mode === Mode.Foot && own.alt <= .2 && !you.down && !this.pane.isOpen && !this.builder.active && !this.downNear
-      ? (atYard(this.map.city,own.x,own.y) ? 'Boatyard' : this.fishing.near(this.map,this.statics,own.x,own.y)) : undefined;
-    this.fishAction = nearbyFish === 'Boatyard' || nearbyFish === 'Fish market' || (nearbyFish && !spot && !chat && !seat && !build && !vehicleNear(this.store,own.x,own.y))
-      ? nearbyFish : undefined;
-    const prompt = this.pane.isOpen || righting.body(you.pid) !== null ? null // (helping a robot up: game/righting.ts)
+      ? (atYard(this.map.city,own.x,own.y) ? 'Boatyard' : this.fishing.near(this.map,own.x,own.y)) : undefined;
+    this.fishAction=nearbyFish;
+    const prompt = this.fishing.reel?.fishing || this.pane.isOpen || righting.body(you.pid) !== null ? null // (helping a robot up: game/righting.ts)
       : this.downNear ? revivePrompt(this.downNear, you)
       : you.workboat ? 'Fishing boat'
       : trainer && sortie ? 'Flight options'
@@ -1790,6 +1808,7 @@ export class Game {
   }
 
   private leave(): void {
+    this.fishing.equip();
     this.keyboardMode.dispose();
     this.performancePanel.remove();
     this.objectiveBadge.remove();

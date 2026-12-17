@@ -20,7 +20,7 @@ function entries(v: GearView, t: GearItem, act: ItemAct): Entry[] {
   const out: Entry[] = [];
   if (it?.use && !inStash) out.push({ label: 'Use', run: () => act('use', t.u) });
   if (it?.place && !inStash) out.push({ label: 'Place', run: () => act('place', t.u) });
-  if (t.gun || it?.container) out.push({ label: inSlot ? 'Take off' : 'Equip', run: () => act('equip', t.u) });
+  if (t.gun || it?.container || t.id.startsWith('rod_')) out.push({ label: inSlot ? 'Take off' : 'Equip', run: () => act('equip', t.u) });
   // At a workbench (a gun shop's, or at a place of yours): onto the gunsmith screen (hud/gunsmith.ts).
   if (t.gun && v.bench && WEAPONS[weaponIndex(t.id)]?.parts) out.push({ label: 'Modify', run: () => act('modify', t.u) });
   if (v.stash) out.push({ label: inStash ? 'Take' : 'Put in the stash', run: () => act('quick', t.u) });

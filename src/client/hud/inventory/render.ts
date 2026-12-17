@@ -12,6 +12,7 @@ type Icon = (t: GearItem) => string;
 /** The equip slots as drawn: label and box size in cells. */
 export const SLOT_BOXES: [EquipSlot, string, number, number][] = [
   ['rig', 'Rig', 3, 3], ['backpack', 'Backpack', 3, 3],
+  ['hand', 'Main hand', 6, 1],
   ['primary', 'Primary', 6, 2], ['secondary', 'Secondary', 6, 2],
   ['holster', 'Holster', 2, 2], ['melee', 'Melee', 2, 2], ['throw', 'Throwable', 2, 2],
 ];
@@ -62,7 +63,7 @@ export function drawEquip(col: HTMLElement, v: GearView, icon: Icon): void {
   col.replaceChildren(head('Equipment'));
   const box = (s: EquipSlot) => { const [, label, w, h] = SLOT_BOXES.find((b) => b[0] === s)!; return slotEl(s, label, w, h, v.slots[s], icon); };
   const pair = (a: EquipSlot[]) => { const d = document.createElement('div'); d.className = 'inv-pair'; d.append(...a.map(box)); return d; };
-  col.append(pair(['rig', 'backpack']), box('primary'), box('secondary'), pair(['holster', 'melee', 'throw']));
+  col.append(box('hand'), pair(['rig', 'backpack']), box('primary'), box('secondary'), pair(['holster', 'melee', 'throw']));
 }
 
 /** The grids you carry: pockets, then the rig's and backpack's (if you wear them). */

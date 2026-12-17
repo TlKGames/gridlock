@@ -24,7 +24,8 @@ import { faceOf } from '../render/faceThumbs';
 import type { SnotifyApp } from './snotify';
 
 const PERSONAL_TOPICS = [...TOPICS, 'Wellbeing'] as const;
-type Screen = 'grow' | 'chapters' | 'topics' | 'journal' | 'note' | 'resident' | 'home' | 'contacts' | 'messages' | 'read' | 'voicemail' | 'bank' | 'cars' | 'bag' | 'sellow' | 'keypad' | 'snotify' | 'ring' | 'talk' | 'player' | 'insure' | 'orders' | 'bail' | 'street' | 'ome';
+import type { ReelDeal } from './phoneReel';
+type Screen = 'reel' | 'grow' | 'chapters' | 'topics' | 'journal' | 'note' | 'resident' | 'home' | 'contacts' | 'messages' | 'read' | 'voicemail' | 'bank' | 'cars' | 'bag' | 'sellow' | 'keypad' | 'snotify' | 'ring' | 'talk' | 'player' | 'insure' | 'orders' | 'bail' | 'street' | 'ome';
 export interface Text { from: string; body: string; read: boolean; at: string }
 type Parts = [string, string, number][];
 interface Voicemail { from: string; parts: Parts; heard: boolean; at: string }
@@ -45,6 +46,7 @@ const APPS: { id: Screen; label: string; glyph: string }[] = [
   { id: 'ome', label: 'O-Me', glyph: '↗' },
   { id: 'cars', label: 'Cars', glyph: '⛟' },
   { id: 'insure', label: 'Insurance', glyph: '⛨' },
+  { id: 'reel', label: 'Reel Deal', glyph: '🎣' },
   { id: 'bag', label: 'Bag', glyph: '▤' },
   { id: 'sellow', label: '', glyph: '⌂' },
   { id: 'orders', label: '', glyph: '▣' },
@@ -75,6 +77,8 @@ export class Phone {
   private root = document.createElement('div');
   private screenEl: HTMLElement;
   private clockEl: HTMLElement;
+  reel?:ReelDeal;
+  refreshReel(){if(this.isOpen && this.screen==='reel'){this.sel=0;this.draw();}}
   private screen: Screen = 'home';
   private sel = 0;
   private texts: Text[] = [];
@@ -362,6 +366,7 @@ export class Phone {
   private go(s: Screen): void {
     if (s === 'bag') { this.close(); this.openBag(); return; }
     this.screen = s;
+    if(s==='reel')this.reel?.open();
     if (s === 'grow') { this.grow = undefined; this.send({ t: 'grow', page: 'home' }); }
     this.root.classList.toggle('asking', s === 'topics');
     if (s === 'chapters') { this.chapters = []; this.send({ t: 'chapters', op: 'list' }); }
@@ -383,6 +388,7 @@ export class Phone {
 
   private count(): number {
     switch (this.screen) {
+      case 'reel': return this.reel?.rows().length??0;
       case 'grow': return this.grow?.rows.length ?? 0;
       case 'chapters': return this.chapters.length;
       case 'topics': return this.questions.length + this.topics!.firms.length + 1;
@@ -458,6 +464,7 @@ export class Phone {
 
   private choose(): void {
     switch (this.screen) {
+      case 'reel': this.reel?.rows()[this.sel]?.run?.(); this.draw(); return;
       case 'grow': {
         const panel = this.grow, r = panel?.rows[this.sel];
         if (!panel || !r) return;
@@ -595,6 +602,10 @@ export class Phone {
         if (a.id === 'ome') b.classList.add('ome-icon');
         grid.appendChild(b);
       });
+    } else if (s === 'reel') {
+      box.innerHTML=head('Reel Deal')+'<div class="grow-summary">'+esc(this.reel?.summary??'')+'</div>';
+      this.reel?.rows().forEach(({title,detail},i)=>box.appendChild(row(i,
+        '<span class="ph-from">'+esc(title)+'</span><span class="ph-preview" style="white-space:normal">'+esc(detail)+'</span>',()=>this.choose())));
     } else if (s === 'grow') {
       const panel = this.grow;
       box.innerHTML = head(panel?.heading ?? 'Grow') + '<div class="grow-summary">' + esc(panel?.note || (panel ? 'Select an action below' : 'Connecting…')) + '</div>';

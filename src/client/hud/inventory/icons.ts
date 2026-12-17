@@ -24,6 +24,18 @@ export function iconsFor(things: Thing[]): (t: Thing) => string {
     const key = keyOf(t);
     if (made.has(key)) continue;
     const s = specOf(t);
+    if(!t.gun && t.id.startsWith('rod_')){
+      const color=t.id==='rod_surf'?'#eb805f':t.id==='rod_ul'?'#51d6be':'#80caff';
+      const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 216 72">
+        <path d="M9 48L208 16" stroke="${color}" stroke-width="5" stroke-linecap="round"/>
+        <path d="M9 48L60 40" stroke="#d1a36e" stroke-width="11" stroke-linecap="round"/>
+        <path d="M55 40L60 54L82 52M80 38L84 44M122 31L126 36M164 24L167 28M204 18L205 21" fill="none" stroke="#e4ebef" stroke-width="3"/>
+        <path d="M60 52L205 21" stroke="#fdf6d4" stroke-width="1"/>
+        <circle cx="63" cy="54" r="10" fill="#233447" stroke="#dae7ee" stroke-width="4"/>
+        <path d="M63 54L49 62H41" fill="none" stroke="#edba5c" stroke-width="4"/></svg>`;
+      made.set(key,'data:image/svg+xml,'+encodeURIComponent(svg));
+      continue;
+    }
     const fish = t.gun ? -1 : FISH.findIndex(f=>t.id==='catch_'+f.id);
     if (fish>=0) {
       const color=['#e2b645','#748b97','#8dc2b7','#ce8152'][fish%4];

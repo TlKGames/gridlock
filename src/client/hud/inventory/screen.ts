@@ -135,7 +135,7 @@ export class InventoryScreen {
   /** Double-click / X: a gun or a rig or backpack goes on (or comes off); anything usable is used. */
   private useOrEquip(t: GearItem): void {
     const it = t.gun ? undefined : ITEMS[itemIndex(t.id)];
-    if (t.gun || it?.container) this.act('equip', t.u);
+    if (t.gun || it?.container || t.id.startsWith('rod_')) this.act('equip', t.u);
     else if (it?.use) this.act('use', t.u);
   }
 

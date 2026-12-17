@@ -1,5 +1,6 @@
 import { BAITS, buyerAt, castAt, castPath, FISH, fishMarkets, inventoryFor, LINES, LOG_PAGE,
   preference, REELS, RODS, community, temperature, type Catch, type FishCommand, type LineState, type Tackle } from '../../../shared/fishing';
+import { LEVEL_BAND } from '../../../shared/world/levels';
 import { depthAt } from '../../../shared/world/bathymetry';
 import { dateOf } from '../../../shared/calendar';
 import { spotFor } from '../../../shared/gearGrid';
@@ -14,7 +15,7 @@ import type { World } from '../world';
 import { inHours } from './fishMarket';
 
 interface Cast extends LineState {
-  share:number; x:number; y:number; bank:number; start:number; heading:number; kind:WaterKind; flow:number;
+  speed:number; uid:number; share:number; x:number; y:number; bank:number; start:number; heading:number; kind:WaterKind; flow:number;
   catch:Catch; rig:Tackle; last:number; until:number; next:number; input:number;
   check:number; wind:boolean; lift:boolean; slack:number; strain:number; hook:number; chase:number;
 }
@@ -32,22 +33,42 @@ function stock(pl:Player) {
 
 export class ShoreFishing {
   private active=new Map<Player,Cast>();
+  private nextIdle=0;
   constructor(private w:World,private checkpoint:()=>void) {}
   leave(pl:Player){this.active.delete(pl);}
   private angler(pl:Player) {
     const p=this.w.peds.get(pl.pid);
     if(!p || this.w.players.get(pl.id)!==pl || pl.mode!==Mode.Foot || pl.jailed || pl.gone ||
-      p.dead || p.down || p.vehicle || p.move || p.body.alt>.2 || this.w.map.isWater(p.body.x,p.body.y))return;
+      p.body.x>=LEVEL_BAND || p.dead || p.down || p.vehicle || p.move || p.body.alt>.2 || this.w.map.isWater(p.body.x,p.body.y))return;
     return p.body;
   }
   private temp(kind:WaterKind) {
     const w=this.w;
     return temperature(w.settings.region,kind,dateOf(w.calendarDay,0,w.calendar).month);
   }
-  private reply(pl:Player,note='',page=0) {
+  private hand(pl:Player){
+    const item=pl.gear.slots.hand;
+    return item && !isGun(item)?RODS.findIndex(r=>r.id===ITEMS[item.i].id):-1;
+  }
+  private setup(pl:Player,msg:FishCommand){
+    const rod=this.hand(pl),t=msg.tackle;
+    if(msg.op==='setup')return this.reply(pl,'',msg.page,true);
+    if(this.active.has(pl))return this.reply(pl,'Retrieve your line first.',0,true);
+    if(!t || rod<0 || t.rod!==rod || ![t.line,t.bait,t.rig,t.reel,t.depth].every(Number.isInteger)
+      || t.depth!<1 || t.depth!>12 || (t.rig===2)!==(t.bait===4))
+      return this.reply(pl,'Check the rod and rig.',0,true);
+    const owned=stock(pl);
+    if(!inventoryFor(t).every(i=>i && owned[i.id]))return this.reply(pl,'Missing tackle or bait.',0,true);
+    const rig={rod,line:t.line,reel:t.reel,rig:t.rig,bait:t.bait,depth:t.depth};
+    const book=pl.fishing??={entries:[],tackle:rig};
+    (book.setups??={})[rod]=book.tackle=rig;
+    this.checkpoint();
+    this.reply(pl,'Setup saved.',0,true);
+  }
+  private reply(pl:Player,note='',page=0,setup=false) {
     const w=this.w,b=this.angler(pl),m=b&&buyerAt(w.map,b.x,b.y);
     const spot=b&&castAt(w.map,w.statics,b.x,b.y);
-    if(!m&&!spot) {
+    if(!setup && !m && !spot && !note) {
       this.leave(pl);
       pl.send({t:'fish',view:null} satisfies S2C);
       return;
@@ -64,20 +85,22 @@ export class ShoreFishing {
     }
     page=clamp(page|0,0,Math.max(0,Math.ceil(entries.length/LOG_PAGE)-1));
     const end=entries.length-page*LOG_PAGE;
-    pl.send({t:'fish',view:{commercial:!!pl.fleet,market,kind:spot?.kind,river:spot&&riverShare(w.map,spot.x,spot.y,spot.kind),bearing:spot?.angle??0,
+    const hand=this.hand(pl);
+    const saved=pl.fishing?.setups?.[hand]??pl.fishing?.tackle;
+    pl.send({t:'fish',view:{setup,hand,commercial:!!pl.fleet,market,kind:spot?.kind,river:spot&&riverShare(w.map,spot.x,spot.y,spot.kind),bearing:spot?.angle??0,
       region:w.settings.region,temp:this.temp(spot?.kind??'ocean'),stock:stock(pl),
       hours:shop&&hour(shop.spec.open)+'–'+hour(shop.spec.rush),note,
-      tackle:pl.fishing?.tackle??{rod:0,line:0,bait:0,reel:0,rig:0,depth:3},
+      tackle:saved && (hand<0||saved.rod===hand)?saved:{rod:Math.max(0,hand),line:0,bait:0,reel:0,rig:0,depth:3},
       total:entries.length,page,entries:entries.slice(Math.max(0,end-LOG_PAGE),end).reverse(),
       best:best.filter(Boolean),carried:held}} satisfies S2C);
   }
   private finish(pl:Player,note:string){this.leave(pl);this.reply(pl,note);}
   private push(pl:Player,a:Cast) {
     const {phase,angle,distance,tension,energy,drag,running,feet}=a;
-    const strike=phase==='fight'?{jump:FISH[a.catch.species].run==='jump',length:a.catch.inches*.0254,color:a.catch.species%4}:undefined;
+    const strike=phase==='fight'||phase==='landed'?{jump:FISH[a.catch.species].run==='jump',length:a.catch.inches*.0254,color:a.catch.species%4}:undefined;
     if(this.w.time>=a.share && phase!=='landed'){
       a.share=this.w.time+.24;
-      const pose={strike,pid:pl.pid,angle,distance,tension,lift:a.lift,wind:a.wind,rod:a.rig.rod};
+      const pose={strike,bite:phase==='bite',rig:a.rig.rig,pid:pl.pid,angle,distance,tension,lift:a.lift,wind:a.wind,rod:a.rig.rod};
       for(const other of this.w.players.values()){
         if(other===pl)continue;
         const b=this.w.peds.get(other.pid)?.body;
@@ -89,14 +112,16 @@ export class ShoreFishing {
     a.next=phase==='landed'?Infinity:this.w.time+.1;
   }
   private cast(pl:Player,b:{x:number;y:number},msg:FishCommand) {
-    const w=this.w,t=msg.tackle,origin=castAt(w.map,w.statics,b.x,b.y);
-    if(!origin||!t||![t.rod,t.line,t.bait,t.rig,t.reel,t.depth].every(Number.isInteger) ||
+    const w=this.w,hand=this.hand(pl);
+    const t=pl.fishing?.setups?.[hand]??pl.fishing?.tackle;
+    if(hand<0 || !t || t.rod!==hand || msg.tackle)return this.reply(pl,'Equip your rod and save tackle in Reel Deal.');
+    if(![t.rod,t.line,t.bait,t.rig,t.reel,t.depth].every(Number.isInteger) ||
         t.depth!<1 || t.depth!>12 || !Number.isFinite(msg.power) || !Number.isFinite(msg.aim))return this.reply(pl,'Check your rig.');
     const kit=inventoryFor(t),owned=stock(pl);
     if(!kit.every(it=>it && owned[it.id]) || (t.rig===2)!==(t.bait===4))
       return this.reply(pl,'Match your tackle and bait at Bait & Tackle.');
     if(!free(pl))return this.reply(pl,'Free an inventory cell for your catch.');
-    const angle=origin.angle+clamp(msg.aim!,-1.4,1.4);
+    const angle=msg.aim!;
     const path=castPath(w.map,w.statics,b.x,b.y,angle,5+clamp(msg.power!,0,1)*(RODS[t.rod].reach-5));
     if(!path)return this.reply(pl,'Cast into clear water.');
     const region=w.settings.region,kind=path.kind,temp=this.temp(kind);
@@ -123,7 +148,7 @@ export class ShoreFishing {
     const rare=f.rare || inches>=f.max*.96;
     const price=Math.round((8+f.rate*pounds)*(rare?2:1)*(record?1.5:1));
     const distance=Math.hypot(path.x-b.x,path.y-b.y);
-    const a:Cast={feet,share:0,x:b.x,y:b.y,heading:angle,angle,distance,start:distance,bank:path.bank,kind,flow,rig,
+    const a:Cast={speed:1,uid:pl.gear.slots.hand!.u,feet,share:0,x:b.x,y:b.y,heading:angle,angle,distance,start:distance,bank:path.bank,kind,flow,rig,
       catch:{species,inches,pounds,price,record,rare,region,kind,id:uuid(),day:w.gameDay+1},
       phase:'waiting',energy:1,tension:0,drag:.48,running:false,slack:0,strain:0,hook:0,chase:0,
       check:0,wind:false,lift:false,input:0,last:w.time,next:0,until:w.time+clamp((3+6*w.rng.next())/Math.sqrt(sum),2,32)};
@@ -133,9 +158,23 @@ export class ShoreFishing {
   }
   update() {
     for(const [pl,a] of this.active)this.advance(pl,a);
+    if(this.w.time<this.nextIdle)return;
+    this.nextIdle=this.w.time+.45;
+    for(const pl of this.w.players.values()){
+      if(!pl.gear.slots.hand || this.active.has(pl))continue;
+      const rod=this.hand(pl),b=this.angler(pl);
+      if(!b||rod<0)continue;
+      const pose={pid:pl.pid,idle:true,rod,angle:b.angle,distance:0,tension:0,lift:false,wind:false};
+      for(const other of this.w.players.values()){
+        if(other===pl)continue;
+        const q=this.w.peds.get(other.pid)?.body;
+        if(q && (q.x-b.x)**2+(q.y-b.y)**2<125**2)other.send({t:'angler',pose} satisfies S2C);
+      }
+    }
   }
   private advance(pl:Player,a:Cast) {
     const w=this.w,b=this.angler(pl),now=w.time;
+    if(pl.gear.slots.hand?.u!==a.uid)return this.finish(pl,'Rod removed.');
     if(!b || Math.hypot(b.x-a.x,b.y-a.y)>1 || w.settings.region!==a.catch.region)
       return this.finish(pl,'Line retrieved.');
     if(now>=a.check){
@@ -152,14 +191,16 @@ export class ShoreFishing {
     if(now-a.input>.85)a.wind=a.lift=false;
     if(a.phase==='waiting'){
       if(a.wind){
-        a.distance-=dt*REELS[a.rig.reel!].speed*.65;
-        a.chase+=dt;
+        a.distance-=dt*a.speed*REELS[a.rig.reel!].speed*.65;
+        a.chase+=dt*a.speed;
         if(a.distance<=a.bank+.3)return this.finish(pl,'Line in. Try another cast.');
       }
-      const drift=a.heading+Math.sin(now*.45)*a.flow*.12;
+      // A weight holds bottom. A lifted spoon darts sideways and then settles.
+      const drift=a.heading+(a.rig.rig===1?0:a.rig.rig===2?
+        Math.sin(now*7)*(a.lift?.06:.012):Math.sin(now*.45)*a.flow*.12);
       a.angle=wet(drift,a.distance)?drift:a.heading;
-      if(a.rig.rig===2 ? a.chase>=1.1 && now>=a.until-3 : now>=a.until){
-        a.phase='bite';a.until=now+3.2;a.next=0;
+      if(a.rig.rig===2 ? a.wind && a.chase>=1.1 && now>=a.until-3 : now>=a.until){
+        a.phase='bite';a.until=now+(a.rig.rig===2?1.9:3.2);a.next=0;
       }
     } else if(a.phase==='fight'){
       const elapsed=now-a.hook,fish=FISH[a.catch.species],rod=RODS[a.rig.rod],test=LINES[a.rig.line].test;
@@ -168,7 +209,7 @@ export class ShoreFishing {
       a.running=a.energy>.1 && burst<cycle*(fish.run==='dive'?.5:.32);
       const pull=(.9+Math.sqrt(a.catch.pounds)*.83)*(a.running?1.75:.65)*(.23+.77*a.energy);
       const drag=a.drag*test;
-      const load=Math.min(pull,drag)+(a.wind?test*.29:0)+(a.lift?test*.35:0);
+      const load=Math.min(pull,drag)+(a.wind?test*.29*a.speed:0)+(a.lift?test*.35:0);
       const pressure=load/test*(.8+rod.flex*.24);
       a.tension+=(pressure-a.tension)*Math.min(1,dt*6);
       a.strain=a.tension>=1?a.strain+dt:Math.max(0,a.strain-dt*2);
@@ -176,7 +217,7 @@ export class ShoreFishing {
       a.slack=a.tension<.12 && !a.wind && !a.lift?a.slack+dt:0;
       if(a.slack>2.4)return this.finish(pl,'The hook slipped. Keep pressure on the fish.');
       const slip=Math.max(0,pull-drag)*.68;
-      const gain=a.wind?REELS[a.rig.reel!].speed*rod.flex*clamp(drag/(pull+.1),.1,1):0;
+      const gain=a.wind?a.speed*REELS[a.rig.reel!].speed*rod.flex*clamp(drag/(pull+.1),.1,1):0;
       const next=Math.max(a.bank+.4,a.distance+dt*(slip-gain));
       if(next<=a.start || wet(a.heading,next))a.distance=next;
       if(a.distance>rod.reach+16)return this.finish(pl,'Spool empty. Try heavier line.');
@@ -195,9 +236,10 @@ export class ShoreFishing {
     }
   }
   handle(pl:Player,msg:FishCommand) {
+    if(msg.op==='setup'||msg.op==='saveRig')return this.setup(pl,msg);
     if(msg.op==='close')return this.leave(pl);
     const w=this.w,b=this.angler(pl);
-    if(!b)return this.finish(pl,'');
+    if(!b)return this.finish(pl,'Stand on dry ground to fish.');
     const a=this.active.get(pl);
     if(msg.op==='release')return this.finish(pl,'Released.');
     if(a){
@@ -205,6 +247,7 @@ export class ShoreFishing {
       this.advance(pl,a);
       if(!this.active.has(pl))return;
       if(msg.op==='control'){
+        if(Number.isFinite(msg.speed))a.speed=clamp(msg.speed!,.3,1.5);
         if(Number.isFinite(msg.drag))a.drag=clamp(msg.drag!,.08,1);
         const lift=msg.lift===true;
         if(a.phase==='bite' && lift && !a.lift){
@@ -222,7 +265,13 @@ export class ShoreFishing {
       }
       return;
     }
-    if(msg.op==='open'||msg.op==='log')return this.reply(pl,'',msg.page);
+    if(msg.op==='open'||msg.op==='log'){
+      if(!buyerAt(w.map,b.x,b.y)){
+        if(msg.op==='log')return this.reply(pl,'',msg.page,true);
+        return pl.send({t:'fish',view:null} satisfies S2C);
+      }
+      return this.reply(pl,'',msg.page);
+    }
     if(msg.op==='cast')return this.cast(pl,b,msg);
     if(msg.op!=='sell')return;
     const m=buyerAt(w.map,b.x,b.y);

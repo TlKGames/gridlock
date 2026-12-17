@@ -100,6 +100,8 @@ export class Input {
   }
   /** Set by the game each frame: on foot in the top view with a gun out, which fires only while
    *  aiming (Aim held, or the right stick pointing): no hip fire from above. */
+  rodHeld=false;
+  rodWheel?:(dy:number,speed:boolean)=>void;
   fireNeedsAim = false;
   /** On foot with a throwable out (game/throwAim.ts): top-down, it goes toward the cursor. */
   throwing = false;
@@ -176,7 +178,7 @@ export class Input {
       }
       // From above a click inspects what's under the pointer (Aim held: it fires). At eye level (first
       // person, the chase view) a click is always the fire button: from the hip, or aimed.
-      if (e.target === canvas && e.button === 0 && !this.scoped && !this.fp && !this.bindings.actionsFor('Mouse0').includes('aim')) {
+      if (!this.rodHeld && e.target === canvas && e.button === 0 && !this.scoped && !this.fp && !this.bindings.actionsFor('Mouse0').includes('aim')) {
         if (this.enabled && !this.navMode) this.onInspect(e.clientX, e.clientY);
         return;
       }
@@ -194,6 +196,7 @@ export class Input {
       // The phone open: the wheel scrolls it, never the camera. Else it zooms the view (the chase
       // view's distance, the top view's height; nothing in first person). Never the weapon.
       if (this.phoneWheel(dy)) return;
+      if(this.rodHeld && this.rodWheel)return this.rodWheel(dy,this.down.has('KeyR'));
       this.viewZoom()?.wheel(dy);
     }, { passive: true });
   }
@@ -310,7 +313,7 @@ export class Input {
         if (isDown && this.enabled) this.startAim();
         else if (!this.held('aim')) {
           this.stopAim();
-          if (!this.fp && !this.scoped) { this.down.delete('Mouse0'); this.mouseFireTap = false; }
+          if (!this.rodHeld && !this.fp && !this.scoped) { this.down.delete('Mouse0'); this.mouseFireTap = false; }
         }
         continue;
       }
@@ -349,6 +352,7 @@ export class Input {
 
   /** While a menu pane is open the pad drives it instead of the game. */
   private navMode = false;
+  get navigating(){return this.navMode;}
   /** Sprint on a stick click: clicked, you run until the left stick's let go (or clicked again). */
   private padRun = false;
   private padLook = new PadLook();

@@ -27,7 +27,7 @@ export function arm(gear: Gear, p: Ped): void {
   made.set(p, list);
   const k = p.weapons.findIndex((h) => h.w === was);
   if (k !== p.wi || k < 0) p.reloadT = 0;
-  p.wi = Math.max(0, k);
+  p.wi = gear.slots.hand ? 0 : Math.max(0, k);
 }
 
 /** Whether a gun of this kind would go anywhere (one you have takes its ammo). */

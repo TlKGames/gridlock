@@ -1,14 +1,15 @@
-# Bayhaven playtest · Update 699
+# Bayhaven playtest · Updates 699–700
 
 ## Start with a rod
 
 At Herring Quay, visit Bait & Tackle. A $73 setup includes a 6 ft 6 in medium spinning rod ($38), a 2500 reel ($24), 8 lb mono ($6), a slip float and size 6 hook ($4), and a nightcrawler ($1). Bring extra bait for more casts. The silver spoon uses a snap swivel and can be retrieved and reused.
 
-1. Choose **Fish from shore** by the water. Check the local guide, set up your rig and select **Take rod**. Try it from third person to check the camera transition.
-2. Aim with A/D. Hold left click or Space to charge and enter first person. Release to cast. Watch the line and float in the world.
-3. Lift with right click or Shift on a bite. Wind with left click or Space. Set drag with the wheel or +/−. Give line on hard runs and take up slack when the fish turns. Lift near shore to land it.
-4. Keep or release the catch. Check that ending a cast restores the earlier camera. Have a second player watch the cast, rod bend and retrieve.
-5. Sell tagged catches at the Fish Market between 4 and 8 AM game time. Rare fish earn double. Beating an established personal best for that species in the world adds 50%. Both bonuses can apply. Commercial fishing keeps its existing system.
+1. Double-click the rod in your bag or drag it into **Main hand**. Walk around in third person to check the carry pose.
+2. Open **P → Reel Deal**. Tap the rows to pick a reel, line, rig, bait or lure, and float depth. Save the setup for that rod model and close the phone. The app also shows local species near water and your catch log.
+3. Face water from the shore or a pier. In the overhead view, point the mouse toward the water. Hold left click to draw back in first person and release to cast. Esc cancels the cast. There is no shoreline action prompt.
+4. Watch for the bobber dipping or the tip jerking down. A bottom rig holds in place without a float. Reel a spoon past fish to provoke a strike. Right click lifts the rod and sets the hook. Hold left click to reel, scroll to adjust drag and use R + wheel to change retrieve speed. Ease off when the rod bends hard. Lift near shore to land a tired fish.
+5. Left click to keep or right click to release. Check the previous camera returns. Have a second player watch the rod, bite and retrieve. Only one rod can be active at a time. Holders are planned for shorelines, piers and boats.
+6. Sell tagged catches at the Fish Market between 4 and 8 AM game time. Rare fish earn double. Beating an established personal best for that species in the world adds 50%. Both bonuses can apply. Commercial fishing keeps its existing system.
 
 ## Try a different region
 

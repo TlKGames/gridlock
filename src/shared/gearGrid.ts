@@ -6,7 +6,7 @@ import type { GunCarry } from './packs/types';
 
 /** The equip slots, in the order the screen shows them. The first five hold guns: their order is
  *  the order of the usable weapons (after fists) and of the number keys 1-5. */
-export const EQUIP_SLOTS = ['primary', 'secondary', 'holster', 'melee', 'throw', 'rig', 'backpack'] as const;
+export const EQUIP_SLOTS = ['primary', 'secondary', 'holster', 'melee', 'throw', 'rig', 'backpack', 'hand'] as const;
 export type EquipSlot = (typeof EQUIP_SLOTS)[number];
 export const GUN_SLOTS = ['primary', 'secondary', 'holster', 'melee', 'throw'] as const satisfies readonly EquipSlot[];
 
@@ -27,6 +27,7 @@ export function slotTakes(slot: EquipSlot, t: { gun?: number; item?: number }): 
     const c = gunCarry(t.gun);
     return slot === 'primary' || slot === 'secondary' ? c === 'long' : c === slot;
   }
+  if (slot === 'hand') return t.item !== undefined && !!ITEMS[t.item]?.id.startsWith('rod_');
   return t.item !== undefined && ITEMS[t.item]?.container?.wear === slot;
 }
 
