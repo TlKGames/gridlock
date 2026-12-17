@@ -7,7 +7,7 @@ import { StaticWorld } from '../src/shared/world/collision';
 import { circuitSpec, toWorld } from '../src/shared/world/circuit';
 import { SERVICES, ZONES } from '../src/shared/packs';
 import { CityMap, generateCity } from '../src/shared/world/city';
-import { DIR_VEC, type Dir, SIDEWALK_W } from '../src/shared/world/cityTypes';
+import { DIR_VEC, LANE_W, SIDEWALK_W } from '../src/shared/world/cityTypes';
 
 const seed = Number(process.argv[2] ?? 1337);
 const t0 = performance.now();
@@ -32,9 +32,18 @@ const map = new CityMap(c);
 const fronts = (b: (typeof c.buildings)[number]) => {
   const l = c.lots[b.lot], r = l.rect;
   if (l.front === -1) return false;
-  const [dx, dy] = DIR_VEC[l.front as Dir];
+  const [dx, dy] = DIR_VEC[l.front];
   const x = dx > 0 ? r.x1 : dx < 0 ? r.x0 : (r.x0 + r.x1) / 2, y = dy > 0 ? r.y1 : dy < 0 ? r.y0 : (r.y0 + r.y1) / 2;
-  return [1, SIDEWALK_W + 1.5].some((d) => map.onRoad(x + dx * d, y + dy * d));
+  // Follow the outward normal through the sidewalk to the first lane centre.
+  // A curved curb can fall between fixed offsets. Stay within this frontage.
+  const reach = (l.alley ? 0 : SIDEWALK_W) + LANE_W / 2;
+  const steps = Math.ceil(reach / PED_RADIUS);
+  for (let n = 1; n <= steps; n++) {
+    const d = reach * n / steps;
+    const px = x + dx * d, py = y + dy * d;
+    if (map.onRoad(px, py) && map.roadUnder(px, py, false)) return true;
+  }
+  return false;
 };
 // Check a continuous chain of pedestrian positions out from each public entrance.
 // Prioritise points near the arrival, allowing detours around walls and fences.
@@ -44,7 +53,7 @@ function publicStreet(x: number, y: number) {
   const road = map.roadUnder(x, y, false);
   return road && !road.alley;
 }
-function accessible(door: Point, block: number, pit?: Point) {
+function accessible(world: StaticWorld, door: Point, block: number, pit?: Point) {
   const r = c.blocks[block].rect, stride = Math.ceil((r.x1 - r.x0 + 30) * 2);
   const queue = new Heap(), seen = new Set<number>(), points: Point[] = [];
   function visit(x: number, y: number) {
@@ -52,7 +61,7 @@ function accessible(door: Point, block: number, pit?: Point) {
     const id = Math.round((y - door.y) * 2) * stride + Math.round((x - door.x) * 2);
     if (seen.has(id)) return;
     seen.add(id);
-    if (map.isWater(x, y) || statics.resolveCircle({ x, y }, PED_RADIUS)) return;
+    if (map.isWater(x, y) || world.resolveCircle({ x, y }, PED_RADIUS)) return;
     const d = pit ? Math.hypot(x - pit.x, y - pit.y) : Math.min(x - r.x0, r.x1 - x, y - r.y0, r.y1 - y);
     queue.push(points.push({ x, y }) - 1, d);
   }
@@ -65,19 +74,24 @@ function accessible(door: Point, block: number, pit?: Point) {
   return false;
 }
 
+type Interior = (typeof c.interiors)[number];
+function reachable(world: StaticWorld, i: Interior, pit?: Point) {
+  const gap = doorOf({ city: c }, i);
+  const along = (d: number) => ({ x: gap.x + gap.fx * d, y: gap.y + gap.fy * d });
+  for (let d = -1; d <= 1; d += 0.25) {
+    const p = along(d);
+    if (map.isWater(p.x, p.y) || world.resolveCircle(p, PED_RADIUS)) return false;
+  }
+  return accessible(world, along(1), c.lots[i.place.lot].block, pit);
+}
+
 // Closed sheds and hangars share the site's public approach. Only exempt the
 // lots belonging to a verified site, never a whole zone or an unrelated campus.
 const special = new Set<number>();
 function entrance(lot: number, layouts: string[], pit?: Point) {
   const i = c.interiors.find(i => i.place.lot === lot && layouts.includes(i.layout));
   assert(i, `seed ${seed}: missing public entrance on lot ${lot}`);
-  const gap = doorOf({ city: c }, i);
-  const along = (d: number) => ({ x: gap.x + gap.fx * d, y: gap.y + gap.fy * d });
-  for (let d = -1; d <= 1; d += 0.25) {
-    const p = along(d);
-    assert(!map.isWater(p.x, p.y) && !statics.resolveCircle(p, PED_RADIUS), `seed ${seed}: blocked ${i.layout} doorway`);
-  }
-  assert(accessible(along(1), c.lots[lot].block, pit), `seed ${seed}: unreachable ${i.layout} on lot ${lot}`);
+  assert(reachable(statics, i, pit), `seed ${seed}: blocked or unreachable ${i.layout} on lot ${lot}`);
   console.log(i.layout, 'accessible from', pit ? 'pit road' : 'street');
 }
 if (!c.authored) {
@@ -101,3 +115,19 @@ const alleys = c.segs.filter(s => s.alley).length, onAlleys = c.buildings.filter
 console.log(`back alleys ${alleys} segs, ${onAlleys} buildings facing one`);
 console.log('Ordinary buildings without street or alley frontage:', landlocked.length);
 assert.deepEqual(landlocked.map(b => b.lot), [], `seed ${seed}: lots without frontage`);
+
+if (!c.authored) {
+  const homes = c.interiors.filter(i => i.layout === 'home');
+  const blocked = homes.filter(i => !reachable(statics, i));
+  assert.deepEqual(blocked.map(i => i.place.lot), [], `seed ${seed}: homes without a walkable route to a street`);
+  console.log(homes.length, 'home entrances accessible from public streets');
+
+  // Keep the same frontage but close a real doorway in a separate collision world.
+  // Vehicle clearance is measured independently in driveway-fixtures.
+  assert(homes.length, `seed ${seed}: no home doors to check`);
+  const home = homes[0], { x, y } = doorOf({ city: c }, home);
+  const wall = { kind: 'wall' as const, rect: { x0: x - 1, x1: x + 1, y0: y - 1, y1: y + 1 }, h: 3, color: '#888' };
+  const closed = new StaticWorld({ ...c, obstacles: [...c.obstacles, wall] });
+  assert(!reachable(closed, home), `seed ${seed}: route accepted through a sealed doorway`);
+  console.log('PASS sealed home entrance rejected');
+}

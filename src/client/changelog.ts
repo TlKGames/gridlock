@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 740, date: '2026-12-17', title: 'Trailer lights and walking routes', items: [
+    'New checks verify brake and reverse lights on sharply turned trailers and keep horse-drawn sleighs unlit.',
+    'Bayhaven map tests now trace walking routes from home doorways to public streets and flag blocked entrances.',
+  ] },
   { id: 739, date: '2026-12-17', title: 'Swiftbox doorstep checks', items: [
     'New delivery tests verify that a meal can join a partial stack even when every inventory cell is occupied.',
     'They also check that making room before the 90-second deadline lets you collect the order, and missing it refunds the full price and delivery fee once.',

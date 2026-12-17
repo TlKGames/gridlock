@@ -37,7 +37,11 @@ function effects(type: number, flags: number, night: number, dents = [0, 0, 0, 0
 const { brake, reverse, lights, wreck, siren } = VF;
 const states = [0, brake, reverse, brake | reverse, brake | siren, reverse | siren, brake | reverse | wreck];
 const times = [720, 1019, 1020, 419, 420, 1320];
-assert.equal(VEHICLES.length, 88);
+const tagged = VEHICLES.filter(spec => (spec.trailer ?? spec).model.some(p => p.tag === 'taillight'));
+const roadRigs = ['semi', 'horse_rig', 'goose_rig'];
+const sleighs = ['cutter_sleigh', 'bob_sleigh'];
+assert.deepEqual(VEHICLES.filter(v => v.trailer).map(v => v.id).sort(), [...roadRigs, ...sleighs].sort(),
+  'Review rear lighting whenever a trailer is added or removed');
 for (const time of times) {
   w.gameMinutes = time;
   const running = time >= 1020 || time < 420 ? lights : 0;
@@ -78,7 +82,7 @@ for (const time of times) {
     assert.ok(back.rear.some(p => p[7] === 1 && p[8] > 0.9), label);
     assert.ok(both.rear.some(p => p[7] === 1) && both.rear.some(p => p[7] < 0.2), label);
   }
-  assert.equal(responsive, 59);
+  assert.equal(responsive, tagged.length);
 }
 assert.equal(effects(compact, brake | reverse, 0, [0, 3, 0, 0]).rear.length, 0);
 assert.equal(effects(compact, brake, 0, [0, 2, 2, 0]).rear.filter(p => p[3] === 1.5).length, 1);
@@ -87,13 +91,25 @@ assert.deepEqual(effects(compact, brake, 0, [3, 0, 0, 0]), effects(compact, brak
 // A right-angle articulation makes a cab-relative placement unambiguous.
 for (const [type, spec] of VEHICLES.entries()) {
   if (!spec.trailer) continue;
-  const glow: number[][] = [];
-  const layer = { put: (...v: number[]) => glow.push(v) } as unknown as ParticleLayer;
-  putCarLights(layer, layer, spec, type, 0, 0, 0, 0, 0, Math.PI / 2, brake | reverse, 0, [0, 0, 0, 0]);
-  assert.ok(glow.length > 0);
-  for (const [x, y] of glow) {
-    assert.ok(Math.abs(x + hitchOffset(spec)) <= spec.trailer.width / 2, spec.id);
-    assert.ok(y < -spec.trailer.length + 0.5, spec.id);
+  const powered = roadRigs.includes(spec.id);
+  const tails = spec.trailer.model.filter(p => p.tag === 'taillight');
+  assert.equal(tails.length, powered ? 2 : 0, spec.id);
+  for (const flags of [brake, reverse, brake | reverse]) {
+    const glow: number[][] = [];
+    const layer = { put: (...v: number[]) => glow.push(v) } as unknown as ParticleLayer;
+    putCarLights(layer, layer, spec, type, 0, 0, 0, 0, 0, Math.PI / 2, flags, 0, [0, 0, 0, 0]);
+    const label = spec.id + ' flags ' + flags;
+    // Each live signal has a lamp on either side of the hitch and one ground glow.
+    for (const [signal, green] of [[brake, 0.08], [reverse, 1]]) {
+      const lamps = glow.filter(p => p[7] === green && p[3] < 2);
+      const active = powered && !!(flags & signal);
+      assert.deepEqual(lamps.map(p => Math.sign(p[0] + hitchOffset(spec))).sort(), active ? [-1, 1] : [], label);
+    }
+    assert.equal(glow.length, powered ? (flags === (brake | reverse) ? 6 : 3) : 0, label);
+    for (const [x, y] of glow) {
+      assert.ok(Math.abs(x + hitchOffset(spec)) <= spec.trailer.width / 2, label);
+      assert.ok(y < -spec.trailer.length + 0.5, label);
+    }
   }
 }
 
@@ -122,4 +138,4 @@ for (const base of [new THREE.MeshStandardMaterial(), new THREE.MeshBasicMateria
   base.dispose();
   assert.equal(disposed, 3);
 }
-console.log('PASS observer flags, 88 definitions × 7 states × 6 times, 59 rear responses, damage and shared lens programs');
+console.log(`PASS observer flags, ${VEHICLES.length} definitions × ${states.length} states × ${times.length} times, ${tagged.length} rear responses, articulated rigs, sleighs, damage and shared lens programs`);
