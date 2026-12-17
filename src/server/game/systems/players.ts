@@ -1,3 +1,4 @@
+import { weighBoat } from './boatLoad';
 import { launchSkiff,tieUp } from './marinas';
 import { recordDrive } from './pedestrianSweep';
 import { withHitView } from '../combat/hitHistory';
@@ -183,6 +184,7 @@ function applyPlayerInput(w: World, pl: Player, p: Ped, inp: InputMsg, dt: numbe
       const nos = (btn & BTN.sprint) !== 0, spec = driveSpec(v.spec, v.mods, nos, throttle);
       if (v.mods && nitroOn(v.spec, v.mods, nos, throttle)) v.mods.nitro = Math.max(0, (v.mods.nitro ?? 0) - dt);
       const { x, y, angle } = v.body;
+      if (v.spec.movement === 'boat') weighBoat(w,v);
       wallCrash(w, v, stepVehicle(v.body, spec, v.ctl, dt, w.statics, true, assist, wearOf(v.hp / v.spec.hp, v.id, v.parts), surfaceUnder(w, v, true), w.fences.strike), vx, vy);
       landingDamage(w, v);
       w.fences.commit(v);

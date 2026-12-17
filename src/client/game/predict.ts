@@ -339,7 +339,7 @@ export class Predictor {
     const b = this.body;
     b.x = x; b.y = y; b.angle = angle; b.vx = vx; b.vy = vy; b.av = av; b.alt = alt; b.skid = skid ?? 0;
     // A snowmobile's jump and the depth it last rode on (shared/sim/sled.ts).
-    b.flight = you.flight; b.landing = undefined;
+    b.payload = you.payload; b.flight = you.flight; b.landing = undefined;
     b.crashed = undefined;
     b.vz = you.climbRate ?? you.sl?.[0] ?? 0; b.bed = you.sl && you.sl[1] >= 0 ? you.sl[1] : undefined;
     this.trailer = trailer ?? angle;

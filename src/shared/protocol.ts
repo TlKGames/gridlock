@@ -343,6 +343,7 @@ export interface YouState {
   workboat?: boolean;
   ownPlane?: boolean;
   climbRate?: number;      // fixed-wing vertical velocity in m/s
+  payload?: number; // boat crew, carried items and catch in kg
   flight?: number;         // car vertical velocity, including zero at the apex
   sl?: [number, number];   // your snowmobile: [speed up in the air off a berm, the depth it last rode on] (sim/sled.ts), absent: not on one
   ms?: number;             // how sharply your mount answers a turn (× its breed's; by the mane, less), absent: as bred

@@ -75,13 +75,14 @@ export function seaFloor(map:CityMap,x:number,y:number,kind:'river'|'ocean'){
   const left=r?y-r.y0-north+1:0,right=r?r.y1-y-south+1:0;
   const channel=Math.max(0,Math.min(left,right));
   const baseEdge=Math.hypot(coast,channel);
-  let edge=baseEdge;
+  let sand=Infinity;
   for(const beach of map.city.beaches??[]){
     const f=beachContour(beach),u=(f.horizontal?x:y)-f.start;
     const along=Math.max(0,Math.min(f.length,u));
     const out=((f.horizontal?y:x)-f.base)*f.sign;
-    edge=Math.min(edge,Math.hypot(u-along,Math.max(0,-out,out-f.reach(along))));
+    sand=Math.min(sand,Math.hypot(u-along,Math.max(0,-out,out-f.reach(along))));
   }
+  const edge=Math.min(baseEdge,sand);
   const mix=riverShare(map,x,y,kind,MEAN_SEA);
   const bar=Math.sin(.087*x+.04*y+map.city.seed)*Math.cos(.12*y-.031*x);
   // Low sandbar, continental shelf and a sloping face to deeper water.
@@ -102,6 +103,17 @@ export function seaFloor(map:CityMap,x:number,y:number,kind:'river'|'ocean'){
       const beyond=Math.min(y-r.y0-1.25*north,r.y1-y-1.25*south);
       depth=.84+(depth-.84)*ease(beyond/5);
     }
+  }
+  // Dredged quay faces and working berths. Preserve shelving sand and
+  // the estuary, tapering back to the natural shelf beyond the fairway.
+  if(kind==='ocean' && coast>0 && coast<23){
+    const shore=y<s.lo?'n':y>s.hiY?'s':x<s.lo?'w':'e';
+    const along=shore==='n'||shore==='s'?x:y;
+    let cut=1.2;
+    for(const h of map.city.harbours??[])if(h.shore===shore){
+      cut=Math.max(cut,2.55-1.35*ease(Math.max(h.a-along,along-h.b)/12));
+    }
+    depth=Math.max(depth,cut*(1-mix)*ease((sand-APRON)/8)*(1-ease((coast-15)/8)));
   }
   if(edge<baseEdge&&edge>=APRON){
     const blend=ease((edge-APRON)/6);

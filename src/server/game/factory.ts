@@ -1,3 +1,4 @@
+import { weighBoat } from './systems/boatLoad';
 // Creating, seating and removing entities.
 import { newVin } from './vehicleRegistry';
 import { generateName } from '../../shared/packs/characters';
@@ -90,6 +91,7 @@ export function seatPed(w: World, p: Ped, v: Vehicle, seat: number): void {
   if (p.vehicle) unseatPed(w, p, false);
   p.move = null; p.jumpT = 0; // (any jump or climb under way ends: systems/parkour.ts)
   v.seats[seat] = p.id;
+  if (v.spec.movement === 'boat') weighBoat(w,v);
   if (seat === 0) {
     if(v.tie)v.tie=undefined;
     const slot = w.registry.get(v)?.slot;
@@ -117,6 +119,7 @@ function leaveSeat(w: World, p: Ped, v: Vehicle | undefined, place: boolean): vo
     const curbExit = p.seat === 0 && !!v.parkingTarget;
     if (p.seat === 0) { v.pump = undefined; v.parkingTarget = undefined; v.departureBay = undefined; }
     if (v.seats[p.seat] === p.id) v.seats[p.seat] = 0;
+    if (v.spec.movement === 'boat') weighBoat(w,v);
     if (place) placeBeside(w, p, v, p.seat % 2 === 0 && !curbExit ? -1 : 1, v.spec.saddles?.[p.seat]?.x ?? 0);
     // Out facing the way the vehicle was.
     p.body.angle = v.body.angle;

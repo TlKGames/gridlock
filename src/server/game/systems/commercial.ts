@@ -1,3 +1,4 @@
+import { catchKg, crewKg, weighBoat } from './boatLoad';
 import { atYard, BOATS, METHODS, range, yard, type FleetCommand, type FleetView, type Point } from '../../../shared/commercial';
 import { buyerAt } from '../../../shared/fishing';
 import { vehicleIndex, VEHICLES } from '../../../shared/packs';
@@ -113,10 +114,12 @@ export class Commercial {
       for (const m of port.berths) {
         const off=DOCK_DEPTH+hull.width/2+.5;
         const at=newBody(m.x+m.nx*off,m.y+m.ny*off,m.angle);
+        at.payload=crewKg(pl)+catchKg(units(f));
         if (!afloat(at,hull,w.statics) || [...w.vehicles.values()].some(o=>o.spec.movement==='boat' &&
           boxesOverlap({...at,hl:hull.length/2+.5,hw:hull.width/2+.5},
             {...o.body,hl:o.spec.length/2,hw:o.spec.width/2}))) continue;
         const boat=spawnVehicle(w,type,at.x,at.y,at.angle,0,{publicService:true,vin:f.vin});
+        boat.holdKg=catchKg(units(f));
         boat.skipper=pl.ownerKey;
         boat.persistent=true;
         this.live.set(pl.ownerKey,boat.id);
@@ -155,6 +158,8 @@ export class Commercial {
         if (now<g.ready) return reply('The gear needs more time.');
         f.gear.splice(f.gear.indexOf(g),1);
         f.lots.push({index:g.index,quantity:g.quantity,hands:crew.map(o=>o.ownerKey)});
+        v.holdKg=catchKg(units(f));
+        weighBoat(w,v);
         f.ticket=uuid();
         delete f.cleared;
         return changed('Hauled '+g.quantity+' '+METHODS[g.index].catch+'. Return to the Boatyard for inspection.');

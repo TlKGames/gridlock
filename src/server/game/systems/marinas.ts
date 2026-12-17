@@ -1,3 +1,4 @@
+import { crewKg } from './boatLoad';
 import { VEHICLES,vehicleIndex } from '../../../shared/packs';
 import { newBody } from '../../../shared/sim/physics';
 import { afloat } from '../../../shared/sim/boat';
@@ -20,6 +21,7 @@ export function launchSkiff(w:World,pl:Player,p:Ped){
   const type=vehicleIndex('skiff'),spec=VEHICLES[type];
   const {x,y}=at(m,LANE,RUN+spec.length/2+.6),angle=Math.atan2(m.ny,m.nx);
   const origin=newBody(x,y,angle);
+  origin.payload=crewKg(pl);
   const busy=()=>{w.notify('info','Launch lane occupied. Wait for it to clear.',pl);return true;};
   if(!afloat(origin,spec,w.statics))return busy();
   for(const v of w.vehicles.values()){

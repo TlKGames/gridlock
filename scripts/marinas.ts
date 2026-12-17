@@ -85,9 +85,13 @@ for(const time of [0,360]){
   const block=spawnVehicle(w,vehicleIndex('skiff'),target.x,target.y,angle);
   action();assert(!p.vehicle,'occupied launch refused');
   removeVehicle(w,block);
+  pl.gear=newGear();assert(stowItem(carried(pl.gear),itemIndex('crowbar'),1));
   action();assert(p.vehicle,'launch');
   const v=w.vehicles.get(p.vehicle)!;
   assert.equal(v.spec.id,'skiff');
+  const launch=buildSnapshot(w,pl);assert(launch.t==='s');
+  assert.equal(v.body.payload,85);assert.equal(launch.you.payload,v.body.payload);
+  assert.equal(pl.sent.get(v.id)![14],v.body.payload);
   assert(afloat(v.body,v.spec,w.statics));
   const berth=at(m,SLIPS[1],13.5);
   Object.assign(v.body,newBody(berth.x,berth.y,angle),{vx:.15});
@@ -98,6 +102,7 @@ for(const time of [0,360]){
     return !!(pl.sent.get(v.id)![7]&VF.moored);
   };
   assert(tied(),'mooring shared in vehicle snapshot');
+  assert.equal(v.body.payload,0);assert.equal(pl.sent.get(v.id)!.length,14);
   const root=new THREE.Group();
   root.position.set(v.body.x,seaHeight(w.city)-.2,v.body.y);
   root.rotation.y=-angle;

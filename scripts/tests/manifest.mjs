@@ -136,6 +136,7 @@ export const CHECKS = [
   { script: 'district-relief', covers: ['src/shared/world/districtRelief.ts','src/client/{hud/mapLayers,game/route}.ts','src/server/game/mapStats.ts'] },
   { script: 'street-grades', covers: ['src/shared/world/{alignment,streetGrades,pavement,collision}.ts','src/client/render/{streetGround,groundAtlas,streetDrainage,cityScene}.ts'] },
   { script: 'landscape', covers: ['src/shared/{landscape,roomSettings,world/districtRelief}.ts','src/client/front/screens/games.ts'] },
+  { script: 'hull-draft', covers: ['src/shared/sim/{boat,hull,physics}.ts','src/shared/world/{bathymetry,collision}.ts','src/server/game/systems/{boatLoad,commercial,marinas,snapshot}.ts','src/client/render/boats.ts'] },
   { script: 'marinas', covers: ['src/shared/world/{marinas,coastHeight,city,collision,bathymetry}.ts','src/client/render/{marinas,water}.ts','src/server/game/systems/{marinas,players,population,movement}.ts'] },
   { script: 'submerged', covers: ['src/shared/world/{aquaticHabitat,bathymetry,waterways}.ts','src/client/render/{submerged,bedField,waterSurface,groundDetail,water}.ts'] },
   { script: 'shore-contours', covers: ['src/shared/world/{shoreContours,coastHeight,bathymetry,waterways}.ts','src/client/render/{beaches,shoreWorks,waterSurface,coastalWater,water}.ts','src/client/hud/{mapArt,tidalMap}.ts'] },

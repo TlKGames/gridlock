@@ -1,3 +1,4 @@
+import { weighBoat } from './boatLoad';
 import { holdLines } from './marinas';
 import { depthAt, SWIM_DEPTH, waterPace, limitSwimmer } from '../../../shared/world/bathymetry';
 import { recordDrive } from './pedestrianSweep';
@@ -141,6 +142,7 @@ export function updateVehicles(w: World, dt: number): void {
         wallCrash(w, v, collideStatic(v.body, v.spec, w.statics, 0), vx, vy);
       } else {
         const { x, y, angle } = v.body;
+        if (v.spec.movement === 'boat') weighBoat(w,v);
         wallCrash(w, v, stepVehicle(v.body, tunedSpec(v.spec, v.mods), v.ctl, dt, w.statics, driven, undefined, wearOf(v.hp / v.spec.hp, v.id, v.parts), surfaceUnder(w, v, driven), w.fences.strike), vx, vy);
         landingDamage(w, v);
         w.fences.commit(v);

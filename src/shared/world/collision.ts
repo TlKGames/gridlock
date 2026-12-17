@@ -252,16 +252,20 @@ export class StaticWorld {
 
   /** Water a boat can be on: the sea round the island, the whole river, under the bridges too (a
    *  boat goes under the deck: from above, the bridge hides it), and ponds. Upper-floor strips are dry. */
-  boatWater(x: number, y: number): boolean {
+  boatWater(x: number, y: number, level?: number): boolean {
     if (x >= MAP_W || y >= MAP_H || x < 0 || y < 0)
       return this.sea && offshore(x,y) <= SEA_MARGIN;
     const { lo, hiX, hiY, river } = this.shore;
     const outside = x < lo || x > hiX || y < lo || y > hiY;
     if(this.launchMap&&(outside||river&&y>river.y0&&y<river.y1)){
       const deck=this.launchMap.marinaHeight(x,y);
-      if(deck!==undefined)return deck<seaHeight(this.launchMap.city);
+      if(deck!==undefined){
+        // Only a ramp may submerge. A floating pier rises with the tide.
+        const ramp=level!==undefined && this.launchMap.marinas.some(m=>rectContains(m.ramp,x,y));
+        return deck<(ramp ? level : seaHeight(this.launchMap.city));
+      }
       const bed=outside?beachBed(this.launchMap.city,x,y):bankBed(this.launchMap,x,y);
-      if(bed!==undefined&&bed>=seaHeight(this.launchMap.city))return false;
+      if(bed!==undefined&&bed>=(level ?? seaHeight(this.launchMap.city)))return false;
     }
     if (outside || (river && y > river.y0 && y < river.y1))
       return (!outside || this.sea) && !this.docks.some(d => rectContains(d, x, y));

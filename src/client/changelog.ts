@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 709, date: '2026-12-16', title: 'Watch your draft', items: [
+    'The helm shows your draft and the least water left under the hull in feet. Watch the bow and stern when turning near a bank.',
+    'Passengers, gear and the catch in the hold set your boat lower in the water and slow acceleration. Look for the wake spreading off the bow.',
+    'Back off when you touch bottom. If the tide strands you, lighten the load or wait for deeper water.',
+  ] },
   { id: 708, date: '2026-12-16', title: 'Public marinas', items: [
     'Look for anchor pins on the map. Walk down the metal gangway to fish from the floating docks, or board a skiff in a slip.',
     'Stand on the yellow-striped ramp and use the action key to launch a public skiff. Leave the launch lane clear for other players.',

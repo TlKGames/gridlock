@@ -1,3 +1,4 @@
+import { hullOffset } from '../../../shared/sim/hull';
 import {waterLevel,tidal,tideLabel} from '../../../shared/world/coastHeight';
 import { fishBoard, type AnglerProfile } from './fishBoard';
 import { RANKINGS, totals } from '../../../shared/fishingLog';
@@ -70,7 +71,7 @@ export class ShoreFishing {
       const dx=a.x+Math.cos(a.angle)*a.distance-x,dy=a.y+Math.sin(a.angle)*a.distance-y;
       pose={pid:pl.pid,slot,rod:a.rig.rod,rig:a.rig.rig??0,x,y,
         surface:waterLevel(this.w.map,x+dx,y+dy),angle:Math.atan2(dy,dx),distance:Math.hypot(dx,dy),bite:a.phase==='bite',boat:a.boat,
-        height:v?waterLevel(this.w.map,x,y)+Math.max(.6,v.spec.height*.45):this.w.statics.groundAt(x,y)};
+        height:v?waterLevel(this.w.map,x,y)+hullOffset(this.w.map,v.body,v.spec)+Math.max(.6,v.spec.height*.45):this.w.statics.groundAt(x,y)};
     }
     for(const other of this.w.players.values()){
       const b=this.w.peds.get(other.pid)?.body;

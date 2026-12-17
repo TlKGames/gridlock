@@ -1,3 +1,4 @@
+import { clearance, sinkage } from '../../shared/sim/hull';
 import { mooringLines } from './marinas';
 import {waterLevel} from '../../shared/world/coastHeight';
 import {Shoal} from './fishingWater';
@@ -669,7 +670,9 @@ export class WorldView {
       v.root.rotation.z = v.rearing + pitch;
     }
     if (spec.movement === 'boat') {
-      floatBoat(v.root, this.fx, spec, this.time + e.id * 1.7, dt, x, y, a, mine ? own!.vx : e.vx, mine ? own!.vy : e.vy, wreck,this.swimMap?waterLevel(this.swimMap,x,y):0);
+      const payload=d[14]??0;
+      const gap=this.swimMap?clearance(this.swimMap,{x,y,angle:a,payload},spec):Infinity;
+      floatBoat(v.root, this.fx, spec, this.time + e.id * 1.7, dt, x, y, a, mine ? own!.vx : e.vx, mine ? own!.vy : e.vy, wreck,this.swimMap?waterLevel(this.swimMap,x,y):0,payload,-sinkage(spec,payload)-Math.min(0,gap),gap<=0);
       if(this.swimMap)mooringLines(v.root,this.swimMap,!!(flags&VF.moored),spec);
     }
     // From above, a vehicle off the screen's edge (and its margin) isn't drawn or walked for its

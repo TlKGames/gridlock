@@ -1,3 +1,4 @@
+import { hullOffset, soundings } from '../../shared/sim/hull';
 import { launchAt,slipAt } from '../../shared/world/marinas';
 import {sameLandscape} from '../../shared/landscape';
 import type { Landscape } from '../../shared/landscape';
@@ -1256,7 +1257,7 @@ export class Game {
     const up = own ? groundOf(own.x, own.y) : null;
     const riding = own?.vid ? VEHICLES[this.you!.vt] : undefined;
     const waterZ=own?waterLevel(this.map,own.x,own.y):0;
-    const upH = !own?0:riding?.movement==='boat'?waterZ:heightAt(own.x,own.y);
+    const upH = !own?0:riding?.movement==='boat'?waterZ+hullOffset(this.map,{...own,payload:this.you?.payload},riding):heightAt(own.x,own.y);
     const disp = own && up ? { ...own, x: up.x, y: up.y } : null;
     this.railway.fade?.update(up?.x ?? 0, up?.y ?? 0, upH + (own?.alt ?? 0), up?.f === 0);
     playerFade.update(up?.x ?? 0, up?.y ?? 0, upH + (own?.alt ?? 0), !!own, !!own?.vid, dt);
@@ -1691,7 +1692,8 @@ export class Game {
     }
     const course=own.vid && VEHICLES[you.vt]?.movement==='boat' && this.map.city.edge==='sea'
       ? seaCourse(own.x,own.y) : '';
-    this.hud.setFlight(flight || [course,this.fleet.course(own,!!you.workboat)].filter(Boolean).join('\n'));
+    const keel=own.vid && VEHICLES[you.vt]?.movement==='boat' ? soundings(this.map,{...own,payload:you.payload},VEHICLES[you.vt]) : '';
+    this.hud.setFlight(flight || [keel,course,this.fleet.course(own,!!you.workboat)].filter(Boolean).join('\n'));
     const nearbyFish = you.mode === Mode.Foot && own.alt <= .2 && !you.down && !this.pane.isOpen && !this.builder.active && !this.downNear
       ? (atYard(this.map.city,own.x,own.y) ? 'Boatyard' : this.fishing.near(this.map,own.x,own.y)) : undefined;
     this.fishAction=nearbyFish;
