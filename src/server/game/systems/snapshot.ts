@@ -261,6 +261,7 @@ export function buildSnapshot(w: World, pl: Player, shared?: SnapshotRows): S2C 
       else {
         row = [v.id, EK.Veh, v.type, x, y, angle, v.color, flags, alt, turret, dmg, trailer, driverId, look];
         if (v.spec.movement === 'plane') row.push(a2(v.body.vz ?? 0), a2(v.body.av));
+        else if (v.cargoMask) row.push(v.body.payload ?? 0, v.cargoMask);
         else if (v.body.payload) row.push(v.body.payload);
         else if (v.body.flight !== undefined) row.push(a2(v.body.flight));
         else if (v.forkReach) row.push(a2(v.forkReach), a2(v.forkHeight ?? 0));

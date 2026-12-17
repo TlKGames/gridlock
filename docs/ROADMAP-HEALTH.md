@@ -1,10 +1,14 @@
 # Gridlock roadmap health
 
-**December 17, 2026 · TlKGames/gridlock · [original audit at c0e149c](https://github.com/TlKGames/gridlock/tree/c0e149cd4efeef6c593be208032dbe3e909a7614) · Branch review through #719**
+**December 17, 2026 · TlKGames/gridlock · [original audit at c0e149c](https://github.com/TlKGames/gridlock/tree/c0e149cd4efeef6c593be208032dbe3e909a7614) · Branch review through #720**
 
-## Bayhaven Loop · #719
+## Bayhaven Loop · #719–720
 
-Select V under Transport on the north coast. The free cruiser takes five passengers. Boarding opens on the hour and closes at 15 past. Press E on the pier to board and again before departure to cancel. The boat returns at 55 past. Cargo, crew shifts and liner jobs remain for Branch 42.
+Select V under Transport on the north coast. Press E to board free and choose an optional job. Each sailing has five seats. Boarding opens on the hour and closes at 15 past. Use the ticket menu to cancel before departure. The ship returns at 55 past.
+
+On an even hour, load a bay on Breakwater Freight. Check your container seal and unload at its listed depot in the pier menu for $140. On an odd hour, join the Bayhaven Star as cabin steward ($90) or café attendant ($105). Answer two requests at sea. The second opens at 35 past. Collect at V after the return.
+
+Run `node scripts/test-all.mjs ship-employment service-shifts economy-payroll`. Test competing signups, missed sailings, working offline through arrival and duplicate pay requests.
 
 Disconnect during boarding and again offshore. Reopen the same room and check the seat, inventory and balance. Stay disconnected through arrival while another player keeps the room running. Rejoin on the original pier and check that no passenger or boat duplicated. A missing deck sends passengers to the sidewalk.
 
@@ -58,13 +62,13 @@ The [in-game roadmap](../src/client/roadmap.ts) has **16 planned cards** and **o
 
 ## Original backlog
 
-Of the 56 cards on the [original roadmap](https://github.com/TlKGames/gridlock/blob/c0e149cd4efeef6c593be208032dbe3e909a7614/src/client/roadmap.ts), **42 meet their original goals and 14 still need work**. The original list tracked upcoming work, so these counts measure only that backlog. Each card counts once regardless of size. They cannot tell us the percentage of the whole game built or how many weeks remain.
+Of the 56 cards on the [original roadmap](https://github.com/TlKGames/gridlock/blob/c0e149cd4efeef6c593be208032dbe3e909a7614/src/client/roadmap.ts), **43 meet their original goals and 13 still need work**. The original list tracked upcoming work, so these counts measure only that backlog. Each card counts once regardless of size. They cannot tell us the percentage of the whole game built or how many weeks remain.
 
 | Stage | Cards | Evidence required | In-game location |
 |---|---:|---|---|
-| Shipped | 42 | The original player experience works, even if follow-ups remain | What’s New |
+| Shipped | 43 | The original player experience works, even if follow-ups remain | What’s New |
 | Close | 0 | One specific behavior remains to finish or verify | In progress |
-| Partial | 1 | A promised part works, with substantial gameplay still missing | In progress |
+| Partial | 0 | A promised part works, with substantial gameplay still missing | In progress |
 | Foundation | 7 | A relevant asset, setting or related system exists | Planned |
 | Planned | 6 | No dedicated implementation found on main | Planned |
 
@@ -141,12 +145,12 @@ Branch counts below describe each release at the time. Use the live totals above
 | Seasons and holidays | 4 | 0 | 0 | 1 | 3 | 8 |
 | The city | 5 | 0 | 0 | 4 | 1 | 10 |
 | Crime and the law | 6 | 0 | 0 | 0 | 0 | 6 |
-| Work and money | 7 | 0 | 1 | 0 | 0 | 8 |
+| Work and money | 8 | 0 | 0 | 0 | 0 | 8 |
 | You and your phone | 4 | 0 | 0 | 0 | 0 | 4 |
 | The people of Bayhaven | 4 | 0 | 0 | 0 | 0 | 4 |
 | Story | 4 | 0 | 0 | 0 | 0 | 4 |
 | Game modes | 0 | 0 | 0 | 2 | 2 | 4 |
-| Total | 42 | 0 | 1 | 7 | 6 | 56 |
+| Total | 43 | 0 | 0 | 7 | 6 | 56 |
 
 ### Menus
 
@@ -215,7 +219,7 @@ Branch counts below describe each release at the time. Use the live totals above
 | A farm | Shipped | 715, 716 · Lease wheat strips, drive implements and combines, hire hands and haul grain to competing buyers. | Check resumed passes and bids across midnight. |
 | Character name changes | Shipped | 506 · Character edits retain identity. Act 1 mission 1.6 uses the remembered name. | Original card covered. Keep alias, late-save, rejoin and reset checks. |
 | The Swiftbox warehouse | Shipped | 717, 718 · Shared sorting line, shift targets and motor upgrades. | Reload mid-jam and reconcile every parcel with the manifest. |
-| Ships | Partial | 719 · Scheduled round trips with passenger recovery. | Add cargo loading, crew shifts and cruise jobs. |
+| Ships | Shipped | 719, 720 · Round trips, cargo handling and passenger service. | Rejoin offshore, finish the shift and collect once. |
 | Work at the airport | Shipped | 291, 305, 678, 679, 696 · [Paid ramp jobs](RAMP-678-AUDIT.md), [staffed airport shifts](AIRPORT-679-AUDIT.md) and [charter and cargo flights](CHARTER-696-AUDIT.md). | Playtest the payouts and turn guidance. |
 
 ### You and your phone

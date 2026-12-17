@@ -399,7 +399,7 @@ export class Room {
     w.useDoor = (p) => this.doorways.use(p);
     this.robberies = new Robberies(w, this.econ.owners, this.business);
     this.lapDances = new LapDances(w);
-    this.voyage = new Voyage(w, save?.voyage, () => this.checkpoint());
+    this.voyage = new Voyage(w, save?.voyage, pl => { if (pl) this.sendSave(pl); this.checkpoint(); });
     this.warehouse = new Warehouse(w, save?.warehouse, pl => { this.sendSave(pl); this.checkpoint(); });
     this.cultivation = new Cultivation(w, save?.cultivation, pl => { if (pl) this.sendSave(pl); this.checkpoint(); });
     this.fishing = new ShoreFishing(w,()=>this.checkpoint(),()=>this.profiles);
@@ -673,7 +673,7 @@ export class Room {
       }
       else { this.strikeOff(pl); fate.fate = {}; } // nowhere in this town to keep them
     }
-    if (fate?.jail || fate?.release) this.voyage.reset(key);
+    if (fate?.jail || fate?.release) this.voyage.drop(key);
     else this.voyage.resume(pl);
     if (fate?.kept.escapes) {
       pl.felonies.escape = Math.max(pl.felonies.escape ?? 0, fate.kept.escapes);
@@ -695,6 +695,7 @@ export class Room {
     }
     pl.send({ t: 'welcome', landscape: w.city.landscape, suburbanLayout: w.city.suburbanLayout ?? 2, id: pl.id, room: this.code, seed: w.seed, maxPlayers: RULES.maxPlayers, dpm: w.calendar.daysPerMonth, cd: w.calendarDay } satisfies S2C);
     pl.send({ t: 'settings', settings: w.settings } satisfies S2C);
+    this.voyage.sync(pl);
     this.warehouse.sync(pl);
     this.cultivation.sync(pl);
     if (this.recoveryNotice) w.notify('warn', this.recoveryNotice, pl);
@@ -783,7 +784,7 @@ export class Room {
     const body = w.peds.get(pl.pid);
     if (pl.down && body) wasted(w, pl, body);
     if (pl.mode === Mode.Dead) this.endLife(pl);
-    if (pl.gone || pl.jailed || body?.dead || !w.vehicles.get(body?.vehicle ?? 0)?.voyageDock) this.voyage.reset(pl.ownerKey);
+    if (pl.gone || pl.jailed || body?.dead || !w.vehicles.get(body?.vehicle ?? 0)?.voyageDock) this.voyage.drop(pl.ownerKey);
     this.creditConduct(pl, true);
     this.storeProfile(pl);
     // In a hosted room keep the character leased until their balance and the world
@@ -1093,6 +1094,7 @@ export class Room {
         else this.world.notify('warn','Wait for your payment to finish saving.',pl);
         break;
       case 'fleet': this.commercial.handle(pl,msg); break;
+      case 'ship': this.voyage.crew(pl, msg); break;
       case 'voyage': this.voyage.handle(pl, msg); break;
       case 'warehouse': this.warehouse.handle(pl, msg); break;
       case 'field': this.cultivation.handle(pl, msg); break;

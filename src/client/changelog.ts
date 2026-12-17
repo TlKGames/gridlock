@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 720, date: '2026-12-17', title: 'Work the Bayhaven Loop', items: [
+    'Press E at V on the north shore. Board free before 15 past the hour. Take a shift from the ticket menu or stay aboard as a passenger.',
+    'Even hours bring Breakwater Freight. Load a container, check its seal and unload it at the correct depot from the pier menu for $140.',
+    'Odd hours bring the Bayhaven Star. Fill two cabin or café requests before docking at 55 past. Collect $90 or $105 at V, even if you reconnect later.',
+  ] },
   { id: 719, date: '2026-12-17', title: 'The Bayhaven Loop', items: [
     'Find V on the north shore. Press E on the pier to board the free five-passenger cruiser. Boarding opens on the hour. Press E again before departure to cancel.',
     'Leave at 15 minutes past the hour and return at 55 past. Rejoin the same room to pick up your seat at sea or meet the boat back at the pier.',

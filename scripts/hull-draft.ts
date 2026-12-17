@@ -11,7 +11,9 @@ import { floatBoat } from '../src/client/render/boats';
 import type { Effects } from '../src/client/render/effects';
 
 const types=VEHICLES.filter(s=>s.movement==='boat');
-assert.equal(types.length,5);
+assert.deepEqual(types.map(s => s.id).sort(), [
+  'bay_freighter', 'bay_liner', 'cruiser', 'lobster_boat', 'skiff', 'speedboat', 'trawler',
+]);
 const spec=VEHICLES[vehicleIndex('skiff')];
 const w=new World(1337),{map,statics}=w;
 const controls={...emptyControls(),throttle:1};

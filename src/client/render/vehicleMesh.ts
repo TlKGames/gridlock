@@ -380,6 +380,7 @@ export const sirenMats = {
 const animMat = new THREE.MeshLambertMaterial({ vertexColors: true });
 
 export interface VehicleView {
+  containers?: THREE.Mesh[];
   bank?: number; nose?: number;
   root: THREE.Group;
   wheelLift?: {arm: THREE.Mesh; cradle: THREE.Group};
@@ -469,6 +470,15 @@ const forkCrossbar = new THREE.BoxGeometry(0.2, 0.16, 2.36);
 const forkTine = new THREE.BoxGeometry(0.68, 0.14, 0.18);
 
 /** `look`: what the garage's done to it (shared/garage.ts lookCode): its paint finish. */
+// Shared ribbed steel boxes. Their visibility follows the server manifest.
+const containerBody = new THREE.BoxGeometry(2.55, 1.6, 2.95, 36, 1, 1);
+const sides = containerBody.attributes.position;
+for (let i = 0; i < sides.count; i++) {
+  if (Math.round((sides.getX(i) + 1.275) * 36 / 2.55) % 2) sides.setZ(i, sides.getZ(i) * .96);
+}
+containerBody.computeVertexNormals();
+const boxMaterials = [0xcb5237, 0x2f788d, 0xd59d37].map(color => new THREE.MeshStandardMaterial({color}));
+
 export function makeVehicle(type: number, colorIdx: number, wrecked: boolean, look = 0): VehicleView {
   const spec = VEHICLES[type];
   const b = build(type, colorIdx, wrecked);
@@ -493,6 +503,16 @@ export function makeVehicle(type: number, colorIdx: number, wrecked: boolean, lo
   if (decal) { root.add(decal); view.decal = decal; }
   const armor = parts.armor?.armor ? armorMesh(spec.id) : null;
   if (armor) root.add(armor);
+  if (spec.id === 'bay_freighter') {
+    view.containers = boxMaterials.map((material, i) => {
+      const container = new THREE.Mesh(containerBody, material);
+      container.position.set((-.14 + i * .195) * spec.length, .33 * spec.height + .8, 0);
+      container.castShadow = true;
+      container.visible = false;
+      root.add(container);
+      return container;
+    });
+  }
   if (spec.id === 'wrecker') {
     const arm = new THREE.Mesh(forkArm, forkMaterial);
     const cradle = new THREE.Group();

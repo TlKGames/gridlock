@@ -13,7 +13,7 @@ import { newBody } from '../src/shared/sim/physics';
 import { afloat } from '../src/shared/sim/boat';
 import { callId, cruise, port, voyagePrompt } from '../src/shared/voyage';
 import { character } from './players';
-import { loadRoom } from './saveStore';
+import { loadRoom, saveRoom } from './saveStore';
 
 for (const seed of [1337, 42, 99]) {
   const w = new World(seed), d = port(w.city)!;
@@ -25,7 +25,9 @@ for (const seed of [1337, 42, 99]) {
     w.gameMinutes = minutes;
     for (let i = 0; i <= 400; i++) {
       const body = { ...newBody(0,0), ...cruise(d, 15 + i / 10, RULES.gameMinutesPerSecond) };
-      assert(body.y > 5 && afloat(body, VEHICLES[vehicleIndex('cruiser')], w.statics), JSON.stringify({seed, minutes, i, body}));
+      for (const id of ['bay_liner','bay_freighter']) {
+        assert(body.y > 5 && afloat({ ...body, payload: id === 'bay_liner' ? 500 : 3700 }, VEHICLES[vehicleIndex(id)], w.statics), JSON.stringify({seed, minutes, i, body, id}));
+      }
     }
   }
 }
@@ -62,11 +64,18 @@ function join(name: string, character?: CharacterSave) {
   };
   return { pl, p, act, check, dock: () => Object.assign(p.body, newBody(d.x, d.y)) };
 }
-async function restart() {
+async function restart(legacy = false) {
   const snapshot = room.voyage.save();
   for (const pl of [...room.world.players.values()]) await room.leave(pl);
   await room.persist();
   assert.deepEqual(loadRoom(code)?.voyage, snapshot);
+  if (legacy) {
+    const previous = loadRoom(code)!;
+    const trip = previous.voyage!.active!;
+    delete trip.route;
+    trip.location.y += 1.2;
+    saveRoom(code, previous);
+  }
   room = new Room(code, 1337);
   assert.deepEqual(room.voyage.save(), snapshot);
 }
@@ -103,7 +112,7 @@ const snap = buildSnapshot(room.world, a.pl);
 assert(snap.t === 's' && snap.you.voyage && snap.you.mode === Mode.Passenger);
 assert(a.p.body.y < frozen.active!.destination.y - 50);
 assert.equal(frozen.active!.roster.length, 2);
-await restart();
+await restart(true);
 b = join('Bo'); a = join('Ari', card);
 a.check(true); b.check(true);
 await room.leave(b.pl);
@@ -133,4 +142,4 @@ room.voyage.update();
 a.check(false);
 assert(!room.world.map.isWater(a.p.body.x, a.p.body.y));
 assert(!room.world.statics.resolveCircle({x:a.p.body.x,y:a.p.body.y}, .4));
-console.log('Bayhaven Loop passed 2,406 route probes, boarding, cancellation, full roster, offshore and return restarts, missed call, gear and lost dock');
+console.log('Bayhaven Loop passed 4,812 route probes, boarding, cancellation, full roster, offshore and return restarts, missed call, gear and lost dock');

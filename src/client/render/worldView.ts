@@ -678,6 +678,7 @@ export class WorldView {
       v.root.rotation.z = v.rearing + pitch;
     }
     if (spec.movement === 'boat') {
+      if (v.containers) v.containers.forEach((box,i) => { box.visible = !!((d[15] ?? 0) & (1 << i)); });
       const payload=d[14]??0;
       const gap=this.swimMap?clearance(this.swimMap,{x,y,angle:a,payload},spec):Infinity;
       floatBoat(v.root, this.fx, spec, this.time + e.id * 1.7, dt, x, y, a, mine ? own!.vx : e.vx, mine ? own!.vy : e.vy, wreck,this.swimMap?waterLevel(this.swimMap,x,y):0,payload,-sinkage(spec,payload)-Math.min(0,gap),gap<=0);

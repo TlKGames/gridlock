@@ -23,7 +23,7 @@ export function port(city: City) {
 export function callId(day: number, minutes: number) { return day * 24 + Math.floor(minutes / 60); }
 export function voyagePrompt(minutes: number, aboard: boolean) {
   const minute = minutes % 60, hour = minutes - minute;
-  if (minute < DEPART) return (aboard ? 'Cancel boarding' : 'Board Bayhaven Loop') + ' · Departs ' + formatGameTime(hour + DEPART);
+  if (minute < DEPART) return (aboard ? 'Aboard' : 'Bayhaven Loop') + ' · Departs ' + formatGameTime(hour + DEPART);
   if (aboard) return 'Bayhaven Loop · Returns ' + formatGameTime(hour + RETURN);
   return 'Bayhaven Loop · Boarding at ' + formatGameTime(hour + 60);
 }
@@ -34,6 +34,47 @@ export function cruise(pier: Pier, minutes: number, rate: number) {
   const a = 2 * Math.PI * (t - Math.sin(2 * Math.PI * t) / (2 * Math.PI));
   const speed = 2 * Math.PI * rate * (1 - Math.cos(2 * Math.PI * t)) / (RETURN - DEPART);
   const dx = 24 * Math.cos(a), dy = -25 * Math.sin(a);
-  return { x: pier.x + 24 * Math.sin(a), y: pier.y - 4 - 25 * (1 - Math.cos(a)),
+  return { x: pier.x + 24 * Math.sin(a), y: pier.y - 5.2 - 25 * (1 - Math.cos(a)),
     vx: speed * dx, vy: speed * dy, angle: Math.atan2(dy, dx) };
+}
+
+// Odd hours are passenger sailings. Even hours carry three numbered freight bays.
+export const freight = (call: number) => call % 2 === 0;
+export const vessel = (call: number) => freight(call) ? 'Breakwater Freight' : 'Bayhaven Star';
+export const jobs = (call: number) => freight(call)
+  ? ['Bay A', 'Bay B', 'Bay C'] : ['Cabin steward', 'Café attendant'];
+export const wages = (call: number, slot: number) => freight(call) ? 140 : slot === 0 ? 90 : 105;
+export const containerKg = [950, 1200, 1050];
+export const yards = ['Cold store', 'Hardware', 'Textiles'];
+export function cargo(call: number, slot: number) {
+  const yard = (Math.floor(call / 2) + slot) % 3;
+  return { tag: 'BH-' + (call * 3 + slot + 1), yard, kg: containerKg[slot],
+    goods: ['Chilled fruit', 'Machine parts', 'Cotton rolls'][yard] };
+}
+
+export interface Shift { call: number; slot: number; step: number; returned: boolean }
+export interface ShipView {
+  aboard: boolean;
+  call: number;
+  seats: number;
+  taken: number[];
+  shift?: Shift;
+}
+export type CrewCommand = { t: 'ship'; call: number } & (
+  { op: 'sign'; slot: number } | { op: 'work'; step: number; choice: number }
+);
+
+/** Orders and bills of lading are stable across a reconnect. The server checks every answer. */
+export function duty(s: Shift) {
+  const { call, slot, step } = s;
+  const box = cargo(call, slot);
+  if (freight(call)) {
+    if (!step) return { title: 'Verify seal ' + box.tag, options: jobs(call).map((_, i) => cargo(call, i).tag), answer: slot };
+    return { title: 'Unload ' + box.goods.toLowerCase() + ' at the correct depot', options: yards, answer: box.yard };
+  }
+  const answer = (call + slot + step) % 3;
+  const options = slot === 0 ? ['Towels', 'Blanket', 'Pillow'] : ['Tea', 'Coffee', 'Lemonade'];
+  const request = slot === 0 ? ['Fresh towels, please', 'It’s cold in here', 'An extra pillow, please']
+    : ['Hot tea, please', 'Black coffee, please', 'Cold lemonade, please'];
+  return { title: (slot === 0 ? 'Cabin ' : 'Table ') + (step + 1) + ' · “' + request[answer] + '”', options, answer };
 }

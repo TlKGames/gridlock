@@ -117,10 +117,6 @@ export const ROADMAP: RoadmapItem[] = [
     summary: 'Sail between connected coastal maps.',
     details: 'Choose an available sea route offshore and arrive with your passengers and cargo in the neighboring region. Route rules and map transfers are still planned.',
     progress: [{ change: 699, line: 'Cruise past the island and follow a bearing back to shore.' }] },
-  { id: 'ships', group: 'Work and money', title: 'Ships', state: 'In progress',
-    summary: 'Cruise ships and cargo ships, with work aboard and voyages out to sea.',
-    details: 'Container ships and a cruise liner come and go on a schedule. Load a cargo ship in port and crew it at sea, take a job aboard the cruise ship, or sail as a passenger. While you\'re at sea the ship is a small world of its own, and you\'re back in the city when it docks.',
-    progress: [{ change: 719, line: 'Board the hourly Bayhaven Loop and resume your voyage after reconnecting.' }] },
   // Game modes
   { id: 'dallas-1930', group: 'Game modes', title: 'Dallas, 1930', state: 'Planned',
     summary: 'A new world: Depression-era Dallas, with period cars and its own story.',

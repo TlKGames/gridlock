@@ -86,7 +86,7 @@ export function reservePins(city: City): Lot[] {
 /** The railway stations' legend toggle and pin; an airport's (at its terminal). */
 export const FIELD_ICON = { color: '#ebc16a', glyph: 'W', label: 'Wheat field' };
 export const GRAIN_ICON = { color: '#9bce87', glyph: 'G', label: 'Grain buyer' };
-export const VOYAGE_ICON = { color: '#87e0ff', glyph: 'V', label: 'Bayhaven Loop · Board hourly from :00 to :15' };
+export const VOYAGE_ICON = { color: '#87e0ff', glyph: 'V', label: 'Bayhaven Loop · Tickets and shifts on the hour' };
 export const MARINA_ICON={color:'#50d9cf',glyph:'anchor',label:'Public marina'};
 export const STATIONS = 'stations';
 export const STATION_ICON = { color: TRAIN_COLOR, glyph: 'train' };

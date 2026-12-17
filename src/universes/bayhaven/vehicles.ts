@@ -5,6 +5,7 @@ import { DASHES } from './dashes';
 import { PETS } from './pets';
 import { ZOO_ANIMALS } from './zooAnimals';
 import { HORSES } from './horses';
+import { SHIPS } from './ships';
 import { WORKBOATS } from './workboats';
 import { HORSE_TRUCKS } from './horseTrailers';
 import { AIRPORT_VEHICLES, TRAINER, FLIGHT_PLANES } from './airportVehicles';
@@ -194,4 +195,4 @@ export const VEHICLES: VehicleSpec[] = LIST.map((v) => (DASHES[v.id] ? { ...v, d
   // (snowmobiles.ts); then Public Works' plows and sweeper. New vehicles go on the end, so saved
   // garages' type indices keep their meaning.
   .concat(ZOO_ANIMALS, PETS, HORSES, [...WORKBOATS, ...HORSE_TRUCKS].map((v) => (DASHES[v.id] ? { ...v, dash: DASHES[v.id] } : v)), AIRPORT_VEHICLES, SNOWMOBILES,
-    PUBLIC_WORKS.map((v) => (DASHES[v.id] ? { ...v, dash: DASHES[v.id] } : v)), COUNTRY, TRAINER, FLIGHT_PLANES, farmEquipment);
+    PUBLIC_WORKS.map((v) => (DASHES[v.id] ? { ...v, dash: DASHES[v.id] } : v)), COUNTRY, TRAINER, FLIGHT_PLANES, farmEquipment, SHIPS);

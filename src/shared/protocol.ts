@@ -93,6 +93,7 @@ export interface PaymentReceipt {
 export type C2S =
   | { t: 'mapStats' }
   | import('./commercial').FleetCommand
+  | import('./voyage').CrewCommand
   | import('./voyage').Passage
   | import('./warehouse').LineCommand
   | import('./cultivation').FieldCommand
@@ -481,6 +482,7 @@ export interface SalvageMark { x: number; y: number; label: string }
 export type S2C =
   | { t: 'mapStats'; residents:number[]; jobs:number[] }
   | { t: 'fleet'; view: import('./commercial').FleetView | null }
+  | { t: 'ship'; view: import('./voyage').ShipView }
   | { t: 'warehouse'; line: import('./warehouse').Line; note?: string }
   | { t: 'fields'; fields: import('./cultivation').FieldView[] }
   | { t:'fishBoard'; board:import('./fishingLog').FishBoard }
