@@ -58,6 +58,7 @@ export class BackdropSnow {
 
   /** Out of the scene, and the streets' snow back to the game's (none until the server says). */
   remove(): void {
+    this.weather.dispose();
     for (const o of this.added) {
       o.removeFromParent();
       o.traverse((m) => { const x = m as THREE.Mesh; x.geometry?.dispose(); (x.material as THREE.Material | undefined)?.dispose?.(); });

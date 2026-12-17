@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 723, date: '2026-12-17', title: 'Staying dry', items: [
+    'Duck under the L, a bus shelter or a shop awning. Rain now hits the roof above you and keeps falling past its edges.',
+    'Bridge decks, station canopies and gas station roofs also provide cover.',
+  ] },
   { id: 722, date: '2026-12-17', title: 'Something in the corn', items: [
     'Take a walk east of Bayhaven while the corn is tall.',
   ] },

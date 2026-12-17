@@ -1450,7 +1450,7 @@ export class Game {
     // most of it lands too far off to see but piles up in the middle distance): street audit L3.
     const cp = this.stage.camera.position, R = 22;
     const rainRect = this.view.firstPerson ? { x0: cp.x - R, y0: cp.z - R, x1: cp.x + R, y1: cp.z + R } : vr;
-    this.weather.update(dt, rainRect, this.stage.camera.position.y, this.stage.lighting.night, this.interiors.openRoom() ?? cabin);
+    this.weather.update(dt, rainRect, this.stage.camera.position.y, this.stage.lighting.night, this.interiors.openRoom() ?? cabin, upH);
     // The stars over it (render/starMap.ts): the clock and the year turn them, and the lights around
     // you hide the faint ones.
     this.stage.stars.limit = starLimit(this.map, this.cam.x, this.cam.y);
@@ -1966,6 +1966,7 @@ export class Game {
     this.ground.far?.stopWorker();
     this.combatDebug.dispose();
     this.frames.dispose();
+    this.weather.dispose();
     this.corn.dispose();
     this.fireworks.dispose();
     this.view.dispose();

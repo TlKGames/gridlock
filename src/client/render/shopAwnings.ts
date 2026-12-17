@@ -4,6 +4,7 @@
 // front edge, its top to the wall), where the camera overhead sees it, and along the valance and both
 // cheeks, where you read it walking or driving down the street (shown at eye level only).
 // Every awning in the city is one mesh for the canvas and two for the names (render/nameAtlas.ts).
+import { type Roofs } from './rainCover';
 import * as THREE from 'three';
 import type { Rect } from '../../shared/math';
 import { PROPERTIES, SERVICES } from '../../shared/packs';
@@ -48,6 +49,7 @@ const shade = (hex: string, k: number): string => {
 const HEAD = 0.9, VALANCE = 0.55, EPS = 0.012;
 
 export class ShopAwnings {
+  constructor(private roofs?: Roofs) {}
   private atlas = new NameAtlas();
   private canvas = new QuadBuilder();
   private names = new QuadBuilder();
@@ -74,6 +76,7 @@ export class ShopAwnings {
     /** A point `a` along the frontage (to the right, looking at the shop), `o` out, `y` up. */
     const P = (a: number, o: number, y: number): V3 => add(add(add(O, r, a), n, o), Y, y);
 
+    this.roofs?.quad([P(-W / 2, D, yF), P(W / 2, D, yF), P(W / 2, 0, yT), P(-W / 2, 0, yT)]);
     const main = at.color, light = lum(main) > 0.55;
     const trim = light ? shade(main, 0.45) : CREAM;
     const striped = (at.seed * 2654435761 >>> 0) % 100 < 55;

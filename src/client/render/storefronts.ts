@@ -2,6 +2,7 @@
 // along the street side, and the shop's name: on its awning in a modern town (shopAwnings.ts), on a
 // sign board over the sidewalk, the fascia and a blade by the door in an older one. Unsold
 // properties get a FOR SALE board out front. Signs lie flat and read north-up from the camera.
+import { rainIndex } from './rainCover';
 import { StorefrontBatch } from './storefrontBatch';
 import { markBuilding } from './buildingPicking';
 import { playerFade } from './playerFade';
@@ -88,9 +89,10 @@ export class Storefronts {
   private flat: THREE.Object3D[] = [];
   private upright: THREE.Object3D[] = [];
   /** A modern town names its shops on their awnings (shopAwnings.ts) instead of on boards. */
-  private awnings = new ShopAwnings();
+  private awnings: ShopAwnings;
 
   constructor(private scene: THREE.Scene, private city: City) {
+    this.awnings = new ShopAwnings(rainIndex(scene).replace('shops'));
     const topMat = new THREE.MeshBasicMaterial({ map: forSaleTopTexture(WORLD.modern) });
     this.saleFlat = new StorefrontBatch(flatGeo, topMat);
     if (WORLD.modern) {

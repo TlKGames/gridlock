@@ -1,6 +1,7 @@
 // The weather you see (shared/world/weather.ts; the server picks it): rain falling round the camera,
 // slanting in the wind, and in a storm lightning lighting up the whole city for a moment. Cloud,
 // fog and the light under them are the Stage's (render/scene.ts applyWeather).
+import { RainCover, rainIndex } from './rainCover';
 import * as THREE from 'three';
 import { skyOf, type Sky } from '../../shared/world/weather';
 import { Rng } from '../../shared/rng';
@@ -22,10 +23,11 @@ const GUST = [7, 3] as const;
 const vertex = /* glsl */ `
   attribute vec3 seed;
   attribute float tip;
-  uniform float uTime, uTop, uSpeed, uLen, uSpan;
+  uniform float uTime, uTop, uFloor, uSpeed, uLen, uSpan;
   uniform vec2 uFocus, uWind;
   uniform vec4 uRoom;
   varying float vA;
+  varying vec3 vRain;
   void main() {
     // Fixed in the world, wrapped round the camera as it moves.
     vec2 base = uFocus + (fract(seed.xy - uFocus / uSpan) - 0.5) * uSpan;
@@ -35,19 +37,29 @@ const vertex = /* glsl */ `
     vec2 at = base + uWind * since;
     // The streak leans further than the drop drifts, so straight down the camera it still reads as rain.
     vec3 v = normalize(vec3(uWind.x * 2.5, -uSpeed, uWind.y * 2.5));
-    vec3 p = vec3(at.x, ph * uTop, at.y) - v * uLen * tip;
+    vec3 p = vec3(at.x, uFloor + ph * uTop, at.y) - v * uLen * tip;
     // None inside the room you're in (its roof is off to show you inside).
     bool inRoom = at.x > uRoom.x && at.x < uRoom.z && at.y > uRoom.y && at.y < uRoom.w;
     vA = inRoom ? 0.0 : (1.0 - tip * 0.85);
+    vRain = p;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
   }`;
 const fragment = /* glsl */ `
   uniform vec3 uColor;
   uniform float uAlpha;
+  uniform sampler2D uCover;
+  uniform vec3 uCoverFrame;
+  varying vec3 vRain;
   varying float vA;
   void main() {
     if (vA <= 0.0) discard;
-    gl_FragColor = vec4(uColor, uAlpha * vA);
+    vec2 uv = (vRain.xz - uCoverFrame.xy) / uCoverFrame.z;
+    float roof = texture2D(uCover, uv).r;
+    float above = vRain.y - roof;
+    if (above < 0.0) discard;
+    // A short bright contact at the surface, using the same streak and draw call.
+    float hit = roof > 0.0 ? 1.0 - smoothstep(0.0, 0.14, above) : 0.0;
+    gl_FragColor = vec4(uColor, uAlpha * mix(vA, 1.0, hit));
   }`;
 
 const NOWHERE = new THREE.Vector4(1e9, 1e9, -1e9, -1e9);
@@ -64,6 +76,7 @@ export class WeatherView {
   private wire: [number, number, number] = [0, 0, 1];
   private shown: [number, number, number] = [0, 0, 1];
   private mesh: THREE.LineSegments;
+  private cover: RainCover;
   private mat: THREE.ShaderMaterial;
   /** Snow, when it falls instead (snowfall.ts), on the same square of ground. */
   readonly snowfall: Snowfall;
@@ -83,6 +96,7 @@ export class WeatherView {
   private strike = -1;
 
   constructor(scene: THREE.Scene) {
+    this.cover = new RainCover(rainIndex(scene));
     this.arc.visible = false; scene.add(this.arc);
     const seed = new Float32Array(DROPS * 6), tip = new Float32Array(DROPS * 2);
     for (let i = 0; i < DROPS; i++) {
@@ -97,7 +111,8 @@ export class WeatherView {
     this.mat = new THREE.ShaderMaterial({
       vertexShader: vertex, fragmentShader: fragment, transparent: true, depthWrite: false,
       uniforms: {
-        uTime: { value: 0 }, uTop: { value: 40 }, uSpeed: { value: FALL }, uLen: { value: STREAK },
+        uCover: { value: this.cover.texture }, uCoverFrame: { value: this.cover.frame },
+        uTime: { value: 0 }, uFloor: { value: 0 }, uTop: { value: 40 }, uSpeed: { value: FALL }, uLen: { value: STREAK },
         uFocus: { value: new THREE.Vector2() }, uSpan: { value: FULL_TILE }, uWind: { value: new THREE.Vector2() },
         uRoom: { value: NOWHERE.clone() }, uColor: { value: new THREE.Color('#c8d4e0') }, uAlpha: { value: 0.5 },
       },
@@ -116,7 +131,7 @@ export class WeatherView {
   /** Each frame: the rain over the ground in view (`vr`), from just under the camera (`camH` up),
    *  kept out of the open `room`. */
   update(dt: number, vr: { x0: number; y0: number; x1: number; y1: number }, camH: number, night: number,
-    room: { x0: number; y0: number; x1: number; y1: number } | null): void {
+    room: { x0: number; y0: number; x1: number; y1: number } | null, floor = 0): void {
     this.clock += dt;
     // Ease toward the server's word, so a snapshot's step isn't seen.
     const [f, t, k] = this.wire, s = this.shown;
@@ -157,14 +172,21 @@ export class WeatherView {
     if (room) u.uRoom.value.set(room.x0, room.y0, room.x1, room.y1); else u.uRoom.value.copy(NOWHERE);
     this.snowfall.update(this.clock, snow, this.sky.storm, night, this.flash, this.tile, share, u.uFocus.value, top, room ? u.uRoom.value : null);
     if (!this.mesh.visible) return;
+    this.cover.update(u.uFocus.value.x, u.uFocus.value.y, this.tile);
     this.mesh.geometry.setDrawRange(0, 2 * Math.floor(DROPS * rain * share));
     u.uTime.value = this.clock;
-    u.uTop.value = top;
+    // Street and rooftop views need rain above the eye, even on an elevated platform.
+    // Keep the fall period stable over small grade changes and wave motion.
+    const band = Math.max(0, Math.floor(floor / 4) * 4);
+    u.uFloor.value = Math.max(0, band - 24);
+    u.uTop.value = Math.max(top, band + 8 - u.uFloor.value);
     u.uSpan.value = this.tile;
     const gust = 0.35 + 0.65 * this.sky.storm;
     u.uWind.value.set(GUST[0] * gust, GUST[1] * gust);
     u.uAlpha.value = (0.45 + 0.3 * rain) * (1 - 0.4 * night) + this.flash * 0.4;
   }
+
+  dispose() { this.cover.texture.dispose(); }
 
   /** One strike drives the city, bolt and precipitation together. */
   private lightning(dt: number): void {

@@ -1,3 +1,4 @@
+import { rainIndex } from './rainCover';
 import {reliefOf} from '../../shared/world/districtRelief';
 import { DISTRICTS } from '../../shared/packs';
 import { addAtms } from './atms';
@@ -141,6 +142,7 @@ export class CityMeshes {
   /** The build, a building or a map tile's worth a step. */
   *steps(): Generator<void> {
     const scene = this.scene, city = this.city;
+    const roofs = rainIndex(scene).replace('buildings');
     const rng = new Rng(city.seed ^ 0xb11d);
     const glassMat = new THREE.MeshStandardMaterial({ roughness: 0.15, metalness: 0.6 });
     // Awnings, canopies and signs open up over the player (playerFade.ts); gables are roofs.
@@ -184,6 +186,7 @@ export class CityMeshes {
       }
       const elevation=reliefOf(city)?.height((b.rect.x0+b.rect.x1)/2,(b.rect.y0+b.rect.y1)/2)??0;
       for(const batch of Object.values(out))batch.elevation=elevation;
+      for (const m of ms) if (!m.o) roofs.add(m.r, elevation + m.base + m.h);
       if (homes.draw(b, lot, bi, ms[0].base+elevation, owner)) continue; // a trailer home (houseModels.ts)
       const rear = lot?.courtYard && city.blocks[lot.block].court?.homes.find(g => g.lot === lot.id)?.rear;
       masses.push(...ms.map((m) => ({ ...m, lot: b.lot, owner, rear: rear && m.base === 0 ? rear.y - m.r.y0 : 0, front: lot?.front ?? -1, wallBases: wallBases(m, ms), door: doorAlong(m, lot) })));
@@ -201,7 +204,7 @@ export class CityMeshes {
         continue;
       }
       for (const batch of Object.values(out)) { batch.owner = owner; batch.lot = b.lot; }
-      const deco = decorate(b, lot, ms, rng, out, doors.get(bi), this.trim, owner);
+      const deco = decorate(b, lot, ms, rng, out, doors.get(bi), this.trim, owner, roofs);
       // Gang turf: the model's paintable spots, for the graffiti layer.
       const gang = lot ? turfGang(city, turfDistrict(city.blocks[lot.block])) : null;
       if (gang) for (const s of graffitiSpots(b, lot, ms, deco)) this.graffitiSpots.push({ ...s, gang });
@@ -267,7 +270,7 @@ export class CityMeshes {
     // Lamp posts, hydrants, trash cans and boxes: knockable (shared/world/breakables.ts).
     addTowSigns(batches, breakables.towSigns);
     addBusStopSigns(batches, feederRoute(city)?.stops ?? []);
-    addBusShelters(batches, city, this.cityMap);
+    addBusShelters(batches, city, this.cityMap, rainIndex(scene).replace('bus'));
     addAtms(batches, atmsOf(city));
     addPhoneKiosks(batches, gangSpots(city).booths);
     this.municipal = new MunicipalSignsView(scene, city, breakables, batches);

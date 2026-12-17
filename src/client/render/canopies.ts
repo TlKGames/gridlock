@@ -2,6 +2,7 @@
 // sloping out over the sidewalk, or a glass canopy on a steel frame), and an older era's porch of
 // boards on posts over the boardwalk. Seen mostly from above, so the tops carry the detail (stripes,
 // boards, frames); the edges (valances, fascias, arms, rails) show at the edges of the view.
+import { type Roofs } from './rainCover';
 import type { Rect } from '../../shared/math';
 import type { Rng } from '../../shared/rng';
 import { DIR_VEC } from '../../shared/world/cityTypes';
@@ -20,7 +21,7 @@ const shade = (hex: string, k: number): string => {
 
 /** A building's street front: boxes laid along it (`s` along the frontage from its middle, `o` out
  *  from the wall), sized along it (`ws`), up (`h`) and out (`wo`). */
-function frontage(r: Rect, front: number, out: DetailBatches) {
+function frontage(r: Rect, front: number, out: DetailBatches, roofs?: Roofs) {
   const [dx, dz] = DIR_VEC[front as 0 | 1 | 2 | 3];
   const along = dx === 0; // the frontage runs along x when the front faces north or south
   const span = along ? W(r) : D(r);
@@ -29,6 +30,11 @@ function frontage(r: Rect, front: number, out: DetailBatches) {
     const x = along ? (r.x0 + r.x1) / 2 + s : wallX + dx * o;
     const z = along ? wallZ + dz * o : (r.y0 + r.y1) / 2 + s;
     out[batch].add(x, y, z, along ? ws : wo, h, along ? wo : ws, color);
+    // Register the two continuous slats or glass panel, not stripes, fascia or hardware.
+    if (roofs && wo > .5 && h < .1) {
+      const a = (along ? ws : wo) / 2, b = (along ? wo : ws) / 2;
+      roofs.add({ x0: x - a, x1: x + a, y0: z - b, y1: z + b }, out[batch].elevation + y + h);
+    }
   };
   return { span, place };
 }
@@ -37,9 +43,9 @@ const CANVAS = ['#b0302a', '#2f6a3a', '#24508f', '#d9a32a', '#7a2a5a', '#2a7a7a'
 const TRIM = '#efe9dc', STEEL = '#3b3f45';
 
 /** Shop awnings along a modern building's street front: one per shop (one to three), each its own. */
-export function awnings(r: Rect, front: number, rng: Rng, levels: TrimLevels): void {
+export function awnings(r: Rect, front: number, rng: Rng, levels: TrimLevels, roofs?: Roofs): void {
   const { span, place } = frontage(r, front, levels.near);
-  const distant = frontage(r, front, levels.far).place;
+  const distant = frontage(r, front, levels.far, roofs).place;
   const shops = span > 20 ? rng.int(2, 3) : span > 11 ? rng.int(1, 2) : 1;
   const gap = 0.9, usable = span * 0.9;
   const each = (usable - gap * (shops - 1)) / shops;

@@ -4,6 +4,7 @@
 //   bench, overhead warm LED soffit light bar, and a double-sided backlit Bayhaven Transit route/ad cabinet.
 // - Rural/remote stops get a clean coastal-teal-accented wooden stop bench beside the Bus Stop sign.
 // Everything goes into TileBatches for automatic map-tile frustum & distance culling.
+import { type Roofs } from './rainCover';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ZONES } from '../../shared/packs';
@@ -174,7 +175,7 @@ function ruralBenchGeo(): THREE.BufferGeometry {
 }
 
 /** Places Bayhaven Transit bus shelters (busy stops) & rural benches (remote stops) at all real bus stops. */
-export function addBusShelters(batches: TileBatches, city: City, map: CityMap): void {
+export function addBusShelters(batches: TileBatches, city: City, map: CityMap, roofs?: Roofs): void {
   const stops = feederRoute(city)?.stops ?? [];
   if (!stops.length) return;
   const kit = shelterKit();
@@ -200,6 +201,9 @@ export function addBusShelters(batches: TileBatches, city: City, map: CityMap): 
     if (zone?.busy) {
       // Full coastal-teal shelter seated back from the curb boarding apron, clear of the Bus Stop sign at st.x + 1.
       const x = st.x - 1.50, y = st.y + side * 0.72;
+      const center = y + side * .02, slope = -side * Math.tan(.06);
+      roofs?.add({ x0: x - 1.87, x1: x + 1.87, y0: center - .83, y1: center + .83 },
+        groundAt(x, y) + 2.57 - .83 * slope, 0, slope);
       placed.push({
         x, y, angle,
         slots: [

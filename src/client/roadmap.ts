@@ -40,12 +40,6 @@ export const ROADMAP: RoadmapItem[] = [
     details: 'Hitch a horse to a sleigh and glide across the snow, with room for friends on the bench behind you.',
     progress: [] },
   // The city
-  { id: 'staying-dry', group: 'The city', title: 'Staying dry', state: 'Planned',
-    summary: 'Rain that stops under the L, bridges, awnings and other cover.',
-    details: 'Stand under the elevated tracks, a bus shelter or an awning and the rain stops around you, landing on top of the cover instead of falling through it.',
-    progress: [
-      { change: 535, line: 'Busy feeder stops have Bayhaven Transit shelters.' },
-    ] },
   { id: 'arcade-cabinets', group: 'The city', title: 'Arcade cabinets, upgraded', state: 'Planned',
     summary: 'More tracks and cars in the arcade racer, and a better paper route.',
     details: 'The off-road racer cabinet gets more of its tracks, a pick of vehicles and proper sound. The paper route gets arcing papers, a real jump and the week ending on Sunday with a results card.',

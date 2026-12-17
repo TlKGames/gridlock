@@ -1,5 +1,6 @@
 // Visual detail for buildings: massing (podiums, setbacks, split heights), parapets, rooftop
 // equipment, pitched house roofs, storefront awnings. Footprints never exceed the collision box.
+import { type Roofs } from './rainCover';
 import type { Rect } from '../../shared/math';
 import { Rng } from '../../shared/rng';
 import { type Building, DIR_VEC, type Lot } from '../../shared/world/cityTypes';
@@ -44,7 +45,7 @@ export interface Housing { r: Rect; y: number; h: number }
 export interface Decorated { housings: Housing[]; awning: number }
 
 /** Adds the building's detail; returns its rooftop housings and the awning's side (Dir, or -1). */
-export function decorate(b: Building, lot: Lot | undefined, masses: Mass[], rng: Rng, out: DetailBatches, exit: RoofDoor | undefined, trim: BuildingTrim, owner: number): Decorated {
+export function decorate(b: Building, lot: Lot | undefined, masses: Mass[], rng: Rng, out: DetailBatches, exit: RoofDoor | undefined, trim: BuildingTrim, owner: number, roofs?: Roofs): Decorated {
   const housings: Housing[] = [];
   if (b.kind === 'house') {
     house(b, masses[0], rng, out);
@@ -63,7 +64,7 @@ export function decorate(b: Building, lot: Lot | undefined, masses: Mass[], rng:
   rooftops(b, masses, rng, levels, housings, exit);
   downpipes(b, masses, out);
   if (lot && lot.front >= 0 && !b.sign && b.kind === 'block' && b.h < 26 && rng.chance(0.5) && !shopSign(lot)) {
-    awnings(b.rect, lot.front, rng, levels);
+    awnings(b.rect, lot.front, rng, levels, roofs);
     return { housings, awning: lot.front };
   }
   return { housings, awning: lot && lot.front >= 0 && shopSign(lot) ? lot.front : -1 }; // a named shop's own (shopAwnings.ts)

@@ -1,3 +1,4 @@
+import { rainIndex } from './rainCover';
 import {FloodWater} from './floodWater';
 import { MarinaView } from './marinas';
 import { Submerged } from './submerged';
@@ -176,6 +177,7 @@ export class Water {
   }
 
   private bridges(scene: THREE.Scene, map: CityMap, r: { y0: number; y1: number }): void {
+    const roofs = rainIndex(scene).replace('bridges');
     const deck = new Batch(UNIT.box(), bridgeMaterial(this.fade));
     // Roads and water are practically level in the simulation. Keep the water and boats'
     // color, then restore water-surface depth under each deck before drawing road traffic.
@@ -185,6 +187,14 @@ export class Water {
     for (const b of map.city.bridges) {
       const w = b.x1 - b.x0, len = b.y1 - b.y0, cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
       const curve=reliefOf(map.city)?.bridgeAt(cx);
+      // Match the crest and lateral offsets of the road deck, including curved spans.
+      const step = curve?.step ?? len / 2;
+      for (let i = 1; i < (curve?.offsets.length ?? 3); i++) {
+        const y0 = b.y0 + (i - 1) * step, a = curve?.offsets[i - 1] ?? 0, z = curve?.offsets[i] ?? 0;
+        const h = bridgeRise(b, y0);
+        roofs.add({ x0: b.x0 + a, x1: b.x1 + a, y0, y1: y0 + step },
+          .1 + h, 0, (bridgeRise(b, y0 + step) - h) / step, (z - a) / step);
+      }
       if(!curve)channel.add(cx, .02, cy, w + 0.8, 0.01, len, '#ffffff');
       else for(let i=1;i<curve.offsets.length;i++){
         const a=curve.offsets[i-1],z=curve.offsets[i];

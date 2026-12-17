@@ -2,6 +2,7 @@
 // parapets, a girder face, cross beams on columns at the curbs; stations with platforms either side
 // under canopies, and stair towers on the sidewalks with the station's name. At grade: the track on
 // the ground, low platforms with a shelter, and crossbucks where it crosses a street.
+import { rainIndex, type Roofs } from './rainCover';
 import * as THREE from 'three';
 import type { City } from '../../shared/world/cityTypes';
 import { WORLD } from '../../shared/world/worldSpec';
@@ -13,10 +14,12 @@ import { RailFade } from './railFade';
 const STEP = 3;
 
 class Mesher {
+  constructor(private roofs?: Roofs) {}
   pos: number[] = [];
   uv: number[] = [];
   quad(p: number[][], uv?: number[][]): void {
     const [a, b, c, d] = p;
+    this.roofs?.quad(p);
     this.pos.push(...a, ...b, ...c, ...a, ...c, ...d);
     const t = uv ?? [[0, 0], [1, 0], [1, 1], [0, 1]];
     this.uv.push(...t[0], ...t[1], ...t[2], ...t[0], ...t[2], ...t[3]);
@@ -75,6 +78,7 @@ export class RailwayView {
   }
 
   constructor(scene: THREE.Scene, city: City, isWater: (x: number, y: number) => boolean, aniso = 8) {
+    const decks = rainIndex(scene).replace('rail');
     const r = city.railway;
     if (!r) return;
     const way = city.ways.find((w) => w.kind === 'rail' && w.strip === r.strip);
@@ -83,7 +87,7 @@ export class RailwayView {
     const across = r.strip ? 2 * VIADUCT_HALF : 2 * (Math.max(...r.tracks.map(Math.abs)) + 1.8);
     const center = r.strip ? 0 : (r.tracks[0] + r.tracks[r.tracks.length - 1]) / 2;
     const tex = trackTexture(across, r.tracks.map((t) => t - center), aniso);
-    const bed = new Mesher(), concrete = new Mesher(), steel = new Mesher(), roof = new Mesher();
+    const bed = new Mesher(way ? decks : undefined), concrete = new Mesher(decks), steel = new Mesher(), roof = new Mesher(decks);
     const zAt = (a: number) => (way ? profileZ(way, a) : 0.04);
     // Three's (x, height, z) for a point `a` along, `l` across, `dz` above the track.
     const P = (a: number, l: number, dz = 0) => (r.axis === 'h' ? [a, zAt(a) + dz, r.pos + l] : [r.pos + l, zAt(a) + dz, a]);

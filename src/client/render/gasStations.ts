@@ -2,6 +2,7 @@
 // forecourt canopy with bright LED soffit ceiling & perimeter lightboxes, branded multi-grade fuel
 // dispensers with safety bollards, illuminated corner price pylon, and the subtle Barad-dûr
 // twin-spire entrance storefront (gasStorefront.ts).
+import { rainIndex } from './rainCover';
 import * as THREE from 'three';
 import { SERVICES } from '../../shared/packs';
 import type { City } from '../../shared/world/cityTypes';
@@ -32,6 +33,7 @@ export class GasStations {
   private topCaps: THREE.Object3D[] = [];
 
   constructor(scene: THREE.Scene, city: City) {
+    const roofs = rainIndex(scene).replace('gas');
     const basalt = new THREE.MeshLambertMaterial({ color: '#272b31' });
     const slate = new THREE.MeshLambertMaterial({ color: '#393f47' });
     const trim = new THREE.MeshLambertMaterial({ color: '#58606a' });
@@ -74,6 +76,7 @@ export class GasStations {
       const L = gasLayout(lot);
       const c = L.canopy, cx = (c.x0 + c.x1) / 2, cy = (c.y0 + c.y1) / 2, cw = c.x1 - c.x0, cd = c.y1 - c.y0;
       const g0 = groundAt(cx, cy);
+      roofs.add(c, g0 + CANOPY_H + CANOPY_T + .025);
       const quarter = L.along ? 0 : (L.dir[0] > 0 ? Math.PI / 2 : -Math.PI / 2);
 
       // 1. Forecourt canopy: bright warm-ivory soffit underside + recessed LED light panels + dark basalt fascia + glowing crimson LED rim.
