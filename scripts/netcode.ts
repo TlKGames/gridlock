@@ -6,7 +6,8 @@
 // screen: on open road they should be rare and small. The town's emptied (no traffic, people or
 // parked cars) so only the timing's on trial. `npx tsx scripts/netcode.ts` (NETDBG=1 lists them)
 import { VEHICLES, vehicleIndex } from '../src/shared/packs';
-import { type InputMsg, Mode, type S2C, TICK_HZ } from '../src/shared/protocol';
+import { VehicleImpacts } from '../src/client/game/vehicleImpacts';
+import { EK, type InputMsg, Mode, type S2C, TICK_HZ } from '../src/shared/protocol';
 import { DT } from '../src/shared/sim/physics';
 import { Predictor } from '../src/client/game/predict';
 import { EntityStore } from '../src/client/net/entities';
@@ -57,6 +58,12 @@ function drive(label: string, seconds: number, lag: number, jitter: number, serv
   // The client.
   const pred = new Predictor(w.statics, w.map);
   pred.clock = () => now;
+  const targets=new EntityStore();
+  if (parked) {
+    targets.all.set(parked.id,{id:parked.id,kind:EK.Veh,x:0,y:0,angle:0,alt:0,vx:0,vy:0,
+      turret:0,trailer:0,data:[parked.id,EK.Veh,parked.type],samples:[],seen:0});
+    pred.contacts=new VehicleImpacts(targets,w.statics,()=>undefined,()=>{});
+  }
   // Street props, as the client's drawn ones (render/breakables.ts) without the drawing.
   const knocked = new Set<number>();
   pred.furniture = { props: new Breakables(w.map.city), standing: (i: number) => !knocked.has(i), knock: (i: number) => { knocked.add(i); } } as unknown as StreetPropsView;
@@ -123,7 +130,10 @@ function drive(label: string, seconds: number, lag: number, jitter: number, serv
         // (the game adds the same, game.ts kickOffsets).
         if (parked) {
           pred.contactLag = inLag/1000 + DT;
-          const k = pred.kickOffsets(now, pred.contactLag).get(parked.id) ?? { dx: 0, dy: 0, da: 0 };
+          Object.assign(targets.all.get(parked.id)!,parked.body);
+          const offsets=pred.kickOffsets(now,pred.contactLag);
+          pred.contacts!.project(now,pred.contactLag,offsets);
+          const k = offsets.get(parked.id) ?? { dx: 0, dy: 0, da: 0 };
           pred.obstacles = [{ x: parked.body.x + k.dx, y: parked.body.y + k.dy, angle: parked.body.angle + k.da, hl: parked.spec.length / 2, hw: parked.spec.width / 2, id: parked.id, vx: parked.body.vx, vy: parked.body.vy, heft: parked.spec }];
         }
         pred.apply(inp);

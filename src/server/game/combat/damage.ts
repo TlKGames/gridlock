@@ -1,3 +1,4 @@
+import { damageSide, dentLevel } from '../../../shared/sim/crash';
 // Applying damage, deaths, drops and explosions.
 import { blastShield } from './blastExposure';
 import { stanceOf, stanceDrop } from '../../../shared/sim/combatStance';
@@ -184,22 +185,9 @@ export function dropPickup(w: World, type: number, x: number, y: number, value: 
 
 /** Which side of the vehicle faces a point: 0 front, 1 rear, 2 left, 3 right. */
 export function sideFacing(v: Vehicle, x: number, y: number): number {
-  const c = Math.cos(v.body.angle), s = Math.sin(v.body.angle);
-  const lx = (x - v.body.x) * c + (y - v.body.y) * s, ly = -(x - v.body.x) * s + (y - v.body.y) * c;
-  // Measured against the body's shape, so a hit near a corner of a long truck still reads as a side.
-  if (Math.abs(lx) / (v.spec.length / 2) >= Math.abs(ly) / (v.spec.width / 2)) return lx >= 0 ? 0 : 1;
-  return ly < 0 ? 2 : 3;
+  return damageSide(v.spec,v.body.angle,x-v.body.x,y-v.body.y);
 }
 
-/** Damage per side as levels 0-3 (scuffed, dented, smashed), from the share of the vehicle's
- *  hit points that side has taken. */
-const DENT_LEVELS = [0.06, 0.18, 0.35];
-function dentLevel(d: number, hp: number): number {
-  if (!d) return 0;
-  let level = 0;
-  for (const threshold of DENT_LEVELS) if (d >= threshold * hp) level++;
-  return level;
-}
 export function damageLevels(v: Vehicle): number[] {
   return v.dents.map(d => dentLevel(d, v.spec.hp));
 }

@@ -1,3 +1,4 @@
+import { ROAD_GRAVITY } from '../src/shared/world/practiceRamp';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { Room } from '../src/server/room';
@@ -47,7 +48,7 @@ function run(speed: number, offset = 0, model = spec) {
       assert.equal(b.vy, before.vy);
       assert.equal(b.av, before.av);
       assert.equal(b.angle, before.angle + before.av * DT);
-      if (b.flight !== undefined) assert(Math.abs(b.flight - before.flight + 9.81 * DT) < 1e-8);
+      if (b.flight !== undefined) assert(Math.abs(b.flight - before.flight + ROAD_GRAVITY * DT) < 1e-8);
     } else if (b.flight !== undefined) b.av = .6;
     peak = Math.max(peak, b.alt);
     if (b.landing !== undefined) { impact = b.landing; hits++; }

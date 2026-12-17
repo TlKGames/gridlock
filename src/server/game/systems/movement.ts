@@ -144,7 +144,7 @@ export function updateVehicles(w: World, dt: number): void {
         delete v.recoveryPose;
       } else if (!driven && !load && v.spec.movement === 'wheels' && !v.spec.gaits &&
           vx === 0 && vy === 0 && v.body.av === 0 && !v.body.skid &&
-          !v.body.roll && !v.body.spin && v.body.flight === undefined && parkedLevel(w, v)) {
+          !v.body.stalled && !v.body.roll && !v.body.spin && v.body.flight === undefined && parkedLevel(w, v)) {
         // No force or turn at rest. Still resolve freshly placed obstacles,
         // then run contacts, occupants, fires, water and all timers as usual.
         v.surface = 0;

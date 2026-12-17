@@ -613,6 +613,8 @@ export class WorldView {
     const spec = VEHICLES[type];
     const wreck = !!(flags & VF.wreck);
     const { overall: dmg, sides } = decodeDamage(d[10] ?? 0);
+    if (e.contactDamage) for (let i=0;i<4;i++)
+      sides[i]=Math.max(sides[i],(e.contactDamage>>(2+2*i))&3);
     // A wreck has been through a fire and a blast: battered all round, whatever it was before.
     const dents = wreck ? sides.map((l) => Math.max(l, 2)) : sides;
     // What it's made of says how it looks hurt and done for (shared/materials.ts): a burnt-out car,
@@ -699,13 +701,13 @@ export class WorldView {
     v.root.visible = seen && e.id !== this.hiddenVehicle && this.shows(g.f) &&
       !(cutaway && cutaway === this.bridgeFade && this.bridgeFade.hidesTraffic(x, y));
     if (roadBody(spec)) {
-      const target = mine ? own!.roll ?? 0 : flags & VF.rolling ? d[16] : 0;
+      const target = mine ? own!.roll ?? 0 : e.contactRoll ?? (flags & VF.rolling ? d[16] : 0);
       const diff = target - (v.bank ?? 0);
       const bank = (v.bank ?? 0) + Math.atan2(Math.sin(diff),Math.cos(diff))*Math.min(1,dt*20);
       v.bank = Math.atan2(Math.sin(bank),Math.cos(bank));
       v.root.rotation.x += v.bank;
       v.root.position.y += Math.abs(Math.sin(bank))*spec.width*.5 + Math.max(0,-Math.cos(bank))*spec.height;
-      const airPitch = mine ? own!.pitch : flags & VF.flight ? d[15] : undefined;
+      const airPitch = mine ? own!.pitch : e.contactPitch ?? (flags & VF.flight ? d[15] : undefined);
       if (ride && airPitch !== undefined) {
         ride.p = ride.tp = airPitch;
         v.root.rotation.z = airPitch;

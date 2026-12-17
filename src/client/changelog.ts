@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 745, date: '2026-12-17', title: 'First contact and flooded roads', items: [
+    'See the dent and feel the jolt together when you hit another car. Its slide and spin now carry through incoming network updates.',
+    'Vehicles fall faster after a jump and carry more speed through hedges.',
+    'Deeper floodwater slows you more. Submerge the engine intake and the vehicle stalls until the water recedes or you get towed clear.',
+  ] },
   { id: 744, date: '2026-12-17', title: 'Airborne rotation and collision response', items: [
     'Vehicles keep their pitch and rotation over a jump, even as they start to fall.',
     'Collisions transfer momentum at first contact. A corner hit spins a vehicle differently from a centered hit.',

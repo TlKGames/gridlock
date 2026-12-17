@@ -2,7 +2,7 @@ import {floodDepth,head as floodHead} from '../world/flood';
 // Deterministic movement steps shared by the server simulation and client prediction.
 import { stepTrainer } from './trainer';
 import { takeoff, stepRoll, roadBody } from './launch';
-import { GRAVITY } from '../world/practiceRamp';
+import { ROAD_GRAVITY as GRAVITY } from '../world/practiceRamp';
 import { approach, clamp, wrapAngle } from '../math';
 import { CROUCH_PACE } from './combatStance';
 import type { VehicleSpec } from '../packs';
@@ -52,6 +52,7 @@ const HELI_PAD = 0.8;
 const ROLL = 9.8 * 0.6;
 
 export interface Body {
+  stalled?: boolean; // submerged intake, clears when water recedes
   roll?: number; spin?: number;
   tumble?: number; // vertical speed of a pedestrian thrown by a vehicle
   dive?: import('./diving').Dive;
@@ -93,6 +94,7 @@ export const newBody = (x: number, y: number, angle = 0): Body => ({ x, y, angle
 
 export function copyBody(dst: Body, src: Body): Body {
   dst.x = src.x; dst.y = src.y; dst.angle = src.angle; dst.vx = src.vx; dst.vy = src.vy; dst.av = src.av; dst.alt = src.alt;
+  dst.stalled = src.stalled;
   dst.roll = src.roll; dst.spin = src.spin; dst.tumble = src.tumble;
   dst.crashed = src.crashed;
   dst.dive = src.dive;
@@ -219,6 +221,18 @@ function fall(b: Body, world: StaticWorld, z: number, dt: number): void {
   }
 }
 
+// Approximate intake height from body height, bounded for tall box bodies.
+// A small restart margin avoids toggling on uneven submerged pavement.
+export const intakeHeight = (spec: VehicleSpec) => clamp(spec.height*.32,.32,.66);
+
+export function waterResistance(b: Body, spec: VehicleSpec, depth: number, dt: number) {
+  const fraction = depth / intakeHeight(spec);
+  b.stalled = fraction >= (b.stalled ? .85 : 1) || undefined;
+  // Mushier throttle and lateral resistance as the submerged area grows.
+  const keep = Math.exp(-dt*Math.min(8, .4*fraction+4*fraction*fraction));
+  b.vx *= keep; b.vy *= keep;
+}
+
 function stepSurface(b: Body, spec: VehicleSpec, c: Controls, dt: number, world: StaticWorld, driven: boolean, onRoad?: (x: number, y: number) => boolean, wear?: Wear, snow = 0, strike?: FenceStrike): number {
   if (strike) strike.runs.length = 0;
   let pull = 0;
@@ -238,6 +252,15 @@ function stepSurface(b: Body, spec: VehicleSpec, c: Controls, dt: number, world:
   if (spec.gaits) return stepMount(b, spec, c, dt, world, driven, snowDepthIn(snow));
   if (spec.movement === 'rotor') return stepHeli(b, spec, c, dt, world, driven);
   if (spec.movement === 'boat') return stepBoat(b, spec, c, dt, world, driven);
+  const water = world.launchMap && floodHead(world.launchMap.city) && roadBody(spec)
+    ? Math.max(0,floodDepth(world.launchMap,b.x,b.y)-b.alt) : 0;
+  if (water>0) waterResistance(b,spec,water,dt);
+  else if (b.stalled) b.stalled=undefined;
+  if (b.stalled && c.throttle) {
+    // Preserve braking into opposing motion. Disable gas, reverse and burnouts.
+    const speed = forwardSpeed(b);
+    if (speed*c.throttle>=0 || Math.abs(speed)<=.5 || c.handbrake) c={...c,throttle:0};
+  }
   if (driven && c.handbrake && handbrakeTurns(spec)) {
     return stepHandbrake(b, spec, c, dt, world);
   }
@@ -269,10 +292,6 @@ function stepSurface(b: Body, spec: VehicleSpec, c: Controls, dt: number, world:
   }
   vf -= vf * 0.04 * dt;
   if (skis) vf = sledDrag(vf, snow, dt);
-  // Keep steering and reverse available so a driver can back out.
-  const water=world.launchMap && b.alt<.3 && (spec.movement==='wheels'||spec.movement==='bike') && floodHead(world.launchMap.city)
-    ? floodDepth(world.launchMap,b.x,b.y) : 0;
-  if(water>0)vf*=Math.exp(-Math.min(6,water*11)*dt);
   // Gravity along the slope: it labors up a hill and rolls on down one (world/terrain.ts).
   vf -= ROLL * world.gradeAt(b.x, b.y, fx, fy) * dt;
   // Apply the parking brake after gravity so stopped cars hold on a grade while planning.

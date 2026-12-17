@@ -1,7 +1,7 @@
 // Client entity store: snapshot buffers and interpolation at a delayed render time.
 import { blendPose, rowPose, type CombatPose, PED_ALT } from '../../shared/sim/combatPose';
 import { lerp, lerpAngle } from '../../shared/math';
-import { GRAVITY } from '../../shared/world/practiceRamp';
+import { ROAD_GRAVITY as GRAVITY } from '../../shared/world/practiceRamp';
 import { EK, VF, INTERP_DELAY_MS, SNAP_EVERY, TICK_HZ } from '../../shared/protocol';
 
 export interface Sample { t: number; d: number[] }
@@ -14,6 +14,7 @@ export interface ViewEntity {
   x: number; y: number; angle: number; alt: number; turret: number; trailer: number;
   vx: number; vy: number;
   data: number[];            // latest raw data
+  contactDamage?:number; contactRoll?:number; contactPitch?:number;
   preview?: import('../../shared/sim/physics').Body;
   npcName?: string;
   pose?: CombatPose;

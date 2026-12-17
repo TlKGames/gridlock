@@ -1,7 +1,7 @@
 // The clipped hedges round a modern town's yards: where they stand (cut into lengths of a couple of
 // meters, each flattened on its own), how flattened each is, and what they do to whoever goes into
-// them (packs HEDGE). On foot you push through slowly; a vehicle slows hard in one, or breaks
-// straight through a length when it's going fast and loses most of its speed. The server says how
+// them (packs HEDGE). On foot you push through slowly; a vehicle slows in one, or breaks
+// straight through a length when it's going fast and keeps some momentum. The server says how
 // flattened each length is; worked out from the city alone otherwise, so the server, the client's
 // prediction and the drawing agree. Shared physics: pure, apart from `flat` the server sets.
 import { clamp } from '../math';

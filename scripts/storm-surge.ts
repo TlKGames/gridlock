@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { VEHICLES, vehicleIndex } from '../src/shared/packs';
-import { stepVehicle, type Controls } from '../src/shared/sim/physics';
+import { newBody, emptyControls, intakeHeight, waterResistance, DT, stepVehicle, type Controls } from '../src/shared/sim/physics';
 import { Room } from '../src/server/room';
 import { buildSnapshot } from '../src/server/game/systems/snapshot';
 import { floodDepth, closedRoad, head, setFlood, floodWire, defense } from '../src/shared/world/flood';
@@ -43,6 +43,28 @@ const coastSpeed = (speed: number) => {
   stepVehicle(b, VEHICLES[vehicleIndex('sedan')], ctl, 1/30, w.statics, true);
   return b.vx;
 };
+const sedan=VEHICLES[vehicleIndex('sedan')], intake=intakeHeight(sedan);
+const probe=newBody(0,0);
+let lastSpeed=Infinity;
+for(const ratio of [0,.1,.4,.8,1,1.2]) {
+  probe.vx=10;
+  waterResistance(probe,sedan,ratio*intake,DT);
+  assert.ok(probe.vx<lastSpeed);
+  assert.equal(!!probe.stalled,ratio>=1);
+  lastSpeed=probe.vx;
+}
+waterResistance(probe,sedan,.9*intake,DT);
+assert.ok(probe.stalled);
+waterResistance(probe,sedan,.8*intake,DT);
+assert.ok(!probe.stalled);
+const deep=city.nodes.find(n=>floodDepth(map,n.x,n.y)>=intake);
+assert.ok(deep);
+const stopped=newBody(deep.x,deep.y);
+for(const throttle of [1,-1]) for(const handbrake of [false,true]) {
+  stepVehicle(stopped,sedan,{...emptyControls(),throttle,handbrake},DT,w.statics,true);
+  assert.ok(stopped.stalled);
+  assert.ok(Math.hypot(stopped.vx,stopped.vy)<.01);
+}
 const wetSpeed = coastSpeed(8);
 assert.ok(coastSpeed(-3) < 0);
 const bridge = city.segs.find(s => s.bridge && !closedRoad(city, s))!;
@@ -71,6 +93,8 @@ assert.equal(floodWire(city), undefined);
 assert.equal(closed().length, 0);
 assert.equal(floodDepth(map, low.x, low.y), 0);
 assert.ok(coastSpeed(8) > wetSpeed);
+stepVehicle(stopped,sedan,{...emptyControls(),throttle:1},DT,w.statics,true);
+assert.ok(!stopped.stalled && stopped.vx>0);
 assert.ok(gps.route(midpoint, city.nodes[bridge.b]).length);
 w.gameMinutes = 360;
 setWeather(w, 'storm');

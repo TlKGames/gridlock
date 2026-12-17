@@ -9,6 +9,7 @@ import type { Landscape } from '../../shared/landscape';
 import {setTide,waterLevel} from '../../shared/world/coastHeight';
 import { WaterArms } from '../render/waterPose';
 // Client game: owns rendering, input, prediction and HUD for one connected session.
+import { VehicleImpacts } from './vehicleImpacts';
 import { PedestrianPreview } from './pedestrianPreview';
 import { roadBody } from '../../shared/sim/launch';
 import { KeyboardMode } from '../hud/keyboardMode';
@@ -479,6 +480,11 @@ export class Game {
       return !!you && you.mode === Mode.Foot && !you.down && !this.downNear && !this.builder.active && !this.pane.isOpen;
     };
     this.predict = new Predictor(statics, this.map);
+    this.predict.clock = () => this.last;
+    this.predict.contacts = new VehicleImpacts(this.store,statics,id=>this.view.rideOf(id),(x,y)=>{
+      this.fx.spark(x,y);
+      this.sound.play('crash',x,y);
+    },id=>!this.settings?.friendlyFire && this.players.some(p=>p.vid===id && p.id!==this.myId));
     this.throwAim = new ThrowAim(this.stage.scene, statics, this.store);
     this.freeAim = new FreeAim(statics, this.store);
     this.combatDebug = new CombatDebug(this.stage.scene, statics, this.store);
@@ -1017,7 +1023,8 @@ export class Game {
         this.net.snapshot(this.predict.pulled);
         this.feel.pid = m.you.pid;
         this.combatDebug.receive(m.fx, m.you.pid);
-        routeFx(m.fx, this.fx, this.sound, this.store, this.cam, this.view, m.you.pid, (pid) => this.muzzle(pid, m.you.pid), this.feel, (e) => this.shotLag.hold(m.st, e));
+        const sounds = this.predict.contacts?.withoutEchoes(m.fx) ?? m.fx;
+        routeFx(sounds, this.fx, this.sound, this.store, this.cam, this.view, m.you.pid, (pid) => this.muzzle(pid, m.you.pid), this.feel, (e) => this.shotLag.hold(m.st, e));
         this.fpWeapon.events(m.fx, m.you.pid);
         this.view.shots(m.fx);
         break;
@@ -1307,6 +1314,7 @@ export class Game {
     // Existing predicted kicks are still part of the pose used by this
     // frame's vehicle collision input; only NEW kicks are added after ticking.
     const beforeKicks = this.predict.kickOffsets(now, contactLead);
+    this.predict.contacts?.project(now,contactLead,beforeKicks);
     for (const [id, k] of beforeKicks) {
       const e = this.store.all.get(id);
       if (e) { e.x += k.dx; e.y += k.dy; e.angle += k.da; }
@@ -1323,6 +1331,7 @@ export class Game {
     // Apply only the additional collision impulses created by today's local
     // ticks. Do not render them a frame late or double-apply earlier kicks.
     const kicks = n ? this.predict.kickOffsets(now, contactLead) : beforeKicks;
+    if (n) this.predict.contacts?.project(now,contactLead,kicks,beforeKicks);
     if (n) for (const [id, k] of kicks) {
       const old = beforeKicks.get(id);
       const e = this.store.all.get(id);
@@ -1849,9 +1858,9 @@ export class Game {
       flight=(drop>0 || air<BREATH ? Math.max(0,(drop-.36)*3.28084).toFixed(1)+' ft · Air '+Math.ceil(air*100/BREATH)+'%\n' : '')+hint;
     }
     if(!flight && !this.pane.isOpen && !this.bigMap.isOpen && !this.phone.capturing && floodHead(this.map.city) && own.alt<.3 &&
-        (!own.vid || ['bike','wheels'].includes(VEHICLES[you.vt]?.movement))){
+        (!own.vid || roadBody(VEHICLES[you.vt]))){
       const water=floodDepth(this.map,own.x,own.y);
-      flight=water>0 ? 'Floodwater · '+Math.ceil(water*39.37)+' in · '+(water>=CLOSED?'Turn back':'Slow down') :
+      flight=water>0 ? 'Floodwater · '+Math.ceil(water*39.37)+' in · '+(you.stalled?'Engine stalled · Wait for shallower water or tow':water>=CLOSED?'Turn back':'Slow down') :
         'Coastal flooding · Check map for road closures';
     }
     const keel=own.vid && VEHICLES[you.vt]?.movement==='boat' ? soundings(this.map,{...own,payload:you.payload},VEHICLES[you.vt]) : '';

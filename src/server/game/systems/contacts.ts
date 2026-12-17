@@ -1,3 +1,4 @@
+import { crashDamage } from '../../../shared/sim/crash';
 import { stepThrown, throwPed } from '../../../shared/sim/pedImpact';
 import { sameCell } from '../spatial';
 import { drivePath, firstImpact } from './pedestrianSweep';
@@ -425,15 +426,13 @@ function vehicleHit(w: World, a: Vehicle, b: Vehicle, h: Hit): void {
   const impact = bump(a.body, sa, b.body, sb, h, afloat(a), !!(a.liftedEnd || a.wheelLoad), !!(b.liftedEnd || b.wheelLoad));
   if (impact <= 0) return;
   if (rollingContact(sa, sb) && rollingCrashRepeat(a, b, w.time)) return;
-  const [ma, mb] = bumpMasses(sa, sb);
   if (impact > RULES.crashSafe) {
-    const base = (impact - RULES.crashSafe) * RULES.crashDamage;
     const da = a.seats[0], db = b.seats[0];
     // Each takes the dent on the side facing the other (the normal points from b toward a).
-    damageVehicle(w, a, base * clamp(mb / ma, 0.15, 4) * (b.spec.crushes ? 4 : 1), db, { x: a.body.x - h.nx * 50, y: a.body.y - h.ny * 50 });
-    damageVehicle(w, b, base * clamp(ma / mb, 0.15, 4) * (a.spec.crushes ? 4 : 1), da, { x: b.body.x + h.nx * 50, y: b.body.y + h.ny * 50 });
+    damageVehicle(w, a, crashDamage(impact,sa,sb), db, { x: a.body.x - h.nx * 50, y: a.body.y - h.ny * 50 });
+    damageVehicle(w, b, crashDamage(impact,sb,sa), da, { x: b.body.x + h.nx * 50, y: b.body.y + h.ny * 50 });
     // Metal on metal strikes sparks (a horse or a wagon doesn't: shared/materials.ts).
-    if (impact > 8 && materialOf(a.spec).dents && materialOf(b.spec).dents) w.emit(FX.Spark, Math.round((a.body.x + b.body.x) / 2), Math.round((a.body.y + b.body.y) / 2));
+    if (impact > 8 && materialOf(a.spec).dents && materialOf(b.spec).dents) w.emit(FX.Spark, Math.round((a.body.x + b.body.x) / 2), Math.round((a.body.y + b.body.y) / 2), a.id, b.id);
     for (const v of [a, b]) {
       v.seats.forEach((sid, seat) => {
         const occ = sid ? w.peds.get(sid) : undefined;

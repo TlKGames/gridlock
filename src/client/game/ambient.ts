@@ -68,7 +68,7 @@ export function trafficEngines(store: EntityStore, own: { x: number; y: number; 
   const near: TrafficEngine[] = [];
   if (own && dt > 0) {
     for (const e of store.all.values()) {
-      if (e.kind !== 1 || e.id === own.vid || !(e.data[7] & VF.driven)) continue;
+      if (e.kind !== 1 || e.id === own.vid || e.data[7] & VF.stalled || !(e.data[7] & VF.driven)) continue;
       const d = Math.hypot(e.x - own.x, e.y - own.y);
       if (d > TRAFFIC.range + 10) { motion.delete(e.id); continue; }
       const m = motion.get(e.id) ?? { x: e.x, y: e.y, speed: 0, throttle: 0, seen: frame };
@@ -94,7 +94,7 @@ let lastSpeed = 0, throttle = 0;
  *  read from how hard it's gaining speed (smoothed). On foot, or with no engine voice, it's silent. */
 export function ownEngine(store: EntityStore, own: { vid: number; vx: number; vy: number } | null, sound: Sound, dt: number): void {
   const spec = own?.vid ? VEHICLES[store.all.get(own.vid)?.data[2] ?? -1] : undefined;
-  if (!own || !spec?.engine) { sound.engine(null, 0, 0); lastSpeed = 0; throttle = 0; return; }
+  if (!own || !spec?.engine || (store.all.get(own.vid)!.data[7] & VF.stalled)) { sound.engine(null, 0, 0); lastSpeed = 0; throttle = 0; return; }
   const speed = Math.hypot(own.vx, own.vy);
   const gaining = dt > 0 ? Math.max(0, Math.min(1, (speed - lastSpeed) / dt / (spec.accel * 0.5))) : 0;
   throttle += (gaining - throttle) * Math.min(1, dt * 6);

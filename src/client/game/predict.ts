@@ -1,3 +1,5 @@
+import type { VehicleImpacts } from './vehicleImpacts';
+import { roadBody } from '../../shared/sim/launch';
 import { stepDive, swimming } from '../../shared/sim/diving';
 // Client-side prediction of the local avatar (on foot or driving) with server reconciliation.
 import { waterPace, depthAt, SWIM_DEPTH, limitSwimmer } from '../../shared/world/bathymetry';
@@ -10,6 +12,7 @@ import { stepCover, coverKind, shelterRequested, shelterCrouch, type CoverState 
 import { ROOF_MIN } from '../../shared/sim/roofWalk';
 import { stepSkate } from '../../shared/sim/skate';
 import { rinkAt } from '../../shared/world/rinks';
+import { armorOf } from '../../shared/garage';
 import { driveSpec } from '../../shared/sim/tuning';
 import { BTN, INPUT_HISTORY, type InputMsg, Mode, VF, type YouState } from '../../shared/protocol';
 import { type Body, type Controls, copyBody, DT, emptyControls, fenceDrag, footPace, newBody, PED_RADIUS, stepFoot, stepTrailer, stepVehicle, trailerCentre, trailerBraking, type TrailerMotion, wearOf } from '../../shared/sim/physics';
@@ -76,8 +79,9 @@ export class Predictor {
   /** A scratch body standing in for the vehicle you bump. */
   private other: Body = newBody(0, 0);
   /** Hits your car has just given other vehicles (kickOffsets); only live ticks add them. */
+  contacts?: VehicleImpacts;
   contactLag = .12;
-  private kicks: { id: number; t0: number; vx: number; vy: number; dvx: number; dvy: number; dav: number }[] = [];
+  private kicks: { tracked:boolean; id: number; t0: number; vx: number; vy: number; dvx: number; dvy: number; dav: number }[] = [];
   private live = false;
   /** The clock kicks are timed by (ms; a headless check runs its own). */
   clock = (): number => performance.now();
@@ -182,6 +186,7 @@ export class Predictor {
         }
         if (!h) continue;
         const other = this.other;
+        other.alt=o.alt??0; other.skid=other.stalled=undefined;
         other.pitch = other.pitchRate = other.spin = other.roll = other.flight = undefined;
         other.x = o.x; other.y = o.y; other.angle = o.angle; other.vx = o.vx ?? 0; other.vy = o.vy ?? 0; other.av = 0;
         other.x -= other.vx*remaining; other.y -= other.vy*remaining;
@@ -189,6 +194,7 @@ export class Predictor {
         // It predicts first contact and impulse, not a guessed penetration
         // separation that would jump the driver's car or its neighbor.
         // Reconciliation and buffered snapshots own positional corrections.
+        const priorVx=b.vx, priorVy=b.vy;
         const impact = bump(b, spec, other, o.heft,
           { ...h, depth: 0 }, floats(spec));
         if (remaining && rollingContact(spec,o.heft)) finishContact(b,spec,remaining,this.world);
@@ -200,8 +206,13 @@ export class Predictor {
         if (this.live && o.id && impact > .1) {
           const now = this.clock();
           const recent = this.kicks.some(k => k.id === o.id && now - k.t0 < 75);
-          if (!recent) this.kicks.push({ id: o.id, t0: now - remaining*1000, vx:o.vx??0, vy:o.vy??0,
-            dvx: other.vx - (o.vx ?? 0), dvy: other.vy - (o.vy ?? 0), dav: other.av });
+          if (!recent) {
+            const time=now-remaining*1000, dx=other.vx-(o.vx??0), dy=other.vy-(o.vy??0);
+            const tracked=!!this.contacts && roadBody(spec) && roadBody(o.heft);
+            if (tracked) this.contacts!.hit({own:this.vid,target:o.id,car:b,other,spec,nx:h.nx,ny:h.ny,
+              impact,dx,dy,hull:armorOf(spec,this.mods)?.hull,ownDx:b.vx-priorVx,ownDy:b.vy-priorVy,time});
+            this.kicks.push({tracked,id:o.id,t0:time,vx:o.vx??0,vy:o.vy??0,dvx:dx,dvy:dy,dav:other.av});
+          }
         }
       }
       const f = this.furniture;
@@ -317,8 +328,9 @@ export class Predictor {
   kickOffsets(now: number, lag: number): Map<number, { dx: number; dy: number; da: number; vx: number; vy: number }> {
     const out = new Map<number, { dx: number; dy: number; da: number; vx: number; vy: number }>();
 
-    this.kicks = this.kicks.filter((k) => (now - k.t0) / 1000 < lag + KICK_FADE * 4);
+    this.kicks = this.kicks.filter((k) => (now - k.t0) / 1000 < lag + (k.tracked ? 2*DT : KICK_FADE * 4));
     for (const k of this.kicks) {
+      if (k.tracked) continue;
       const age = (now - k.t0) / 1000;
       // The way it's gone since the hit, less what the snapshots already show (from `lag` ago).
       const moved = impactTravel(age, lag);
@@ -367,6 +379,7 @@ export class Predictor {
     b.x = x; b.y = y; b.angle = angle; b.vx = vx; b.vy = vy; b.av = av; b.alt = alt; b.skid = skid ?? 0;
     // A snowmobile's jump and the depth it last rode on (shared/sim/sled.ts).
     b.dive = you.dive;
+    b.stalled = you.stalled;
     b.payload = you.payload; b.flight = you.flight; b.pitch = you.attitude?.[0]; b.pitchRate = you.attitude?.[1]; b.roll = you.roll?.[0]; b.spin = you.roll?.[1]; b.landing = undefined;
     b.crashed = undefined;
     b.vz = you.climbRate ?? you.sl?.[0] ?? 0; b.bed = you.sl && you.sl[1] >= 0 ? you.sl[1] : undefined;

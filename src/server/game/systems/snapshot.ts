@@ -127,6 +127,7 @@ export function pedFlags(p: Ped): number {
 
 function vehFlags(w: World, v: Vehicle): number {
   let f = 0;
+  if (v.body.stalled) f |= VF.stalled;
   if (v.body.roll || v.body.spin) f |= VF.rolling;
   if (v.body.flight !== undefined) f |= VF.flight;
   if (v.tie && !v.wrecked) f |= VF.moored;
@@ -145,7 +146,7 @@ function vehFlags(w: World, v: Vehicle): number {
   const fwd = v.body.vx * Math.cos(v.body.angle) + v.body.vy * Math.sin(v.body.angle);
   if (fwd < -0.5) f |= VF.reverse;
   if (v.rearT > 0) f |= VF.rearing;
-  if (v.body.flight === undefined && v.seats[0] && burningOut(v.spec, v.ctl, Math.abs(fwd))) f |= VF.burnout;
+  if (!v.body.stalled && v.body.flight === undefined && v.seats[0] && burningOut(v.spec, v.ctl, Math.abs(fwd))) f |= VF.burnout;
   if (isLame(v)) f |= VF.lame;
   // A saddle horse's tack shows as it is (row[13], tackCode) where the pack has tack; else as before.
   if (v.owner && v.spec.comesWhenCalled && !TACK.length) f |= VF.tack;
@@ -425,6 +426,7 @@ function youState(w: World, pl: Player, p: Ped | undefined, stalls: YouState['st
     ...(v?.spec.movement === 'plane' ? { climbRate: v.body.vz ?? 0 } : {}),
     ...(!v && p?.body.dive ? {dive:p.body.dive} : {}),
     ...(v?.spec.movement==='boat' ? {payload:v.body.payload ?? 0} : {}),
+    ...(v?.body.stalled ? {stalled:true} : {}),
     ...(v && (v.body.roll || v.body.spin) ? { roll: [v.body.roll ?? 0, v.body.spin ?? 0] as [number,number] } : {}),
     ...(v && v.body.flight !== undefined ? { flight: v.body.flight, attitude: [v.body.pitch ?? 0,v.body.pitchRate ?? 0] as [number,number] } : {}),
     ...(v && onSkis(v.spec) ? { sl: [a2(v.body.vz ?? 0), v.body.bed ?? -1] as [number, number] } : {}),

@@ -42,6 +42,15 @@ const car = spawnVehicle(w, vehicleIndex('sedan'), node.x, node.y, 0);
 me.body.x = node.x; me.body.y = node.y;
 seatPed(w, me, car, 0);
 w.rebuildHashes();
+const { updateBurnouts }=await import('../src/server/game/systems/burnout');
+car.body.stalled=true;
+car.ctl.handbrake=true;
+car.ctl.throttle=1;
+updateBurnouts(w,1);
+check(car.burnT===0,'a stalled engine cannot cook the tires');
+car.body.stalled=undefined;
+car.ctl.handbrake=false;
+car.ctl.throttle=0;
 
 let seq = 0, booms = 0, blowouts = 0;
 /** `s` seconds of gas and handbrake (a burnout), of nothing, or (`drive`) of gas alone. */
