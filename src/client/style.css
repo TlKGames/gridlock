@@ -180,6 +180,9 @@ button:disabled { opacity: 0.4; cursor: default; }
 .ph-row .ph-from.new { color: #fff; }
 .ph-row .ph-from small { font-weight: 400; color: #7f8b98; }
 .ph-row:has(.ph-preview) { flex-direction: column; align-items: stretch; gap: 2px; }
+.phone .reel-back { font: inherit; font-size: 12px; color: #8fe2d5; background: none; border: 0; padding: 4px 8px 4px 0; cursor: pointer; }
+.phone .ph-row.reel-link .ph-from::after { content: '›'; color: #8fe2d5; margin-left: 5px; }
+.phone .ph-row.reel-stat { cursor: default; }
 .grow-summary { padding: 10px 12px; border-radius: 10px; background: #153e36; color: #bcf7db; font-size: 13px; line-height: 1.4; }
 .grow-summary ~ .ph-row :is(.ph-from,.ph-preview) { white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
 .ph-preview { font-size: 12px; color: #9aa4af; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

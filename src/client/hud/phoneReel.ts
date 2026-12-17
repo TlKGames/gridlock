@@ -1,28 +1,33 @@
-import { FISH, LOG_PAGE, BAITS, LINES, REELS, RIGS, RODS, inventoryFor, type FishCommand, type FishView, type Tackle, community } from '../../shared/fishing';
+import { BAITS, LINES, REELS, RIGS, RODS, inventoryFor, type FishCommand, type FishView, type Tackle, community } from '../../shared/fishing';
 import { REGIONS } from '../../shared/regions';
 
-interface Row {title:string; detail:string; run?:()=>void}
+import { PhoneFishingLog, type Row } from './phoneFishingLog';
 export class ReelDeal {
+  readonly log=new PhoneFishingLog(msg=>this.send(msg));
+  receiveBoard(b:import('../../shared/fishingLog').FishBoard){return this.log.receiveBoard(b);}
   private view?:FishView;
   private rig?:Tackle;
   constructor(private send:(msg:FishCommand)=>void){}
   open(){
+    this.log.reset();
     this.view=undefined;
     this.send({t:'fish',op:'setup'});
   }
   receive(v:FishView){
     this.view=v;
-    this.rig={depth:3,reel:0,rig:0,...v.tackle};
+    if(this.log.page!=='log' || !this.rig)this.rig={depth:3,reel:0,rig:0,...v.tackle};
   }
   get summary(){
     const v=this.view;
     if(!v)return 'Checking your tackle…';
+    if(this.log.page!=='setup')return this.log.summary(v);
     if((v.hand??-1)<0)return 'Open Bag and equip a rod in Main hand. Buy gear at Bait & Tackle.';
     return v.note || 'Tap a row to change it. Save, put the phone away and face the water.';
   }
   rows():Row[]{
     const v=this.view,t=this.rig;
     if(!v||!t)return [];
+    if(this.log.page!=='setup')return this.log.rows(v);
     const rows:Row[]=[];
     if((v.hand??-1)>=0){
       rows.push({title:RODS[t.rod].name,detail:'Main hand · Change rods in Bag'});
@@ -48,14 +53,6 @@ export class ReelDeal {
     if(v.kind){
       rows.push({title:REGIONS[v.region].name+' · '+v.temp+'°F',detail:'Local field guide'});
       for(const {f} of community(v.region,v.kind,v.river))rows.push({title:f.name,detail:f.food.map(i=>BAITS[i].name).join(', ')+' · '+f.depth+' ft'});
-    }
-    if(v.total){
-      rows.push({title:'Catch log',detail:v.total+' kept in this world'});
-      for(const c of v.entries)rows.push({title:FISH[c.species].name+' · '+c.pounds+' lb',
-        detail:c.inches+' in · '+(c.sold?'Sold ':'')+'$'+c.price+(c.record?' · Record':'')+(c.rare?' · Rare':'')});
-      const page=(title:string,n:number)=>rows.push({title,detail:'Page '+(n+1),run:()=>this.send({t:'fish',op:'setup',page:n})});
-      if(v.page)page('Newer catches',v.page-1);
-      if((v.page+1)*LOG_PAGE<v.total)page('Older catches',v.page+1);
     }
     return rows;
   }

@@ -391,7 +391,7 @@ export class Room {
     w.useDoor = (p) => this.doorways.use(p);
     this.robberies = new Robberies(w, this.econ.owners, this.business);
     this.lapDances = new LapDances(w);
-    this.fishing = new ShoreFishing(w,()=>this.checkpoint());
+    this.fishing = new ShoreFishing(w,()=>this.checkpoint(),()=>this.profiles);
     this.rinks = new Rinks(w);
     this.races = new Races(w);
     this.races.load(save?.races);

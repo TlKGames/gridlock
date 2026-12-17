@@ -78,7 +78,7 @@ export class Phone {
   private screenEl: HTMLElement;
   private clockEl: HTMLElement;
   reel?:ReelDeal;
-  refreshReel(){if(this.isOpen && this.screen==='reel'){this.sel=0;this.draw();}}
+  refreshReel(){if(this.isOpen && this.screen==='reel'){this.sel=0;this.screenEl.scrollTop=0;this.draw();}}
   private screen: Screen = 'home';
   private sel = 0;
   private texts: Text[] = [];
@@ -448,6 +448,7 @@ export class Phone {
   }
 
   private back(): void {
+    if(this.screen==='reel' && this.reel?.log.back()){this.refreshReel();return;}
     if (this.screen === 'grow' && this.grow?.page !== 'home') { this.go('grow'); return; }
     if (this.screen === 'ring') { this.decline(); return; }
     if (this.screen === 'topics') this.close();
@@ -464,7 +465,12 @@ export class Phone {
 
   private choose(): void {
     switch (this.screen) {
-      case 'reel': this.reel?.rows()[this.sel]?.run?.(); this.draw(); return;
+      case 'reel': {
+        const before=this.reel?.log.page;
+        this.reel?.rows()[this.sel]?.run?.();
+        if(before!==this.reel?.log.page)this.refreshReel();else this.draw();
+        return;
+      }
       case 'grow': {
         const panel = this.grow, r = panel?.rows[this.sel];
         if (!panel || !r) return;
@@ -603,9 +609,19 @@ export class Phone {
         grid.appendChild(b);
       });
     } else if (s === 'reel') {
-      box.innerHTML=head('Reel Deal')+'<div class="grow-summary">'+esc(this.reel?.summary??'')+'</div>';
-      this.reel?.rows().forEach(({title,detail},i)=>box.appendChild(row(i,
-        '<span class="ph-from">'+esc(title)+'</span><span class="ph-preview" style="white-space:normal">'+esc(detail)+'</span>',()=>this.choose())));
+      box.innerHTML=head(this.reel?.log.title??'Reel Deal')+'<div class="grow-summary">'+esc(this.reel?.summary??'')+'</div>';
+      if(this.reel && this.reel.log.page!=='home'){
+        const back=document.createElement('button');
+        back.className='reel-back';
+        back.textContent='‹ Back';
+        back.onclick=()=>this.back();
+        box.querySelector('.ph-title')!.prepend(back);
+      }
+      this.reel?.rows().forEach(({title,detail,run},i)=>{
+        const button=row(i,'<span class="ph-from">'+esc(title)+'</span><span class="ph-preview">'+esc(detail)+'</span>',()=>this.choose());
+        button.classList.add(run?'reel-link':'reel-stat');
+        box.appendChild(button);
+      });
     } else if (s === 'grow') {
       const panel = this.grow;
       box.innerHTML = head(panel?.heading ?? 'Grow') + '<div class="grow-summary">' + esc(panel?.note || (panel ? 'Select an action below' : 'Connecting…')) + '</div>';

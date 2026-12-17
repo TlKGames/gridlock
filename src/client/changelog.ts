@@ -5,6 +5,7 @@ export type { ChangeEntry } from './changelogHistory';
 export const CHANGELOG: ChangeEntry[] = [
   { id: 700, date: '2026-12-16', title: 'Reel Deal', items: [
     'Double-click a rod in your bag to equip it in Main hand. Press P and open Reel Deal to save a reel, line, rig and bait or lure for each rod model.',
+    'Check Reel Deal for your catch history, missing species, personal bests and server standings. Released fish count toward records. Only kept fish can be sold.',
     'Face open water. Hold left click, then release to cast. Left click reels, right click lifts. Turn the wheel for drag or hold R and scroll for retrieve speed.',
     'Look for a dipping float, a tug on the rod tip or a pull on the line. Lift to set the hook and again to land a tired fish. Left click keeps it and right click releases it.',
     'Casting puts you in first person. Esc retrieves the line. You can walk around carrying a rod in any view.',

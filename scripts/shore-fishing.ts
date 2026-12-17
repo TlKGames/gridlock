@@ -1,3 +1,6 @@
+import { PhoneFishingLog } from '../src/client/hud/phoneFishingLog';
+import { fishBoard } from '../src/server/game/systems/fishBoard';
+import type { FishBoard } from '../src/shared/fishingLog';
 import assert from 'node:assert/strict';
 import { buyItem } from '../src/server/game/items/shop';
 import { cleanSettings } from '../src/shared/roomSettings';
@@ -13,9 +16,10 @@ import { CityMap } from '../src/shared/world/city';
 
 function open() {
   const room=new Room('FISH',1337), w=room.world;
+  let board:FishBoard|undefined;
   let line:LineState|undefined;
   let view:FishView|null=null;
-  const pl=room.join('Angler',{send(s){const m=JSON.parse(s); if(m.t==='line')line=m.line; if(m.t==='fish'){line=undefined;view=m.view;}},close(){}});
+  const pl=room.join('Angler',{send(s){const m=JSON.parse(s); if(m.t==='fishBoard')board=m.board; if(m.t==='line')line=m.line; if(m.t==='fish'){line=undefined;view=m.view;}},close(){}});
   room.stop();
   if (typeof pl==='string') throw Error(pl);
   const body=w.peds.get(pl.pid)!.body;
@@ -26,7 +30,7 @@ function open() {
     pl.gear=newGear();
     for (const grid of carried(pl.gear)) while(placeIn([grid],{i:itemIndex('candy'),n:1,u:newU()})) {}
   };
-  return {room,w,pl,move,send,wait,fill,line:()=>line,last:()=>view!,market:fishMarkets(w.map)[0].buyers[0]};
+  return {room,w,pl,move,send,wait,fill,board:()=>board,line:()=>line,last:()=>view!,market:fishMarkets(w.map)[0].buyers[0]};
 }
 const a=open(), {w,send,last,wait}=a;
 const {climateOdds}=await import('../src/server/game/systems/weather');
@@ -234,3 +238,76 @@ assert.match(c.last().note,/slipped/);
 assert.equal(c.last().stock.bait_spoon,1);
 assert.equal(c.last().total,25);
 console.log('Light line breaks, lure movement, slack, reusable spoons and nearby angler replication passed.');
+
+// Released catches count once but are never tagged, marketed or paid.
+startLine(0,1,1,0);
+play(c);
+c.send('release');c.send('release');c.send('keep');
+c.send('setup');
+const released=c.last().entries[0];
+assert(released.released && released.setup && released.feet && released.weather && released.temp);
+assert.equal(c.last().total,26);
+const summary=Object.values(c.last().stats!);
+assert.equal(summary.reduce((n,s)=>n+s.earned,0),fish.price);
+assert.equal(summary.reduce((n,s)=>n+s.released,0),1);
+assert.equal(summary.reduce((n,s)=>n+s.count,0),26);
+c.move(c.market);
+const balance=c.pl.cash;
+c.send('sell',{id:released.id});
+assert.equal(c.pl.cash,balance);
+c.send('board',{metric:'count'});
+assert.equal(c.board()!.rows[0].score,26);
+assert(c.board()!.rows[0].me);
+c.send('board',{metric:'biggest',species:fish.species});
+assert.equal(c.board()!.rows[0].species,fish.species);
+assert(!JSON.stringify(c.board()).includes('ownerKey'));
+await c.room.leave(c.pl);await c.room.persist();
+const d=open();
+d.send('setup');
+assert(d.last().entries[0].released);
+assert.equal(d.last().total,26);
+await d.room.leave(d.pl);
+let offline:FishBoard|undefined;
+const rival=d.room.join('Rival',{send(raw){const m=JSON.parse(raw);if(m.t==='fishBoard')offline=m.board;},close(){}});
+d.room.stop();
+if(typeof rival==='string')throw Error(rival);
+d.room.onMessage(rival,{t:'fish',op:'board',metric:'count'});
+assert.equal(offline!.rows[0].name,'Angler');
+assert.equal(offline!.rows[0].score,26);
+assert.equal(offline!.rows[0].me,false);
+const players=Array.from({length:14},(_,i)=>({ownerKey:'key'+i,name:'Angler '+i,
+  fishing:{tackle,entries:[{...fish,pounds:i<2?14:14-i,rare:i===0}]}}));
+const profiles={key0:{name:'Old name',fishing:players[0].fishing}};
+const top=fishBoard(profiles,players,'key13','weight');
+assert.equal(top.entrants,14);
+assert.equal(top.rows.length,11);
+assert.deepEqual(top.rows.slice(0,3).map(r=>r.rank),[1,1,3]);
+assert.equal(top.rows[10].rank,14);
+assert(top.rows[10].me);
+assert.equal(fishBoard(profiles,players,'key13','rare').entrants,1);
+assert.equal(fishBoard(profiles,players,'key13','species').rows[0].score,1);
+assert.equal(fishBoard(profiles,players,'key13','longest').rows[0].score,fish.inches);
+console.log('Release accounting, saved log, offline standings, ties and personal rank passed.');
+
+const commands:FishCommand[]=[];
+const log=new PhoneFishingLog(msg=>commands.push(msg));
+const view=d.last();
+const select=(title:string)=>log.rows(view).find(row=>row.title.startsWith(title))!.run!();
+select('Species checklist');
+assert.equal(log.rows(view).length,FISH.length+1);
+select('Show');
+assert.equal(log.rows(view).length,view.best.length+1);
+select('Show');
+assert.equal(log.rows(view).length,FISH.length-view.best.length+1);
+assert(log.back());
+select('Server leaderboard');
+select('Most catches');
+assert.equal(commands.at(-1)?.metric,'count');
+assert(log.receiveBoard(offline!));
+assert(log.rows(view).some(r=>r.title.includes('Angler') && r.detail==='26'));
+assert(log.back() && log.back());
+select('Catch log');
+select(FISH[released.species].name);
+assert(log.rows(view).some(row=>row.detail.includes('Released')));
+assert(log.rows(view).some(row=>row.detail.includes('ft of water')));
+console.log('Phone checklist filters, leaderboard navigation and catch detail passed.');

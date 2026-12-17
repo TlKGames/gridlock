@@ -948,6 +948,7 @@ export class Game {
         break;
       case 'fleet': this.fleet.receive(m.view); break;
       case 'angler': this.view.angler(m.pose);break;
+      case 'fishBoard': if(this.fishing.app.receiveBoard(m.board))this.phone.refreshReel();break;
       case 'line': this.fishing.line(m.line); break;
       case 'fish': this.fishing.receive(m.view); break;
       case 'profile':

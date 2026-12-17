@@ -473,6 +473,7 @@ export interface SalvageMark { x: number; y: number; label: string }
 
 export type S2C =
   | { t: 'fleet'; view: import('./commercial').FleetView | null }
+  | { t:'fishBoard'; board:import('./fishingLog').FishBoard }
   | { t:'angler'; pose:import('./fishing').AnglerPose }
   | { t: 'line'; line: import('./fishing').LineState }
   | { t: 'fish'; view: import('./fishing').FishView | null }

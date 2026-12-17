@@ -10,11 +10,13 @@ export { FISH, RODS, LINES, REELS, BAITS, RIGS };
 export interface Tackle { rod:number; line:number; bait:number; reel?:number; rig?:number; depth?:number }
 export interface Catch {
   id:string; species:number; inches:number; pounds:number; price:number; day:number; sold?:boolean;
+  released?:boolean; minute?:number; feet?:number; temp?:number; weather?:string; setup?:Tackle;
   record?:boolean; rare?:boolean; region?:Region; kind?:WaterKind;
 }
 export interface FishingBook { entries:Catch[]; tackle:Tackle; setups?:Record<number,Tackle> }
 export interface FishCommand {
-  t:'fish'; op:'setup'|'saveRig'|'open'|'cast'|'control'|'keep'|'release'|'sell'|'close'|'log';
+  t:'fish'; op:'board'|'setup'|'saveRig'|'open'|'cast'|'control'|'keep'|'release'|'sell'|'close'|'log';
+  metric?:import('./fishingLog').Ranking; species?:number;
   tackle?:Tackle; id?:string; page?:number; aim?:number; power?:number;
   speed?:number; wind?:boolean; lift?:boolean; drag?:number;
 }
@@ -30,6 +32,7 @@ export interface AnglerPose {
   pid:number; angle:number; distance:number; tension:number; lift:boolean; wind:boolean; rod:number;
 }
 export interface FishView {
+  stats?:Record<number,import('./fishingLog').SpeciesStats>;
   setup?:boolean; hand?:number; commercial?:boolean; market?:boolean; hours?:string; river?:number; kind?:WaterKind; region:Region;
   temp:number; bearing:number; stock:Record<string,number>; tackle:Tackle; note:string;
   total:number; page:number; entries:Catch[]; best:Catch[]; carried:Catch[];

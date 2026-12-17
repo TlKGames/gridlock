@@ -70,7 +70,7 @@ export class FishingPanel {
     }}));
     const hours=v.hours?'Fish market · '+v.hours:'No local fish buyer';
     if (this.tab===1) {
-      for (const c of v.entries) rows.push({name:species(c),sub:'Day '+c.day+' · '+measures(c),fixed:c.sold?'Sold $'+c.price:'$'+c.price});
+      for (const c of v.entries) rows.push({name:species(c),sub:'Day '+c.day+' · '+measures(c),fixed:c.released?'Released':c.sold?'Sold $'+c.price:'$'+c.price});
       if (!v.total) rows.push({name:'No catches yet',sub:'Keep a fish to record it here.'});
       if (v.page>0) rows.push({name:'Newer catches',onClick:()=>this.send({t:'fish',op:'log',page:v.page-1})});
       if ((v.page+1)*LOG_PAGE<v.total) rows.push({name:'Older catches',onClick:()=>this.send({t:'fish',op:'log',page:v.page+1})});
