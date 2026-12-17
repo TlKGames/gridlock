@@ -1,5 +1,5 @@
 import {channelOf,beachContour} from './shoreContours';
-import {beachBed,seaHeight,MEAN_SEA,tidal,bankBed,APRON,BEACH_GRADE} from './coastHeight';
+import {beachBed,seaHeight,MEAN_SEA,tidal,bankBed,armored,APRON,BEACH_GRADE} from './coastHeight';
 import { MAP_W, MAP_H } from './worldSpec';
 import { LEVEL_BAND } from './levels';
 import type { CityMap } from './city';
@@ -44,53 +44,81 @@ export function poolDepth(p:Rect,x:number){
   const u=(x-p.x0)/(p.x1-p.x0);
   return .18+.68*clamp(u*5)+1.52*clamp((u-.3)/.54);
 }
+function ease(t:number){
+  const u=clamp(t);
+  return u*u*(3-2*u);
+}
 export function inlandDepth(kind:Inland['kind'],bank:number,x:number,y:number){
-  const bed=1+.12*Math.sin(.62*x+.26*y)*Math.cos(y*.73);
-  return Math.min(kind==='lake'?10:kind==='pond'?2.65:1.58,
-    bank*(kind==='lake'?.57:kind==='pond'?.4:.31))*bed;
+  const run=.5+.5*Math.sin(.28*x+.16*y)*Math.cos(.21*y-.1*x);
+  const grain=.05*Math.sin(.62*x+.26*y)*Math.cos(y*.73);
+  // Broad littoral benches, a steeper break and a rounded basin. Creeks
+  // alternate between shallow riffles and scour pools along their run.
+  if(kind==='creek')return Math.min(1.9,bank*.38)*(.78+.52*run+grain);
+  const lake=kind==='lake';
+  const shelf=Math.min(bank*(lake?.45:.36),1.08);
+  const drop=ease((bank-2.7-run)/(lake?7:4));
+  return (shelf+drop*(lake?3.7:1.15)+ease((bank-8)/11)*(lake?4.3:.25))*(.93+.2*run+grain);
 }
 
-// Positive meters below the surface. The wet apron and the seabed share the same tide.
+// World height, independent of the tide and of walkable structures overhead.
+// The same profile drives fishing soundings, wading and the near-field mesh.
+export function seaFloor(map:CityMap,x:number,y:number,kind:'river'|'ocean'){
+  const r=map.river,s=map.shore;
+  const bed=kind==='ocean'?beachBed(map.city,x,y):bankBed(map,x,y);
+  if(bed!==undefined)return bed;
+  const coast=Math.max(0,s.lo-x,x-s.hiX,s.lo-y,y-s.hiY);
+  const c=r&&kind==='river'?channelOf(map):undefined;
+  const north=c?.scale(x,true)??1,south=c?.scale(x,false)??1;
+  const left=r?y-r.y0-north+1:0,right=r?r.y1-y-south+1:0;
+  const channel=Math.max(0,Math.min(left,right));
+  const baseEdge=Math.hypot(coast,channel);
+  let edge=baseEdge;
+  for(const beach of map.city.beaches??[]){
+    const f=beachContour(beach),u=(f.horizontal?x:y)-f.start;
+    const along=Math.max(0,Math.min(f.length,u));
+    const out=((f.horizontal?y:x)-f.base)*f.sign;
+    edge=Math.min(edge,Math.hypot(u-along,Math.max(0,-out,out-f.reach(along))));
+  }
+  const mix=riverShare(map,x,y,kind,MEAN_SEA);
+  const bar=Math.sin(.087*x+.04*y+map.city.seed)*Math.cos(.12*y-.031*x);
+  // Low sandbar, continental shelf and a sloping face to deeper water.
+  const ocean=.15*Math.min(edge,14)+.1*Math.max(0,edge-14)
+    +3.7*ease((edge-16-2*bar)/9)+.27*Math.max(0,edge-26)
+    -.46*ease((edge-6)/5)*(1-ease((edge-11)/5))*(.65+.35*bar);
+  // The deepest line moves between bends, away from the inside gravel bar.
+  const offset=(left-right)*.5-3*Math.sin(x*.039+map.city.seed);
+  const trough=1-ease(Math.abs(offset)/12);
+  const river=Math.min(3,edge*.4)+ease((edge-6)/7)*(1.2+trough*(3.8+bar));
+  let depth=(ocean*(1-mix)+river*mix)*(1+.04*Math.sin(x*.23)*Math.cos(y*.27));
+  // Even a vertical quay has water against it at low tide.
+  depth=Math.max(.4,depth);
+  if(c&&r){
+    const nearNorth=y<(r.y0+r.y1)/2;
+    const mid=s.lo+(Math.floor((x-s.lo)/c.step)+.5)*c.step;
+    if(armored(map,mid,nearNorth?r.y0+.12:r.y1-.12)){
+      const beyond=Math.min(y-r.y0-1.25*north,r.y1-y-1.25*south);
+      depth=.84+(depth-.84)*ease(beyond/5);
+    }
+  }
+  if(edge<baseEdge&&edge>=APRON){
+    const blend=ease((edge-APRON)/6);
+    depth=edge*BEACH_GRADE*(1-blend)+depth*blend;
+  }
+  return MEAN_SEA-depth;
+}
+
 export function depthAt(map:CityMap,x:number,y:number):number{
   const kind=waterAt(map,x,y);
   if(!kind){
     const p=poolAt(map,x,y);
     return p?poolDepth(p,x):0;
   }
-  const r=map.river;
   if(kind==='ocean'||kind==='river'){
-    const s=map.shore;
-    const tide=tidal(map.city)?seaHeight(map.city)-MEAN_SEA:0;
-    const bed=kind==='ocean'?beachBed(map.city,x,y):bankBed(map,x,y);
-    if(bed!==undefined)return Math.max(0,seaHeight(map.city)-bed);
-    const coast=Math.max(0,s.lo-x,x-s.hiX,s.lo-y,y-s.hiY);
-    // Distance to the closer curved bank. Switching sides on the old
-    // midpoint would put a depth step down the middle of a bend.
-    const c=r&&kind==='river'?channelOf(map):undefined;
-    const north=c?.scale(x,true)??1,south=c?.scale(x,false)??1;
-    const channel=r?Math.max(0,Math.min(y-r.y0-north+1,r.y1-y-south+1)):0;
-    const baseEdge=Math.hypot(coast,channel);
-    let edge=baseEdge;
-    for(const beach of map.city.beaches??[]){
-      const f=beachContour(beach),u=(f.horizontal?x:y)-f.start;
-      const along=Math.max(0,Math.min(f.length,u));
-      const out=((f.horizontal?y:x)-f.base)*f.sign;
-      edge=Math.min(edge,Math.hypot(u-along,Math.max(0,-out,out-f.reach(along))));
-    }
-    const mix=riverShare(map,x,y,kind);
-    const ocean=edge*.146+Math.max(0,edge-12)*.41;
-    const river=Math.min(7,edge*.38);
-    const deep=(ocean*(1-mix)+river*mix)*(1+.09*Math.sin(x*.23)*Math.cos(y*.27));
-    if(c&&r&&(north>1||south>1)){
-      const beyond=Math.min(y-r.y0-1.25*north,r.y1-y-1.25*south);
-      const blend=clamp(beyond/6);
-      return (.84+tide)*(1-blend)+(deep+tide)*blend;
-    }
-    if(edge<baseEdge&&edge>=APRON){
-      const blend=clamp((edge-APRON)/6);
-      return edge*BEACH_GRADE*(1-blend)+deep*blend+tide;
-    }
-    return deep+tide*clamp(edge/3);
+    if(tidal(map.city))return Math.max(0,seaHeight(map.city)-seaFloor(map,x,y,kind));
+    const s=map.shore,r=map.river;
+    const edge=Math.max(0,s.lo-x,x-s.hiX,s.lo-y,y-s.hiY);
+    return (kind==='river'&&r?Math.min(7,.38*Math.min(y-r.y0,r.y1-y)):
+      .146*edge+.41*Math.max(0,edge-12))*(1+.09*Math.sin(x*.23)*Math.cos(y*.27));
   }
   const a=inlandAt(map.city.inland,x,y);
   if(a)return inlandDepth(a.kind,bankDistance(a,x,y),x,y);

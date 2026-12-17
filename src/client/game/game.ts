@@ -1482,7 +1482,7 @@ export class Game {
     this.hedges.update(dt, this.store, vr);
     worksSteam(this.map.city, this.fx, disp, dt);
     this.fixtures.update(dt);
-    this.water.update(dt,rain,this.weather.sky.storm);
+    this.water.update(dt,rain,this.weather.sky.storm,this.stage.camera.position);
     this.jetBridges.update(this.store, dt);
     this.jobs.update(dt, this.you, disp, this.fx.glow, night, this.store.serverNow(), this.players.find((p) => p.id === this.myId), this.sound, up?.f ?? 0, this.snapMark);
     this.story.update(dt, this.fx.glow);

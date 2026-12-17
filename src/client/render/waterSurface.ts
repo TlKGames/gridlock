@@ -1,3 +1,4 @@
+import { bedField,bedGLSL } from './bedField';
 import {TIDE_RANGE,bankLine,seaHeight,MEAN_SEA,BEACH_GRADE} from '../../shared/world/coastHeight';
 import * as THREE from 'three';
 import { Rng } from '../../shared/rng';
@@ -66,7 +67,7 @@ const looks={
   creek:['#165359','#92c6ad',.22,1.32,.64],
 } as const;
 
-// One opaque pass with the scene's normal shadow, fog and lighting pipeline.
+// Keep depth writes for spray and glass drawn after the water.
 // Coast and river share the same wave phases, even across different meshes.
 export class WaterSurface {
   private tile=waveTile();
@@ -86,9 +87,12 @@ export class WaterSurface {
     const {river,shore}=this.map,linked=!!river && this.map.city.edge==='sea' && (kind==='river'||kind==='ocean');
     const [deep,shallow,amplitude,speed,foam]=looks[linked?'ocean':kind];
     const mat=new THREE.MeshStandardMaterial({color:deep,roughness:.25});
+    const showBed=!!this.map.city.landscape;
+    mat.transparent=showBed;
     const field=a&&shoreField(a);
-    mat.customProgramCacheKey=()=>['surface',kind,linked,!!field].join('-');
+    mat.customProgramCacheKey=()=>['surface',kind,linked,!!field,showBed].join('-');
     mat.onBeforeCompile=sh=>{
+      if(showBed)Object.assign(sh.uniforms,bedField(this.map));
       Object.assign(sh.uniforms,{
         bankLine:this.bank,tideShift:this.drift,seaScroll:this.scroll,waveMap:{value:this.tile},waterTime:this.clock,waterWeather:this.weather,
         waterDeep:{value:new THREE.Color(deep)},waterShelf:{value:new THREE.Color(shallow)},
@@ -123,6 +127,7 @@ export class WaterSurface {
       `);
       sh.fragmentShader=`
         #define BODY_${kind}
+        ${showBed?'#define BED_WINDOW\n'+bedGLSL:''}
         ${linked?'#define MOUTH':''}
         ${field?'#define BANK_FIELD':''}
         #ifdef BODY_ocean
@@ -212,6 +217,19 @@ const surfaceGLSL=`
   #elif defined(BODY_creek)
     bed=min(1.58,.31*shoreDist);
   #endif
+  #ifdef BED_WINDOW
+    vec3 nearbyBed=localBed(waterXY);
+    // Fade before a refracted line of sight can leave the modeled bed.
+    nearbyBed.b*=1.-smoothstep(6.,12.,distance(cameraPosition.xz,waterXY));
+    #if !defined(BODY_river) && !defined(BODY_ocean)
+      nearbyBed.b*=smoothstep(.08,.58,nearbyBed.r);
+    #endif
+    float actualDepth=nearbyBed.r;
+    #if defined(BODY_river) || defined(BODY_ocean)
+      actualDepth=max(.0,actualDepth-tideShift*${BEACH_GRADE});
+    #endif
+    bed=mix(bed,actualDepth,nearbyBed.b);
+  #endif
   float patchiness=texture2D(waveMap,p/26.+.014*chop.xy).b;
   float farFade=1.-smoothstep(22.,135.,length(vViewPosition));
   float offshore=1.-fresh;
@@ -279,6 +297,12 @@ const surfaceGLSL=`
     clearWater=.22;
   #elif defined(BODY_creek)
     clearWater=.78;
+  #endif
+  #ifdef BED_WINDOW
+    // Lose bottom contrast at grazing angles, under foam and during storms.
+    float transmission=(.52+.48*clearWater)*exp(-.33*bed)*smoothstep(.14,.76,eyeRay.y);
+    diffuseColor.a=1.-transmission*nearbyBed.b*(1.-bubbles)*(1.-.62*wind);
+    clearWater*=1.-nearbyBed.b;
   #endif
   bodyColor=mix(bodyColor,bedColor,clearWater*exp(-bed*.84)*farFade);
   diffuseColor.rgb=mix(bodyColor,vec3(.84,.95,.93),bubbles);

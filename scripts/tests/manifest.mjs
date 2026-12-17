@@ -136,6 +136,7 @@ export const CHECKS = [
   { script: 'district-relief', covers: ['src/shared/world/districtRelief.ts','src/client/{hud/mapLayers,game/route}.ts','src/server/game/mapStats.ts'] },
   { script: 'street-grades', covers: ['src/shared/world/{alignment,streetGrades,pavement,collision}.ts','src/client/render/{streetGround,groundAtlas,streetDrainage,cityScene}.ts'] },
   { script: 'landscape', covers: ['src/shared/{landscape,roomSettings,world/districtRelief}.ts','src/client/front/screens/games.ts'] },
+  { script: 'submerged', covers: ['src/shared/world/{aquaticHabitat,bathymetry,waterways}.ts','src/client/render/{submerged,bedField,waterSurface,groundDetail,water}.ts'] },
   { script: 'shore-contours', covers: ['src/shared/world/{shoreContours,coastHeight,bathymetry,waterways}.ts','src/client/render/{beaches,shoreWorks,waterSurface,coastalWater,water}.ts','src/client/hud/{mapArt,tidalMap}.ts'] },
   { script: 'tidal-coast', covers: ['src/shared/world/{coastHeight,city,bathymetry,collision}.ts','src/client/render/{beaches,coastalWater,shoreWorks,water,waterSurface}.ts','src/server/game/world.ts'] },
   { script: 'swimming', covers: ['src/shared/world/{waterways,bathymetry,yardLayout}.ts','src/server/game/systems/{players,movement}.ts','src/client/game/predict.ts','src/client/render/{waterPose,worldView,basinWater,waterSurface}.ts'] },

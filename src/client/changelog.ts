@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 707, date: '2026-12-16', title: 'Below the surface', items: [
+    'Look down through calm shallows for sandbars, stones and swaying grass. The plants vary with region, depth and current.',
+    'Follow the deeper river channel or fish the edge of a lake shelf. Fishing depth and the transition from wading to swimming follow the same bottom you see nearby.',
+  ] },
   { id: 706, date: '2026-12-16', title: 'Bayhaven heights and tides', items: [
     'Choose Flat, Plains, Hilly or Mountainous under Map terrain when creating a game. Fine-tune elevation, coastal curves and river bends separately. Existing worlds start on Hilly.',
     'Climb higher neighborhoods and rural ridges. Check the Elevation map for heights in feet.',

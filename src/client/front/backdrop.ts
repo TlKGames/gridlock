@@ -213,7 +213,7 @@ export class Backdrop {
     // within the shot; handOver restores per-frame shadows for traffic and the player.
     if (this.t - this.shadowAt >= 1) { cs.stage.sun.shadow.needsUpdate = true; this.shadowAt = this.t; }
     cs.meshes.uniforms.uNight.value = cs.stage.lighting.night;
-    cs.water.update(dt);
+    cs.water.update(dt,0,0,cs.stage.camera.position);
     // The month's look, by the game's own hooks (game.ts frame): the trees, lawns and snow lying
     // (render/seasonLook.ts), the rinks and December's lights. In a snowy month, a fresh cover on
     // the streets and a light snow falling (front/backdropSnow.ts), at the remembered time of day.
