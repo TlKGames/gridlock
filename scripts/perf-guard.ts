@@ -173,7 +173,7 @@ try {
   let late = 0, measured = 0;
   const run = async (ticks: number) => {
     const wall: number[] = [];
-    let c = 0, peak = 0, peakStart = 0, detail = '';
+    let thread = 0, c = 0, peak = 0, peakStart = 0, detail = '';
     for (let n = 0; n < ticks; n++, k++) {
       for (const [i, pl] of players.entries()) pl.queue.push(input(i));
       if (traceSlow) { w.traceStep = observe; steps = []; breakdown.clear(); }
@@ -182,6 +182,8 @@ try {
       last = s; saving = largest = 0; label = '';
       room.tick(mark);
       const elapsed = performance.now() - s;
+      const used = before && process.threadCpuUsage(before);
+      if (used) thread += (used.user + used.system) / 1000;
       wall.push(elapsed);
       if (elapsed > peak) {
         peak = elapsed;
@@ -194,7 +196,6 @@ try {
       if (elapsed > 33 && k >= WARM_S * TICK_HZ) {
         late++;
         if (reference) misses.push({ tick: k, start: s, end: s + elapsed });
-        const used = before && process.threadCpuUsage(before);
         if (totals) {
           const top = [...costs].filter(([, c]) => c.tick === k)
             .sort((a, b) => b[1].current - a[1].current).slice(0, 5);
@@ -217,7 +218,7 @@ try {
     const overlap = pauses.reduce((ms, p) => ms + Math.max(0,
       Math.min(peakStart + peak, p.end) - Math.max(peakStart, p.start)), 0);
     detail += `, recorded GC overlap ${overlap.toFixed(1)} ms`;
-    return { wall, cpuMean: c / ticks, peak, detail };
+    return { wall, thread, cpuMean: c / ticks, peak, detail };
   };
   const warm = await run(WARM_S * TICK_HZ);
   const aged: number[] = [];
@@ -227,6 +228,7 @@ try {
   for (let i = 0; i < 4; i++) segs.push(await run((MEASURE_S / 4) * TICK_HZ));
   const wall = segs.flatMap((s) => s.wall).sort((a, b) => a - b);
   console.log('Steady ticks above 33 ms', wall.filter(t => t > 33).length, 'of', wall.length);
+  if (typeof process.threadCpuUsage === 'function') console.log('Steady thread CPU mean ms', (segs.reduce((n,s)=>n+s.thread,0)/wall.length).toFixed(3));
   record('tick cpu mean', Math.min(...segs.map((s) => s.cpuMean)));
   record('tick wall p99', wall[Math.ceil(wall.length * 0.99) - 1]);
   record('entities simulated', w.peds.size + w.vehicles.size);
@@ -238,12 +240,13 @@ try {
   const census = (room as unknown as { census: { residents: unknown[]; households: unknown[] } }).census;
   let midnightDetail = '', hourDetail = '';
   const records = () => census.residents.length + census.households.length;
-  let worstHour = 0, worstMidnight = 0, after1 = 0;
+  let agedThread = 0, worstHour = 0, worstMidnight = 0, after1 = 0;
   for (let d = 0; d < DAYS; d++) {
     const from = Math.floor(w.gameMinutes / 60) % 24;
     for (let h = from; h < 24; h++) {
       w.gameMinutes = (h + 1) * 60 - 0.5;
-      const { peak, detail, wall: window } = await run(30);
+      const { peak, detail, thread, wall: window } = await run(30);
+      agedThread += thread;
       aged.push(...window);
       if (h === 23) {
         if (peak > worstMidnight) { worstMidnight = peak; midnightDetail = detail; }
@@ -253,6 +256,7 @@ try {
     }
     if (d === 0) after1 = records();
   }
+  if (aged.length && typeof process.threadCpuUsage === 'function') console.log('Calendar thread CPU mean ms', (agedThread/aged.length).toFixed(3));
   gc.disconnect();
   if (reference) {
     reference.ref();

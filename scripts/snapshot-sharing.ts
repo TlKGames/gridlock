@@ -31,14 +31,20 @@ for (const f of [0, 0.06, 0.18, 0.35, 1]) {
   assert.equal(packedDamage(car), damageLevels(car).reduce((n, d, i) => n | (d << (2 + i * 2)), 0));
 }
 const shared = new SnapshotRows();
-buildSnapshot(w, a, shared);
-buildSnapshot(w, b, shared);
+const firstView = buildSnapshot(w, a, shared);
+const secondView = buildSnapshot(w, b, shared);
+assert(firstView.t === 's' && secondView.t === 's');
+assert(firstView.you.transit && firstView.you.transit === secondView.you.transit);
+assert.equal(firstView.you.pid, a.pid);
+assert.equal(secondView.you.pid, b.pid);
+
 for (const id of [car.id, walker.id]) {
   assert(a.sent.has(id));
   assert.equal(a.sent.get(id), b.sent.get(id));
 }
 const prior = a.sent.get(car.id)!;
-buildSnapshot(w, a, new SnapshotRows());
+const nextView = buildSnapshot(w, a, new SnapshotRows());
+assert(nextView.t === 's' && nextView.you.transit !== firstView.you.transit);
 assert.equal(a.sent.get(car.id), prior, 'stationary car reuses the unchanged wire row');
 car.siren = !car.siren;
 buildSnapshot(w, b, new SnapshotRows());

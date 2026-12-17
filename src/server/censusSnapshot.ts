@@ -14,17 +14,20 @@ interface Tracker {
   households: Map<number, number[]>;
   indexed: number;
   indexedHomes: number;
+  housingRevision: number;
   playerHomes?: Household[];
 }
 const trackers = new WeakMap<Census, Tracker>();
 
 export function trackCensus(census: Census): void {
   if (trackers.has(census)) return;
-  const tracker: Tracker = { track, active: new Set(), cached: new WeakMap(), raw: new WeakMap(), households: new Map(), indexed: census.residents.length, indexedHomes: census.households.length };
+  const tracker: Tracker = { housingRevision: 0, track, active: new Set(), cached: new WeakMap(), raw: new WeakMap(), households: new Map(), indexed: census.residents.length, indexedHomes: census.households.length };
   trackers.set(census, tracker);
   function track<T extends object>(row: T, encode: (o: object) => string, index = -1): T {
     const seen = new WeakMap<object, object>();
     const before = (target: object, key: PropertyKey) => {
+      if (target === row && (index < 0 ? key === 'owner' || key === 'tenant' || key === 'gone' ||
+          key === 'lot' || key === 'sale' || key === 'let' : key === 'household' || key === 'deceased')) tracker.housingRevision++;
       if (index < 0 && target === row && (key === 'owner' || key === 'tenant')) tracker.playerHomes = undefined;
       for (const frame of tracker.active) {
         if (!frame.has(row)) frame.set(row, tracker.cached.get(row) ?? encode(row));
@@ -91,6 +94,7 @@ export function appendResident(census: Census, row: Resident): Resident {
     row = t.track(row, encodeResident, i);
     moveMember(t, i, undefined, row.household);
     t.indexed++;
+    t.housingRevision++;
   }
   census.residents.push(row);
   return row;
@@ -101,10 +105,18 @@ export function appendHousehold(census: Census, row: Household): Household {
   if (t && census.households.length === t.indexedHomes) {
     row = t.track(row, JSON.stringify);
     t.indexedHomes++;
+    t.housingRevision++;
     if (row.owner !== undefined || row.tenant) t.playerHomes?.push(row);
   }
   census.households.push(row);
   return row;
+}
+
+// Only reuse a partially scanned market if every row has a write barrier.
+export function housingRevision(census: Census) {
+  const t = trackers.get(census);
+  return t && t.indexed === census.residents.length && t.indexedHomes === census.households.length
+    ? t.housingRevision : undefined;
 }
 
 /** Read hot fields without re-entering the proxy. Writes still use the tracked row. */

@@ -90,6 +90,20 @@ function cornerPoints(entry: LanePoints, exit: LanePoints) {
   return Array.from({length: 9}, (_, i) => cornerPoint(entry, exit, i/8));
 }
 
+// One extension can request several corners. Consume the original search
+// until a forced turn, a new destination or a change in road closures.
+const guidance = new WeakMap<DriveState, { path: number[]; at: number; water: number }>();
+function nextRoad(w: World, d: DriveState, from: number, to: number) {
+  const water = floodHead(w.city);
+  let plan = guidance.get(d);
+  if (!plan || plan.water !== water || plan.path[plan.at] !== from || plan.path.at(-1) !== to) {
+    plan = {path: findRoute(w, from, to), at: 0, water};
+    guidance.set(d, plan);
+  }
+  const next = plan.path[++plan.at];
+  return next === undefined ? undefined : segBetween(w, from, next)?.id;
+}
+
 /** Appends the next lane (and the turn into it) to the traffic polyline. */
 function extend(w: World, d: DriveState, goal?: Destination, avoidExit?: number): void {
   const seg = w.city.segs[d.seg];
@@ -129,8 +143,7 @@ function extend(w: World, d: DriveState, goal?: Destination, avoidExit?: number)
     const point = goal?.pullOver ?? d.patrolTarget!;
     const positive = frontage.axis === 'h' ? point.y > frontage.y0 : point.x < frontage.x0;
     const target = w.city.nodes[positive ? frontage.a : frontage.b];
-    const route = findRoute(w, node.id, target.id);
-    const desired = route.length > 1 ? segBetween(w, node.id, route[1])?.id : frontage.id;
+    const desired = nextRoad(w, d, node.id, target.id) ?? frontage.id;
     // Heading somewhere in particular (a valet, a service car): the turn it needs from either lane,
     // or a U-turn at the junction when it's going the wrong way, or it carries on past its street,
     // block after block.

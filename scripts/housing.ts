@@ -46,6 +46,9 @@ try {
   const pick = () => census.households.find(h => !h.gone && !h.sale && !h.owner && w.city.lots[h.lot].property === undefined &&
     members(h.id).length && members(h.id).every(r => !r.job?.role))!;
   const empty = pick();
+  // Prepare a complete occupancy scan, then invalidate it before the hour.
+  for (let i = 0; i < 30; i++) market.update();
+  assert.equal(empty.emptySince, undefined);
   for (const r of members(empty.id)) r.deceased = true;
   for (let i = 0; i <= RULES.homeVacantHours && !empty.sale; i++) hour();
   assert.ok(empty.sale && empty.sale.price === market.asking(empty), 'listed at its Sellestimate once nobody lives there');

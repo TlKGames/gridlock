@@ -19,7 +19,7 @@ type Search = { start: Point; plan: Detour; moves: Generator<void, Point[]>; cel
 type Rooms = readonly (Interior | undefined)[];
 const roomsFor = (w: World, a: Point, goal: Point): Rooms => [roomAt(w, a.x, a.y), roomAt(w, goal.x, goal.y)];
 const queues = new WeakMap<World, { tick: number; waiting: Map<Ped, Search> }>();
-const DETOUR_BUDGET_MS = 1.5;
+const DETOUR_BUDGET_MS = 0.8, DETOUR_STEPS = 64;
 const detours = new WeakMap<Ped, Detour>();
 // Reuse a short, clear stretch for a few simulation ticks. Nearby people are
 // still checked every tick, and physics resolves contact on every step.
@@ -177,6 +177,7 @@ export function advanceFootRoutes(w: World): void {
   if (!queue || queue.tick === w.time || !queue.waiting.size) return;
   queue.tick = w.time;
   const deadline = aiNow() + DETOUR_BUDGET_MS;
+  let remaining = DETOUR_STEPS;
   do {
     const [walker, search] = queue.waiting.entries().next().value!;
     queue.waiting.delete(walker);
@@ -202,7 +203,7 @@ export function advanceFootRoutes(w: World): void {
       search.plan.steps = next.value;
       search.plan.retry = w.time + 0.65;
     } else queue.waiting.set(walker, search);
-  } while (queue.waiting.size && aiNow() < deadline);
+  } while (queue.waiting.size && --remaining > 0 && aiNow() < deadline);
 }
 
 const fenceRevision = new WeakMap<Ped, number>();

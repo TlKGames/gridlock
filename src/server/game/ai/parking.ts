@@ -291,15 +291,17 @@ const missedCurbs = new WeakMap<Vehicle, { lot: number; goalX: number; goalY: nu
 
 // Keep only the next bay, never a prior tick's clearance or live claims.
 const pendingCurbs = new WeakMap<Vehicle, { goal: Destination; next: CurbSpot; time: number }>();
-const CURB_SLICE_MS = 0.5;
+const CURB_SLICE_MS = 0.35, CURB_CANDIDATES = 2;
 
 export function cruisingCurb(w: World, v: Vehicle, goal: Destination) {
   const b = v.body, miss = missedCurbs.get(v);
   if (!v.parkingTarget && miss && miss.lot === goal.lot && miss.goalX === goal.pullOver.x && miss.goalY === goal.pullOver.y &&
       w.time < miss.retry && Math.hypot(b.x - miss.x, b.y - miss.y) < 0.75 && Math.abs(angleDiff(b.angle, miss.angle)) < 0.08) return;
   const pending = pendingCurbs.get(v);
+  // A second request in this tick cannot consume another slice.
+  if (!v.parkingTarget && pending?.goal === goal && pending.time === w.time) return;
   pendingCurbs.delete(v);
-  const resume = !v.parkingTarget && pending?.goal === goal && w.time - pending.time < 0.25 ? pending.next : undefined;
+  const resume = !v.parkingTarget && pending?.goal === goal && w.time < pending.time + 0.25 ? pending.next : undefined;
   const spot = chooseCurb(w, v, goal, aiNow() + CURB_SLICE_MS, resume);
   if (pendingCurbs.has(v)) return; // Continue next tick without the failed-search cooldown.
   if (spot) missedCurbs.delete(v);
@@ -337,7 +339,7 @@ export function chooseCurb(w: World, v: Vehicle, goal: Destination, deadline = I
   const first = resume ? Math.max(0, candidates.indexOf(resume)) : 0;
   for (let i = first; i < candidates.length; i++) {
     const spot = candidates[i];
-    if (i > first && deadline !== Infinity && aiNow() >= deadline) {
+    if (i > first && deadline !== Infinity && (i-first >= CURB_CANDIDATES || aiNow() >= deadline)) {
       pendingCurbs.set(v, { goal, next: spot, time: w.time });
       return;
     }

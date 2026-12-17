@@ -48,7 +48,7 @@ for(const [label,time,sky] of [
   }
   const before=counts.slice(),samples:number[]=[],late:Record<string,number>={};
   const misses:{tick:number;start:number;ms:number;phase:string;phaseMs:number;cpuMs:number}[]=[];
-  let peakHeap=heap(),last=0,largest=0,phase='',worst=0,where='',part=0,index=0;
+  let thread=0,peakHeap=heap(),last=0,largest=0,phase='',worst=0,where='',part=0,index=0;
   function mark(key:string){
     const now=performance.now(),dt=now-last;
     if(dt>largest){phase=key;largest=dt;}
@@ -61,10 +61,11 @@ for(const [label,time,sky] of [
     room.tick(mark);
     mark('tail');
     const elapsed=last-start;
+    const spent=process.threadCpuUsage(cpu);
+    thread+=(spent.user+spent.system)/1000;
     samples.push(elapsed);
     if(elapsed>33){
       late[phase]=(late[phase]??0)+1;
-      const spent=process.threadCpuUsage(cpu);
       misses.push({cpuMs:round((spent.user+spent.system)/1000),tick:i,start,ms:elapsed,phase,phaseMs:round(largest)});
     }
     if(elapsed>worst){worst=elapsed;part=largest;where=phase;index=i;}
@@ -85,7 +86,7 @@ for(const [label,time,sky] of [
   assert.equal(w.players.size,3);
   if(label==='peak')assert(closed()>0);
   if(label==='return')assert.equal(floodWire(w.city),undefined);
-  console.log(JSON.stringify({seed,label,ticks:samples.length,p95:percentile(.95),p99:percentile(.99),
+  console.log(JSON.stringify({seed,label,ticks:samples.length,threadMean:round(thread/samples.length),p95:percentile(.95),p99:percentile(.99),
     worst:round(worst),index,where,part:round(part),late,peakHeap,retained:await collected(),
     peds:w.peds.size,vehicles:w.vehicles.size,sent,sea:round(seaHeight(w.city)),closed:closed()}));
   if(label==='peak'||label==='return'){

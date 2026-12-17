@@ -598,21 +598,22 @@ export class ResidentPool {
   }
 
   private updateOccupant(r: Resident): void {
-    if (r.nightPost !== undefined && this.w.nightWork?.reserved(r)) return;
-    if (this.w.peds.has(this.active.get(r.id) ?? 0)) return;
-    const old = r.occupiedLot;
-    if (old === undefined || r.deceased) { this.occupants.delete(r); return; }
+    const view = residentView(this.census, r);
+    if (view.nightPost !== undefined && this.w.nightWork?.reserved(r)) return;
+    if (this.w.peds.has(this.active.get(view.id) ?? 0)) return;
+    const old = view.occupiedLot;
+    if (old === undefined || view.deceased) { this.occupants.delete(r); return; }
     // In the hospital (ai/gurney.ts): kept in till they're let out, then out of its door like anyone.
-    if (r.ward !== undefined) {
-      if (this.w.gameDay * 1440 + this.w.gameMinutes < r.ward) return;
+    if (view.ward !== undefined) {
+      if (this.w.gameDay * 1440 + this.w.gameMinutes < view.ward) return;
       delete r.ward;
     }
-    const target = scheduledLot(this.census, r, this.w.gameMinutes);
+    const target = scheduledLot(this.census, view, this.w.gameMinutes);
     const due = target !== old;
     // Staff walk to their posts: the post they're working or due at, else (heading home from it) either.
-    const staffJob = staffAt(r, this.w.gameMinutes);
+    const staffJob = staffAt(view, this.w.gameMinutes);
     if (staffJob && !due && target === staffJob.lot && (this.w.gameMinutes - staffJob.start + 1440) % 1440 < staffJob.duration) return;
-    const householdCars = staffJob ? undefined : this.parking && this.w.registry.owned('house:' + r.household);
+    const householdCars = staffJob ? undefined : this.parking && this.w.registry.owned('house:' + view.household);
     let carNearby = false;
     if (due && householdCars) for (const car of householdCars) {
       if (this.w.nearestPlayerDist2(car.parked.x, car.parked.y) < RULES.spawnRadius[1] ** 2) { carNearby = true; break; }

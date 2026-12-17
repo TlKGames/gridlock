@@ -162,7 +162,17 @@ const ARM_IN = 0.6;
 
 // Only shared during one synchronous broadcast. Visibility, names, hit history,
 // acknowledgements and delta baselines remain private to each player.
+function publicMap(w: World) {
+  const works = worksPositions(w);
+  return {
+    towTruck: recoveryMarker(w,'regular'), heavyTowTruck: recoveryMarker(w,'heavy'), yardTractor: recoveryMarker(w,'tractor'),
+    ...(w.city.railway ? { transit: { buses: busPositions(w), trains: trainPositions(w) } } : {}),
+    ...(works.length ? { works } : {}),
+  };
+}
+
 export class SnapshotRows {
+  map?: ReturnType<typeof publicMap>;
   readonly people = new Map<number, number[]>();
   readonly cars = new Map<number, number[]>();
   readonly seats = new Map<number, number[]>();
@@ -316,7 +326,7 @@ export function buildSnapshot(w: World, pl: Player, shared?: SnapshotRows): S2C 
   w.traceStep?.(pl.pid, 'Build player state');
   const sn = snowWire(w, pl);
   const ch = w.choir?.wire(center);
-  return { t: 's', hf: recordHitFrame(w, pl, e), st: Math.round(w.time * 1000), ack: pl.ack, gt: Math.round(w.gameMinutes * 10) / 10, gd: w.gameDay, cd: w.calendarDay, wx: weatherWire(w), flood:floodWire(w.city), bolt: w.bolt, salvage: salvageMark(w, pl), flyover: w.flyover.mark(), corn: w.corn.near(center.x, center.y), balls: w.snowballs.nearby(w, center.x, center.y), awakened: w.salvage?.phase === 'awake' || undefined, ...(sn ? { sn } : {}), you: youState(w, pl, me, stalls), e: changed, k: kept, fx, names, ...(oc.length ? { oc } : {}), ...(ch ? { ch } : {}) };
+  return { t: 's', hf: recordHitFrame(w, pl, e), st: Math.round(w.time * 1000), ack: pl.ack, gt: Math.round(w.gameMinutes * 10) / 10, gd: w.gameDay, cd: w.calendarDay, wx: weatherWire(w), flood:floodWire(w.city), bolt: w.bolt, salvage: salvageMark(w, pl), flyover: w.flyover.mark(), corn: w.corn.near(center.x, center.y), balls: w.snowballs.nearby(w, center.x, center.y), awakened: w.salvage?.phase === 'awake' || undefined, ...(sn ? { sn } : {}), you: youState(w, pl, me, stalls, shared), e: changed, k: kept, fx, names, ...(oc.length ? { oc } : {}), ...(ch ? { ch } : {}) };
 }
 
 /** Splits entities into changed (sent in full) and unchanged (sent as ids only). */
@@ -367,7 +377,7 @@ function rigMotion(v: Vehicle | undefined, seat: number): number[] {
   return m && m.at === v!.trailer ? [m.rate, m.vx, m.vy] : [];
 }
 
-function youState(w: World, pl: Player, p: Ped | undefined, stalls: YouState['stalls']): YouState {
+function youState(w: World, pl: Player, p: Ped | undefined, stalls: YouState['stalls'], shared?: SnapshotRows): YouState {
   const v = p?.vehicle ? w.vehicles.get(p.vehicle) : undefined;
   const b = v && p!.seat === 0 ? v.body : p?.body;
   const ramp = rampView(w, pl);
@@ -380,7 +390,7 @@ function youState(w: World, pl: Player, p: Ped | undefined, stalls: YouState['st
     ...(v?.voyageDock ? { voyage: true } : {}),
     ...(v?.skipper ? {workboat:true} : {}),
     ...(v?.spec.movement==='plane' && w.registry.get(v)?.hangar ? {ownPlane:true} : {}),
-    towTruck: recoveryMarker(w,'regular'), heavyTowTruck: recoveryMarker(w,'heavy'), yardTractor: recoveryMarker(w,'tractor'),
+    ...(shared ? shared.map ??= publicMap(w) : publicMap(w)),
     pid: pl.pid, vid: v?.id ?? 0, wa: actionWire(p), cv: p?.coverState ?? 0,
     ...(p?.cook ? { cook: [p.cook.wi, a2(w.time - p.cook.since), WEAPONS[p.weapons[p.wi]?.w]?.projectile?.fuse ?? 0] as [number, number, number] } : {}),
     ...(p ? { pose: [poseOf(p).crouch, poseOf(p).side, poseOf(p).hug] as [number, number, number] } : {}),
@@ -393,9 +403,6 @@ function youState(w: World, pl: Player, p: Ped | undefined, stalls: YouState['st
     hp: Math.ceil(p?.hp ?? 0), ar: Math.ceil(p?.armor ?? 0), cash: pl.cash, bank: pl.bank, xp: pl.xp, wl: pl.wanted, heat: Math.round(pl.heat),
     // Each gun: [weapon, ammo, clip, bought, ...its fitted parts' item indices].
     w: p ? p.weapons.map((h) => [h.w, h.ammo, h.clip, h.bought ? 1 : 0, ...(h.parts ?? [])]) : [], wi: p?.wi ?? 0, rl: p ? a2(p.reloadT) : 0,
-    ...(w.city.railway ? { transit: { buses: busPositions(w), trains: trainPositions(w) } } : {}),
-    // The road crews' plows and sweepers out on the streets, for the maps (systems/roadCrew.ts).
-    ...(worksPositions(w).length ? { works: worksPositions(w) } : {}),
     // Down, and getting someone up (systems/revive.ts).
     ...(pl.down ? { down: Math.ceil(pl.down) } : {}),
     ...(pl.reviving ? { rv: [pl.reviving.pid, Math.min(1, Math.round(pl.reviving.t / RULES.revive.hold * 100) / 100)] as [number, number] } : {}),

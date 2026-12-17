@@ -323,6 +323,8 @@ console.log('Box truck waits for oncoming traffic, clears an angled taxi and mer
     rig.parkingTarget = marked;
     assert.equal(cruisingCurb(scene, car, goal), undefined);
     assert.equal(available.mock.callCount(), 1);
+    assert.equal(cruisingCurb(scene, car, goal), undefined);
+    assert.equal(available.mock.callCount(), 1, 'a repeated request cannot spend a second curb slice in the same tick');
     const first = available.mock.calls[0].arguments[1];
     scene.time += 1 / 30;
     delete rig.parkingTarget;

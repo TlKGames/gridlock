@@ -31,6 +31,7 @@ export type TraceWalk = (p: Ped, start: number, end: number) => void;
 // Once normal AI work has used its share of a room tick, stationary cars entering
 // or leaving parking can hold the brake until their next decision. Keep their order across ticks.
 const STOPPED_DRIVER_BUDGET_MS = 5;
+const ROUTINE_WALKS = 48;
 const stoppedDriverQueues = new WeakMap<World, Map<Ped, Vehicle>>();
 
 function canWaitAtRest(p: Ped, v: Vehicle): boolean {
@@ -52,6 +53,7 @@ export function updateAi(w: World, dt: number, traceWalk?: TraceWalk): void {
 
 function decide(w: World, dt: number, traceWalk?: TraceWalk): void {
   const deadline = aiNow() + STOPPED_DRIVER_BUDGET_MS;
+  let walks = ROUTINE_WALKS;
   const tick = Math.round(w.time * TICK_HZ);
   const stagger = dt <= 1 / TICK_HZ + 1e-6 && w.players.size > 0;
   let queue = stoppedDriverQueues.get(w);
@@ -118,17 +120,20 @@ function decide(w: World, dt: number, traceWalk?: TraceWalk): void {
       continue;
     }
     if (queue.size) queue.delete(p);
-    // Keep steering between routine decisions. A deferred walker always
-    // gets its next decision, without churning a weak set every other tick.
+    // Distribute routine steering by ID. Keep perception and movement live,
+    // and always service a deferred decision before spending new slots.
     if (p.walkDeferred) p.walkDeferred = false;
     else if (!p.vehicle && !p.busTrip && !p.railTrip &&
         !p.duty && !p.ownRng && !p.trigger && !ai.squad && !ai.crew && ai.panicT <= 0 &&
         ai.task === 'wander' && ai.crossing === 'none' && p.spec.behaviour === 'civilian' &&
-        (p.commute ? cruisingOnFoot(p) && ((p.id + tick) % 2 === 0 || aiNow() >= deadline)
-          : aiNow() >= deadline || (stagger && (tick + p.id) % 2 === 0 &&
-            (p.ctl.mx || p.ctl.my) && w.nearestPlayerDist2(p.body.x, p.body.y) > 75 ** 2))) {
-      p.walkDeferred = true;
-      continue;
+        (!p.commute || cruisingOnFoot(p))) {
+      const moving = p.ctl.mx || p.ctl.my;
+      const alternate = (tick + p.id) % 2 === 0;
+      if ((stagger && ((moving && alternate) || --walks < 0)) ||
+          (p.commute && alternate) || aiNow() >= deadline) {
+        p.walkDeferred = true;
+        continue;
+      }
     }
     const task = p.vehicle ? 'driver' : 'walker';
     w.traceWork?.(task);

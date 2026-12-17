@@ -313,14 +313,19 @@ function planMoveSlice(w: World, v: Vehicle, e: Maneuver, nearby: Traffic, budge
   }
   // A moving flatbed needs a short search from its current velocity. Once stopped
   // it can exhaust the larger search over multiple ticks without losing its turning arc.
-  const deadline = aiNow() + (budgetMs ?? (movingPickup ? 10 : 4));
+  // Civilian parking is resumable at each steering candidate. Leave the
+  // moving pickup and service budgets intact, including tug/flatbed turns.
+  const civil = !v.recoveryDriver && !v.serviceGoal && !v.publicService && !movingPickup;
+  let remaining = civil ? 24 : Infinity;
+  const budget = budgetMs ?? (movingPickup ? 10 : 4);
+  const deadline = aiNow() + (civil ? Math.min(0.8, budget) : budget);
   do {
     const result = search.moves.next(nearby);
     if (result.done) {
       parkingSearches.delete(e);
       return result.value;
     }
-  } while (aiNow() < deadline);
+  } while (--remaining > 0 && aiNow() < deadline);
 }
 
 const retreatSteps = new WeakMap<{x:number; y:number; angle:number}, Maneuver>();
