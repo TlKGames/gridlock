@@ -2,7 +2,7 @@ import {marinaSites,deckHeight,type Marina} from './marinas';
 import {cleanLandscape,type Landscape} from '../landscape';
 import {DistrictRelief,reliefOf} from './districtRelief';
 import {beachBed,seaHeight,bankBed} from './coastHeight';
-import { UNIVERSE } from '../packs';
+import { SERVICES, UNIVERSE } from '../packs';
 import { DEFAULT_REGION } from '../regions';
 import { addInland, inlandAt } from './waterways';
 import { addGarageBlocks, inCourt } from './garageBlock';
@@ -28,7 +28,7 @@ import { layoutReserveSites } from './reserveSite';
 import { generatedPlaces } from './placeLooks';
 import { fountainObstacles } from './parkLayout';
 import { rinkObstacles } from './rinks';
-import { interiorsOf, type Interior } from './interiors';
+import { buildInterior, interiorsOf, type Interior } from './interiors';
 import { floorOf, LEVEL_BAND } from './levels';
 import { PlaceBuilder } from './placegen';
 import { genGraph, genLayout } from './roadgen';
@@ -196,6 +196,18 @@ export function generateCity(seed: number, options: { landscape?: Landscape; sub
   // Keep the original obstacle order even when the market frontage changes.
   city.obstacles.splice(stallIndex, 0, ...stallObstacles(city));
   if (options.garageBlock !== false) addGarageBlocks(city, map, options.suburbanLayout ?? 2);
+  // Keep every previously saved interior index, including garage blocks.
+  const depot = city.services.find(p => SERVICES[p.spec].id === 'swiftbox');
+  if (depot) {
+    const lot = city.lots[depot.lot];
+    if (lot.building && lot.front >= 0) {
+      const room = buildInterior(depot, false, city.buildings.indexOf(lot.building), lot, 'warehouse', seed);
+      if (room) {
+        depot.counter = { x: room.counter.x, y: room.counter.y };
+        city.interiors.push(room);
+      }
+    }
+  }
   city.region=DEFAULT_REGION;
   if(UNIVERSE.id==='bayhaven'){addInland(city);new DistrictRelief(map);}
   return city;

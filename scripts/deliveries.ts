@@ -109,6 +109,7 @@ function tryDrop(drop: Drop): string | null {
   // around by sidestepping when they block the way.
   let anchor = { x: me.body.x, y: me.body.y }, since = 0, head: { x: number; y: number } | null = null, aside = 0, side = 0, last = { x: me.body.x, y: me.body.y }, slow = 0;
   const at = () => `"${run().objective}" at (${me.body.x.toFixed(1)}, ${me.body.y.toFixed(1)})`;
+  let reachedStep = false;
   for (let t = 0; t < 30 * 40; t++) {
     if (s.i > 0) return picked && !me.carrying ? null : 'missing pickup or handoff';
     if (me.carrying) picked = true;
@@ -117,7 +118,11 @@ function tryDrop(drop: Drop): string | null {
     // then walk through the marked doorway until the job points to the counter.
     const mark = run().point;
     const entering = me.carrying && mark && drop.entry && far(mark, drop.entry) < 0.1;
-    const p = mark?.hint ?? (entering ? drop.inner : mark);
+    // Reach the marked step before turning through the opening. A diagonal
+    // shortcut toward the inside can alternate around a barn wall on replans.
+    if (entering && far(me.body, drop.entry!) < .85) reachedStep = true;
+    const through = entering && reachedStep;
+    const p = mark?.hint ?? (through ? drop.inner : mark);
     if (!p) return `no arrow (${s.phase})`;
     const d = far(me.body, p);
     // Stuck: hardly moved in four seconds (a way around can lead away from the arrow first).

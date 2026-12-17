@@ -1,0 +1,130 @@
+import { Mode, type S2C } from '../../../shared/protocol';
+import { address, atLine, BATCH, destination, INLET, lineFloor, locked, starter, TOOLS, VAN,
+  type LineCommand, type Parcel } from '../../../shared/warehouse';
+import type { Player } from '../entities';
+import type { World } from '../world';
+
+/** One authority per room. Revisions protect builder commands, independent of belt motion. */
+export class Warehouse {
+  private line = starter();
+  private floor;
+  private next = 0;
+  private serial = 0;
+  private visited = new Map<number, Set<number>>();
+
+  constructor(private w: World) {
+    this.floor = lineFloor(w.city);
+    this.load();
+  }
+
+  get running() { return this.line.running; }
+
+  private load() {
+    this.line.parcels = Array.from({ length: BATCH }, (_, i) => ({
+      id: ++this.serial, lane: i % 2 ? 'B' : 'A', at: 'truck', sorted: false,
+    }));
+    this.visited.clear();
+  }
+
+  sync(pl: Player, note?: string) {
+    if (this.floor) pl.send({ t: 'warehouse', line: this.line, note } satisfies S2C);
+  }
+
+  private broadcast() {
+    for (const pl of this.w.players.values()) this.sync(pl);
+  }
+
+  handle(pl: Player, m: LineCommand) {
+    const w = this.w, p = w.peds.get(pl.pid), line = this.line;
+    if (!p || w.players.get(pl.id) !== pl || pl.gone || pl.jailed || pl.mode !== Mode.Foot || p.vehicle ||
+        p.dead || p.down || p.move || p.body.alt > .2 || !atLine(this.floor, p.body.x, p.body.y)) return;
+    if (m.revision !== line.revision) return this.sync(pl, 'Line changed. Check the floor and try again.');
+    switch (m.op) {
+      case 'edit': {
+        const { at, tool } = m;
+        if (!Number.isInteger(at) || at < 0 || at >= line.cells.length || locked(at) || !TOOLS.includes(tool)) return;
+        if (tool === line.cells[at]) return;
+        if (tool === 'empty' && line.parcels.some(p => p.at === at)) return this.sync(pl, 'Reroute the parcel before removing its belt.');
+        if (tool !== 'empty' && (destination(at, tool, 'A') < 0 || destination(at, tool, 'B') < 0))
+          return this.sync(pl, 'That machine points off the floor.');
+        line.cells[at] = tool;
+        this.visited.clear();
+        break;
+      }
+      case 'pause':
+        if (!line.running) return;
+        line.running = false;
+        break;
+      case 'start':
+        if (line.running || line.parcels.every(p => p.at === 'van')) return;
+        delete line.jam;
+        line.running = true;
+        this.next = w.time + .75;
+        break;
+      case 'next':
+        if (line.running || !line.parcels.every(p => p.at === 'van')) return;
+        this.load();
+        break;
+      default: return;
+    }
+    line.revision++;
+    this.broadcast();
+  }
+
+  private jam(at: number, reason: string) {
+    this.line.running = false;
+    this.line.jam = { at, reason };
+    this.line.revision++;
+    this.broadcast();
+  }
+
+  update() {
+    const line = this.line;
+    if (!line.running || this.w.time < this.next) return;
+    this.next = this.w.time + .75;
+    // Reserve destinations against the start-of-step occupancy. Never mutate a
+    // parcel during planning, even if a different parcel jams later in this step.
+    const occupied = new Set(line.parcels.map(p => p.at));
+    const moves: [Parcel, number | 'van'][] = [];
+    let waiting = INLET;
+    for (const p of line.parcels) {
+      if (p.at === 'van') continue;
+      if (p.at === 'truck') {
+        if (!occupied.has(INLET)) {
+          occupied.add(INLET);
+          moves.push([p, INLET]);
+        }
+        continue;
+      }
+      const at = p.at, source = line.cells[at];
+      if (at === VAN[p.lane]) {
+        moves.push([p, 'van']);
+        continue;
+      }
+      const to = destination(at, source, p.lane);
+      if (to < 0) return this.jam(at, 'Redirect the belt');
+      if (line.cells[to] === 'empty') return this.jam(at, 'Add a belt at ' + address(to));
+      if (to === INLET || this.visited.get(p.id)?.has(to)) return this.jam(at, 'Redirect the loop');
+      if (locked(to) && (to !== VAN[p.lane] || (!p.sorted && source !== 'sort')))
+        return this.jam(at, 'Route through a sorter to van ' + p.lane);
+      if (occupied.has(to)) { waiting = at; continue; }
+      occupied.add(to);
+      moves.push([p, to]);
+    }
+    if (!moves.length) return this.jam(waiting, 'Redirect the blocked belts');
+    for (const [p, to] of moves) {
+      if (typeof p.at === 'number') {
+        if (line.cells[p.at] === 'sort') p.sorted = true;
+        const seen = this.visited.get(p.id) ?? new Set<number>();
+        seen.add(p.at);
+        this.visited.set(p.id, seen);
+      }
+      p.at = to;
+    }
+    if (line.parcels.every(p => p.at === 'van')) {
+      line.running = false;
+      line.revision++;
+    }
+    this.broadcast();
+  }
+}

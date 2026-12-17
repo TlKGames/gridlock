@@ -1,5 +1,6 @@
 // Saved placements address rooms by array index. Keep the expected IDs independent
 // of the generator, otherwise a reorder on both sides of a reload would pass.
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { Room } from '../src/server/room';
 import { SAVE_VERSION } from '../src/server/persist';
@@ -23,10 +24,33 @@ const appended: Record<number, number[][]> = {
   1346: [],
 };
 
+// Ordered [lot, building, layout] checksums from #716 for both layouts.
+// The new depot follows the last garage, whose index differs between layouts.
+const expected: Record<number, string[]> = {
+  1337: ["4ac2490b0af96a3a1be0","7ab2628a93cefcfe791c"],
+  1338: ["de83e03a5a3698b8d501","e7a2cd3d13fb2a7fb3fe"],
+  1339: ["2f62cffc578a890b4292","712bc897f0de196b5053"],
+  1340: ["d323525accf2a4a88bdd","31c2046ec813777fefb4"],
+  1341: ["2fe5941efd052672a808","2fe5941efd052672a808"],
+  1342: ["3ab5f153fb7c167b04dc","9fed608c9f3ce8f55f58"],
+  1343: ["4c5026d71731c590d640","cbcabc07ab1fd674bc5e"],
+  1344: ["088c578558ff0879e7a5","f4fbc611f64ac6a3ef07"],
+  1345: ["109a732c450eeae3be67","109a732c450eeae3be67"],
+  1346: ["34204127ec8c80e235ad","34204127ec8c80e235ad"],
+};
+
 function checkRooms(seed: number) {
   const pilot = generateCity(seed, { suburbanLayout: 1 });
   const city = generateCity(seed, { suburbanLayout: 2 });
-  for (const [k, before] of pilot.interiors.entries()) {
+  for (const [layout, map] of [pilot, city].entries()) {
+    const depot = map.interiors.at(-1)!;
+    assert.equal(depot.place.verb, 'depot');
+    assert(depot.props.some(p => p.kind === 'belt'));
+    const ids = map.interiors.slice(0, -1).map(i => [i.place.lot, i.building, i.layout]);
+    const hash = createHash('sha256').update(JSON.stringify(ids)).digest('hex').slice(0, 20);
+    assert.equal(hash, expected[seed][layout], 'pre-warehouse room order ' + seed);
+  }
+  for (const [k, before] of pilot.interiors.slice(0, -1).entries()) {
     const after = city.interiors[k], label = `seed ${seed}, saved room ${k}`;
     assert(after, label);
     assert.equal(after.place.lot, before.place.lot, label);

@@ -38,7 +38,7 @@ export const SERVICES: ServiceSpec[] = [
     jobs: 20, roadCrew: { plow: 'plow', sweeper: 'sweeper', count: 8, crew: ['road_crew'], speed: 8, deploy: 2, worth: 1, sweeps: 6, pace: 9 } },
   // Swiftbox: the city's everything-store. One fulfillment center out by an arterial in the
   // industrial district, two or three blocks long; its vans go round the houses delivering.
-  { id: 'swiftbox', name: 'Swiftbox Fulfillment', verb: 'depot', mapLabel: 'Fulfillment depot', zones: ['industrial'], count: 1, sign: '#f08a24', signText: 'SWIFTBOX',
+  { id: 'swiftbox', counterHours: 'continuous', name: 'Swiftbox Fulfillment', verb: 'depot', mapLabel: 'Fulfillment depot', zones: ['industrial'], count: 1, sign: '#f08a24', signText: 'SWIFTBOX',
     campus: { blocks: 3, fleet: 46 }, jobs: 60,
     rounds: { vehicle: 'swiftbox_van', count: 4, crew: ['courier'], stops: 5, dwell: 18, parked: 10 },
     // Swifties: the little robots rolling the sidewalks with everything else (peds.ts `swifty`).

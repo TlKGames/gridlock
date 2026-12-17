@@ -43,6 +43,7 @@ const MODERN_WALL: Record<Interior['layout'], string> = {
   cells: '#d9d2bc', mess: '#d8d4c4', sale: '#b9a27c', plant: '#e4e6e4', orphanage: '#c9b99a',
 };
 const MODERN_PROP: Record<PropKind, string> = {
+  dockTruck: '#243147', dockVan: '#243147',
   counter: '#6e5136', shelf: '#b9bdc2', table: '#7a5a3a', booth: '#a63a3a', bar: '#4a2a1a',
   rack: '#a9773d', desk: '#5f6368', stool: '#2a2a2a', dance: '#7a3aa0', bench: '#7a5a3a', bars: '#4a4e54', gallery: '#8f8a80',
   lift: '#8d949b', stairs: '#6d6a64', bed: '#d9d2c4', piano: '#1e1a18', slots: '#c9a227',
@@ -69,6 +70,7 @@ const OLD_WALL: Record<Interior['layout'], string> = {
   cells: '#d9d2bc', mess: '#d8d4c4', sale: '#b9a27c', plant: '#e4e6e4', orphanage: '#c9b99a',
 };
 const OLD_PROP: Record<PropKind, string> = {
+  dockTruck: '#243147', dockVan: '#243147',
   counter: '#5a3a22', shelf: '#7a5a3a', table: '#6a4a2e', booth: '#5a3e26', bar: '#4a2a16',
   rack: '#8a6a40', desk: '#5a3e26', stool: '#3e2a1a', dance: '#9a7650', bench: '#6a4a2e', bars: '#3a3836', gallery: '#7a7468',
   lift: '#6a4a2e', stairs: '#6a4a2e', bed: '#cfc2a2', piano: '#2a1c14', slots: '#8a6a40',
@@ -235,6 +237,7 @@ export class Interiors {
     // Stocked shelving and fridges draw their own bodies; the rest stand on the plain furniture.
     const whole = stockRoom(i.layout, i.room, i.props.filter((p) => !this.furnished.has(p) && !this.felt.has(p)), add, i);
     for (const p of i.props) {
+      if (p.kind === 'dockTruck' || p.kind === 'dockVan') continue; // LineView draws the models
       if (this.furnished.has(p) || whole.has(p)) continue;
       const c = p.kind === 'table' && this.felt.has(p) ? FELT : dances.includes(p) ? '#0c0c0f' : p.color ?? PROP[p.kind];
       for (const q of furnitureParts(p, i.room)) add(q.r, q.y, q.h, shaded(c, q.shade));

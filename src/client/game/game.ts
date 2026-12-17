@@ -127,6 +127,8 @@ import { FleetPanel } from '../hud/commercial';
 import { depthAt, SWIM_DEPTH } from '../../shared/world/bathymetry';
 import { ROD_SLOTS } from '../../shared/gearGrid';
 import { railDistance, RODS } from '../../shared/fishing';
+import { WarehousePanel } from '../hud/warehouse';
+import { LineView } from '../render/warehouse';
 import { FieldPanel } from '../hud/cultivation';
 import { fieldAt } from '../../shared/cultivation';
 import { FishingPanel } from '../hud/fishing';
@@ -341,6 +343,9 @@ export class Game {
   private owners = new Map<number, string>();
   private fleet = new FleetPanel(this.pane,msg=>this.conn.send(msg),()=>this.input.pressEnter());
   private fishing = new FishingPanel(this.pane, msg => this.conn.send(msg),()=>this.fleet.open(),s=>this.hud.notify(s,'info'),()=>this.phone.refreshReel());
+  private warehouse = new WarehousePanel(this.pane, msg => this.conn.send(msg));
+  private lineView: LineView;
+  private byLine = false;
   private fields = new FieldPanel(this.pane, msg => this.conn.send(msg), p => this.bigMap.onWaypoint(p), () => this.gameDay);
   private fieldSite?: ReturnType<typeof fieldAt>;
   private fishAction?: string;
@@ -404,6 +409,7 @@ export class Game {
     const meshes = cs.meshes;
     this.fx = new Effects(this.stage.scene, this.stage.flash);
     this.foliageFx = new SeasonalParticles(this.stage.scene, city);
+    this.lineView = new LineView(this.stage.scene, city);
     this.livestock = new LivestockView(this.stage.scene, city);
     this.campFires = new CampFires(this.stage.scene, city);
     this.candles = new CandleLights(this.stage.scene);
@@ -775,6 +781,7 @@ export class Game {
         if (this.downNear) break; // held, it's getting them up (input.ts sends it held)
         if (this.builder.active) { this.builder.place(); break; }
         if (this.you?.workboat || this.fishAction==='Boatyard') { this.fleet.open(); break; }
+        if (this.byLine) { this.warehouse.open(); break; }
         if (this.fields.openDriver(this.map.city)) break;
         if (this.fieldSite) { this.fields.open(this.map.city, this.fieldSite); break; }
         if (this.fishAction==='Fish market' && this.you?.mode === Mode.Foot) { this.fishing.open(); break; }
@@ -1002,6 +1009,7 @@ export class Game {
         break;
       }
       case 'angler': this.view.angler(m.pose);break;
+      case 'warehouse': this.lineView.receive(m.line); this.warehouse.receive(m.line, m.note); break;
       case 'fields': this.fields.receive(this.map.city, m.fields); break;
       case 'fishBoard': if(this.fishing.app.receiveBoard(m.board))this.phone.refreshReel();break;
       case 'line': this.fishing.line(m.line); break;
@@ -1487,6 +1495,7 @@ export class Game {
     this.placed.show(this.interiors.openIndex);
     this.placed.putGlows(this.fx.glow);
     // The camps' burn barrels, alight from dusk (render/campView.ts).
+    this.lineView.update(ts, this.cam.x, this.cam.y);
     this.livestock.update(ts, this.cam.x, this.cam.y);
     this.campFires.update(this.fx, this.fx.glow, disp ?? { x: this.cam.x, y: this.cam.y }, night, dt);
     this.candles.update(this.store, this.fx.glow, disp ?? { x: this.cam.x, y: this.cam.y }, night);
@@ -1741,6 +1750,7 @@ export class Game {
     this.hud.setFlight(flight || [keel,course,this.fleet.course(own,!!you.workboat)].filter(Boolean).join('\n'));
     const fieldPrompt = this.fields.driverPrompt(this.map.city, own);
     const freeOnFoot = you.mode === Mode.Foot && own.alt <= .2 && !swimming(this.map,own) && !you.down && !this.pane.isOpen && !this.builder.active && !this.downNear;
+    this.byLine = freeOnFoot && this.lineView.near(own.x, own.y);
     this.fieldSite = freeOnFoot ? fieldAt(this.map.city, own.x, own.y) : undefined;
     const nearbyFish = freeOnFoot ? (atYard(this.map.city,own.x,own.y) ? 'Boatyard' : this.fishing.near(this.map,own.x,own.y)) : undefined;
     this.fishAction=nearbyFish;
@@ -1752,6 +1762,7 @@ export class Game {
       : trainer && sortie ? 'Flight options'
       : trainer ? (own.alt <= 0 && airspeed < 1 ? (you.ownPlane ? 'Store Skylark' : 'Return trainer') : null)
       : you.mode === Mode.Foot && atDesk(this.map.city,own.x,own.y) ? 'Flight school & hangars'
+      : this.byLine ? 'Swiftbox sorting line'
       : fieldPrompt ? fieldPrompt
       : this.fieldSite ? (this.fieldSite.buyer ? 'Grain buyer' : 'Work wheat field')
       : this.fishAction ? this.fishAction

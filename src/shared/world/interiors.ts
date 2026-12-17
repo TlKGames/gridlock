@@ -29,7 +29,7 @@ import { shopRoom } from './shopLayout';
 import { warehouseRoom } from './warehouseLayout';
 import { WORLD } from './worldSpec';
 
-export type PropKind = 'counter' | 'shelf' | 'table' | 'booth' | 'bar' | 'rack' | 'desk' | 'stool' | 'dance' | 'bench' | 'bars'
+export type PropKind = 'dockTruck' | 'dockVan' | 'counter' | 'shelf' | 'table' | 'booth' | 'bar' | 'rack' | 'desk' | 'stool' | 'dance' | 'bench' | 'bars'
   | 'lift' | 'stairs' | 'bed' | 'step' | 'stepDown' | 'rail' | 'nosing' | 'nosingDown' | 'piano' | 'slots'
   | 'stage' | 'pole' | 'seat' | 'couch' | 'pool' | 'dartboard' | 'shuffleboard' | 'jukebox' | 'keno'
   /** A drinks fridge; a kitchen's cooking line and steel prep tables; a DJ's booth; a bay curtain; a
@@ -331,7 +331,7 @@ function buildRoom(place: Place, property: boolean, building: number, lot: Lot, 
   } else if (layout === 'arcade') {
     ({ counter, clerk } = arcadeRoom(ctx));
   } else {
-    ({ counter, clerk } = warehouseRoom(ctx));
+    ({ counter, clerk } = warehouseRoom(ctx, !property && SERVICES[place.spec]?.id === 'swiftbox'));
   }
   return { place, property, building, layout, room: F.rect(ia0, ia1, T, iD), wallH: airport ? TERMINAL_H : WALL_H, walls, props, counter, clerk,
     clerkArch: counterTrade(!!property, place.spec)?.arch ?? ((!property && SERVICES[place.spec]?.clerk) || RULES.clerk), guards: [], floors: [], ...(desk ? { desk } : {}), ...(bench ? { bench } : {}), ...(zones.length ? { zones } : {}), ...(airport ? { terminal: airport } : {}) };

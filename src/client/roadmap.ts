@@ -117,10 +117,11 @@ export const ROADMAP: RoadmapItem[] = [
     summary: 'Sail between connected coastal maps.',
     details: 'Choose an available sea route offshore and arrive with your passengers and cargo in the neighboring region. Route rules and map transfers are still planned.',
     progress: [{ change: 699, line: 'Cruise past the island and follow a bearing back to shore.' }] },
-  { id: 'swiftbox-warehouse', group: 'Work and money', title: 'The Swiftbox warehouse', state: 'Planned',
+  { id: 'swiftbox-warehouse', group: 'Work and money', title: 'The Swiftbox warehouse', state: 'In progress',
     summary: 'Run the Swiftbox warehouse floor: belts, sorters and a target each shift.',
     details: 'Lay belts and place machines across the depot floor to unload the trucks, sort the parcels and load the vans. Parcels really move along the belts, and a jam stops the line until someone clears it. Hit each shift\'s target to unlock faster gear, and anyone who walks in sees what you built.',
     progress: [
+      { change: 717, line: 'Build one shared sorting line, fix jams and load two vans.' },
       { change: 116, line: 'Swiftbox trucks travel the city.' },
     ] },
   { id: 'ships', group: 'Work and money', title: 'Ships', state: 'Planned',

@@ -12,7 +12,7 @@ const { Room } = await import('../src/server/room');
 const { RULES, PROPERTIES, ITEMS, itemIndex } = await import('../src/shared/packs');
 const { deliveryStop, orderHomes } = await import('../src/server/game/systems/roverHomes');
 const { orderComing, runOrders, cancelOrder } = await import('../src/server/game/systems/roverOrders');
-const { carried, stowItem, everything, isBought } = await import('../src/server/game/items/gear');
+const { carried, newGear, newU, placeIn, stowItem, everything, isBought } = await import('../src/server/game/items/gear');
 const { deliveryCounter } = await import('../src/server/game/items/shop');
 const { deliveryProduct } = await import('../src/shared/delivery');
 const { HOME_HANDOFF_SECONDS } = await import('../src/shared/protocol');
@@ -82,6 +82,13 @@ reject(() => order(home.id), /money/i);
 pl.bank = 500;
 console.log('PASS residence, counter identity, location, stock, hours and funds');
 
+// The 5×4 starter grid now has space. Fill it explicitly for the waiting
+// and refund cases, then restore the customer's gear for a successful order.
+const starter = pl.gear;
+pl.gear = newGear();
+for (const grid of carried(pl.gear)) {
+  while (placeIn([grid], { i: itemIndex('candy'), n: 1, u: newU() })) {}
+}
 const before = total(), price = deliveryProduct('burger')!.total;
 assert.equal(price, 17);
 const arrive = () => {
@@ -139,6 +146,7 @@ assert.equal(total(), before);
 console.log('PASS service counter, move-out and one refund');
 
 go(diner.counter!);
+pl.gear = starter;
 stowItem(carried(pl.gear), itemIndex('daypack'), 1, { gear: pl.gear });
 order(home.id);
 w.gameMinutes = 0;

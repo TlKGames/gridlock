@@ -28,6 +28,7 @@ import { Cell, newCell } from './game/missions/cell';
 import { Business } from './game/systems/business';
 import { Robberies } from './game/systems/robbery';
 import { LapDances } from './game/systems/lapDances';
+import { Warehouse } from './game/systems/warehouse';
 import { Cultivation } from './game/systems/cultivation';
 import { ShoreFishing } from './game/systems/shoreFishing';
 import { Rinks } from './game/systems/rinks';
@@ -397,6 +398,7 @@ export class Room {
     w.useDoor = (p) => this.doorways.use(p);
     this.robberies = new Robberies(w, this.econ.owners, this.business);
     this.lapDances = new LapDances(w);
+    this.warehouse = new Warehouse(w);
     this.cultivation = new Cultivation(w, save?.cultivation, pl => { if (pl) this.sendSave(pl); this.checkpoint(); });
     this.fishing = new ShoreFishing(w,()=>this.checkpoint(),()=>this.profiles);
     this.rinks = new Rinks(w);
@@ -562,6 +564,7 @@ export class Room {
   readonly lapDances: LapDances;
   /** The parks' skating rinks: the huts, who's skating, the rinks' own skaters (game/systems/rinks.ts). */
   readonly rinks: Rinks;
+  readonly warehouse: Warehouse;
   readonly cultivation: Cultivation;
   readonly fishing: ShoreFishing;
   readonly races: Races;
@@ -687,6 +690,7 @@ export class Room {
     }
     pl.send({ t: 'welcome', landscape: w.city.landscape, suburbanLayout: w.city.suburbanLayout ?? 2, id: pl.id, room: this.code, seed: w.seed, maxPlayers: RULES.maxPlayers, dpm: w.calendar.daysPerMonth, cd: w.calendarDay } satisfies S2C);
     pl.send({ t: 'settings', settings: w.settings } satisfies S2C);
+    this.warehouse.sync(pl);
     this.cultivation.sync(pl);
     if (this.recoveryNotice) w.notify('warn', this.recoveryNotice, pl);
     if (w.cheated) pl.send({ t: 'cheats' } satisfies S2C); // a game where cheats were used (systems/cheats.ts)
@@ -1083,6 +1087,7 @@ export class Room {
         else this.world.notify('warn','Wait for your payment to finish saving.',pl);
         break;
       case 'fleet': this.commercial.handle(pl,msg); break;
+      case 'warehouse': this.warehouse.handle(pl, msg); break;
       case 'field': this.cultivation.handle(pl, msg); break;
       case 'fish': this.fishing.handle(pl,msg); break;
       case 'rink': this.rinks.handle(pl, msg); break;
@@ -1716,6 +1721,7 @@ export class Room {
     g.run('Grow', () => this.grow.tick());
     // Who's on skates on a rink, before anyone moves (game/systems/rinks.ts).
     g.run('Rinks', () => this.rinks.update());
+    if (this.warehouse.running) g.run('Swiftbox', () => this.warehouse.update());
     g.run('Field work', () => this.cultivation.update());
     this.fishing.update();
     g.run('Players', () => processPlayers(w, DT, Math.floor(this.acc / TICK_MS + 1e-7)));

@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 717, date: '2026-12-17', title: 'Inside Swiftbox', items: [
+    'Walk into Swiftbox Fulfillment and press E beside the conveyor. Choose a direction or sorter, then select a square. Everyone in the room shares the same floor.',
+    'Start the line to unload eight numbered parcels. A goes up at the sorter and B goes down. Repair a broken route and restart to clear a jam.',
+    'Check the truck, belt and both vans before calling the next truck. The line lasts for the current room session.',
+  ] },
   { id: 716, date: '2026-12-17', title: 'From tractor to grain truck', items: [
     'Walk into a W field and choose a tractor pass. Drive straight to work the strip. Stop to detach or refit the plow, seeder or sprayer. Return equipment at the end of each pass.',
     'Hire a hand for 45 game minutes or drive the combine yourself. Interrupted passes resume at the field without another charge.',

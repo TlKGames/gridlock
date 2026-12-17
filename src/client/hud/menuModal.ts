@@ -22,6 +22,8 @@ export interface MenuContent {
   tabs?: MenuTab[];
   rows: MenuRow[];
   leadingRows?: MenuRow[];
+  /** Persistent controls keep their input targets while live state changes. */
+  controls?: HTMLElement;
   html?: string;
   /** Controller B / back and the top-right button; defaults to closing. */
   back?: () => void;
@@ -220,6 +222,13 @@ export class MenuModal {
     else {
       if (c.leadingRows) this.appendRows(body, c.leadingRows);
       if (c.html) body.insertAdjacentHTML('beforeend', c.html);
+      if (c.controls) {
+        body.append(c.controls);
+        for (const row of c.controls.querySelectorAll('[data-menu-row]')) {
+          const buttons = Array.from(row.querySelectorAll<HTMLButtonElement>('button:enabled'));
+          if (buttons.length) this.grid.push(buttons);
+        }
+      }
       this.appendRows(body, c.rows);
     }
     this.box.appendChild(body);

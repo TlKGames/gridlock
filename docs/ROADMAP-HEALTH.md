@@ -2,6 +2,12 @@
 
 **December 17, 2026 · TlKGames/gridlock · [original audit at c0e149c](https://github.com/TlKGames/gridlock/tree/c0e149cd4efeef6c593be208032dbe3e909a7614) · Branch review through #704**
 
+## Swiftbox sorting line · #717
+
+Enter Swiftbox Fulfillment on foot and press E beside the conveyor. Remove C3 on the starter line, start the truck and check the jam at B3. Have a second player place a right belt at C3, then restart. Eight unique IDs should end up split evenly between vans A and B. The next truck brings fresh IDs.
+
+Run `node scripts/test-all.mjs warehouse-line deliveries interiors coop garage-interiors`. Layout and parcels live in the running room. Restart persistence, shift goals and upgrades follow in Branch 40.
+
 ## Farm operations · #716
 
 At a wheat strip, choose a tractor or combine pass. Drive straight ahead. Stop, open the equipment menu and detach the implement. Moving without it must leave progress unchanged. Reattach and back up to the last worked section, or return the machine and resume from the field. Each paid tractor task costs $5 less than hand work. The combine is free.
@@ -34,8 +40,8 @@ Of the 56 cards on the [original roadmap](https://github.com/TlKGames/gridlock/b
 |---|---:|---|---|
 | Shipped | 41 | The original player experience works, even if follow-ups remain | What’s New |
 | Close | 0 | One specific behavior remains to finish or verify | In progress |
-| Partial | 0 | A promised part works, with substantial gameplay still missing | In progress |
-| Foundation | 8 | A relevant asset, setting or related system exists | Planned |
+| Partial | 1 | A promised part works, with substantial gameplay still missing | In progress |
+| Foundation | 7 | A relevant asset, setting or related system exists | Planned |
 | Planned | 7 | No dedicated implementation found on main | Planned |
 
 ## What to tackle next
@@ -111,12 +117,12 @@ Branch counts below describe each release at the time. Use the live totals above
 | Seasons and holidays | 4 | 0 | 0 | 1 | 3 | 8 |
 | The city | 5 | 0 | 0 | 4 | 1 | 10 |
 | Crime and the law | 6 | 0 | 0 | 0 | 0 | 6 |
-| Work and money | 6 | 0 | 0 | 1 | 1 | 8 |
+| Work and money | 6 | 0 | 1 | 0 | 1 | 8 |
 | You and your phone | 4 | 0 | 0 | 0 | 0 | 4 |
 | The people of Bayhaven | 4 | 0 | 0 | 0 | 0 | 4 |
 | Story | 4 | 0 | 0 | 0 | 0 | 4 |
 | Game modes | 0 | 0 | 0 | 2 | 2 | 4 |
-| Total | 41 | 0 | 0 | 8 | 7 | 56 |
+| Total | 41 | 0 | 1 | 7 | 7 | 56 |
 
 ### Menus
 
@@ -184,7 +190,7 @@ Branch counts below describe each release at the time. Use the live totals above
 | Fishing | Shipped | 251, 274, 287, 697, 698 · [Shore catches](FISHING-697-AUDIT.md), [boats, commercial gear, warden checks and crew settlement](COMMERCIAL-698-AUDIT.md). | Playtest the offshore guidance and payouts with friends. |
 | A farm | Shipped | 715, 716 · Lease wheat strips, drive implements and combines, hire hands and haul grain to competing buyers. | Check resumed passes and bids across midnight. |
 | Character name changes | Shipped | 506 · Character edits retain identity. Act 1 mission 1.6 uses the remembered name. | Original card covered. Keep alias, late-save, rejoin and reset checks. |
-| The Swiftbox warehouse | Foundation | 116 · Trucks, parcels and a depot exist. | Build a shared editable line with jams, targets and unlocks. |
+| The Swiftbox warehouse | Partial | 717 · The walk-in depot has a shared conveyor, sorting, jam repairs and van handoffs. | Save shifts and machine positions, then add targets and upgrades. |
 | Ships | Planned | Port scenery exists. No scheduled playable voyage found. | Run a dock-to-dock voyage with player transfers, crew work and passenger return. |
 | Work at the airport | Shipped | 291, 305, 678, 679, 696 · [Paid ramp jobs](RAMP-678-AUDIT.md), [staffed airport shifts](AIRPORT-679-AUDIT.md) and [charter and cargo flights](CHARTER-696-AUDIT.md). | Playtest the payouts and turn guidance. |
 
