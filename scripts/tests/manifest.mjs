@@ -120,6 +120,7 @@ export const CHECKS = [
   { script: 'starter-kit', covers: ['src/server/room.ts', 'src/server/characters.ts', 'src/server/game/systems/players.ts', 'src/server/game/items/{gearGuns,gearSave,gear}.ts'] },
   { script: 'inventory', covers: [...SERVER_TOP, 'src/server/game/items/**', 'src/server/game/sellowDeals.ts'] },
   { script: 'bail', covers: ['src/server/game/systems/{bail,jail}.ts', 'src/server/fate.ts', 'src/shared/{hardcore,verbs,roomSettings}.ts'] },
+  { script: 'ship-voyage', covers: ['src/shared/voyage.ts', 'src/server/game/systems/{voyage,moorings,players,movement,snapshot}.ts', 'src/server/{room,resume,persist}.ts', 'src/client/hud/placePins.ts'] },
   { script: 'harbour', weight: 8, covers: ['src/shared/world/{buildingUse,city,harbour*,fishMarket,genericInteriors,placegen}.ts', 'src/server/game/{census,firms,shopStaff,serviceRoster,systems/fishMarket}.ts', 'src/universes/bayhaven/{harbourWork,places,zones}.ts'] },
   { script: 'speedway', covers: ['src/shared/world/{circuit,circuitTrack,lotgen,placegen,interiors}.ts', 'src/universes/bayhaven/{speedway,country}.ts'] },
   { script: 'race-traffic', engine: false, covers: ['src/server/game/systems/{races,raceDriver,raceTraffic}.ts'] },

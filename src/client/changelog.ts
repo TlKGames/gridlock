@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 719, date: '2026-12-17', title: 'The Bayhaven Loop', items: [
+    'Find V on the north shore. Press E on the pier to board the free five-passenger cruiser. Boarding opens on the hour. Press E again before departure to cancel.',
+    'Leave at 15 minutes past the hour and return at 55 past. Rejoin the same room to pick up your seat at sea or meet the boat back at the pier.',
+  ] },
   { id: 718, date: '2026-12-17', title: 'Full shifts at Swiftbox', items: [
     'Load 8 parcels in one shift to unlock Rapid ($100), or 24 for Express ($200). Buy motors in order with your own money. Everyone uses the faster line.',
     'A fresh count starts at 6 AM, 2 PM and 10 PM. Your layout, parcels, jams and unlocked motors stay with the room, even after a restart.',

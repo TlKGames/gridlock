@@ -49,6 +49,7 @@ export interface SavedProfile {
   reset?: number }
 
 export interface RoomSave {
+  voyage?: import('./game/systems/voyage').VoyageSave;
   warehouse?: import('./game/systems/warehouse').WarehouseSave;
   cultivation?: import('./game/systems/cultivation').FieldRecord[];
   census?: Census;

@@ -64,7 +64,7 @@ export function curbSpots(segs: Segment[], nodes: RoadNode[]): ParkSpot[] {
   return out;
 }
 
-export function generateCity(seed: number, options: { landscape?: Landscape; suburbanLayout?: 1 | 2; garageBlock?: boolean; harbourInfill?: boolean; compactKiosks?: boolean } = {}): City {
+export function generateCity(seed: number, options: { landscape?: Landscape; suburbanLayout?: 1 | 2; garageBlock?: boolean; swiftboxFloor?: boolean; harbourInfill?: boolean; compactKiosks?: boolean } = {}): City {
   // A hand-made map (world/authored.ts): built from the universe's data, not generated.
   if (WORLD.map) return buildAuthoredCity(WORLD.map, seed);
   const rng = new Rng(seed);
@@ -198,7 +198,7 @@ export function generateCity(seed: number, options: { landscape?: Landscape; sub
   if (options.garageBlock !== false) addGarageBlocks(city, map, options.suburbanLayout ?? 2);
   // Keep every previously saved interior index, including garage blocks.
   const depot = city.services.find(p => SERVICES[p.spec].id === 'swiftbox');
-  if (depot) {
+  if (depot && options.swiftboxFloor !== false) {
     const lot = city.lots[depot.lot];
     if (lot.building && lot.front >= 0) {
       const room = buildInterior(depot, false, city.buildings.indexOf(lot.building), lot, 'warehouse', seed);

@@ -126,7 +126,7 @@ export function updateVehicles(w: World, dt: number): void {
     const driver = v.seats[0] ? w.peds.get(v.seats[0]) : undefined;
     // A train's cars are laid along the track by systems/trains.ts, an airliner flown by
     // systems/airliners.ts, not driven.
-    if (!driver?.player && !isScripted(v.spec)) {
+    if (!v.voyageDock && !driver?.player && !isScripted(v.spec)) {
       // A horse called by its rider (systems/mounts.ts) or led on foot (systems/tack.ts) goes on its own.
       const driven = (!!driver && !driver.dead && !v.wrecked) || ((v.calledBy > 0 || !!v.ledBy || bolting(v) || grazing(v) || !!v.scripted) && !v.wrecked);
       const vx = v.body.vx, vy = v.body.vy;

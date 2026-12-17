@@ -213,6 +213,7 @@ export interface Vehicle {
   wheelLoad?: number; // Entity rolling behind a heavy wrecker.
   recoveryPose?: { x: number; y: number; angle: number }; // Next low-speed maneuver step.
   holdKg?: number; // derived from the live commercial manifest
+  voyageDock?: import('../../shared/voyage').Pier;
   skipper?: string;
   publicService?: boolean;
   /** Temporary circuit state, never part of a saved registration. */

@@ -372,6 +372,7 @@ function youState(w: World, pl: Player, p: Ped | undefined, stalls: YouState['st
   return {
     ...(flightJob ? {flightJob} : {}),
     ...(hangar ? {hangar} : {}),
+    ...(v?.voyageDock ? { voyage: true } : {}),
     ...(v?.skipper ? {workboat:true} : {}),
     ...(v?.spec.movement==='plane' && w.registry.get(v)?.hangar ? {ownPlane:true} : {}),
     towTruck: recoveryMarker(w,'regular'), heavyTowTruck: recoveryMarker(w,'heavy'), yardTractor: recoveryMarker(w,'tractor'),

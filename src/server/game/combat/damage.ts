@@ -219,6 +219,7 @@ export function packedDamage(v: Vehicle): number {
 export function damageVehicle(w: World, v: Vehicle, amount: number, attackerId: number, from?: { x: number; y: number }, shot = false): void {
   if (v.wrecked || !Number.isFinite(amount) || amount <= 0) return;
   // Friendly fire off: a car with another player in it can't be shot or blown up under them by a player.
+  if (v.voyageDock) return;
   if (protectedVehicle(w, v, attackerId)) return;
   // Armor fitted at the garage takes part of it (shared/garage.ts armorOf).
   amount *= armorOf(v.spec, v.mods)?.hull ?? 1;

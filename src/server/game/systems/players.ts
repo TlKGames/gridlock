@@ -249,7 +249,7 @@ function nearestVehicle(w: World, p: Ped): Vehicle | null {
     // A seatless vehicle (a wagon standing without its team) can't be got into.
     // A train is boarded at a station (systems/trains.ts), not like a car.
     // Only at your own height: a helicopter in the air is out of reach, and from a roof, the street's are.
-    if (v.spec.movement === 'plane' || v.towedBy || v.recoveryDriver || v.feeder || v.wrecked || v.burning >= 0 || v.spec.seats === 0 || onRails(v.spec) || Math.abs(v.body.alt - p.body.alt) > 1) return;
+    if (v.voyageDock || v.spec.movement === 'plane' || v.towedBy || v.recoveryDriver || v.feeder || v.wrecked || v.burning >= 0 || v.spec.seats === 0 || onRails(v.spec) || Math.abs(v.body.alt - p.body.alt) > 1) return;
     const d = dist(p.body.x, p.body.y, v.body.x, v.body.y) - Math.max(v.spec.length, v.spec.width) / 2;
     if (d < 1.8 && d < bd) { bd = d; best = v; }
   });
@@ -259,6 +259,7 @@ function nearestVehicle(w: World, p: Ped): Vehicle | null {
 function toggleVehicle(w: World, pl: Player, p: Ped): void {
   if (p.vehicle) {
     const v = w.vehicles.get(p.vehicle);
+    if (v?.voyageDock) return;
     if (v?.spec.movement === 'plane') {
       if (v.body.alt > 0 || Math.hypot(v.body.vx,v.body.vy) >= 1) {
         w.notify('info', 'Land and brake to a stop to return the trainer.', pl);

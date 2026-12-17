@@ -110,9 +110,8 @@ function audit(seed: number) {
     check(PROFESSIONS.some((p) => p.at?.includes(tag)) && FIRMS.some((f) => f.at.includes(tag)), `${id}: its own trades inside and its own firm`);
   }
 
-  // Garage courts came after both infill and compact kiosks. The pre-infill
-  // save has no garage rooms at the tail of its interior list.
-  const legacy = generateCity(seed, { harbourInfill: false, compactKiosks: false, garageBlock: false });
+  // Pre-infill saves predate compact kiosks, garage courts and the Swiftbox floor.
+  const legacy = generateCity(seed, { harbourInfill: false, compactKiosks: false, garageBlock: false, swiftboxFloor: false });
   check(legacy.lots.every((l, i) => city.lots[i]?.block === l.block && city.lots[i].property === l.property && city.lots[i].service === l.service) &&
     legacy.properties.every((p, i) => city.properties[i]?.lot === p.lot && city.properties[i].spec === p.spec) &&
     legacy.buildings.every((b, i) => city.buildings[i]?.lot === b.lot) &&

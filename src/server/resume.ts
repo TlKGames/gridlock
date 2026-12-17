@@ -53,6 +53,7 @@ export function lastOf(w: World, pl: Player, room: string): CharacterLast | unde
   const v = p.vehicle ? w.vehicles.get(p.vehicle) : undefined;
   // The title and cargo belong to the room. Never spawn a second hull
   // from a portable character snapshot captured while aboard.
+  if (v?.voyageDock) return { room, ...v.voyageDock, angle: 0 };
   if (v?.skipper) {
     const dock=yard(w.city);
     return dock && {room,x:dock.x,y:dock.y,angle:0};

@@ -79,6 +79,7 @@ export function vehicleAccess(w: World, p: Ped, target: Target, seat = 0): Acces
   const v = w.registry.liveVehicle(target.vin) ?? ('body' in target ? target : undefined);
   if (p.dead || ('body' in target ? w.vehicles.get(target.id) !== target : r !== target)) return deny('Vehicle unavailable.');
   if (r?.stored || (v ? v.wrecked || v.burning >= 0 : !r || r.hp <= 0)) return deny('Vehicle unavailable.');
+  if (v?.voyageDock) return deny('Board the Bayhaven Loop at the pier.');
   if (v?.towedBy || v?.recoveryDriver || (r && inTransit(r))) return deny('Vehicle in recovery.');
   if (v?.raceReserved || w.registry.grants.reservations.has(r ?? target)) return deny('The speedway is holding this car until results clear.');
   const owner = r ? keeper(p) === r.owner : !!p.player && v?.owner === p.player.id;

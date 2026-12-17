@@ -127,6 +127,7 @@ import { FleetPanel } from '../hud/commercial';
 import { depthAt, SWIM_DEPTH } from '../../shared/world/bathymetry';
 import { ROD_SLOTS } from '../../shared/gearGrid';
 import { railDistance, RODS } from '../../shared/fishing';
+import { callId, DEPART, port, voyagePrompt } from '../../shared/voyage';
 import { WarehousePanel } from '../hud/warehouse';
 import { LineView } from '../render/warehouse';
 import { FieldPanel } from '../hud/cultivation';
@@ -345,6 +346,7 @@ export class Game {
   private fishing = new FishingPanel(this.pane, msg => this.conn.send(msg),()=>this.fleet.open(),s=>this.hud.notify(s,'info'),()=>this.phone.refreshReel());
   private warehouse = new WarehousePanel(this.pane, msg => this.conn.send(msg));
   private lineView: LineView;
+  private byPier = false;
   private byLine = false;
   private fields = new FieldPanel(this.pane, msg => this.conn.send(msg), p => this.bigMap.onWaypoint(p), () => this.gameDay);
   private fieldSite?: ReturnType<typeof fieldAt>;
@@ -781,6 +783,11 @@ export class Game {
         if (this.downNear) break; // held, it's getting them up (input.ts sends it held)
         if (this.builder.active) { this.builder.place(); break; }
         if (this.you?.workboat || this.fishAction==='Boatyard') { this.fleet.open(); break; }
+        if (this.byPier || this.you?.voyage) {
+          if (this.gameMinutes % 60 >= DEPART) break;
+          this.conn.send({ t: 'voyage', op: this.you?.voyage ? 'cancel' : 'board', id: callId(this.gameDay, this.gameMinutes) });
+          break;
+        }
         if (this.byLine) { this.warehouse.open(); break; }
         if (this.fields.openDriver(this.map.city)) break;
         if (this.fieldSite) { this.fields.open(this.map.city, this.fieldSite); break; }
@@ -1747,9 +1754,13 @@ export class Game {
         'Coastal flooding · Check map for road closures';
     }
     const keel=own.vid && VEHICLES[you.vt]?.movement==='boat' ? soundings(this.map,{...own,payload:you.payload},VEHICLES[you.vt]) : '';
-    this.hud.setFlight(flight || [keel,course,this.fleet.course(own,!!you.workboat)].filter(Boolean).join('\n'));
     const fieldPrompt = this.fields.driverPrompt(this.map.city, own);
     const freeOnFoot = you.mode === Mode.Foot && own.alt <= .2 && !swimming(this.map,own) && !you.down && !this.pane.isOpen && !this.builder.active && !this.downNear;
+    const pier = port(this.map.city);
+    this.byPier = freeOnFoot && !!pier && Math.hypot(own.x - pier.x, own.y - pier.y) <= 3;
+    const sailing = this.byPier || you.voyage ? voyagePrompt(this.gameMinutes, !!you.voyage) : '';
+    const boarding = this.gameMinutes % 60 < DEPART;
+    this.hud.setFlight(flight || [boarding ? '' : sailing, keel, course, this.fleet.course(own, !!you.workboat)].filter(Boolean).join('\n'));
     this.byLine = freeOnFoot && this.lineView.near(own.x, own.y);
     this.fieldSite = freeOnFoot ? fieldAt(this.map.city, own.x, own.y) : undefined;
     const nearbyFish = freeOnFoot ? (atYard(this.map.city,own.x,own.y) ? 'Boatyard' : this.fishing.near(this.map,own.x,own.y)) : undefined;
@@ -1762,6 +1773,7 @@ export class Game {
       : trainer && sortie ? 'Flight options'
       : trainer ? (own.alt <= 0 && airspeed < 1 ? (you.ownPlane ? 'Store Skylark' : 'Return trainer') : null)
       : you.mode === Mode.Foot && atDesk(this.map.city,own.x,own.y) ? 'Flight school & hangars'
+      : sailing ? (boarding ? sailing : null)
       : this.byLine ? 'Swiftbox sorting line'
       : fieldPrompt ? fieldPrompt
       : this.fieldSite ? (this.fieldSite.buyer ? 'Grain buyer' : 'Work wheat field')

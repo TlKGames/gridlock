@@ -93,6 +93,7 @@ export interface PaymentReceipt {
 export type C2S =
   | { t: 'mapStats' }
   | import('./commercial').FleetCommand
+  | import('./voyage').Passage
   | import('./warehouse').LineCommand
   | import('./cultivation').FieldCommand
   | import('./fishing').FishCommand
@@ -343,6 +344,7 @@ export interface YouState {
   hangar?: { flights: FlightKind[]; available: boolean; planes: { vin: string; home: string; state: 'stored' | 'deployed' | 'recoverable' }[] };
   flightJob?: {kind:FlightKind; vid:number; x:number; y:number; label:string; step:number; remaining:number};
   workboat?: boolean;
+  voyage?: boolean;
   ownPlane?: boolean;
   climbRate?: number;      // fixed-wing vertical velocity in m/s
   dive?: import('./sim/diving').Dive;

@@ -14,7 +14,7 @@ import { deliveryStop } from '../src/server/game/systems/roverHomes';
 import { carried, stowItem, everything, isBought } from '../src/server/game/items/gear';
 import { orderComing, runOrders } from '../src/server/game/systems/roverOrders';
 
-const seed = RULES.citySeed, old = generateCity(seed, { garageBlock: false });
+const seed = RULES.citySeed, old = generateCity(seed, { garageBlock: false, swiftboxFloor: false });
 const sedan = VEHICLES[vehicleIndex('sedan')], owner = 'guest:driver', vin = 'cafe0028';
 const pad = old.properties[2].pad!, at = { x: pad.x, y: pad.y };
 saveRoom('YARD', { seed, version: SAVE_VERSION, universe: 'bayhaven', gameMinutes: 1439,
