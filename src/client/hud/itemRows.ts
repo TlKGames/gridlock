@@ -17,6 +17,7 @@ export const dealsIn = (tag: string): boolean => RULES.fenceAt.includes(tag) || 
 
 /** What an item does, in a few words. */
 export function itemNote(it: ItemSpec): string {
+  if (it.optic) return it.optic.aperture + ' mm · ' + it.optic.powers.join('/') + '×' + (it.optic.tracking ? ' · Tracking' : '');
   if (it.id === 'pickgun') return 'Halves car lock time while carried · Reusable';
   if (it.part) return partNote(it);
   const u = it.use, c = it.container;
@@ -35,7 +36,7 @@ export function shopRows(tag: string, you: YouState, _bag: GearView | null, buy:
   const picture=typeof document!=='undefined'?iconsFor(items):undefined;
   return items.map((it) => ({
     name: it.name, picture:picture?.(it),
-    sub:itemCells(ITEMS.indexOf(it)).join('×')+' · '+(tag==='property:bait_tackle'?gear.filter(t=>t.id===it.id).reduce((n,t)=>n+t.n,0)+' owned · '+(it.id.startsWith('bait_')&&it.id!=='bait_spoon'?'Single cast':'Reusable'):itemNote(it)), price: $(it.price!), group: it.place ? 'Hardware' : 'To carry',
+    sub:itemCells(ITEMS.indexOf(it)).join('×')+' · '+(tag==='property:bait_tackle'?gear.filter(t=>t.id===it.id).reduce((n,t)=>n+t.n,0)+' owned · '+(it.id.startsWith('bait_')&&it.id!=='bait_spoon'?'Single cast':'Reusable'):itemNote(it)), price: $(it.price!), group: it.optic ? 'Camera & optics' : it.place ? 'Hardware' : 'To carry',
     affordable: you.cash + you.bank >= it.price!, onClick: () => buy(kind, it.id),
   }));
 }

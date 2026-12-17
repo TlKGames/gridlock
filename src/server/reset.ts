@@ -149,6 +149,10 @@ export function settle(old: Partial<RoomSave>, why = 'The city changed', own: Ow
   }
   for (const [id, , , , , owner, bought] of old.placed ?? []) if (bought) hold(owner, loadThing({ i: id, b: 1 }, { left: 1e6 }));
 
+  for (const s of old.optics ?? []) {
+    if (s.bought) hold(s.owner, loadThing({ i: s.item, b: 1 }, { left: 1e6 }));
+  }
+
   const stashes: [string, SavedPlaced[]][] = [];
   for (const [owner, things] of held) {
     const g = newGrid(RULES.stashGrid);

@@ -41,6 +41,17 @@ export function itemModel(id:string):WeaponPart[]{
     if(id.endsWith('jar')){can('#97bdab',0,8,10);can('steel',5,8,2);box(c,0,0,6,5,1,4);}
     else for(let j=-2;j<=2;j++)disc(c,2*j,0,3,9-Math.abs(j),2,0,-j*.5);
     box('#d4b986',0,-3,6,1,3,1);
+  }else if(id.startsWith('optic_')){
+    if(id==='optic_field'){
+      pair(s=>box('steel',s*5,0,9,15,9,0,0,'y'));
+      box('black',0,1,8,4,4);
+    }else{
+      const big=id==='optic_dob', len=big?54:40, bore=big?20:11;
+      box(big?tan:id==='optic_auto'?blue:white,0,0,len,bore,bore,0,0,'x');
+      pair(s=>box('steel',s*len/2,0,4,bore+1,bore+1,0,0,'x'));
+      box('steel',0,-bore/2-3,len-4,5,6);
+      box('black',-len/2-4,0,6,5,5);
+    }
   }else if(id.startsWith('cue_')){
     box(id==='cue_maple'?tan:id==='cue_carbon'?'black':'wood',0,0,144,2,2,0,0,'x');
     box('black',-48,0,32,3,3);box('brass',-30,0,3,3,3);box(blue,72,0,2,2,2);

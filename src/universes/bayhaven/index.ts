@@ -30,6 +30,7 @@ import { FIRMS } from './firms';
 import { HARBOUR_FIRMS, HARBOUR_PEDS, HARBOUR_PROFESSIONS } from './harbourWork';
 import { FISH, FISHING_STOCK } from '../../shared/fishSpecies';
 import { GROW, GROW_ITEMS } from './grow';
+import { OPTICS } from './optics';
 import { ITEMS } from './items';
 import { RADIO, RADIO_MONTHS, STUDIOS } from './radio';
 import { CHOIR } from './choir';
@@ -90,7 +91,7 @@ export const BAYHAVEN: Universe = {
     ...FISH.slice(0,23).map(f=>({id:'catch_'+f.id,name:f.name,weight:1})),
     ...FISHING_STOCK.filter(i=>i.id!=='line_game'),
     ...FISH.slice(23).map(f=>({id:'catch_'+f.id,name:f.name,weight:1})),
-    ...FISHING_STOCK.filter(i=>i.id==='line_game')].map(withModel), grow: GROW,
+    ...FISHING_STOCK.filter(i=>i.id==='line_game'), ...OPTICS].map(withModel), grow: GROW,
   tack: TACK,
   horseGoods: HORSE_GOODS,
   bareRides: BARE_RIDES,

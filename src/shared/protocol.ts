@@ -157,6 +157,7 @@ export type C2S =
   | { t: 'console'; line: string; host?: boolean; words?: boolean } // a line typed at the ` console (host: set by the lobby, never the client's; words: send what Tab completes)
   | { t: 'flight'; op: FlightKind | 'cancel'; vid?: number }
   | { t: 'hangar'; op: 'buy' | 'deploy' | 'recover'; vin?: string }
+  | import('./optics').OpticsOp
   | { t: 'rink'; op: 'rent' | 'buy' | 'return' | 'join' | 'leave' | 'pass' | 'shoot'; rink: number; aim?: number } // at a rink's skate hut (server systems/rinks.ts)
   | { t: 'radio'; station: number; unlessTuned?: boolean } // retune the radio of the car you're in (-1 off); unlessTuned: your station for getting in, kept only if nobody's tuned it yet
   | { t: 'waypoint'; at: [number, number] | null } // your map waypoint (shared with whoever rides with you)
@@ -594,6 +595,7 @@ export type S2C =
   /** Only emitted by the isolated loopback combat-lab script; no client command enables it. */
   | { t: 'combatLab'; boxes: import('./world/shapes').Box2[] }
   /** Everything put down in rooms: sent on joining and whenever it changes; mine marks yours. */
+  | { t: 'optics'; list: import('./optics').Tripod[] }
   | { t: 'placed'; list: import('./placing').Placed[] }
   /** A zoo's office: how it stands (shared/zoo/view.ts), grounds `g`. */
   | { t: 'zoo'; g: number; v: import('./zoo/view').ZooView }

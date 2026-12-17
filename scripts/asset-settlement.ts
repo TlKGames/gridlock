@@ -22,6 +22,9 @@ const base: RoomSave = { version: SAVE_VERSION, universe: UNIVERSE.id, seed: RUL
   gameMinutes: 720, owners: [], profiles: { [owner]: profile } };
 const restored = (s: ReturnType<typeof settle>) => s.stashes.flatMap(([, r]) => r.map((row) => row[3]));
 const allThings = (t: SavedThing): SavedThing[] => [t, ...(t.in ?? []).flatMap((r) => r.flatMap((p) => allThings(p[3])))];
+const stand = { id: 1, owner, bought: true, item: "optic_auto", x: 1, y: 2, alt: 0, angle: 0 };
+assert.deepEqual(restored(settle({ ...base, optics: [stand] })), [{ i: stand.item, b: 1 }]);
+assert.deepEqual(restored(settle({ ...base, optics: [{ ...stand, bought: false }] })), []);
 try {
   // Validate the fixture survived the real saved-gear loader before testing settlement.
   const checked = saveGrid(loadGrid(rows(packed(gun)), RULES.stashGrid));

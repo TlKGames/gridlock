@@ -20,7 +20,8 @@ async function replay(scenario: 'escape' | 'drop' | 'unseen') {
   const rng = new Rng(4);
   Math.random = () => rng.next();
   const { Room } = await import('../src/server/room');
-  const room = new Room('STSH', 4244, 'free');
+  // This Bayhaven apartment has available tenants to cast at the doors alongside the sitter.
+  const room = new Room('STSH', 4245, 'free');
   room.stop();
   const msgs: string[] = [];
   const joined = room.join('tester', { send: (d) => msgs.push(d), close: () => {} });

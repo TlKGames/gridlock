@@ -84,6 +84,7 @@ export interface RoomSave {
   stashes?: [string, SavedPlaced[]][];
   /** What players have put down in their rooms (game/items/placements.ts). */
   grow?: import('./game/grow').GrowSave;
+  optics?: import('./game/items/optics').SavedTripod[];
   placed?: import('./game/items/placements').SavedThing[];
   /** The zoos' books (game/zoo/zooBook.ts). */
   zoos?: import('./game/zoo/zooBook').SavedZoo[];

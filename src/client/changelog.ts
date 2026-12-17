@@ -3,6 +3,12 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 730, date: '2026-12-17', title: 'Telescopes over Bayhaven', items: [
+    'Find binoculars and three telescopes at Second Chance Pawn. Right-click one in your bag and choose Set up tripod on clear ground or a rooftop.',
+    'Press E nearby to look through it. Drag or use the arrows to aim and scroll to zoom. On the Meridian, press T to track the next sky target.',
+    'Try darker skies for faint stars, or zoom in on the Moon and Saturn. Watching a neighbor for too long can bring the police.',
+    'Press Esc to step away or P to pack up. You can also recover your tripod from inventory after moving house, then store or sell it.',
+  ] },
   { id: 729, date: '2026-12-17', title: 'Moonlight over Bayhaven', items: [
     'Look up from street level to follow the Moon from a slim crescent to full and back. A high, bright Moon lights the ground a little on clear nights.',
     'Watch for Mercury, Venus, Mars, Jupiter and Saturn among the stars. The planets shine steadily while the stars twinkle.',

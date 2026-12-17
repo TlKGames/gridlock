@@ -113,6 +113,7 @@ import { Feelings } from './game/feelings';
 import { bondLine } from './game/systems/meet';
 import { LifeEvents } from './game/lifeEvents';
 import { Inventory } from './game/items/inventory';
+import { Optics } from './game/items/optics';
 import { Placements } from './game/items/placements';
 import { Grow } from './game/grow';
 import { MovingOut } from './game/movingOut';
@@ -352,6 +353,7 @@ export class Room {
       if (pl.jailed && contraband(pl)) this.disqualify(pl, 'Contraband');
       this.sendSave(pl);
     };
+    this.optics = new Optics(w, save?.optics);
     this.placements = new Placements(w, save?.placed);
     this.placements.housing = this.housing;
     this.placements.onChange = (pl) => { this.items.send(pl); this.sendSave(pl); this.saveSoon(); };
@@ -538,6 +540,7 @@ export class Room {
   readonly feelings: Feelings;
   /** Players' bags and stashes (game/items). */
   readonly items: Inventory;
+  readonly optics: Optics;
   /** What players have put down in their rooms (game/items/placements.ts). */
   readonly placements: Placements;
   readonly grow: Grow;
@@ -736,6 +739,7 @@ export class Room {
     pl.send(w.fences.message());
     this.furniture.sendTo(pl);
     this.hedges.sendTo(pl);
+    this.optics.sendTo(pl);
     this.placements.sendTo(pl);
     this.zoos.sendTo(pl);
     this.owned.sendTo(pl);
@@ -772,6 +776,7 @@ export class Room {
 
   leave(pl: Player): void | Promise<void> {
     const w = this.world;
+    this.optics.leave(pl);
     this.rinks.hockey.leave(pl);
     this.cultivation.leave(pl);
     this.fishing.leave(pl);
@@ -836,6 +841,9 @@ export class Room {
         break;
       case 'in':
         enqueueInputs(pl, msg.i);
+        break;
+      case 'optic':
+        if (this.optics.handle(pl, msg)) { this.items.send(pl); this.sendSave(pl); this.checkpoint(); }
         break;
       case 'item': this.items.handle(pl, msg); break;
       case 'grow': this.grow.handle(pl, msg); break;
@@ -1237,6 +1245,7 @@ export class Room {
     for (const key of keys) {
       const at = key.startsWith('character:') ? this.startOvers[key.slice('character:'.length)] ?? 0 : 0;
       if (at <= (this.profiles[key]?.reset ?? 0)) continue;
+      this.optics.reset(key);
       this.voyage.reset(key);
       this.cultivation.reset(key);
       this.grow.reset(key);
@@ -1603,7 +1612,7 @@ export class Room {
     // Always capture fresh progress for the database. Browser copies already
     // have their own cadence and immediate event notifications.
     for (const pl of this.world.players.values()) this.storeProfile(pl, false);
-    return { suburbanLayout: this.world.city.suburbanLayout, fences: this.world.fences.save(), vehicles:this.world.registry.save(), census: this.census, version: SAVE_VERSION, universe: UNIVERSE.id, seed: this.world.seed, mode: this.rounds.mode.id, settings: this.world.settings, ...(this.world.cheated ? { cheated: true } : {}), gameMinutes: this.world.gameMinutes, gameDay: this.world.gameDay, calendarShift: this.world.calendarShift, salvage: this.world.salvage && { ...this.world.salvage }, voyage: this.voyage.save(), warehouse: this.warehouse.save(), cultivation: this.cultivation.save(), storm: saveStorm(this.world), flyover: this.world.flyover.save(), groundSnow: this.world.snow.ground || undefined, owners: [...this.econ.owners.entries()].map(([id, key]) => { const p = this.world.city.properties[id]; return [id, key, PROPERTIES[p.spec]?.price ?? 0, p.name] as [number, string, number, string]; }), safes: [...this.business.safes.entries()], stashes: this.items.stashes.save(), placed: this.placements.save(), grow: this.grow.save(), zoos: this.zoos.save(), estimates: this.estimates.save(), deals: this.deals.save(), owned: this.owned.save(), crews: this.crews.save(), jukeboxes: this.jukeboxes.saved(), arcade: this.arcade.saved(), profiles: this.profiles, bails: this.bails, races: this.races.saved() };
+    return { suburbanLayout: this.world.city.suburbanLayout, fences: this.world.fences.save(), vehicles:this.world.registry.save(), census: this.census, version: SAVE_VERSION, universe: UNIVERSE.id, seed: this.world.seed, mode: this.rounds.mode.id, settings: this.world.settings, ...(this.world.cheated ? { cheated: true } : {}), gameMinutes: this.world.gameMinutes, gameDay: this.world.gameDay, calendarShift: this.world.calendarShift, salvage: this.world.salvage && { ...this.world.salvage }, voyage: this.voyage.save(), warehouse: this.warehouse.save(), cultivation: this.cultivation.save(), storm: saveStorm(this.world), flyover: this.world.flyover.save(), groundSnow: this.world.snow.ground || undefined, owners: [...this.econ.owners.entries()].map(([id, key]) => { const p = this.world.city.properties[id]; return [id, key, PROPERTIES[p.spec]?.price ?? 0, p.name] as [number, string, number, string]; }), safes: [...this.business.safes.entries()], stashes: this.items.stashes.save(), placed: this.placements.save(), optics: this.optics.save(), grow: this.grow.save(), zoos: this.zoos.save(), estimates: this.estimates.save(), deals: this.deals.save(), owned: this.owned.save(), crews: this.crews.save(), jukeboxes: this.jukeboxes.saved(), arcade: this.arcade.saved(), profiles: this.profiles, bails: this.bails, races: this.races.saved() };
   }
 
   start(): void {

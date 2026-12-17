@@ -360,6 +360,7 @@ export const CHECKS = [
   { script: 'apartment-stashes', covers: ['src/server/game/items/{stashes,inventory}.ts', 'src/server/game/{housing,rentals,movingOut}.ts', 'src/client/hud/inventory/**', 'src/shared/gearView.ts'] },
   { script: 'sellow-credits', weight: 4, covers: ['src/server/room.ts', 'src/server/game/{housing,rentals,sellow,sellowDeals}.ts'] },
   { script: 'sellow-rent', weight: 3, covers: ['src/server/game/{housing,sellow,movingOut}.ts'] },
+  { script: 'telescopes', covers: ['src/shared/optics.ts', 'src/server/game/items/optics.ts', 'src/client/game/telescope.ts', 'src/client/render/{nightBodies,opticDetail}.ts', 'src/universes/bayhaven/optics.ts'] },
   { script: 'placing', weight: 2, covers: ['src/shared/placing.ts', 'src/server/game/items/placements.ts'] },
   { script: 'front-budget', serial: true, covers: ['src/client/**', 'src/universes/**', 'vite.config.ts'] },
   // (Serial: it busies every core on purpose, which would starve the checks beside it.)

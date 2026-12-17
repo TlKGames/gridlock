@@ -1724,6 +1724,7 @@ export type ItemUse = { heal: number } | { repair: number; upTo: number } | { op
 
 /** Something you carry in your bag (server game/items): bought, found, looted, used, sold, traded. */
 export interface ItemSpec {
+  optic?: { aperture: number; powers: number[]; tracking: boolean };
   id: string;
   name: string;
   /** Kilograms: shown, it limits nothing (space does, docs/INVENTORY.md). */

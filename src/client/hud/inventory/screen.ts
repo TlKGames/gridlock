@@ -22,6 +22,8 @@ export interface InventoryHost {
   isToggleKey: (code: string) => boolean;
   opened: () => void;
   closed: () => void;
+  setOptic?: (u: number) => void;
+  recoverOptic?: () => (() => void) | undefined;
   /** "Place" on a thing (an ITEMS index): build mode (game/build.ts). */
   place?: (i: number) => void;
   /** "Modify" on a gun (its `u`), at a workbench: the gunsmith screen (hud/gunsmith.ts). */
@@ -105,6 +107,14 @@ export class InventoryScreen {
     this.icon = iconsFor([...gearItems(v), ...(v.stash?.grid.at.map((p) => p[3]) ?? [])]);
     drawEquip(this.equip, v, this.icon);
     drawCarry(this.carry, v, this.icon);
+    const recover = this.host.recoverOptic?.();
+    if (recover) {
+      const button = document.createElement('button');
+      button.textContent = 'Pack deployed tripod';
+      button.style.cssText = 'padding:9px;background:#23455b;color:white;border:1px solid #7abdd7;border-radius:6px;cursor:pointer';
+      button.onclick = () => { this.close(); recover(); };
+      this.carry.prepend(button);
+    }
     drawSide(this.side, v, this.icon, {
       selectStash: (id) => this.selectStash(id),
       answer: (offerId, yes) => this.host.send({ t: 'item', op: yes ? 'accept' : 'decline', offerId }),
@@ -119,6 +129,7 @@ export class InventoryScreen {
 
   private act: ItemAct = (op, u, extra = {}) => {
     // Place: the screen shuts and build mode takes it from there (game/build.ts).
+    if (op === 'optic') { this.close(); this.host.setOptic?.(u); return; }
     if (op === 'place') { const t = this.view && gearItems(this.view).find((g) => g.u === u); this.close(); if (t) this.host.place?.(itemIndex(t.id)); return; }
     if (op === 'modify') { this.close(); this.host.modify?.(u); return; }
     this.host.send({ t: 'item', op, u, stashId: this.view?.stash?.id, ...extra });

@@ -27,10 +27,6 @@ export interface RoadmapItem {
 export const ROADMAP: RoadmapItem[] = [
   // Getting around
   // The city
-  { id: 'telescopes', group: 'The city', title: 'Telescopes', state: 'Planned',
-    summary: 'Buy a telescope and look out over the city, or up at the night sky.',
-    details: 'Set one up in your yard, on a roof or in a park and look at the Moon\'s craters, the planets and the brighter stars, seeing more with a bigger telescope and a darker sky. Point it down a street instead and it\'s a spyglass for windows and rooftops, but neighbors who catch you at it may call the police. Keep it at your place, or sell it on.',
-    progress: [] },
   // Crime and the law
   // Terrain and water, branches 704–712.
   { id: 'graded-streets', group: 'Terrain and water', title: 'Hills and curved roads', state: 'In progress',

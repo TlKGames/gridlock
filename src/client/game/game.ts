@@ -100,6 +100,7 @@ import type { FixturesView } from '../render/fixtures';
 import type { Storefronts } from '../render/storefronts';
 import type { GasStations } from '../render/gasStations';
 import type { HolidayView } from '../render/holidayView';
+import { Telescope } from './telescope';
 import { HockeyView } from '../render/hockeyView';
 import type { RinkView } from '../render/rinkView';
 import type { Interiors } from '../render/interiors';
@@ -321,6 +322,7 @@ export class Game {
   private armed = { weapon: false, gun: false };
   private gas: GasStations;
   private holiday: HolidayView;
+  private telescope: Telescope;
   private hockey: HockeyView;
   private shootingPuck = false;
   private rinks: RinkView;
@@ -562,11 +564,17 @@ export class Game {
     this.input.skipsSongs = () => this.radio.onPhoneSlot || this.snotify.playing;
     this.interact = new Interact(city, this.pane, () => this.gameMinutes, () => this.gameDay, this.phone.orders);
     this.hud.onChat = (text) => conn.send({ t: 'chat', text });
+    this.telescope = new Telescope(this.stage, this.input, m => conn.send(m));
     this.input.onUi = (a) => this.ui(a);
     // The inventory (hud/inventory): the game's keys are its own while it's open; 1-5 are its gun slots.
     this.inventory = new InventoryScreen({
       send: (m) => conn.send(m), isToggleKey: (code) => this.input.bindings.keys('inventory').includes(code),
       opened: () => { this.input.enabled = false; this.input.release(); }, closed: () => { this.input.enabled = true; },
+      setOptic: u => conn.send({ t: 'optic', op: 'set', u }),
+      recoverOptic: () => {
+        const stand = this.telescope.mine;
+        return stand && (() => conn.send({ t: 'optic', op: 'pack', id: stand.id }));
+      },
       place: (i) => this.builder.start(i),
       modify: (u) => this.openSmith('Your workbench', u),
     });
@@ -779,6 +787,10 @@ export class Game {
   }
 
   private ui(a: string): void {
+    if (this.telescope?.active) {
+      if (a === 'menu' || a === 'action') this.telescope.close();
+      return;
+    }
     if(a==='rod1'||a==='rod2'||a==='rod3'){
       if(this.input.enabled && !this.phone.isOpen && !this.input.navigating && !this.chatting)
         this.conn.send({t:'fish',op:'holder',slot:Number(a[3])-1});
@@ -799,6 +811,7 @@ export class Game {
         if (this.you?.down) break;
         if (this.downNear) break; // held, it's getting them up (input.ts sends it held)
         if (this.builder.active) { this.builder.place(); break; }
+        if (this.telescope.near) { this.telescope.open(); break; }
         if (this.you?.workboat || this.fishAction==='Boatyard') { this.fleet.open(); break; }
         if (this.byPier || this.you?.voyage) {
           this.shipPanel.open();
@@ -1024,6 +1037,7 @@ export class Game {
         break;
       case 'doors': this.statics.doors.mirror(m.open); break;
       case 'combatLab': this.statics.placed.set(m.boxes, 'combatLab'); this.combatDebug.setLab(m.boxes); break;
+      case 'optics': this.telescope.set(m.list); break;
       case 'placed': this.placed.set(m.list); this.statics.placed.set(solidBoxes(m.list)); break;
       case 'zoo': setZoo(m.g, m.v); this.statics.placed.set(standBoxes(this.map.city), 'zoo'); break;
       case 'owned': setOwned(m.list); this.pane.refresh(); break;
@@ -1222,6 +1236,10 @@ export class Game {
       msg[6] &= ~(BTN.fire | BTN.reload | BTN.aim | BTN.steady | BTN.eye | BTN.snowball);
       this.shootingPuck = shoot;
     } else this.shootingPuck = false;
+    if (this.telescope.active) {
+      msg[1] = msg[2] = msg[6] = 0;
+      msg[7] = -1;
+    }
     if(swim)msg[6]&=~(BTN.fire|BTN.aim|BTN.steady|BTN.cover);
     if (this.hitFrame && Number.isFinite(this.store.renderTime)) {
       msg[8] ??= 0; msg[9] = Math.max(0, Math.round(this.store.renderTime)); msg[10] = this.hitFrame;
@@ -1441,7 +1459,7 @@ export class Game {
       !own?.vid && this.input.scoped, this.recoil); // aiming tightens it, as the server's BTN.aim does
     this.crosshair.armed = depth<SWIM_DEPTH && !rod && eyeLevel && this.armed.gun;
     // Your own body's out of the way only looking out of your eyes.
-    this.view.firstPerson = this.seatView.inside && (!!sat || cameraMode === 'first');
+    this.view.firstPerson = this.telescope.active || this.seatView.inside && (!!sat || cameraMode === 'first');
     // Helping a robot up, your eyes go down with you (game/righting.ts).
     if (this.view.firstPerson && !sat && this.you) righting.eye(this.stage.camera, this.you.pid);
     // Taking off, landing, coming over the top: your knees bend, your eyes dip (game/moves.ts).
@@ -1455,7 +1473,7 @@ export class Game {
     // throw's held ready; in a vehicle, the same while you lean out or put your arm out to shoot.
     this.fpWeapon.windUp = this.throwAim.windUp;
     const fpHands = own && (!own.vid || this.view.leaning(own.pid));
-    this.fpWeapon.update(dt, this.view.firstPerson && !sat && !rod && depth<SWIM_DEPTH && fpHands && righting.body(own.pid) === null ? this.fpState(own) : null);
+    this.fpWeapon.update(dt, !this.telescope.active && this.view.firstPerson && !sat && !rod && depth<SWIM_DEPTH && fpHands && righting.body(own.pid) === null ? this.fpState(own) : null);
     // A listing photo's taken before the frame's own lighting and render, which put everything back.
     this.photos.pump();
     const vr = this.cam.viewRect();
@@ -1484,6 +1502,8 @@ export class Game {
     // The stars over it (render/starMap.ts): the clock and the year turn them, and the lights around
     // you hide the faint ones.
     this.stage.stars.limit = starLimit(this.map, this.cam.x, this.cam.y);
+    this.telescope.update(own && this.you?.mode === Mode.Foot && !this.you.down && !this.you.hockey && !sat && !shot && !rod?.fishing && depth < SWIM_DEPTH
+      ? own : null, dt, Math.max(this.weather.sky.cloud, this.weather.sky.fog));
     this.stage.applyWeather(this.weather.sky, this.weather.flash, this.dust);
     if(own && riding?.movement==='boat' && this.map.city.edge==='sea'){
       const d=offshore(own.x,own.y);
@@ -1597,13 +1617,14 @@ export class Game {
     this.choirSongs.update(dt, this.choirNow, lead ?? null, disp, this.sound.musicLevel);
     this.combatDebug.metrics = this.feel.telemetry.summary();
     this.combatDebug.frame(own);
-    if(own)this.fishing.reel?.draw(this.stage.scene,this.stage.camera,own,!!rod && this.view.firstPerson,this.phone.isOpen?undefined:this.hud.root,this.map);
-    const arms=own && this.view.firstPerson && !sat && (!own.vid || boatRod) && (!!rod || depth>=SWIM_DEPTH);
+    if(own)this.fishing.reel?.draw(this.stage.scene,this.stage.camera,own,!!rod && !this.telescope.active && this.view.firstPerson,this.phone.isOpen?undefined:this.hud.root,this.map);
+    const arms=own && !this.telescope.active && this.view.firstPerson && !sat && (!own.vid || boatRod) && (!!rod || depth>=SWIM_DEPTH);
     this.waterArms.show(this.stage.scene,this.stage.camera,dt,own?Math.hypot(own.vx,own.vy):0,
       arms && own ? this.fpState(own)?.who : undefined,rod?.grip,drop,own?.diveRate);
     if(drop>0 && eyes && this.seatView.inside && this.stage.camera.position.y<waterZ)
       this.diveView.render(this.stage,this.map,waterZ,now*.001,this.weather.sky.storm);
     else this.stage.render();
+    this.telescope.restore();
     this.fpWeapon.draw(this.stage.renderer, this.stage.camera, this.stage);
     this.frames.submitted();
     // Call bubbles hang beside your head (upstairs: over your building, at your floor's height).
@@ -1811,6 +1832,7 @@ export class Game {
     this.fishAction=nearbyFish;
     const prompt = this.fishing.reel?.fishing || this.pane.isOpen || righting.body(you.pid) !== null ? null // (helping a robot up: game/righting.ts)
       : this.downNear ? revivePrompt(this.downNear, you)
+      : this.telescope.near ? 'Look through tripod'
       : you.mode===Mode.Foot && own.alt<=.3 && launchAt(this.map,own.x,own.y) ? 'Launch public skiff'
       : you.workboat ? 'Fishing boat'
       : you.mode===Mode.Driver && VEHICLES[you.vt]?.movement==='boat' && airspeed<3 && slipAt(this.map,own.x,own.y) ? 'Tie up and step off'
@@ -2003,6 +2025,7 @@ export class Game {
     this.combatDebug.dispose();
     this.frames.dispose();
     this.weather.dispose();
+    this.telescope?.dispose();
     this.hockey?.dispose();
     this.snowballs.dispose();
     this.corn.dispose();
