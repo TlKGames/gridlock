@@ -1,4 +1,4 @@
-import { address, COLS, locked, ROWS, symbols, TOOLS, type Line, type LineCommand, type Tool } from '../../shared/warehouse';
+import { address, MOTORS, SHIFTS, COLS, locked, ROWS, symbols, TOOLS, type Line, type LineCommand, type Tool } from '../../shared/warehouse';
 import type { MenuModal } from './menuModal';
 import './warehouse.css';
 
@@ -11,6 +11,8 @@ export class WarehousePanel {
   private root = document.createElement('div');
   private cells: HTMLButtonElement[] = [];
   private tools: HTMLButtonElement[] = [];
+  private progress = document.createElement('span');
+  private buy = document.createElement('button');
   private status = document.createElement('div');
   private action = document.createElement('button');
   private manifest = document.createElement('div');
@@ -31,6 +33,12 @@ export class WarehousePanel {
     this.action.onclick = () => {
       const l = this.line!;
       this.send({ t: 'warehouse', op: l.running ? 'pause' : l.parcels.every(p => p.at === 'van') ? 'next' : 'start', revision: l.revision });
+    };
+    row('wh-shift').append(this.progress, this.buy);
+    this.buy.onclick = () => {
+      if (this.buy.getAttribute('aria-disabled') === 'true') return;
+      const { revision, motor } = this.line!;
+      this.send({ t: 'warehouse', op: 'upgrade', revision, motor: motor + 1 });
     };
     const bar = row('wh-tools');
     for (const tool of TOOLS) {
@@ -72,6 +80,17 @@ export class WarehousePanel {
 
   private paint(note?: string) {
     const { running, jam, cells, parcels } = this.line!;
+    const { shift, delivered, best, motor } = this.line!;
+    const next = MOTORS[motor + 1], current = MOTORS[motor];
+    const goal = delivered < MOTORS[1].target ? MOTORS[1].target : MOTORS[2].target;
+    const hours = SHIFTS[((shift % 3) + 3) % 3];
+    this.progress.textContent = hours + ' · ' + delivered + '/' + goal + ' loaded · ' + current.name + ' ' + current.seconds + 's';
+    // MenuModal builds its navigation grid once. Keep the slot when a delivery unlocks it.
+    const lockedMotor = !next || best < next.target;
+    this.buy.setAttribute('aria-disabled', String(lockedMotor));
+    this.buy.textContent = !next ? 'Fully upgraded' : lockedMotor ? next.name + ' ($' + next.cost + ') at ' + next.target + ' in one shift'
+      : 'Buy ' + next.name + ' for all · $' + next.cost;
+    this.buy.title = next ? 'Your funds buy a shared motor · ' + next.seconds + 's per step' : '';
     const complete = parcels.every(p => p.at === 'van');
     this.status.textContent = note ?? (jam ? 'Jam · ' + address(jam.at) + ' · ' + jam.reason :
       complete ? 'All parcels loaded' : running ? 'Line running' : 'Line stopped');

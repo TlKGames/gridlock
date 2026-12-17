@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { atLine, BATCH, COLS, lineFloor, ROWS, symbols, type Line } from '../../shared/warehouse';
+import { atLine, MOTORS, BATCH, COLS, lineFloor, ROWS, symbols, type Line } from '../../shared/warehouse';
 import type { City } from '../../shared/world/cityTypes';
 import { vehicleIndex } from '../../shared/packs';
 import { makeVehicle } from './vehicleMesh';
@@ -84,7 +84,7 @@ export class LineView {
         this.group.add(vehicle);
       }
     }
-    const t = Math.max(0, Math.min(1, (ts - this.start) / 560));
+    const t = Math.max(0, Math.min(1, (ts - this.start) / (750 * MOTORS[this.last.motor].seconds)));
     this.last.parcels.forEach((p, i) => {
       const box = this.boxes[i];
       const previous = this.from.get(p.id);

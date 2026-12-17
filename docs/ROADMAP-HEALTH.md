@@ -1,12 +1,28 @@
 # Gridlock roadmap health
 
-**December 17, 2026 · TlKGames/gridlock · [original audit at c0e149c](https://github.com/TlKGames/gridlock/tree/c0e149cd4efeef6c593be208032dbe3e909a7614) · Branch review through #704**
+**December 17, 2026 · TlKGames/gridlock · [original audit at c0e149c](https://github.com/TlKGames/gridlock/tree/c0e149cd4efeef6c593be208032dbe3e909a7614) · Branch review through #718**
+
+## Full shifts at Swiftbox · #718
+
+Load 8 parcels in a single shift for Rapid ($100) and 24 for Express ($200). Buy each motor in order. The buyer pays and the whole room benefits. At 6 AM, 2 PM and 10 PM the counter resets. Unlocks carry over. A parcel counts when it reaches its van, even if it spent the previous shift in transit.
+
+Run `node scripts/test-all.mjs warehouse-shifts warehouse-line persistence save-off-tick economy-payroll`. The shift check restarts a jammed depot and a moving line, compares parcel IDs and routing history, and tests competing buyers. For three trucks per motor run `node --import tsx scripts/warehouse-shifts.ts --bench` on an idle machine.
+
+Bayhaven seed 1337, one player, 300 warm-up ticks. Each motor delivered 24 parcels. The profiled run sampled warehouse JSON after belt moves. Times below are in milliseconds.
+
+| Motor | Ticks for 24 | Peak bytes | Room p99 | Worst room tick | Worst Swiftbox update |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Standard | 1,689 | 941 | 8.95 | 17.35 | 0.20 |
+| Rapid | 1,128 | 942 | 8.53 | 15.08 | 0.69 |
+| Express | 678 | 943 | 7.02 | 13.60 | 0.12 |
+
+An earlier run sampling saves every tick recorded one Rapid room peak of 88.28 ms, above 33 ms. Swiftbox peaked at 0.31 ms during that sample. The spike did not recur with phase timings enabled and its cause remains unknown.
 
 ## Swiftbox sorting line · #717
 
 Enter Swiftbox Fulfillment on foot and press E beside the conveyor. Remove C3 on the starter line, start the truck and check the jam at B3. Have a second player place a right belt at C3, then restart. Eight unique IDs should end up split evenly between vans A and B. The next truck brings fresh IDs.
 
-Run `node scripts/test-all.mjs warehouse-line deliveries interiors coop garage-interiors`. Layout and parcels live in the running room. Restart persistence, shift goals and upgrades follow in Branch 40.
+Run `node scripts/test-all.mjs warehouse-line deliveries interiors coop garage-interiors`.
 
 ## Farm operations · #716
 
@@ -34,13 +50,13 @@ The [in-game roadmap](../src/client/roadmap.ts) has **16 planned cards** and **o
 
 ## Original backlog
 
-Of the 56 cards on the [original roadmap](https://github.com/TlKGames/gridlock/blob/c0e149cd4efeef6c593be208032dbe3e909a7614/src/client/roadmap.ts), **41 meet their original goals and 15 still need work**. The original list tracked upcoming work, so these counts measure only that backlog. Each card counts once regardless of size. They cannot tell us the percentage of the whole game built or how many weeks remain.
+Of the 56 cards on the [original roadmap](https://github.com/TlKGames/gridlock/blob/c0e149cd4efeef6c593be208032dbe3e909a7614/src/client/roadmap.ts), **42 meet their original goals and 14 still need work**. The original list tracked upcoming work, so these counts measure only that backlog. Each card counts once regardless of size. They cannot tell us the percentage of the whole game built or how many weeks remain.
 
 | Stage | Cards | Evidence required | In-game location |
 |---|---:|---|---|
-| Shipped | 41 | The original player experience works, even if follow-ups remain | What’s New |
+| Shipped | 42 | The original player experience works, even if follow-ups remain | What’s New |
 | Close | 0 | One specific behavior remains to finish or verify | In progress |
-| Partial | 1 | A promised part works, with substantial gameplay still missing | In progress |
+| Partial | 0 | A promised part works, with substantial gameplay still missing | In progress |
 | Foundation | 7 | A relevant asset, setting or related system exists | Planned |
 | Planned | 7 | No dedicated implementation found on main | Planned |
 
@@ -117,12 +133,12 @@ Branch counts below describe each release at the time. Use the live totals above
 | Seasons and holidays | 4 | 0 | 0 | 1 | 3 | 8 |
 | The city | 5 | 0 | 0 | 4 | 1 | 10 |
 | Crime and the law | 6 | 0 | 0 | 0 | 0 | 6 |
-| Work and money | 6 | 0 | 1 | 0 | 1 | 8 |
+| Work and money | 7 | 0 | 0 | 0 | 1 | 8 |
 | You and your phone | 4 | 0 | 0 | 0 | 0 | 4 |
 | The people of Bayhaven | 4 | 0 | 0 | 0 | 0 | 4 |
 | Story | 4 | 0 | 0 | 0 | 0 | 4 |
 | Game modes | 0 | 0 | 0 | 2 | 2 | 4 |
-| Total | 41 | 0 | 1 | 7 | 7 | 56 |
+| Total | 42 | 0 | 0 | 7 | 7 | 56 |
 
 ### Menus
 
@@ -190,7 +206,7 @@ Branch counts below describe each release at the time. Use the live totals above
 | Fishing | Shipped | 251, 274, 287, 697, 698 · [Shore catches](FISHING-697-AUDIT.md), [boats, commercial gear, warden checks and crew settlement](COMMERCIAL-698-AUDIT.md). | Playtest the offshore guidance and payouts with friends. |
 | A farm | Shipped | 715, 716 · Lease wheat strips, drive implements and combines, hire hands and haul grain to competing buyers. | Check resumed passes and bids across midnight. |
 | Character name changes | Shipped | 506 · Character edits retain identity. Act 1 mission 1.6 uses the remembered name. | Original card covered. Keep alias, late-save, rejoin and reset checks. |
-| The Swiftbox warehouse | Partial | 717 · The walk-in depot has a shared conveyor, sorting, jam repairs and van handoffs. | Save shifts and machine positions, then add targets and upgrades. |
+| The Swiftbox warehouse | Shipped | 717, 718 · Shared sorting line, shift targets and motor upgrades. | Reload mid-jam and reconcile every parcel with the manifest. |
 | Ships | Planned | Port scenery exists. No scheduled playable voyage found. | Run a dock-to-dock voyage with player transfers, crew work and passenger return. |
 | Work at the airport | Shipped | 291, 305, 678, 679, 696 · [Paid ramp jobs](RAMP-678-AUDIT.md), [staffed airport shifts](AIRPORT-679-AUDIT.md) and [charter and cargo flights](CHARTER-696-AUDIT.md). | Playtest the payouts and turn guidance. |
 

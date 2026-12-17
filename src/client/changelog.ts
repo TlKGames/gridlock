@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 718, date: '2026-12-17', title: 'Full shifts at Swiftbox', items: [
+    'Load 8 parcels in one shift to unlock Rapid ($100), or 24 for Express ($200). Buy motors in order with your own money. Everyone uses the faster line.',
+    'A fresh count starts at 6 AM, 2 PM and 10 PM. Your layout, parcels, jams and unlocked motors stay with the room, even after a restart.',
+  ] },
   { id: 717, date: '2026-12-17', title: 'Inside Swiftbox', items: [
     'Walk into Swiftbox Fulfillment and press E beside the conveyor. Choose a direction or sorter, then select a square. Everyone in the room shares the same floor.',
     'Start the line to unload eight numbered parcels. A goes up at the sorter and B goes down. Repair a broken route and restart to clear a jam.',

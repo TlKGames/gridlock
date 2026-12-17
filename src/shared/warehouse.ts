@@ -14,7 +14,18 @@ export interface Parcel {
   at: number | 'truck' | 'van';
   sorted: boolean;
 }
+export const MOTORS = [
+  { name: 'Standard', seconds: .75, target: 0, cost: 0 },
+  { name: 'Rapid', seconds: .5, target: 8, cost: 100 },
+  { name: 'Express', seconds: .3, target: 24, cost: 200 },
+];
+export const SHIFTS = ['6 AM – 2 PM', '2 PM – 10 PM', '10 PM – 6 AM'];
+
 export interface Line {
+  shift: number;
+  delivered: number;
+  best: number;
+  motor: number;
   revision: number;
   cells: Cell[];
   parcels: Parcel[];
@@ -22,7 +33,7 @@ export interface Line {
   jam?: { at: number; reason: string };
 }
 export type LineCommand = { t: 'warehouse'; revision: number } & (
-  { op: 'edit'; at: number; tool: Tool } | { op: 'start' | 'pause' | 'next' }
+  { op: 'upgrade'; motor: number } | { op: 'edit'; at: number; tool: Tool } | { op: 'start' | 'pause' | 'next' }
 );
 
 export function starter(): Line {
@@ -34,7 +45,7 @@ export function starter(): Line {
     cells[VAN[lane]] = lane;
     for (let i = 1; i <= 4; i++) cells[VAN[lane] - i] = 'east';
   }
-  return { revision: 0, cells, parcels: [], running: false };
+  return { shift: 0, delivered: 0, best: 0, motor: 0, revision: 0, cells, parcels: [], running: false };
 }
 
 export function locked(i: number) { return i === INLET || i === VAN.A || i === VAN.B; }
