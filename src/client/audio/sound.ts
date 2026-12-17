@@ -12,7 +12,7 @@ import { type Line, playOnLine } from './phoneVoice';
 
 /** Every voice the game plays: its recording, gain, pitch wobble (random ± fraction) and the least
  *  time between two plays (rapid-fire weapons would otherwise stack dozens of copies). */
-const VOICES: Record<string, { file: string; gain: number; vary?: number; gap?: number; rate?: number }> = {
+const VOICES: Record<string, { file: string; gain: number; vary?: number; gap?: number; range?: number; rate?: number }> = {
   pistol: { file: 'pistol', gain: 0.55, vary: 0.05 },
   revolver: { file: 'revolver', gain: 0.6, vary: 0.04 },
   smg: { file: 'smg', gain: 0.45, vary: 0.06 },
@@ -41,6 +41,9 @@ const VOICES: Record<string, { file: string; gain: number; vary?: number; gap?: 
   swing: { file: 'swing', gain: 0.3, vary: 0.1 },
   throw: { file: 'swing', gain: 0.3, vary: 0.12 },
   slash: { file: 'slash', gain: 0.35, vary: 0.08 },
+  firework: { file: 'boom', gain: .65, rate: 1.55, vary: .1, range: 115, gap: .45 },
+  fireworkFinale: { file: 'boom', gain: .95, rate: 1.13, range: 140, gap: .45 },
+  fireworkCrackle: { file: 'tire_pop', gain: .48, rate: 1.8, vary: .12, range: 105, gap: .45 },
   boom: { file: 'boom', gain: 1, vary: 0.06 },
   /** A grenade (protocol BOOM.sharp): the boom tighter and higher, with a rifle's crack on top. */
   grenade: { file: 'boom', gain: 0.85, vary: 0.05, rate: 1.3 },
@@ -226,7 +229,7 @@ export class Sound {
   }
 
   /** Distance gain for a world position (null = at the listener). */
-  falloff(x: number | null, y: number | null): number {
+  falloff(x: number | null, y: number | null, range = 30): number {
     if (x === null || y === null) return 1;
     // Upper floors and a train's viaduct sit off the map (world/levels.ts): back over the street, and
     // the height between you and the sound muffles it like a good stretch of distance (floors and
@@ -234,7 +237,7 @@ export class Sound {
     const g = groundOf(x, y);
     const k = isWayStrip(g.f) ? 1.5 : 4;
     const d = Math.hypot(g.x - this.listenerX, g.y - this.listenerY, (heightAt(x, y) - this.listenerZ) * k);
-    return 1 / (1 + (d / 30) ** 2);
+    return 1 / (1 + (d / range) ** 2);
   }
 
   /** Plays a voice at a world position (null = at the listener). */
@@ -242,7 +245,7 @@ export class Sound {
     const ctx = this.ensure();
     const v = VOICES[voice];
     if (!ctx || !this.master || !v || this.muted || this.gain <= 0) return;
-    const g = this.falloff(x, y);
+    const g = this.falloff(x, y, v.range);
     const buf = this.buffers.get(v.file);
     if (g < 0.02 || !buf || this.playing >= MAX_VOICES) return;
     const t = ctx.currentTime;

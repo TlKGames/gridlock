@@ -1,6 +1,12 @@
 # Gridlock roadmap health
 
-**December 17, 2026 · TlKGames/gridlock · [original audit at c0e149c](https://github.com/TlKGames/gridlock/tree/c0e149cd4efeef6c593be208032dbe3e909a7614) · Branch review through #720**
+**December 17, 2026 · TlKGames/gridlock · [original audit at c0e149c](https://github.com/TlKGames/gridlock/tree/c0e149cd4efeef6c593be208032dbe3e909a7614) · Branch review through #721**
+
+## Fireworks over Bayhaven · #721
+
+Stand at the north shore V pier and look up toward the north in first person or chase view. Watch from midnight on January 1 and from 10 PM on July 4, using the last day of July if the month has fewer than four days. Each show lasts 50 game minutes. The final five shells burst together at 47 minutes.
+
+Run `node scripts/test-all.mjs fireworks holiday-months calendar calendar-persistence softened-lightning`. On Low, cross midnight, join partway through each show and reconnect during the finale. Compare the sky with another player. Check for one finale, no replayed sounds and a clear sky at the end. Try Softened lightning, Reduced damage flashes and Off. Off hides the display while keeping sound available.
 
 ## Bayhaven Loop · #719–720
 
@@ -62,15 +68,15 @@ The [in-game roadmap](../src/client/roadmap.ts) has **16 planned cards** and **o
 
 ## Original backlog
 
-Of the 56 cards on the [original roadmap](https://github.com/TlKGames/gridlock/blob/c0e149cd4efeef6c593be208032dbe3e909a7614/src/client/roadmap.ts), **43 meet their original goals and 13 still need work**. The original list tracked upcoming work, so these counts measure only that backlog. Each card counts once regardless of size. They cannot tell us the percentage of the whole game built or how many weeks remain.
+Of the 56 cards on the [original roadmap](https://github.com/TlKGames/gridlock/blob/c0e149cd4efeef6c593be208032dbe3e909a7614/src/client/roadmap.ts), **44 meet their original goals and 12 still need work**. The original list tracked upcoming work, so these counts measure only that backlog. Each card counts once regardless of size. They cannot tell us the percentage of the whole game built or how many weeks remain.
 
 | Stage | Cards | Evidence required | In-game location |
 |---|---:|---|---|
-| Shipped | 43 | The original player experience works, even if follow-ups remain | What’s New |
+| Shipped | 44 | The original player experience works, even if follow-ups remain | What’s New |
 | Close | 0 | One specific behavior remains to finish or verify | In progress |
 | Partial | 0 | A promised part works, with substantial gameplay still missing | In progress |
 | Foundation | 7 | A relevant asset, setting or related system exists | Planned |
-| Planned | 6 | No dedicated implementation found on main | Planned |
+| Planned | 5 | No dedicated implementation found on main | Planned |
 
 ## What to tackle next
 
@@ -142,7 +148,7 @@ Branch counts below describe each release at the time. Use the live totals above
 |---|---:|---:|---:|---:|---:|---:|
 | Menus | 1 | 0 | 0 | 0 | 0 | 1 |
 | Getting around | 7 | 0 | 0 | 0 | 0 | 7 |
-| Seasons and holidays | 4 | 0 | 0 | 1 | 3 | 8 |
+| Seasons and holidays | 5 | 0 | 0 | 1 | 2 | 8 |
 | The city | 5 | 0 | 0 | 4 | 1 | 10 |
 | Crime and the law | 6 | 0 | 0 | 0 | 0 | 6 |
 | Work and money | 8 | 0 | 0 | 0 | 0 | 8 |
@@ -150,7 +156,7 @@ Branch counts below describe each release at the time. Use the live totals above
 | The people of Bayhaven | 4 | 0 | 0 | 0 | 0 | 4 |
 | Story | 4 | 0 | 0 | 0 | 0 | 4 |
 | Game modes | 0 | 0 | 0 | 2 | 2 | 4 |
-| Total | 43 | 0 | 0 | 7 | 6 | 56 |
+| Total | 44 | 0 | 0 | 7 | 5 | 56 |
 
 ### Menus
 
@@ -176,7 +182,7 @@ Branch counts below describe each release at the time. Use the live totals above
 |---|---|---|---|
 | Snow plows | Shipped | 461, 477 · Depot crews dispatch, clear blade-width strips, improve grip and return. | Core service covered. Moving snow into visible berms and improving side-street coverage remain refinements. |
 | Nicky Claus over the city | Planned | [Santa design](SANTA.md) and December content exist. No seasonal flight event found. | Schedule the flight, synchronize the chase and let players affect its outcome. |
-| Fireworks | Planned | The calendar exists. No holiday show found. | Trigger both holidays once per event and synchronize the display and sound. |
+| Fireworks | Shipped | 721 · Two room-clock shows off the north pier with local sound and flash controls. | Rejoin during the finale on Low. |
 | Igloos in the camps | Shipped | 687 · [Winter camps](WINTER-687-AUDIT.md) switch both tent types with snow depth and retain occupancy through thaws and police sweeps. | Check frame times on low-end hardware. |
 | Snowmen in yards | Shipped | 486, 491, 581 · Yards and park lawns share the snow visibility and distance models. | Keep walks, fountains and skating rinks clear as park layouts change. |
 | Snowballs | Planned | Snow depth exists. No snowball interaction found. | Gate collection on snow, handle throws and hits, and add NPC responses. |

@@ -186,6 +186,8 @@ import { headroom, onRoomFloor } from './headroom';
 import { StairEye } from './stairEye';
 import { DoorLeaves } from '../render/doorLeaves';
 import { cabinBox } from './carEye';
+import { Fireworks } from '../render/fireworks';
+import { atEyeLevel } from '../render/eyeLevel';
 import { WeatherView } from '../render/weather';
 import { WeatherSound } from '../audio/weatherSound';
 import { Color } from 'three';
@@ -296,6 +298,7 @@ export class Game {
   private fpWeapon = new FpWeapon();
   /** \ or L3 steps through the views: top-down, first person, chase (game/viewMode.ts). */
   private viewMode: ViewMode = pickView(null);
+  private fireworks: Fireworks;
   private weather: WeatherView;
   private weatherSound = new WeatherSound();
   /** A desert's fog is blown dust (WorldSpec.climate.fog). */
@@ -502,6 +505,7 @@ export class Game {
     });
     this.seats = new SeatPrompt(city, this.store);
     this.weather = new WeatherView(this.stage.scene);
+    this.fireworks = new Fireworks(this.stage.scene, port(city), code);
     this.crosshair = new Crosshair(this.hud.root);
     this.coverHint = new CoverHint(this.hud.root);
     this.feel = new CombatFeel(this.hud.root, this.store, this.sound, this.crosshair);
@@ -942,6 +946,7 @@ export class Game {
         this.gameDay = m.gd ?? this.gameDay;
         if (newDay && this.pane.isOpen) this.pane.refresh();
         this.calendarDay = m.cd ?? this.gameDay;
+        this.fireworks.sync(this.calendarDay, m.gt, m.st);
         syncMarket(this.map.city, this.statics, m.gd, m.gt);
         this.weather.set(m.wx);
         this.weather.bolt(m.bolt);
@@ -1543,6 +1548,8 @@ export class Game {
     // The rain and thunder (audio/weatherSound.ts): muffled indoors (upstairs, or in the open room), on the roof in a car.
     const room = this.interiors.openRoom();
     const indoors = !!up && ((up.f > 0 && !isWayStrip(up.f)) || (!!room && up.x > room.x0 && up.x < room.x1 && up.y > room.y0 && up.y < room.y1));
+    this.fireworks.update(this.store.serverNow(), this.cam.x, this.cam.y, this.stage.quality === 'low',
+      atEyeLevel(), !!up && !indoors && !document.hidden, this.sound);
     this.sound.ambience(this.weatherSound.update(dt, this.weather.sky, this.weather.strikes, own?.vid ? 'car' : indoors ? 'in' : 'out', beds, this.sound, this.weather.distance));
     const venue = onFoot && up ? venueAt(this.map, up) : null;
     this.venueStation = venue ? this.barTune(venue) : null;
@@ -1955,6 +1962,7 @@ export class Game {
     this.ground.far?.stopWorker();
     this.combatDebug.dispose();
     this.frames.dispose();
+    this.fireworks.dispose();
     this.view.dispose();
     this.inspect.remove();
     this.running = false;

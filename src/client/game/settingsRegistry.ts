@@ -130,9 +130,9 @@ export function allSettings(h: SettingsHost = {}): Setting[] {
 
     select('accessibility', { id: 'shake', label: 'Camera shake', about: 'How much blasts and hits shake the camera.',
       ...choices(SHAKES, cameraShake, setCameraShake), reset: () => setCameraShake('full') }),
-    select('accessibility', { id: 'damageFlashes', label: 'Damage flashes', about: 'Reduce or disable hit flashes without hiding the incoming-damage direction.',
+    select('accessibility', { id: 'damageFlashes', label: 'Damage flashes', about: 'Reduce or hide fireworks and hit flashes. Incoming damage direction stays visible.',
       ...choices(SHAKES, damageFlashes, setDamageFlashes), reset: () => setDamageFlashes('full') }),
-    select('accessibility', { id: 'lightning', label: 'Lightning flashes', about: 'Softened: a storm\'s lightning glows instead of flickering brightly.',
+    select('accessibility', { id: 'lightning', label: 'Lightning flashes', about: 'Softened smooths lightning and dims fireworks.',
       ...choices([[false, 'Full'], [true, 'Softened']], softLightning, setSoftLightning), reset: () => setSoftLightning(false) }),
   ];
 }

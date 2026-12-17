@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 721, date: '2026-12-17', title: 'Fireworks over Bayhaven', items: [
+    'Look up to the north from the V pier in first person or chase view at midnight as January 1 begins, or at 10 PM on July 4. Shorter Julys use their last night.',
+    'The room shares one 50-minute show in game time. Join midway to catch the remaining bursts and the five-shell finale.',
+    'Under Accessibility, soften Lightning flashes to dim fireworks, or turn Damage flashes off to hide them.',
+  ] },
   { id: 720, date: '2026-12-17', title: 'Work the Bayhaven Loop', items: [
     'Press E at V on the north shore. Board free before 15 past the hour. Take a shift from the ticket menu or stay aboard as a passenger.',
     'Even hours bring Breakwater Freight. Load a container, check its seal and unload it at the correct depot from the pier menu for $140.',

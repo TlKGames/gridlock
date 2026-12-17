@@ -194,6 +194,7 @@ export const CHECKS = [
   { script: 'grenades', covers: ['src/server/game/combat/**', 'src/shared/sim/lob.ts', 'src/server/game/systems/{projectiles,players}.ts'] },
   { script: 'calendar', covers: ['src/shared/{calendar,daylight,gameTime}.ts', 'src/shared/world/weather.ts', 'src/server/game/systems/{weather,cheats}.ts'] },
   { script: 'starting-month', covers: ['src/shared/calendar.ts', 'src/server/game/systems/{startingMonth,weather,roadSnow}.ts', 'src/server/{lobby,room,roomHost,workerRoom,roomWorker,persist}.ts'] },
+  { script: 'fireworks', engine: false, covers: ['src/client/render/fireworks.ts', 'src/client/audio/sound.ts', 'src/client/game/{game,accessSettings,settingsRegistry}.ts', 'src/shared/{calendar,voyage}.ts'] },
   { script: 'softened-lightning', engine: false, covers: ['src/client/render/{weather,snowfall,scene}.ts', 'src/client/game/{accessSettings,settingsRegistry}.ts', 'src/shared/world/weather.ts'] },
   { script: 'weather-months', covers: ['src/shared/world/weather.ts', 'src/server/game/systems/weather.ts', 'src/universes/bayhaven/index.ts'] },
   { script: 'console-complete', covers: ['src/server/game/systems/{console,cheats}.ts', 'src/server/{room,persist}.ts', 'src/client/hud/{consoleComplete,devConsole}.ts'] },
