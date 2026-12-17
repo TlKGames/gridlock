@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 713, date: '2026-12-17', title: 'Beyond the skyline', items: [
+    'Stop a boat when Open ocean appears. Check Reel Deal for tuna and mahi-mahi in your region.',
+    'Pair a heavy surf rod and 5000 reel with 50 lb offshore braid. Ease off during long runs and lift at the rail.',
+    'Follow the mainland bearing home and sell each tagged fish at the market.',
+  ] },
   { id: 712, date: '2026-12-17', title: 'Fishing the cover', items: [
     'Cast along grass beds, rocks, drop-offs and current seams. Fish respond to local water temperature, feeding time and the depth of your hook.',
     'Watch the hook and bottom readings as you reel. Pause to let a spoon sink or lift the rod to bring it up.',

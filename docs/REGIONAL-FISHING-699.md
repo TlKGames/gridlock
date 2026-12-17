@@ -19,7 +19,7 @@ Cast a float or bottom rig, then use **J**, **K** or **L** to put that rod in ho
 
 Watch the tips and floats. A bite lasts ten seconds in a holder. Stand within 1.8 meters of the cast position and press the same key to take it, then lift to set the hook. A waiting rod in your hand swaps places with the rod in the holder. Finish a fight before switching. The other lines keep fishing.
 
-On shore stay within 18 meters of the rods. Drivers and passengers can fish on a stopped coastal boat. Getting underway, disembarking, leaving the area or disconnecting retrieves the lines. Rods stay in their numbered slots. Recast after rejoining. Offshore deep-sea fishing remains planned.
+On shore stay within 18 meters of the rods. Drivers and passengers can fish on a stopped coastal boat. Getting underway, disembarking, leaving the area or disconnecting retrieves the lines. Rods stay in their numbered slots. Recast after rejoining. For deep-sea tackle and navigation see [713](TERRAIN-WATER-704.md#713-playtest).
 
 ## Check your log and server standings
 
@@ -33,7 +33,7 @@ Server standings include offline players in the same saved world. Each category 
 
 Existing worlds default to Mid-Atlantic. Hosts can select one of ten US regions. Compare precipitation, winter conditions, grass, canopy color, gulls and the field guide. Inland presets treat coastal water as lake habitat for rod fishing. The geometry of Bayhaven stays the same.
 
-The 23 species use gameplay approximations for regional range, habitat, temperature, feeding time, weather, bait, depth and fighting style. At either river mouth, compare the species mix upstream, in the mixing zone and offshore. The water color and fish distribution share the same transition. Nearby isolated ponds retain their own habitat.
+The 23 coastal and freshwater species use gameplay approximations for regional range, habitat, temperature, feeding time, weather, bait, depth and fighting style. At either river mouth, compare the species mix upstream, in the mixing zone and offshore. The water color and fish distribution share the same transition. Nearby isolated ponds retain their own habitat.
 
 Background reading includes [New York DEC on walleye](https://dec.ny.gov/things-to-do/freshwater-fishing/learn-to-fish/tips-skills/fishing-for-walleye), [Texas Parks and Wildlife on red drum](https://tpwd.texas.gov/publications/pwdpubs/media/pwd_br_v3400_045_red_drum.pdf) and [Oregon DFW on rainbow trout](https://myodfw.com/fishing/species/rainbow-trout).
 
@@ -47,7 +47,7 @@ Background reading includes [New York DEC on walleye](https://dec.ny.gov/things-
 
 Use a boat on a sea-edged map. Sail straight out until the open ocean message shows the mainland bearing. Keep going for five minutes. Turn onto the indicated bearing and reach cruising speed. Expect the first signs of land on the horizon and radar roughly 15 seconds later in clear weather. The approach to the actual beach takes longer. The full map centers offshore and follows you until you pan. Its visible area depends on screen shape and zoom.
 
-The server and prediction share a bounded offshore position. At the outer limit the water scrolls under the boat while the hull retains speed and steering. This avoids storing unlimited travel distance and keeps the eastern route clear of interior floor coordinates. Boats at the same projected location can still encounter each other. No destination is connected yet. Sea transfers and deep-sea rod fishing remain on the roadmap.
+The server and prediction share a bounded offshore position. At the outer limit the water scrolls under the boat while the hull retains speed and steering. This avoids storing unlimited travel distance and keeps the eastern route clear of interior floor coordinates. Boats at the same projected location can still encounter each other. No destination is connected yet. Sea transfers remain on the roadmap.
 
 ## Regression checks
 

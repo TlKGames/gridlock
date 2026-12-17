@@ -31,7 +31,7 @@ export function tackleModel(id:string){
     part('chrome',7,-2,.6,6,6,'x');part('black',8,-2,1.6,3,3,'x');
     part('chrome',-4,-4,6,1,1,'x',.7,4);dot('polymer',-6,-6,2.5,5);
   }else if(id.startsWith('line_')){
-    const thread=id==='line_mono'?'#9ed6ec':id==='line_braid'?'#93c15b':'#f2e9c2';
+    const thread=id==='line_game'?'#ff972e':id==='line_mono'?'#9ed6ec':id==='line_braid'?'#93c15b':'#f2e9c2';
     for(const side of [-1,1])part('black',0,side*2.6,10,.7,10,'y');
     for(let i=0;i<10;i++)part(thread,0,i*.47-2.1,8.5,.46,8.5,'y');
     part('brass',0,3,4,.45,4,'y');

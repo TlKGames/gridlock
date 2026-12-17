@@ -6,8 +6,8 @@ import type { WaterKind } from './world/waterways';
 // Gameplay tuning in inches, pounds, Fahrenheit and feet, not survey estimates.
 function fish(id:string,name:string,min:number,max:number,rate:number,shape:number,
     waters:WaterKind[],regions:Region[],food:number[],temp:number,depth:number,
-    light:'day'|'twilight'|'night',run:'dash'|'dive'|'jump',rare=false) {
-  return {id,name,min,max,rate,shape,waters,regions,food,temp,depth,light,run,rare};
+    light:'day'|'twilight'|'night',run:'dash'|'dive'|'jump',rare=false,pelagic=false) {
+  return {id,name,min,max,rate,shape,waters,regions,food,temp,depth,light,run,rare,pelagic};
 }
 const north:Region[]=['northeast','greatLakes','plains','atlantic','mountains','northwest'];
 const south:Region[]=['atlantic','southeast','gulf'];
@@ -38,6 +38,10 @@ export const FISH=[
   fish('white_perch','White perch',6,15,14,.00057,['river','ocean'],['atlantic','northeast','southeast'],[0,1,3],66,6,'twilight','dash'),
   fish('mullet','Striped mullet',9,22,9,.0004,['river','ocean'],south,[0,1],73,3,'day','dash'),
   fish('starry','Starry flounder',11,26,14,.00046,['river','ocean'],west,[1,2,0],54,12,'day','dive'),
+  fish('yellowfin','Yellowfin tuna',35,63,5,.00057,['ocean'],[...south,'pacific'],[2,3,4],76,12,'day','dive',false,true),
+  fish('mahi','Mahi-mahi',30,58,9,.00024,['ocean'],[...south,'pacific'],[3,4,2],78,5,'day','jump',false,true),
+  fish('albacore','Albacore tuna',27,45,8,.00054,['ocean'],[...west,'northeast','atlantic'],[2,4],62,10,'twilight','dash',false,true),
+  fish('bluefin','Bluefin tuna',48,70,6,.00063,['ocean'],[...west,'northeast','atlantic'],[2,3],64,12,'twilight','dive',true,true),
 ];
 const stock=(id:string,name:string,price:number,weight:number,cells:[number,number]=[1,1])=>
   ({id,name,price,weight,cells,model:tackleModel(id),sold:['property:bait_tackle']});
@@ -46,7 +50,7 @@ export const RODS=[
   {...stock('rod_surf','10 ft Heavy surf rod',110,.48,[4,1]),reach:41,flex:1.16},
   {...stock('rod_ul','5 ft 6 in Ultralight rod',50,.16,[2,1]),reach:16,flex:.65},
 ];
-export const LINES=[{...stock('line_mono','8 lb monofilament',6,.08),test:8},{...stock('line_braid','20 lb braid',19,.09),test:20},{...stock('line_fluoro','4 lb fluorocarbon',13,.06),test:4}];
+export const LINES=[{...stock('line_mono','8 lb monofilament',6,.08),test:8},{...stock('line_braid','20 lb braid',19,.09),test:20},{...stock('line_fluoro','4 lb fluorocarbon',13,.06),test:4},{...stock('line_game','50 lb offshore braid',46,.16),test:50}];
 export const BAITS=[stock('bait_worm','Nightcrawler',1,.01),stock('bait_shrimp','Live shrimp',2,.02),stock('bait_cut','Cut shad',2,.03),stock('bait_minnow','Live minnow',2,.02),stock('bait_spoon','Silver casting spoon',6,.03)];
 export const REELS=[{...stock('reel_2500','2500 spinning reel',30,.25),speed:2.6},{...stock('reel_5000','5000 saltwater reel',85,.48),speed:3.8}];
 export const RIGS=[stock('rig_float','Slip float & size 6 hook',4,.03),stock('rig_bottom','Carolina rig & circle hook',5,.07),stock('rig_snap','Snap swivel for spoons',2,.01)];

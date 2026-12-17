@@ -15,14 +15,15 @@ const palette=[
   '284842 a18842 ce6432','475033 b89d51 9c8150','294739 92a651 957037','223f35 b4c7ad 536e60',
   '35495a bbd0d4 63747c','624731 b69a64 937650','425947 dcd6a1 d7b346','434c50 c7c2af c85642',
   '294b46 729991 395857','1a485e 9bc3d4 466582','3d5037 c3b078 98844c','714c29 d7a34b b16d31',
-  '455656 d5dcce 79857b','324953 c2cdc1 728087','514631 b19b71 584b39'];
+  '455656 d5dcce 79857b','324953 c2cdc1 728087','514631 b19b71 584b39',
+  '132c59 c5dce2 ffd128','008c99 d9ee51 20a5dd','22365a b8c9dc 506493','071e44 80b8ca e8b351'];
 const plates=new Map<number,string>();
 export function fishPicture(i:number){
   if(plates.has(i))return plates.get(i)!;
   const f=FISH[i], [back,side,fin]=(palette[i]??palette[0]).split(' ');
   const flat=['fluke','starry'].includes(f.id),long=['gar','pike'].includes(f.id);
   const h=flat?1.28:long?.48:Math.min(1.2,.54+f.shape*660);
-  const marks=[0,6,9].includes(i)?Array.from({length:7},(_,k)=>'<path d="M'+(68+k*21)+' 7l10 59 8-60" fill="#17262c" opacity=".6"/>').join(''):
+  const marks=f.pelagic&&f.id!=='mahi'?'<path d="M46 56Q126 45 211 57" fill="none" stroke="#'+fin+'" stroke-width="3"/>':[0,6,9].includes(i)?Array.from({length:7},(_,k)=>'<path d="M'+(68+k*21)+' 7l10 59 8-60" fill="#17262c" opacity=".6"/>').join(''):
     [4,12,14,21].includes(i)?Array.from({length:i===14||i===4?1:6},(_,k)=>'<path d="M40 '+(60-k*6)+' Q130 '+(57-k*5)+' 212 '+(62-k*5)+'" fill="none" stroke="#22392e" stroke-width="'+(k?2:5)+'"/>').join(''):
     Array.from({length:i===3?1:55},(_,k)=>'<ellipse cx="'+(59+k*53%140)+'" cy="'+(53-k*31%32)+'" rx="'+(i===3?6:i===10?5:2)+'" ry="'+(i===3?6:2)+'" fill="'+([8,10].includes(i)?'#f5c779':'#182c2a')+'" opacity=".8"/>').join('');
   const body='M42 54 Q130 '+(flat?-15:0)+' 212 38 L'+(long?264:247)+' 57 Q242 76 195 87 Q121 96 42 65Z';

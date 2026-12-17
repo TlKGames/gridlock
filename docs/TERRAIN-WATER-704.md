@@ -116,3 +116,11 @@ Each hand or holder line accumulates feeding opportunity. The server resolves th
 Reel Deal samples nearby water for the guide. The live HUD reads the cast itself. The log stores strike conditions and regional standings use the catch's original region. Older catches without a region still count in server standings. Commercial gear is independent.
 
 Run `node scripts/test-all.mjs fish-habitat shore-fishing rod-holders commercial-fishing`. For a playtest, compare a river mouth and an upstream bank at different tides. Pause and retrieve a spoon, watch a float in a holder and compare a landed catch with its Reel Deal entry.
+
+## 713 playtest
+
+In Bayhaven, buy the heavy surf rod, 5000 saltwater reel and $46 offshore braid at Bait & Tackle. Save a 12 ft slip float with cut shad in Reel Deal. Leave a 5×2 space in one inventory grid. Sail until Open ocean appears at 200 m beyond the map edge. Stop the boat and cast from either seat. Aiming back at the mainland keeps the boat on the same grounds.
+
+New England and the Pacific Northwest have albacore and bluefin. The Gulf and Southeast have yellowfin and mahi-mahi. Mid-Atlantic and Pacific Coast have all four. Freshwater regions have no pelagic grounds. Test a waiting rod in a holder, lift on the bite, ease the drag during runs and reel between them. Lift at the rail once the fish tires. A kept catch retains its weight, so plan for the trip to the buyer.
+
+Follow the mainland bearing home. Check the tagged catch after a reload, sell it at an open fish market and verify the log. Run `node scripts/test-all.mjs shore-fishing boats commercial-fishing rod-holders fish-habitat item-models inventory` for regression coverage.

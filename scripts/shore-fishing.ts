@@ -1,3 +1,6 @@
+import { spawnVehicle,seatPed,unseatPed } from '../src/server/game/factory';
+import { Mode } from '../src/shared/protocol';
+import { LAND_SIGHT, OFFSHORE_LIMIT, seaCourse } from '../src/shared/sim/offshore';
 import { PhoneFishingLog } from '../src/client/hud/phoneFishingLog';
 import { fishBoard } from '../src/server/game/systems/fishBoard';
 import type { FishBoard } from '../src/shared/fishingLog';
@@ -10,7 +13,7 @@ import { community, inventoryFor, speciesHere, FISH, type LineState } from '../s
 import { Room } from '../src/server/room';
 import { buyerAt, castAt, fishMarkets, type FishCommand, type FishView } from '../src/shared/fishing';
 import { carried, everything, isGun, newGear, newU, placeIn, weightOf } from '../src/server/game/items/gear';
-import { itemIndex } from '../src/shared/packs';
+import { itemIndex, vehicleIndex } from '../src/shared/packs';
 import { newBody } from '../src/shared/sim/physics';
 import { CityMap } from '../src/shared/world/city';
 
@@ -343,3 +346,54 @@ assert.equal(offline!.region,view.region);
 assert(log.receiveBoard(offline!));
 assert.equal(offline!.rows[0].name,'Angler');
 console.log('Regional record request and saved hook conditions passed.');
+
+for(const region of Object.keys(REGIONS) as (keyof typeof REGIONS)[]){
+  const deep=community(region,'ocean',0,true);
+  assert.equal(deep.length>0,!['greatLakes','mountains','southwest','plains'].includes(region));
+  assert(deep.every(({f})=>f.pelagic && f.regions.includes(region)));
+  assert(community(region,'ocean').every(({f})=>!f.pelagic));
+}
+await d.room.leave(rival);
+const e=open(),ped=e.w.peds.get(e.pl.pid)!;
+const boat=spawnVehicle(e.w,vehicleIndex('skiff'),350,-OFFSHORE_LIMIT,0);
+const heavy={...tackle,rod:1,line:3,bait:2,depth:12};
+e.pl.gear=newGear();
+for(const it of inventoryFor(heavy))assert(placeIn(carried(e.pl.gear),{u:newU(),i:itemIndex(it.id),n:1}));
+assert(placeIn(carried(e.pl.gear),{u:newU(),i:itemIndex('line_braid'),n:1}));
+setup(e,{...heavy,line:1});
+seatPed(e.w,ped,boat,0);e.pl.mode=Mode.Driver;
+const offshoreCast=()=>e.send('cast',{aim:-Math.PI/2,power:.65});
+assert.match(seaCourse(350,-LAND_SIGHT),/Mainland S/);
+offshoreCast();
+assert.match(e.last().note!,/50 lb/);
+e.send('saveRig',{tackle:heavy});
+assert.equal(e.last().reading?.deep,true);
+boat.body.vx=3;
+offshoreCast();assert(!e.line());
+boat.body.vx=0;
+// Force the rarest and largest Atlantic catch through the normal fight.
+const next=e.w.rng.next;
+try{e.w.rng.next=()=>.99999;offshoreCast();}finally{e.w.rng.next=next;}
+assert.equal(e.line()?.phase,'waiting',e.last().note);
+e.send('holder',{slot:0});
+assert(e.pl.gear.slots.rod1);
+e.wait(2);
+e.send('holder',{slot:0});
+assert(e.pl.gear.slots.hand);
+play(e);
+e.send('keep');
+assert.equal(e.last().total,27,e.last().note);
+const trophy=e.last().entries[0];
+assert.equal(FISH[trophy.species].id,'bluefin');
+assert(trophy.pounds>150 && trophy.rare && !trophy.released);
+unseatPed(e.w,ped,false);e.pl.mode=Mode.Foot;
+e.move(e.market);
+await e.room.leave(e.pl);await e.room.persist();
+const home=open();
+const tagged=[...everything(home.pl.gear)].find(({t})=>!isGun(t)&&t.catchId===trophy.id);
+assert(tagged && !isGun(tagged.t) && tagged.t.catchLb===trophy.pounds);
+home.move(home.market);home.w.gameMinutes=300;
+const money=home.pl.cash;
+home.send('sell',{id:trophy.id});home.send('sell',{id:trophy.id});
+assert.equal(home.pl.cash,money+trophy.price);
+console.log('Offshore gear, regional pools, trophy fight, reload and single payout passed',trophy.pounds,trophy.price);

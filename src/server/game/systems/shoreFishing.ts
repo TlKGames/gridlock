@@ -5,7 +5,7 @@ import { fishBoard, type AnglerProfile } from './fishBoard';
 import { RANKINGS, totals } from '../../../shared/fishingLog';
 import { railDistance, BAITS, buyerAt, castAt, castPath, FISH, fishMarkets, inventoryFor, LINES, LOG_PAGE,
   REELS, RODS, community, temperature, type Catch, type FishCommand, type FishView, type LineState, type Tackle } from '../../../shared/fishing';
-import { onMap } from '../../../shared/world/worldSpec';
+import { LAND_SIGHT, offshore } from '../../../shared/sim/offshore';
 import { LEVEL_BAND } from '../../../shared/world/levels';
 import { depthAt } from '../../../shared/world/bathymetry';
 import { dateOf } from '../../../shared/calendar';
@@ -205,7 +205,8 @@ export class ShoreFishing {
   }
   private reply(pl:Player,note='',page=0,setup=false) {
     const w=this.w,b=this.angler(pl),m=b&&pl.mode===Mode.Foot?buyerAt(w.map,b.x,b.y):undefined;
-    const spot=b&&castAt(w.map,w.statics,b.x,b.y);
+    const water=b && this.boat(pl) && waterAt(w.map,b.x,b.y);
+    const spot=b&&(water?{x:b.x,y:b.y,angle:b.angle,kind:water}:castAt(w.map,w.statics,b.x,b.y));
     if(!setup && !m && !spot && !note) {
       this.active.delete(pl);
       pl.send({t:'fish',view:null} satisfies S2C);
@@ -232,6 +233,7 @@ export class ShoreFishing {
     }
     const live=this.active.get(pl);
     const reading=spot&&readWater(w.map,w.settings.region,spot.kind,spot.x,spot.y,this.temp(spot.kind),w.gameMinutes);
+    if(reading && water && b && offshore(b.x,b.y)>=LAND_SIGHT)reading.deep=true;
     const saved=live?.rig??pl.fishing?.setups?.[hand]??pl.fishing?.tackle;
     pl.send({t:'fish',view:{setup,hand,rods,stats:setup?totals(entries):undefined,commercial:!!pl.fleet,market,kind:spot?.kind,reading,river:reading?.river,bearing:spot?.angle??0,
       tide:tidal(w.city)?tideLabel(w.gameMinutes):undefined,region:w.settings.region,temp:reading?.temp??this.temp('ocean'),stock:stock(pl),available:this.available(pl),configured:hand>=0 && saved?.rod===hand,deployed:!!live,
@@ -270,14 +272,21 @@ export class ShoreFishing {
     if(!free(pl))return this.reply(pl,'Free an inventory cell for your catch.');
     const angle=msg.aim!;
     const boat=this.boat(pl);
-    if(boat && !onMap(b.x,b.y))return this.reply(pl,'Return to coastal water to fish.');
+    const deep=!!boat && offshore(b.x,b.y)>=LAND_SIGHT;
+    if(deep && !community(w.settings.region,'ocean',0,true).length)
+      return this.reply(pl,'Freshwater region. Return toward mainland for lake fish.');
+    if(deep && (t.rod!==1 || t.reel!==1 || LINES[t.line].test<50))
+      return this.reply(pl,'Open ocean needs a heavy surf rod, 5000 reel and 50 lb braid.');
+    if(deep && !carried(pl.gear).some(g=>spotFor(g.w,g.h,rectsOf(g),[5,2])))
+      return this.reply(pl,'Clear a 5×2 space for an offshore catch.');
     const rail=boat?railDistance(boat.spec,angle-boat.body.angle):0;
     const path=castPath(w.map,w.statics,b.x,b.y,angle,rail+5+clamp(msg.power!,0,1)*(RODS[t.rod].reach-5));
     if(!path || depthAt(w.map,path.x,path.y)<=0 || Math.hypot(path.x-b.x,path.y-b.y)<rail+1)return this.reply(pl,'Cast into clear water.');
     const region=w.settings.region,kind=path.kind,temp=this.temp(kind);
     const reading=readWater(w.map,region,kind,path.x,path.y,temp,w.gameMinutes);
     const {feet,flow}=reading;
-    if(!community(region,kind,reading.river).length)return this.reply(pl,'No fish in this water.');
+    reading.deep=deep;
+    if(!community(region,kind,reading.river,deep).length)return this.reply(pl,'No fish in this water.');
     const bait=[...accessible(pl.gear)].find(({t:item})=>!isGun(item)&&item.i===itemIndex(BAITS[t.bait].id));
     if(!bait)return this.reply(pl,'Out of bait.');
     if(t.bait!==4)takeOff(pl.gear,bait.t.u,1);
@@ -329,7 +338,10 @@ export class ShoreFishing {
     const kind=waterAt(w.map,x,y);
     if(!kind || depthAt(w.map,x,y)<=0)return false;
     const region=w.settings.region;
-    const r=a.reading=readWater(w.map,region,kind,x,y,this.temp(kind),w.gameMinutes);
+    const r=readWater(w.map,region,kind,x,y,this.temp(kind),w.gameMinutes);
+    // Grounds follow the anchored hull. Casting toward land cannot switch pools.
+    r.deep=a.reading.deep;
+    a.reading=r;
     a.feet=r.feet;a.flow=r.flow;
     a.hookFeet=hookDepth(a.rig,r.feet,a.hookFeet);
     const choices=feeding(region,kind,r,a.rig,w.gameMinutes/60,WEATHER_KINDS[w.weather.to]!=='clear',a.hookFeet,this.retrieve(a),a.lift);
@@ -384,7 +396,7 @@ export class ShoreFishing {
       const cycle=fish.run==='dash'?3.4:fish.run==='jump'?4.6:5.4;
       const burst=elapsed%cycle;
       a.running=a.energy>.1 && burst<cycle*(fish.run==='dive'?.5:.32);
-      const pull=(.9+Math.sqrt(a.catch.pounds)*.83)*(a.running?1.75:.65)*(.23+.77*a.energy);
+      const pull=(fish.pelagic?1.8:1)*(.9+Math.sqrt(a.catch.pounds)*.83)*(a.running?1.75:.65)*(.23+.77*a.energy);
       const drag=a.drag*test;
       const load=Math.min(pull,drag)+(a.wind?test*.29*a.speed:0)+(a.lift?test*.35:0);
       const pressure=load/test*(.8+rod.flex*.24);
@@ -397,8 +409,8 @@ export class ShoreFishing {
       const gain=a.wind?a.speed*REELS[a.rig.reel!].speed*rod.flex*clamp(drag/(pull+.1),.1,1):0;
       const next=Math.max(a.bank+.4,a.distance+dt*(slip-gain));
       if(next<=a.start || wet(a.heading,next))a.distance=next;
-      if(a.distance>rod.reach+16)return this.finish(pl,'Spool empty. Try heavier line.');
-      a.energy=Math.max(0,a.energy-dt*(.04+a.tension*.22+(a.lift?.07:0))/(1+Math.sqrt(a.catch.pounds)*.22));
+      if(a.distance>(fish.pelagic?120:rod.reach+16))return this.finish(pl,'Spool empty. Try heavier line.');
+      a.energy=Math.max(0,a.energy-dt*(fish.pelagic?.72:1)*(.04+a.tension*.22+(a.lift?.07:0))/(1+Math.sqrt(a.catch.pounds)*.22));
       const turn=a.heading+Math.sin(elapsed*2*Math.PI/cycle)*(.05+.15*a.energy);
       a.angle=wet(turn,a.distance)?turn:a.heading;
       if(a.distance<=a.bank+.5 && a.energy<.32 && a.lift){

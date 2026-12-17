@@ -53,7 +53,7 @@ export function loadThing(raw: unknown, budget: { left: number }, depth=0): Thin
   const fish = spec.id.startsWith('catch_');
   const catchId = fish && typeof s.catchId === 'string' && VIN.test(s.catchId) ? s.catchId : undefined;
   if (fish && !catchId) return null;
-  const catchLb = typeof s.catchLb==='number' && s.catchLb>0 && s.catchLb<=150 ? s.catchLb : undefined;
+  const catchLb = typeof s.catchLb==='number' && s.catchLb>0 && s.catchLb<=220 ? s.catchLb : undefined;
   const n = fish || spec.key || spec.container ? 1 : Math.max(1, Math.min(MAX_STACK, Math.floor(Number(s.n ?? 1)) || 1));
   const t: Thing = { u: newU(), i, n, ...(catchId ? {catchId,catchLb} : {}), ...(spec.key && vin ? { vin } : {}), ...bought };
   if (spec.container) {

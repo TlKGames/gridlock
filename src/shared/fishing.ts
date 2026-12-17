@@ -57,13 +57,14 @@ export function habitat(region:Region,kind:WaterKind) {
   // Inland-region islands have a freshwater coastline.
   return kind==='ocean' && ['greatLakes','mountains','southwest','plains'].includes(region)?'lake':kind;
 }
-export function speciesHere(region:Region,kind:WaterKind) {
+export function speciesHere(region:Region,kind:WaterKind,deep=false) {
   const habitatKind=habitat(region,kind);
-  return FISH.filter(f=>f.waters.includes(habitatKind) && (!f.regions.length || f.regions.includes(region)));
+  return FISH.filter(f=>f.pelagic===deep && f.waters.includes(habitatKind) && (!f.regions.length || f.regions.includes(region)));
 }
 // Relative availability, separate from feeding preferences. Estuary residents
 // peak in mixed water. Marine specialists stay offshore of the fresh plume.
-export function community(region:Region,kind:WaterKind,river=kind==='river'?1:0){
+export function community(region:Region,kind:WaterKind,river=kind==='river'?1:0,deep=false){
+  if(deep)return speciesHere(region,kind,true).map(f=>({f,weight:1}));
   const inland=habitat(region,'ocean')==='lake';
   const single=kind!=='river' && kind!=='ocean';
   const fresh=speciesHere(region,single?kind:'river'),outer=speciesHere(region,'ocean');

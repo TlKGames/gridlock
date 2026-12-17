@@ -19,7 +19,7 @@ const titles:Record<Page,string>={local:'Regional guide',pick:'Choose tackle',ho
   species:'Species checklist',profile:'Species guide',stats:'My statistics',leaders:'Server leaderboard',rank:'Server standings'};
 
 const kinds=Object.keys(WATER) as WaterKind[];
-const habitats=(v:FishView,f:typeof FISH[number])=>kinds.filter(k=>speciesHere(v.region,k).includes(f));
+const habitats=(v:FishView,f:typeof FISH[number])=>kinds.filter(k=>speciesHere(v.region,k,f.pelagic).includes(f));
 export const localFish=(v:FishView)=>FISH.filter(f=>habitats(v,f).length);
 export class PhoneFishingLog {
   holderLabel:(slot:number)=>string=()=>'Empty';
@@ -109,7 +109,7 @@ export class PhoneFishingLog {
         const c=this.selected!,t=c.setup;
         rows.push({title:FISH[c.species].name,detail:size(c),fish:c.species,large:true});
         add(when(c),outcome(c)+(c.rare?' · Rare':'')+(c.record?' · Personal record at landing':''));
-        if(c.region && c.kind)add(REGIONS[c.region].name,habitat(c.region,c.kind)+(c.feet===undefined?'':' · '+c.feet+' ft of water at hook-up'));
+        if(c.region && c.kind)add(REGIONS[c.region].name,(FISH[c.species].pelagic?'Open ocean':habitat(c.region,c.kind))+(c.feet===undefined?'':' · '+c.feet+' ft of water at hook-up'));
         if(c.cover && c.flow!==undefined)add(coverNames[c.cover],flowName(c.flow)+' current · Hook at '+c.hookFeet+' ft');
         if(c.temp!==undefined)add('Conditions',c.temp+'°F water · '+c.weather);
         if(t){
@@ -121,12 +121,12 @@ export class PhoneFishingLog {
       }
       case 'local':{
         const r=v.reading;
-        if(r)add('Nearby water',coverNames[r.cover]+' · '+flowName(r.flow)+' current · '+r.feet+' ft · '+r.temp+'°F');
-        const near=v.kind?community(v.region,v.kind,v.river).map(o=>o.f):[];
+        if(r)add(r.deep?'Open ocean':'Nearby water',coverNames[r.cover]+' · '+flowName(r.flow)+' current · '+r.feet+' ft · '+r.temp+'°F');
+        const near=v.kind?community(v.region,v.kind,v.river,r?.deep).map(o=>o.f):[];
         const fit=(f:typeof FISH[number])=>near.includes(f)?(r?affinity(f.id,r):1):0;
         for(const f of localFish(v).sort((a,b)=>fit(b)-fit(a))){
           const i=FISH.indexOf(f);
-          add(f.name,(stats[i]?stats[i].count+' caught':'Uncaught')+' · '+(fit(f)>1.2?'Good cover · ':near.includes(f)?'Nearby · ':'')+habitats(v,f).map(k=>WATER[k].name).join(', '),()=>species(i));
+          add(f.name,(stats[i]?stats[i].count+' caught':'Uncaught')+' · '+(fit(f)>1.2?'Good cover · ':near.includes(f)?'Nearby · ':'')+(f.pelagic?'Open ocean':habitats(v,f).map(k=>WATER[k].name).join(', ')),()=>species(i));
           rows.at(-1)!.fish=i;
         }
         break;
@@ -145,11 +145,15 @@ export class PhoneFishingLog {
         const i=this.species,f=FISH[i],s=stats[i],best=v.best.find(c=>c.species===i);
         const places=habitats(v,f);
         rows.push({title:f.name,detail:f.min+'–'+f.max+' in · '+(f.rare?'Rare · ':'')+(stats[i]?'Caught':'Uncaught'),fish:i,large:true});
-        add('Where to fish',places.map(k=>WATER[k].name).join(' · ')||'Outside this region');
+        if(f.pelagic){
+          add('Where to fish',places.length?'Stop when Open ocean appears.':'Outside this region');
+          add('Heavy tackle','Heavy surf rod · 5000 reel · 50 lb braid');
+          add('Landing a fish','Leave 5×2 free. Follow the mainland bearing home.');
+        }else add('Where to fish',places.map(k=>WATER[k].name).join(' · ')||'Outside this region');
         const p=habitatProfile(f.id);
         add('Look for',coverNames[p.cover]+' · '+flowName(p.flow)+' current');
-        if(f.food.includes(4))add('Silver spoon',p.speed.toFixed(1)+'× on a 2500 reel · '+(f.run==='dive'?'Pause to let it sink.':'Lift briefly to make it dart.'));
-        add('How to fish', (f.depth>8?'Try a Carolina rig in '+f.depth+' ft of water.':'Set a slip float to '+f.depth+' ft.')+' Use '+BAITS[f.food[0]].name.toLowerCase()+'.'+(f.food.includes(4)?' Or retrieve a silver spoon.':''));
+        if(f.food.includes(4))add('Silver spoon',(f.pelagic?p.speed*REELS[0].speed/REELS[1].speed:p.speed).toFixed(1)+'× on a '+(f.pelagic?'5000':'2500')+' reel · '+(f.run==='dive'?'Pause to let it sink.':'Lift briefly to make it dart.'));
+        add('How to fish', (!f.pelagic&&f.depth>8?'Try a Carolina rig in '+f.depth+' ft of water.':'Set a slip float to '+f.depth+' ft.')+' Use '+BAITS[f.food[0]].name.toLowerCase()+'.'+(f.food.includes(4)?' Or retrieve a silver spoon.':''));
         if(best&&s){
           add('Personal best · '+size(best),when(best),()=>inspect(best));
           add(s.count+' caught · '+s.released+' released',lb(s.pounds)+' total · Longest '+s.longest+' in · '+s.rare+' rare');

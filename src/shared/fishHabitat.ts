@@ -10,6 +10,7 @@ import { WATER, riverShare, waterAt, type WaterKind } from './world/waterways';
 export const coverNames = {grass:'Grass beds', rock:'Rocky bottom', ledge:'Drop-offs', seam:'Current seams', open:'Open water'};
 type Cover = keyof typeof coverNames;
 export interface Reading {
+  deep?:boolean;
   cover: Cover;
   flow: number;
   feet: number;
@@ -28,6 +29,8 @@ const profiles:Record<string,[Cover,number,number]> = {
   striper:['seam',.52,1.3], fluke:['ledge',.25,.5], snook:['seam',.42,1],
   surfperch:['open',.3,.8], lingcod:['rock',.3,.65], bluefish:['open',.37,1.4],
   gar:['grass',.1,.6], carp:['ledge',.1,.5], white_perch:['seam',.35,.7],
+  yellowfin:['open',.24,1.35], mahi:['open',.18,1.45],
+  albacore:['open',.22,1.3], bluefin:['open',.2,.85],
   mullet:['open',.18,.6], starry:['ledge',.24,.5],
 };
 export function habitatProfile(id:string){
@@ -83,7 +86,7 @@ export function affinity(id:string,r:Pick<Reading,'cover'|'flow'>){
   return (p.cover===r.cover?1.85:.83)*Math.max(.35,1.15-Math.abs(p.flow-r.flow)*1.5);
 }
 export function feeding(region:Region,kind:WaterKind,r:Reading,t:Tackle,hour:number,cloudy:boolean,hook:number,speed:number,lift:boolean){
-  return community(region,kind,r.river).map(({f,weight})=>{
+  return community(region,kind,r.river,r.deep).map(({f,weight})=>{
     const p=habitatProfile(f.id);
     const action=t.rig===2?Math.max(.28,1.2-Math.abs(speed-p.speed))*(lift?(f.run==='dive'?.64:1.2):1):1;
     return {f,weight:weight*affinity(f.id,r)*action*preference(f,t,r.temp,hour,cloudy,r.feet,hook)};

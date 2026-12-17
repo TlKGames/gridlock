@@ -86,7 +86,11 @@ export const BAYHAVEN: Universe = {
   professions: [...PROFESSIONS, ...HARBOUR_PROFESSIONS],
   carsByMeans: CARS_BY_MEANS,
   firms: [...FIRMS, ...HARBOUR_FIRMS],
-  items: [...ITEMS, ...GROW_ITEMS, ...FISH.map(f=>({id:'catch_'+f.id,name:f.name,weight:1})), ...FISHING_STOCK].map(withModel), grow: GROW,
+  items: [...ITEMS, ...GROW_ITEMS, // Preserve numeric item indices from 712.
+    ...FISH.slice(0,23).map(f=>({id:'catch_'+f.id,name:f.name,weight:1})),
+    ...FISHING_STOCK.filter(i=>i.id!=='line_game'),
+    ...FISH.slice(23).map(f=>({id:'catch_'+f.id,name:f.name,weight:1})),
+    ...FISHING_STOCK.filter(i=>i.id==='line_game')].map(withModel), grow: GROW,
   tack: TACK,
   horseGoods: HORSE_GOODS,
   bareRides: BARE_RIDES,

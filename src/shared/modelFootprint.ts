@@ -19,6 +19,8 @@ export function footprint(spec:{id:string;model?:WeaponPart[];cells?:Size},gun=f
   const sections=spec.id.startsWith('rod_')?5:spec.id.startsWith('cue_')?3:1;
   const cells=(length:number,unit:number)=>Math.max(1,Math.ceil(length/unit-1e-6));
   const size:Size=[cells((right-left)/sections,gun?(right-left<.35?.18:.235):.16),cells(top-bottom,gun?.18:.16)];
+  // Pack oversized catches into two rows, leaving room for tackle. World size and weight stay intact.
+  if(spec.id.startsWith('catch_') && size[0]>5){size[0]=5;size[1]=Math.min(2,size[1]);}
   cache.set(parts,size);
   return size;
 }
