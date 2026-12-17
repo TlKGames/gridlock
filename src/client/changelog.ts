@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 739, date: '2026-12-17', title: 'Swiftbox doorstep checks', items: [
+    'New delivery tests verify that a meal can join a partial stack even when every inventory cell is occupied.',
+    'They also check that making room before the 90-second deadline lets you collect the order, and missing it refunds the full price and delivery fee once.',
+  ] },
   { id: 738, date: '2026-12-17', title: 'Getting into Bayhaven', items: [
     'Room creation reuses rooftop access plans and speeds up resident naming.',
     'The loading screen waits for the first control update and radar. Movement can start while driving shaders finish preparing.',

@@ -9,7 +9,8 @@ const { Room } = await import('../src/server/room');
 const { RULES, SERVICES, ITEMS, itemIndex } = await import('../src/shared/packs');
 const { deliveryStop, orderHomes } = await import('../src/server/game/systems/roverHomes');
 const { orderComing, runOrders, cancelOrder } = await import('../src/server/game/systems/roverOrders');
-const { carried, stowItem, everything, isBought } = await import('../src/server/game/items/gear');
+const { MAX_STACK, itemCells, spotFor } = await import('../src/shared/gearGrid');
+const { carried, stowItem, itemsWhere, isBought, newGear, newU, placeIn, rectsOf, takeOff } = await import('../src/server/game/items/gear');
 const room = new Room('DOOR', RULES.citySeed);
 room.stop();
 const messages: string[] = [];
@@ -19,8 +20,14 @@ if (typeof pl === 'string') throw Error(pl);
 const w = room.world, market = room.housing!, me = w.peds.get(pl.pid)!;
 pl.bank = 500_000_000;
 const shop = SERVICES.find(s => s.rovers?.shop)!.rovers!.shop!;
-const item = shop.items[0], price = ITEMS[itemIndex(item)].price! + shop.fee;
-const count = () => [...everything(pl.gear)].filter(({ t }) => !('h' in t) && ITEMS[t.i].id === item && isBought(t)).length;
+const item = 'burger', meal = itemIndex(item), price = ITEMS[meal].price! + shop.fee;
+assert.ok(shop.items.includes(item));
+const bought = () => itemsWhere(pl.gear, t => t.i === meal && isBought(t));
+const checkMeals = (units: number, stacks: number) => {
+  const meals = bought();
+  assert.equal(meals.reduce((sum, t) => sum + t.n, 0), units, 'purchased units');
+  assert.equal(meals.length, stacks, 'purchased stacks');
+};
 const order = (home: string) => room.onMessage(pl, { t: 'order', item, home });
 order('h1');
 assert.equal(orderComing(w, pl), null);
@@ -58,13 +65,13 @@ while (seconds < 200 && orderComing(w, pl) && distance() >= 2.2) {
 assert.ok(orderComing(w, pl) && distance() < 2.2);
 runOrders(w);
 assert.ok(messages.some(m => m.includes('"waiting":true')));
-assert.equal(count(), 0);
+checkMeals(0, 0);
 Object.assign(me.body, { x: home.x, y: home.y });
 runOrders(w);
-assert.equal(count(), 1);
+checkMeals(1, 1);
 assert.equal(orderComing(w, pl), null);
 console.log('PASS autonomous doorstep arrival and handoff', seconds);
-const balance = money();
+let balance = money();
 const resetRobot = () => {
   const b = orderComing(w, pl);
   assert.ok(b);
@@ -73,12 +80,15 @@ const resetRobot = () => {
 const noOrder = (amount: number) => {
   runOrders(w); cancelOrder(w, pl);
   assert.equal(money(), amount);
-  assert.equal(count(), 1);
+  checkMeals(1, 1);
   assert.equal(orderComing(w, pl), null);
 };
 Object.assign(me.body, away);
 order(home.id);
+const dispatched = orderComing(w, pl);
+assert.ok(dispatched);
 order(stops[0].id);
+assert.equal(orderComing(w, pl), dispatched, 'duplicate order must keep the original robot');
 assert.equal(money(), balance - price);
 resetRobot();
 runOrders(w);
@@ -91,25 +101,89 @@ assert.equal(orderComing(w, pl), null);
 noOrder(balance);
 console.log('PASS one order, timeout at 90 seconds and exactly one full refund');
 
+// An occupied grid can still take a paid meal on a compatible stack.
+// Use a fresh set of pockets so the starter kit cannot change these cases.
+const original = pl.gear;
+pl.gear = newGear();
+const grids = carried(pl.gear);
+assert.deepEqual(grids.map(g => [g.w, g.h]), [[5, 4]]);
+assert.equal(stowItem(grids, meal, MAX_STACK - 1, { bought: true }), MAX_STACK - 1);
+const stack = bought()[0].u;
+// An unpaid meal occupies exactly the footprint we will free for pickup.
+const spare = { u: newU(), i: meal, n: 1 };
+assert.ok(placeIn(grids, spare));
+const filler = itemIndex('soda');
+assert.deepEqual(itemCells(filler), [1, 1]);
+while (placeIn(grids, { u: newU(), i: filler, n: 1 })) {}
+const checkCapacity = ({ fits, freeCell }: { fits: boolean; freeCell: boolean }) => {
+  assert.equal(grids.some(g => spotFor(g.w, g.h, rectsOf(g), [1, 1]) !== null), freeCell);
+  const copy = structuredClone(pl.gear);
+  assert.equal(stowItem(carried(copy), meal, 1, { bought: true, gear: copy }), Number(fits), 'paid delivery capacity');
+};
+Object.assign(me.body, { x: home.x, y: home.y });
+checkMeals(MAX_STACK - 1, 1);
+checkCapacity({ fits: true, freeCell: false });
+order(home.id);
+resetRobot();
+runOrders(w);
+assert.equal(orderComing(w, pl), null);
+assert.equal(bought()[0].u, stack);
+checkMeals(MAX_STACK, 1);
+assert.equal(money(), balance - price);
+balance = money();
+console.log('PASS immediate handoff into the last slot of a partial stack on a packed grid');
+
 // Even an arrival near the route deadline gets the entire pickup window.
+checkCapacity({ fits: false, freeCell: false });
 order(home.id);
 w.time += 595;
 resetRobot();
-Object.assign(me.body, { x: home.x, y: home.y });
-const bag = pl.gear.slots.backpack;
-delete pl.gear.slots.backpack;
+const bankAfterCharge = pl.bank;
 runOrders(w);
 assert.ok(orderComing(w, pl));
 w.time += 89;
 runOrders(w);
 assert.ok(orderComing(w, pl));
+assert.equal(money(), balance - price);
+checkMeals(MAX_STACK, 1);
 w.time += 1;
 runOrders(w);
 assert.equal(orderComing(w, pl), null);
-pl.gear.slots.backpack = bag;
+assert.equal(pl.bank, bankAfterCharge + price);
+runOrders(w);
+cancelOrder(w, pl);
+assert.equal(money(), balance);
+checkMeals(MAX_STACK, 1);
+console.log('PASS late arrival, full grid and one full refund at 90 seconds');
+
+// A new order can be collected before the deadline by freeing one item.
+checkCapacity({ fits: false, freeCell: false });
+order(home.id);
+resetRobot();
+runOrders(w);
+assert.ok(orderComing(w, pl));
+w.time += 89;
+runOrders(w);
+assert.ok(orderComing(w, pl));
+assert.equal(money(), balance - price);
+checkMeals(MAX_STACK, 1);
+assert.equal(takeOff(pl.gear, spare.u, 1), spare);
+checkCapacity({ fits: true, freeCell: true });
+runOrders(w);
+assert.equal(orderComing(w, pl), null);
+checkMeals(MAX_STACK + 1, 2);
+checkCapacity({ fits: true, freeCell: false }); // The new stack can grow even though every cell is occupied.
+w.time += 1;
+runOrders(w);
+cancelOrder(w, pl);
+assert.equal(money(), balance - price);
+checkMeals(MAX_STACK + 1, 2);
+console.log('PASS freeing one item at 89 seconds delivers once without a refund');
+
+pl.gear = original;
+w.onGear(pl);
 Object.assign(me.body, away);
-noOrder(balance);
-console.log('PASS late arrival, full pockets and one refund');
+balance = money();
 
 // A movable collision gate across the path, using the same open/closed state as a vault gate.
 const x = (home.x + home.curb.x) / 2, y = (home.y + home.curb.y) / 2;
