@@ -1,5 +1,5 @@
 // The beaches off the quay (world/beaches.ts): sand from dry at the promenade to wet at the
-// waterline, dipping just under the sea's surface; pale shallows out from it; two lines of surf
+// waterline, dipping just under the sea's surface; the water shader handles the surf
 // washing in and out; towels and umbrellas here and there. Looks only: the sand being dry land is
 // CityMap.isWater's business.
 import * as THREE from 'three';
@@ -10,8 +10,6 @@ import { WORLD } from '../../shared/world/worldSpec';
 import { Batch, lambert, UNIT } from './instancing';
 
 import { SAND_TOP, SAND_EDGE, SAND_SLOPE } from './coastalWater';
-/** How far out the shallows run (m), and the surf's band (m) and reach in and out (m). */
-const SHALLOWS = 14, SURF_W = 1.6, SURF_REACH = 1.6;
 const TOWELS = ['#d94a3a', '#2f6fb8', '#e8c440', '#3aa070', '#e07ab0', '#f2f0e8', '#8a5ad0'];
 const SHADES = ['#e8e4d8', '#d94a3a', '#2f6fb8', '#e8c440', '#3aa070'];
 
@@ -48,16 +46,11 @@ function strip(cols: number, rows: number, pos: (u: number, v: number) => [numbe
 }
 
 export class Beaches {
-  private surf: { mesh: THREE.Mesh; base: number; phase: number; b: Beach }[] = [];
-  private t = 0;
-
   constructor(scene: THREE.Scene, city: City) {
     const spec = WORLD.beaches;
     if (!spec || !city.beaches?.length) return;
     const sand = new THREE.Color(spec.sand), wet = new THREE.Color(spec.wet), tmp = new THREE.Color();
     const sandMat = new THREE.MeshLambertMaterial({ vertexColors: true });
-    const shallowMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false });
-    const surfMat = new THREE.MeshBasicMaterial({ color: '#f4f6f2', transparent: true, opacity: 0.5, depthWrite: false });
     const towels = new Batch(UNIT.box(), lambert(), { cast: false, receive: true });
     const poles = new Batch(UNIT.cyl(6), lambert());
     const shades = new Batch(new THREE.ConeGeometry(0.5, 1, 10, 1, true).translate(0, 0.5, 0), new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }));
@@ -75,18 +68,6 @@ export class Beaches {
       m.receiveShadow = true;
       m.renderOrder = -2;
       scene.add(m);
-      // Pale shallows out from the waterline, fading into the sea.
-      const sh = new THREE.Mesh(strip(cols, 4, (u, v) => { const [x, y] = at(u * len, depth + v * SHALLOWS); return [x, 0.036, y]; },
-        (_u, v) => [0.3, 0.62, 0.62, 0.7 * (1 - v) ** 1.3]), shallowMat);
-      sh.renderOrder = -2;
-      scene.add(sh);
-      // Two lines of surf, washing in and out out of step.
-      for (const phase of [0, Math.PI * 0.9]) {
-        const s = new THREE.Mesh(strip(cols, 1, (u, v) => { const [x, y] = at(u * len, depth - SURF_W / 2 + v * SURF_W); return [x, 0.05, y]; }, () => [1, 1, 1, 1]), surfMat.clone());
-        s.renderOrder = -1;
-        scene.add(s);
-        this.surf.push({ mesh: s, base: 0, phase, b });
-      }
       // Towels, and an umbrella by about half of them, on the dry sand.
       for (let u = rng.range(6, 14); u < len - 6; u += rng.range(7, 18)) {
         const [x, y] = at(u, depth * rng.range(0.2, 0.55));
@@ -102,14 +83,4 @@ export class Beaches {
     towels.build(scene); poles.build(scene); shades.build(scene);
   }
 
-  /** The surf washes in and out (each line moves along its beach's out-to-sea axis). */
-  update(dt: number): void {
-    this.t += dt;
-    for (const s of this.surf) {
-      const k = Math.sin(this.t * 0.45 + s.phase);
-      const out = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] }[s.b.shore];
-      s.mesh.position.set(out[0] * k * SURF_REACH, 0, out[1] * k * SURF_REACH);
-      (s.mesh.material as THREE.MeshBasicMaterial).opacity = 0.25 + 0.4 * (0.5 - 0.5 * k);
-    }
-  }
 }

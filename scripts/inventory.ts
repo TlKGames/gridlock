@@ -22,6 +22,32 @@ import type { Player } from '../src/server/game/entities';
   const { trunkCells, trunkVin } = await import('../src/server/game/items/trunks');
   if (!ITEMS.length) { console.log(`${UNIVERSE.id} has no items: skipped.`); process.exit(0); }
 
+  const {moveThing,equip}=await import('../src/server/game/items/gearMove');
+  const legacy=loadGear({pockets:['candy','coffee','sandwich','lockpicks'].map(i=>[[0,0,0,{i}]])});
+  assert.deepEqual(legacy.pockets.map(g=>[g.w,g.h,g.at.length]),[[5,4,4]]);
+  const kit=G.newGear();
+  for(const id of ['hiking_pack','daypack','schoolbag','sandwich'])
+    assert(G.stowItem(G.carried(kit),itemIndex(id),1,{gear:kit}));
+  const [outer,middle,inner,lunch]=[...G.accessible(kit)].map(({t})=>t);
+  const into=(u:number,bag:number)=>moveThing(kit,null,u,{box:`bag:${bag}`,g:0,x:0,y:0,r:0});
+  assert.equal(into(middle.u,outer.u),null);
+  assert.equal(into(inner.u,middle.u),null);
+  assert.equal(into(lunch.u,inner.u),null);
+  assert.match(into(outer.u,inner.u)!,/itself/);
+  assert.match(into(middle.u,middle.u)!,/itself/);
+  assert(Math.abs(G.weightOf([outer])-(2.8+ITEMS[itemIndex('sandwich')].weight))<1e-8);
+  assert.equal(equip(kit,null,outer.u),null);
+  assert(!kit.slots.backpack);
+  assert.equal(G.find(kit,lunch.u)?.t,lunch);
+  const restored=loadGear(saveGear(kit));
+  assert.deepEqual(saveGear(restored),saveGear(kit));
+  assert.equal([...G.accessible(restored)].length,4);
+  assert.equal(G.takeOff(kit,lunch.u),lunch);
+  assert.equal(equip(kit,null,outer.u),null);
+  assert(G.stowItem(kit.pockets,itemIndex('schoolbag'),1));
+  assert.match(into(kit.pockets[0].at[0].t.u,inner.u)!,/three/);
+  assert(!G.find(kit,lunch.u));
+
   const inbox = new Map<string, { t: string }[]>();
   const conn = (name: string) => ({ send(s: string) { const m = JSON.parse(s); (inbox.get(name) ?? inbox.set(name, []).get(name)!).push(m); }, close() {} });
   const char = sanitizeCharacter({ id: 'tess-items', universe: UNIVERSE.id, name: 'Tess Tester', look: {}, cash: 5000, bank: 0, garage: [], felonies: {}, deaths: 0, respect: {},
@@ -45,11 +71,12 @@ import type { Player } from '../src/server/game/entities';
   w.gameMinutes = 12 * 60;
   items.update();
 
-  // The grid: pockets are four single cells; a day pack is 4×4.
+  // The grid: default storage is one 5×4 grid; a day pack is 4×4.
   const backpack = () => G.carried(a.gear).at(-1)!;
   assert.equal(G.carried(a.gear).length, RULES.pockets.length + 1);
-  assert.equal(stow(a, 'camera'), 1); // 2×1: not in a pocket, so the backpack
-  assert(backpack().at.some((p) => G.nameOf(p.t) === 'Camera'), 'too big for a pocket: into the backpack');
+  assert.deepEqual(a.gear.pockets.map(g=>[g.w,g.h]),[[5,4]]);
+  assert.equal(stow(a, 'camera'), 1);
+  assert(a.gear.pockets[0].at.some(p=>G.nameOf(p.t)==='Camera'));
   const cam = u(a, 'camera');
   items.handle(a, { t: 'item', op: 'move', u: cam, dest: { box: 'backpack', g: 0, x: 3, y: 0, r: 1 } });
   const camAt = backpack().at.find((p) => p.t.u === cam)!;
@@ -63,9 +90,21 @@ import type { Player } from '../src/server/game/entities';
   assert.deepEqual(things(a, 'candy').map((t) => t.n).sort(), [2, 3], 'split in two');
   items.handle(a, { t: 'item', op: 'move', u: things(a, 'candy')[1].u, dest: { onto: things(a, 'candy')[0].u } });
   assert.equal(things(a, 'candy').length, 1, 'dropped onto its stack: one again');
-  // A full backpack can't go in a grid; worn, it can't be taken off into your own grids either.
-  items.handle(a, { t: 'item', op: 'equip', u: a.gear.slots.backpack!.u });
-  assert(a.gear.slots.backpack, 'empty it first');
+  const bagId=a.gear.slots.backpack!.u;
+  items.handle(a, { t: 'item', op: 'equip', u: bagId });
+  assert(!a.gear.slots.backpack && G.find(a.gear,cam));
+  items.handle(a, { t: 'item', op: 'equip', u: bagId });
+  assert(backpack().at.some(p=>p.t.u===cam));
+  function fill(pl:Player) {
+    const padding=new Set<number>();
+    while(true) {
+      const id=G.newU();
+      if(!G.placeIn(pl.gear.pockets,{u:id,i:itemIndex('soda'),n:1}))break;
+      padding.add(id);
+    }
+    return ()=>G.removeWhere(pl.gear,t=>padding.has(t.u));
+  }
+  const clearA=fill(a);
 
   // Guns: only what's in a slot is in hand, fists first; one of each kind.
   const pistol = weaponIndex('pistol'), smg = weaponIndex('smg'), rifle = weaponIndex('rifle');
@@ -73,6 +112,7 @@ import type { Player } from '../src/server/game/entities';
   assert.equal(a.gear.slots.holster && G.isGun(a.gear.slots.holster) && a.gear.slots.holster.h.w, pistol, 'a pistol goes in the holster');
   assert.deepEqual(ped(a).weapons.map((h) => h.w), [UNARMED, smg, rifle, pistol], 'fists, Primary, Secondary, Holster');
   assert.equal(giveWeapon(ped(a), weaponIndex('shotgun'), 8), -1, 'a 5-wide shotgun: no slot free, too long for a 4×4 pack');
+  clearA();
   giveWeapon(ped(a), weaponIndex('sawnoff'), 8);
   const shotgun = gunsIn(a.gear).find((t) => t.h.w === weaponIndex('sawnoff'))!;
   assert(!ped(a).weapons.some((h) => h === shotgun.h), 'no long slot free: in the backpack, not in hand');
@@ -162,7 +202,9 @@ import type { Player } from '../src/server/game/entities';
   assert(things(b, 'phone')[0]?.bought && !things(b, 'candy')[0]?.bought, 'paid for from a player: bought; a found thing given: still found');
   items.handle(a, { t: 'item', op: 'offer', u: u(a, 'camera'), to: b.id, price: 0 });
   stow(b, 'tape', 2); stow(b, 'soda', 1);
+  const clearB=fill(b);
   reply(items.view(b).offer!.id);
+  clearB();
   assert.equal(count(b, 'camera'), 0, 'no room in their pockets: the sale doesn\'t go through');
   assert.equal(count(a, 'camera'), 1);
 
@@ -257,7 +299,7 @@ import type { Player } from '../src/server/game/entities';
   assert(gv && Math.hypot(gv[0] - x, gv[1] - y) < 4, 'the grave is where they fell');
   assert.equal(items.view(b).grave, null, 'only on their own map');
 
-  // Walking over it: Bo has pockets only, so the 2×1 things stay till Bo wears a backpack.
+  // Walking over loot with the base grid, then a backpack.
   G.removeWhere(b.gear, () => true);
   at(b, x, y); room.econ.update(); items.update();
   assert(all(b).length >= 1, 'picked up what fits in the pockets');
@@ -297,6 +339,7 @@ import type { Player } from '../src/server/game/entities';
   const c = room.join('Cy', conn('c')) as Player;
   room.stop();
   for (const id of ['carbine', 'rifle']) giveWeapon(ped(c), weaponIndex(id), 30);
+  fill(c);
   const gun = w.id();
   at(c, x + 20, y);
   w.pickups.set(gun, { id: gun, kind: 'pickup', type: PK.weapon, x: x + 20, y, value: 30, weapon: weaponIndex('lmg'), life: 60 });

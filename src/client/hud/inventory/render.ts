@@ -68,9 +68,17 @@ export function drawEquip(col: HTMLElement, v: GearView, icon: Icon): void {
 /** The grids you carry: pockets, then the rig's and backpack's (if you wear them). */
 export function drawCarry(col: HTMLElement, v: GearView, icon: Icon): void {
   const grids = (list: GearGrid[], box: string) => row(list.map((g, k) => gridEl(g, box, k, icon)));
-  col.replaceChildren(head('Pockets', weightText(v.kg)), grids(v.pockets, 'pockets'));
+  col.replaceChildren(head('Inventory', weightText(v.kg)), grids(v.pockets, 'pockets'));
   col.append(head('Rig'), v.rig.length ? grids(v.rig, 'rig') : empty('No rig on'));
   col.append(head('Backpack'), v.backpack.length ? grids(v.backpack, 'backpack') : empty('No backpack on'));
+  function bags(list:GearGrid[],depth:number) {
+    for (const g of list) for (const [,,,t] of g.at) if (t.inside) {
+      const label=head('↳ '.repeat(depth)+esc(specOf(t).name), t.inside.reduce((n,b)=>n+b.at.length,0)+' stacks');
+      col.append(label,grids(t.inside,'bag:'+t.u));
+      bags(t.inside,depth+1);
+    }
+  }
+  bags([...v.pockets,...v.rig,...v.backpack],1);
 }
 const empty = (text: string) => { const p = document.createElement('div'); p.className = 'inv-empty'; p.textContent = text; return p; };
 

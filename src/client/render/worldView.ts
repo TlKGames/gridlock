@@ -1,3 +1,5 @@
+import { Anglers, swimPose } from './waterPose';
+import { depthAt, SWIM_DEPTH } from '../../shared/world/bathymetry';
 import { launchProfile } from '../../shared/sim/launch';
 import { BusBoarding } from './busBoarding';
 import { applyCombatPose } from './crouchPose';
@@ -117,6 +119,8 @@ export class WorldView {
   /** Tagged players, and whether their tag says they're down (it's redrawn when that changes). */
   private tagged = new Map<number, boolean>();
   private time = 0;
+  private anglers=new Anglers();
+  angler(pose:import('../../shared/fishing').AnglerPose){this.anglers.receive(pose,this.time);}
   /** Your floor (world/levels.ts); people on other upper floors aren't drawn. */
   private myF = 0;
   private store: EntityStore | null = null;
@@ -187,7 +191,7 @@ export class WorldView {
   /** The roof's height under a point on the street map (collision.ts floorAt), for people up there. */
   roofUnder: (x: number, y: number) => number = () => 0;
 
-  constructor(private scene: THREE.Scene, private fx: Effects, private lamps: { x: number; y: number; off?: boolean }[], private shells: THREE.InstancedMesh[], private railFade?: RailFade, private bridgeFade?: BridgeFade) {
+  constructor(private scene: THREE.Scene, private fx: Effects, private lamps: { x: number; y: number; off?: boolean }[], private shells: THREE.InstancedMesh[], private railFade?: RailFade, private bridgeFade?: BridgeFade, private swimMap?: import('../../shared/world/city').CityMap) {
     this.hpBars = new HealthBars(scene);
     this.rovers = new RoverViews(scene);
     this.lampLight = new LampLight(scene, lamps);
@@ -217,6 +221,7 @@ export class WorldView {
   sync(store: EntityStore, dt: number, own: OwnState | null, tags: Map<number, PlayerTag>, night: number, view: { x0: number; y0: number; x1: number; y1: number },
     feeders?: [number, number][]): void {
     this.time += dt;
+    this.anglers.tick(this.time);
     this.store = store;
     this.seenRect = view;
     this.myF = own ? floorOf(own.x) : 0;
@@ -322,7 +327,7 @@ export class WorldView {
     if (v && (v.lookKey !== want || v.lookArch !== d[2])) { v.dispose(); this.peds.delete(e.id); this.dropTag(e.id); v = undefined; }
     if (tag && this.tagged.has(e.id) && this.tagged.get(e.id) !== !!tag.down) this.dropTag(e.id);
     if (!v) {
-      v = makePed(d[10] || e.id, d[2], tag?.color ?? null, tag?.look, traits ? { traits } : undefined);
+      v = makePed(d[10] || e.id, d[2], tag?.color ?? null, tag?.look, flags&PF.player?{head:true}:traits ? { traits } : undefined);
       v.lookKey = want;
       v.lookArch = d[2];
       this.peds.set(e.id, v);
@@ -363,6 +368,8 @@ export class WorldView {
     // Wading through deep snow (render/roadSnowMap.ts): sunk in it a little.
     const sink = mv || roof > 0.5 || stairs > 0 || flags & (PF.sit | PF.skate) ? 0 : Math.min(0.25, snowUnder(x, y) * 0.6);
     v.root.position.set(g.x, mv ? floor + mv.z : roof > 0.5 ? roof : floor - sink, g.y);
+    const depth=this.swimMap && (flags&PF.player) && !mv && roof<=.3 && !(flags&(PF.sit|PF.stretcher)) ? depthAt(this.swimMap,x,y):0;
+    if(depth>0)v.root.position.y=-Math.min(depth,SWIM_DEPTH);
     if (flags & PF.stretcher) v.root.position.y += ON_GURNEY; // lying on the gurney (render/medGear.ts)
     // Only your floor is drawn: people on another upper floor would float in mid-air. From above,
     // nobody off the screen's edge (and its margin, for shadows cast onto it) is drawn or posed into
@@ -378,7 +385,7 @@ export class WorldView {
       const at = this.downNear(e.id, x, y);
       if (at) v.root.rotation.y = -Math.atan2(at.y - y, at.x - x);
     }
-    setPedWeapon(v, d[7], partsOf(d));
+    setPedWeapon(v, depth>=SWIM_DEPTH?-1:d[7], partsOf(d));
     setPedGear(v, d[PED_WORN] || (flags & PF.player ? 0 : npcWorn(d[10] || e.id, d[2])), PED_S);
     const speed = isMe ? Math.hypot(own!.vx, own!.vy) : Math.hypot(e.vx, e.vy);
     const stance = isMe ? own!.pose ?? rowPose(d) : e.pose ?? rowPose(d);
@@ -395,6 +402,12 @@ export class WorldView {
     if (mv && !(flags & (PF.down | PF.dead))) movePose(v, mv, PED_S, speed); else moveDone(v);
     // A medic's bag, defibrillator and gurney (render/medGear.ts).
     medGear(v, PEDS[d[2]], flags, (v.reviveK ?? -1) >= 0);
+    if(depth>=SWIM_DEPTH && !(flags&(PF.dead|PF.down))){
+      swimPose(v,this.time,speed,e.id);
+      if(speed>.3 && Math.random()<dt*13)this.fx.alpha.spawn({x:x-.27*Math.cos(a),y:y-.27*Math.sin(a),z:.08,
+        size:.18,grow:.52,max:.47,r:.78,g:.93,b:.99,a:.48,drag:1});
+    } else if(v.head)v.head.rotation.z=0;
+    if(!isMe && flags&PF.player && !(flags&(PF.dead|PF.down|PF.sit)))this.anglers.draw(v,e.id,this.time,dt);
     pedShadowLod(v, !!own && (x - own.x) ** 2 + (y - own.y) ** 2 > SHADOW_NEAR ** 2);
     showPedestrianBody(v.shadow, v.root.position, v.root.visible && atEyeLevel() && !(flags & PF.player) && !isMe ? eyeCamera() : null);
     if (flags & PF.pee && v.root.visible) this.fx.pee(x, y, a, PED_S, dt);

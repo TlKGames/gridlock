@@ -1,0 +1,122 @@
+import { BoxGeometry, Group, Mesh, MeshLambertMaterial, Vector3, type Camera, type Scene } from 'three';
+import { HookedFish } from './shoreRod';
+import type { AnglerPose } from '../../shared/fishing';
+import { POLE_L, POLE_R, reach, SHOULDER_L, SHOULDER_R } from './armIk';
+import type { PedView } from './pedMesh';
+import { dressOf } from './pedDress';
+import type { FpState } from './fpWeapon';
+
+const axis=new Vector3(0,0,1);
+const target=new Vector3();
+const elbow=new Vector3();
+export class WaterArms {
+  private root=new Group();
+  private cloth=new MeshLambertMaterial();
+  private skin=new MeshLambertMaterial();
+  private limbs=[-1,1].map(side=>{
+    const fore=new Mesh(new BoxGeometry(.098,.098,1),this.cloth);
+    const hand=new Mesh(new BoxGeometry(.095,.088,.14),this.skin);
+    this.root.add(fore,hand);
+    return {fore,hand,side};
+  });
+  private phase=0;
+  private who?:FpState['who'];
+  show(scene:Scene,camera:Camera,dt:number,speed:number,who?:FpState['who'],grip?:{left:Vector3;right:Vector3}){
+    this.root.visible=!!who;
+    if(!who)return;
+    if(!this.root.parent)scene.add(this.root);
+    if(this.who?.id!==who.id || this.who.look!==who.look || this.who.color!==who.color){
+      this.who=who;
+      const d=dressOf(who.id,who.arch,who.color,who.look);
+      this.skin.color.set(d.skin);
+      this.cloth.color.set(d.top.fore==='skin'?d.skin:d.colours[d.top.fore]??d.colours.top);
+    }
+    this.root.position.copy(camera.position);
+    this.root.quaternion.copy(camera.quaternion);
+    this.phase+=dt*(speed>1.7?6.1:4.2);
+    for(const {side,fore,hand} of this.limbs){
+      const phase=this.phase;
+      if(grip)hand.position.copy(side<0?grip.left:grip.right);
+      else {
+        const pull=Math.min(1,speed/1.45);
+        hand.position.set(side*(.265+Math.sin(phase)*.2),-.21+.063*Math.cos(phase)-.07*Math.sin(phase),-.47-pull*.18*Math.cos(phase));
+      }
+      elbow.set(side*.32,-.37,-.08);
+      fore.position.lerpVectors(elbow,hand.position,.5);
+      target.subVectors(hand.position,elbow);
+      fore.scale.z=target.length();
+      fore.quaternion.setFromUnitVectors(axis,target.normalize());
+      hand.quaternion.copy(fore.quaternion);
+    }
+  }
+}
+
+interface CastPose {fish:HookedFish;start:number;last:number;pose:AnglerPose;rod:Group;line:Mesh;tip:Mesh;float:Mesh;crank:number}
+const blank=new BoxGeometry(1,1,1);
+const graphite=new MeshLambertMaterial({color:0x192832});
+const thread=new MeshLambertMaterial({color:0xe8f5ff});
+const cork=new MeshLambertMaterial({color:0xe8832c});
+function span(mesh:Mesh,a:Vector3,b:Vector3,width:number){
+  mesh.position.lerpVectors(a,b,.5);
+  target.subVectors(b,a);
+  mesh.scale.set(width,width,target.length());
+  mesh.quaternion.setFromUnitVectors(axis,target.normalize());
+}
+const grip=new Vector3(.46,1.24,.15),tip=new Vector3();
+export class Anglers {
+  private streams=new Map<number,CastPose>();
+  receive(pose:AnglerPose,now:number){
+    const current=this.streams.get(pose.pid);
+    if(current){current.pose=pose;current.last=now;return;}
+    const rod=new Group(),line=new Mesh(blank,thread),tip=new Mesh(blank,graphite),float=new Mesh(blank,cork);
+    float.scale.set(.085,.16,.085);
+    const fish=new HookedFish();
+    rod.add(line,tip,float,fish);
+    this.streams.set(pose.pid,{fish,start:now,last:now,pose,rod,line,tip,float,crank:0});
+  }
+  tick(now:number){
+    for(const [pid,s] of this.streams){
+      s.rod.visible=false;
+      if(now-s.last>.75){
+        s.rod.removeFromParent();
+        s.fish.traverse(o=>{if(o instanceof Mesh){o.geometry.dispose();o.material.dispose();}});
+        this.streams.delete(pid);
+      }
+    }
+  }
+  draw(v:PedView,pid:number,now:number,dt:number){
+    const s=this.streams.get(pid);
+    if(!s)return;
+    const p=s.pose,u=Math.min(1,(now-s.start)/.47);
+    if(s.rod.parent!==v.root)v.root.add(s.rod);
+    s.rod.visible=true;
+    v.root.rotation.y=-p.angle;
+    v.body.rotation.y=0;
+    v.gun.visible=false;v.weapon=-2;
+    const pitch=.22+(1-u)**3*1.3+(p.lift?.45:0)-p.tension*.24;
+    const len=[1.95,3.05,1.65][p.rod];
+    tip.set(grip.x+Math.cos(pitch)*len,grip.y+Math.sin(pitch)*len,.06);
+    span(s.tip,grip,tip,.028);
+    s.float.position.set(p.distance,.09-v.root.position.y,0).lerp(tip,1-u);
+    s.float.position.y+=Math.sin(u*Math.PI)*1.8;
+    s.fish.follow(p.strike,s.float.position,0,now);
+    span(s.line,tip,s.float.position,.009);
+    if(p.wind)s.crank+=dt*11;
+    reach(v.armR,v.foreR,SHOULDER_R,grip,POLE_R);
+    reach(v.armL,v.foreL,SHOULDER_L,target.set(.41+.045*Math.cos(s.crank),1.2+.045*Math.sin(s.crank),.02),POLE_L);
+  }
+}
+
+export function swimPose(v:PedView,time:number,speed:number,id:number){
+  const stroke=time*(speed>1.7?6.1:4.2)+id,reach=Math.min(1,speed/1.4);
+  const lean=.18+reach*.92;
+  v.root.position.y=-1.33*Math.cos(lean)+reach*.108+.04*Math.sin(stroke*2);
+  v.body.rotation.z=-lean;
+  if(v.head)v.head.rotation.z=lean*.8;
+  for(const side of [-1,1]){
+    const arm=side<0?v.armL:v.armR,fore=side<0?v.foreL:v.foreR,leg=side<0?v.legL:v.legR;
+    arm.rotation.set(-side*(.82+.42*Math.cos(stroke)),0,1.44+reach*1.08+.75*Math.sin(stroke));
+    fore.rotation.set(0,0,.63+.4*Math.cos(stroke));
+    leg.rotation.z=side*.31*Math.sin(stroke*2);
+  }
+}

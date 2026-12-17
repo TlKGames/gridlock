@@ -8,7 +8,8 @@ import { gunStats, slotFor, withPart } from '../../../shared/weaponParts';
 import { emptyGrids, fitsSlot, type Gear, type Grid, isGun, newGear, newGrid, newU, placeAt, placeIn, type Thing } from './gear';
 
 const VIN = /^[a-f0-9-]{36}$/;
-const MAX_THINGS = 300;
+// A full three-tier carry grid can exceed the former 300-item budget.
+const MAX_THINGS = 900;
 
 export function saveThing(t: Thing): SavedThing {
   if (isGun(t)) {
@@ -28,7 +29,7 @@ export function saveGear(gear: Gear): SavedGear {
 }
 
 /** A saved thing made safe, or null. `budget` counts things loaded (a save can't be endless). */
-export function loadThing(raw: unknown, budget: { left: number }): Thing | null {
+export function loadThing(raw: unknown, budget: { left: number }, depth=0): Thing | null {
   if (!raw || typeof raw !== 'object' || budget.left-- <= 0) return null;
   const s = raw as Record<string, unknown>;
   const bought = s.b === 1 ? { bought: true as const } : {};
@@ -52,22 +53,23 @@ export function loadThing(raw: unknown, budget: { left: number }): Thing | null 
   const fish = spec.id.startsWith('catch_');
   const catchId = fish && typeof s.catchId === 'string' && VIN.test(s.catchId) ? s.catchId : undefined;
   if (fish && !catchId) return null;
-  const catchLb = typeof s.catchLb==='number' && s.catchLb>0 && s.catchLb<=25 ? s.catchLb : undefined;
+  const catchLb = typeof s.catchLb==='number' && s.catchLb>0 && s.catchLb<=150 ? s.catchLb : undefined;
   const n = fish || spec.key || spec.container ? 1 : Math.max(1, Math.min(MAX_STACK, Math.floor(Number(s.n ?? 1)) || 1));
   const t: Thing = { u: newU(), i, n, ...(catchId ? {catchId,catchLb} : {}), ...(spec.key && vin ? { vin } : {}), ...bought };
   if (spec.container) {
+    if(depth>=3)return null;
     t.grids = emptyGrids(i);
     const saved = Array.isArray(s.in) ? s.in : [];
-    t.grids?.forEach((g, k) => loadInto(g, saved[k], budget));
+    t.grids?.forEach((g, k) => loadInto(g, saved[k], budget,[],depth+1));
   }
   return t;
 }
 
 /** Saved things into a grid, each where it was if that's clear, else wherever it fits. */
-export function loadInto(g: Grid, raw: unknown, budget: { left: number }, spill: Grid[] = []): void {
+export function loadInto(g: Grid, raw: unknown, budget: { left: number }, spill: Grid[] = [], depth=0): void {
   for (const row of Array.isArray(raw) ? raw : []) {
     if (!Array.isArray(row)) continue;
-    const t = loadThing(row[3], budget);
+    const t = loadThing(row[3], budget,depth);
     if (t && !placeAt(g, t, Number(row[0]), Number(row[1]), row[2] === 1)) placeIn([g, ...spill], t);
   }
 }
@@ -79,7 +81,11 @@ export function loadGear(raw: unknown): Gear {
     const t = loadThing(s.slots?.[slot], budget);
     if (t && fitsSlot(slot, t)) gear.slots[slot] = t;
   }
-  gear.pockets.forEach((g, k) => loadInto(g, s.pockets?.[k], budget, gear.pockets));
+  // Legacy saves have four independent 1×1 pockets at (0,0).
+  if (Array.isArray(s.pockets)) for (const [k,rows] of s.pockets.entries()) {
+    const grid=gear.pockets[k] ?? gear.pockets[0];
+    if (grid) loadInto(grid,rows,budget,gear.pockets);
+  }
   return gear;
 }
 
@@ -92,7 +98,7 @@ export function loadGrid(raw: unknown, size: [number, number]): Grid {
 }
 
 /** What the client is shown of a thing (`carOf`: a key's car's model, by VIN). */
-export function viewThing(t: Thing, carOf: (vin: string) => number | undefined): GearItem {
+export function viewThing(t: Thing, carOf: (vin: string) => number | undefined, packed=true): GearItem {
   if (isGun(t)) {
     return { u: t.u, id: WEAPONS[t.h.w].id, gun: true, n: 1, ammo: t.h.ammo + t.h.clip, ...(t.h.bought ? { bought: true } : {}),
       ...(t.h.parts?.length ? { parts: t.h.parts.map((i) => ITEMS[i].id) } : {}) };
@@ -100,6 +106,7 @@ export function viewThing(t: Thing, carOf: (vin: string) => number | undefined):
   const type = t.vin ? carOf(t.vin) : undefined;
   return {
     u: t.u, id: ITEMS[t.i].id, n: t.n, ...(type !== undefined ? { car: VEHICLES[type].name } : {}), ...(t.bought ? { bought: true } : {}),
+    ...(packed && t.grids ? {inside:t.grids.map(g=>viewGrid(g,carOf))}:{}),
     ...(t.grids?.some((g) => g.at.length) ? { full: true } : {}),
   };
 }
@@ -108,6 +115,6 @@ export const viewGrid = (g: Grid, carOf: (vin: string) => number | undefined): G
 
 export function viewSlots(gear: Gear, carOf: (vin: string) => number | undefined): Partial<Record<EquipSlot, GearItem>> {
   const out: Partial<Record<EquipSlot, GearItem>> = {};
-  for (const s of EQUIP_SLOTS) if (gear.slots[s]) out[s] = viewThing(gear.slots[s]!, carOf);
+  for (const s of EQUIP_SLOTS) if (gear.slots[s]) out[s] = viewThing(gear.slots[s]!, carOf,false);
   return out;
 }

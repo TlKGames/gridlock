@@ -26,7 +26,7 @@ export function iconsFor(things: Thing[]): (t: Thing) => string {
     const s = specOf(t);
     const fish = t.gun ? -1 : FISH.findIndex(f=>t.id==='catch_'+f.id);
     if (fish>=0) {
-      const color=['#e2b645','#748b97','#8dc2b7','#ce8152'][fish];
+      const color=['#e2b645','#748b97','#8dc2b7','#ce8152'][fish%4];
       const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72">
         <g transform="rotate(-28 36 36)" fill="${color}" stroke="#263938" stroke-width="2" stroke-linejoin="round">
           <path d="M24 30L31 16L45 28M18 36L3 24L5 36L3 48Z"/>

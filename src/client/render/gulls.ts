@@ -5,6 +5,7 @@
 // their perch; by night they stay put. One that's perched goes up when you come close and won't come
 // back while you stand there. Each client's own (scenery: not solid, nothing on the wire).
 import * as THREE from 'three';
+import { waterfront } from '../../shared/world/waterfront';
 import { Rng } from '../../shared/rng';
 import type { City } from '../../shared/world/cityTypes';
 import { type Harbour, harbourPoint, PIER_L, WHARF_D, wharfStacks } from '../../shared/world/harbour';
@@ -73,6 +74,9 @@ export class Gulls {
           heading: rng.range(0, Math.PI * 2), speed: 0, vz: 0, bank: 0, turn: 0, t: rng.range(2, 60), beat: rng.range(0, 6), beating: 0, fold: 1 });
       }
     }
+    const shore=waterfront(city),r=shore.river;
+    if(r && city.edge==='sea')for(const x of [shore.lo,shore.hiX])
+      this.gyres.push({x,y:(r.y0+r.y1)/2,z:12,r:18,dir:x===shore.lo?1:-1});
     const make = (parts: typeof body.parts, part: 'body' | 'left' | 'right' | 'legs') => {
       for (const p of parts) {
         const mat = new THREE.MeshLambertMaterial({ color: p.color, side: part === 'body' || part === 'legs' ? THREE.FrontSide : THREE.DoubleSide });
@@ -88,8 +92,10 @@ export class Gulls {
   }
 
   /** `minutes`: the time of day; `you`: where you are, if anywhere. */
+  density=1;
   update(dt: number, minutes: number, you?: { x: number; y: number }): void {
     if (!this.flock.length) return;
+    for (const {mesh} of this.meshes) mesh.count=Math.round(this.flock.length*this.density);
     dt = Math.min(dt, 0.1);
     const hour = (minutes / 60) % 24, day = hour > 5.5 && hour < 20.5;
     for (const g of this.flock) {

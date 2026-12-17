@@ -5,10 +5,13 @@ import type { GearGrid, GearItem, GearView } from '../../../shared/gearView';
 import { ITEMS, itemIndex, UNARMED, WEAPONS, type WeaponPart, weaponIndex } from '../../../shared/packs';
 
 /** Everything you carry: what's in the slots, then every grid you carry. */
+export function packed(grids:GearGrid[]):GearItem[] {
+  return grids.flatMap(g=>g.at.flatMap(([,,,t])=>[t,...(t.inside?packed(t.inside):[])]));
+}
 export function gearItems(v: GearView | null): GearItem[] {
   if (!v) return [];
   const grids: GearGrid[] = [...v.pockets, ...v.rig, ...v.backpack];
-  return [...EQUIP_SLOTS.flatMap((s) => (v.slots[s] ? [v.slots[s]!] : [])), ...grids.flatMap((g) => g.at.map((p) => p[3]))];
+  return [...EQUIP_SLOTS.flatMap((s) => (v.slots[s] ? [v.slots[s]!] : [])), ...packed(grids)];
 }
 
 /** What a thing is: its pack index (ITEMS or WEAPONS), name, cells and model. */
@@ -30,6 +33,7 @@ export function digitWeapon(v: GearView | null, held: readonly (readonly number[
 
 /** A box's grids in the view. */
 export function gridsOf(v: GearView, box: string): GearGrid[] {
+  if (box.startsWith('bag:')) return gearItems(v).find(t=>t.u===Number(box.slice(4)))?.inside ?? [];
   return box === 'pockets' ? v.pockets : box === 'rig' ? v.rig : box === 'backpack' ? v.backpack : box === 'stash' && v.stash ? [v.stash.grid] : [];
 }
 
@@ -43,13 +47,13 @@ export const rectsIn = (g: GearGrid, skip?: number) => g.at.filter((p) => p[3].u
 export function stacksOnto(a: GearItem, b: GearItem): boolean {
   if (a.u === b.u || a.gun || b.gun || a.id !== b.id || a.car || b.car || !!a.bought !== !!b.bought || b.n >= MAX_STACK) return false;
   const it = ITEMS[itemIndex(a.id)];
-  return !!it && !it.key && !it.container;
+  return !!it && !a.id.startsWith('catch_') && !it.key && !it.container;
 }
 
 /** Finds a thing by its id `u` in the view: the thing and where it lies. */
 export function findIn(v: GearView, u: number): { t: GearItem; box: string; g: number; k: number } | { t: GearItem; slot: EquipSlot } | null {
   for (const s of EQUIP_SLOTS) if (v.slots[s]?.u === u) return { t: v.slots[s]!, slot: s };
-  for (const box of ['pockets', 'rig', 'backpack', 'stash']) {
+  for (const box of ['pockets', 'rig', 'backpack', 'stash',...gearItems(v).filter(t=>t.inside).map(t=>'bag:'+t.u)]) {
     const grids = gridsOf(v, box);
     for (let g = 0; g < grids.length; g++) {
       const k = grids[g].at.findIndex((p) => p[3].u === u);

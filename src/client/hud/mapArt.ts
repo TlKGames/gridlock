@@ -1,5 +1,6 @@
 // The city map image shared by the radar and the big map: dark land, streets drawn as streets,
 // blocks in muted zone colors, buildings, and gang turf hatched in the gang's color.
+import { MOUTH, WATER, riverShare } from '../../shared/world/waterways';
 import { FACTIONS, FIXTURES, ZONES } from '../../shared/packs';
 import { fixtureRect } from '../../shared/world/fixtures';
 import type { CityMap } from '../../shared/world/city';
@@ -46,8 +47,26 @@ export function bakeCityMap(map: CityMap, scale: number): HTMLCanvasElement {
   ctx.fillRect(lo, lo, hiX - lo, hiY - lo);
   // A hand-made map draws its own (mapArtAuthored.ts): roads and buildings at any angle.
   if (city.authored) { drawAuthoredMap(ctx, map); ctx.restore(); return c; }
-  ctx.fillStyle = MAP_COLORS.water;
-  if (map.river) ctx.fillRect(0, map.river.y0, MAP_W, map.river.y1 - map.river.y0);
+  if(map.river){
+    const r=map.river;
+    ctx.fillStyle=WATER.river.color;
+    ctx.fillRect(lo,r.y0,hiX-lo,r.y1-r.y0);
+    if(city.edge==='sea')for(const x of [lo,hiX]){
+      const dir=x===lo?1:-1;
+      const grad=ctx.createLinearGradient(x-dir*MOUTH.offshore,0,x+dir*MOUTH.upstream,0);
+      for(let i=0;i<=16;i++){
+        const d=i*(MOUTH.upstream+MOUTH.offshore)/16-MOUTH.offshore;
+        const t=riverShare(map,x+dir*d,(r.y0+r.y1)/2,d<0?'ocean':'river');
+        const rgb=[1,3,5].map(k=>{
+          const from=parseInt(MAP_COLORS.water.slice(k,k+2),16);
+          return Math.round(from+(parseInt(WATER.river.color.slice(k,k+2),16)-from)*t);
+        });
+        grad.addColorStop(i/16,'rgb('+rgb.join(',')+')');
+      }
+      ctx.fillStyle=grad;
+      ctx.fillRect(x-dir*MOUTH.offshore,r.y0,dir*(MOUTH.upstream+MOUTH.offshore),r.y1-r.y0);
+    }
+  }
   ctx.fillStyle = '#79634c';
   for (const d of map.docks) ctx.fillRect(d.x0, d.y0, d.x1 - d.x0, d.y1 - d.y0);
   // A harbor's wharf and piers in timber, its hardstand, slipway and breakwater in concrete.
@@ -84,6 +103,13 @@ export function bakeCityMap(map: CityMap, scale: number): HTMLCanvasElement {
   }
   // Open country: ponds and rock formations.
   ctx.fillStyle = MAP_COLORS.water;
+  for(const a of city.inland??[]) {
+    ctx.fillStyle=WATER[a.kind].color;
+    ctx.beginPath();
+    for(const p of a.outline)ctx.lineTo(p.x,p.y);
+    ctx.closePath();ctx.fill();
+  }
+  ctx.fillStyle=WATER.pond.color;
   for (const p of city.ponds) ctx.fillRect(p.x0, p.y0, p.x1 - p.x0, p.y1 - p.y0);
   ctx.fillStyle = MAP_COLORS.rock;
   for (const o of city.obstacles) if (o.kind === 'rock') ctx.fillRect(o.rect.x0, o.rect.y0, o.rect.x1 - o.rect.x0, o.rect.y1 - o.rect.y0);

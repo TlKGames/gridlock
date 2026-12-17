@@ -1,3 +1,6 @@
+import { UNIVERSE } from '../packs';
+import { DEFAULT_REGION } from '../regions';
+import { addInland, inlandAt } from './waterways';
 import { addGarageBlocks, inCourt } from './garageBlock';
 import { lotLayout, DRIVE_WIDTH } from './parkingLayout';
 // City assembly plus spatial lookups used by physics, AI and rendering.
@@ -187,6 +190,8 @@ export function generateCity(seed: number, options: { suburbanLayout?: 1 | 2; ga
   // Keep the original obstacle order even when the market frontage changes.
   city.obstacles.splice(stallIndex, 0, ...stallObstacles(city));
   if (options.garageBlock !== false) addGarageBlocks(city, map, options.suburbanLayout ?? 2);
+  city.region=DEFAULT_REGION;
+  if(UNIVERSE.id==='bayhaven') addInland(city);
   return city;
 }
 
@@ -280,6 +285,7 @@ export class CityMap {
       for (const b of this.city.bridges) if (x >= b.x0 && x <= b.x1) return false;
       return !this.onDock(x, y);
     }
+    if(inlandAt(this.city.inland,x,y)) return true;
     for (const p of this.city.ponds) if (x > p.x0 && x < p.x1 && y > p.y0 && y < p.y1) return true;
     // A river down a gorge's floor (world/terrain.ts).
     return !!this.city.terrain && groundOf(this.city.terrain, x, y).water;

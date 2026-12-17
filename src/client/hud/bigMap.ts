@@ -19,7 +19,8 @@ import { CARD_ICON, venueLabel } from './cardMarks';
 import type { Blip } from '../game/jobs';
 import type { Pt } from '../game/route';
 import { graveMark } from './graveIcon';
-import { bakeCityMap } from './mapArt';
+import { OFFSHORE_LIMIT, offshore } from '../../shared/sim/offshore';
+import { MAP_COLORS, bakeCityMap } from './mapArt';
 import { drawGlyph } from './mapGlyphs';
 import { crosshair, FONT, halo, pin, tooltip, waypointPin } from './mapDraw';
 import { gamesAt, iconKey } from './mapPlaces';
@@ -61,6 +62,9 @@ export class BigMap {
   private cx = MAP_W / 2;
   private cy = MAP_H / 2;
   private zoom = 0.9;
+  private margin = 0;
+  private tracking = false;
+  private landZoom = 0.9;
   /** Marker kinds the legend has switched off (the radar honors them too). */
   readonly hidden: Set<string>;
   private legend: MapLegend;
@@ -113,20 +117,32 @@ export class BigMap {
   get isOpen(): boolean { return !this.root.hidden; }
 
   private center(x: number, y: number): void {
+    this.tracking=false;
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
-    this.cx = Math.max(0, Math.min(MAP_W, x));
-    this.cy = Math.max(0, Math.min(MAP_H, y));
+    this.cx = Math.max(-this.margin, Math.min(MAP_W+this.margin, x));
+    this.cy = Math.max(-this.margin, Math.min(MAP_H+this.margin, y));
     this.pins = [];
   }
 
   open(x: number, y: number): void {
     const ground = groundOf(x, y);
+    this.margin=offshore(ground.x,ground.y)>0?OFFSHORE_LIMIT:0;
     this.center(ground.x, ground.y);
     this.drag = this.mouse = this.last = null;
     this.root.hidden = false;
+    if(this.margin){
+      this.tracking=true;
+      this.landZoom=this.zoom;
+      this.zoom=Math.max(ZOOM_MIN,Math.min(ZOOM_MAX,Math.min(this.canvas.clientWidth,this.canvas.clientHeight)/560));
+    }
   }
 
-  close(): void { this.root.hidden = true; this.legend.blur(); }
+  close(): void {
+    if(this.margin)this.zoom=this.landZoom;
+    this.margin=0;
+    this.root.hidden = true;
+    this.legend.blur();
+  }
 
   /** Controller: D-pad pans, bumpers zoom, A drops/clears the waypoint at the center. */
   nav(c: string): void {
@@ -183,12 +199,16 @@ export class BigMap {
 
   draw(f: MapFrame): void {
     this.last = f;
+    if(this.tracking){
+      this.cx=f.me.x;
+      this.cy=f.me.y;
+    }
     const cv = this.canvas, dpr = Math.min(2, window.devicePixelRatio || 1);
     const w = cv.clientWidth, h = cv.clientHeight;
     if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
     const ctx = cv.getContext('2d')!;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = '#0b0d10';
+    ctx.fillStyle = this.margin ? MAP_COLORS.water : '#0b0d10';
     ctx.fillRect(0, 0, w, h);
     ctx.imageSmoothingEnabled = this.zoom < 1.5;
     const [ox, oy] = this.toScreen(0, 0);

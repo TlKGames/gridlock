@@ -1,4 +1,5 @@
 // Client-side prediction of the local avatar (on foot or driving) with server reconciliation.
+import { waterPace, depthAt, SWIM_DEPTH, limitSwimmer } from '../../shared/world/bathymetry';
 import { FenceStrike, type FenceRun } from '../../shared/world/fenceRuns';
 import { type CarMods, PEDS, PLAYER_ARCHETYPE, RINK, VEHICLES } from '../../shared/packs';
 import { crouchFor, stepCrouch, stanceDrop, HEAD_GAP } from '../../shared/sim/combatStance';
@@ -211,12 +212,14 @@ export class Predictor {
       this.trailer = spec.trailer ? stepTrailer(b, VEHICLES[this.vtype], this.trailer, DT, this.world,
         { motion: this.trailerMotion, braking: trailerBraking(b, c), surface }).angle : b.angle;
     } else if (!this.footMove(inp)) {
-      const ox = b.x, oy = b.y;
       // On a rink in skates: gliding, as the server skates you (server systems/rinks.ts, movement.ts).
       if (this.skates && b.alt <= ROOF_MIN && rinkAt(this.map.city, b.x, b.y)) stepSkate(b, c, RINK.skate, this.skates === 1, DT, this.world);
-      else stepFoot(b, c, footPace(PEDS[PLAYER_ARCHETYPE].runSpeed, c.sprint, (btn & BTN.steady) !== 0, this.crouched), DT, this.world, false);
+      else {
+        const pace=footPace(PEDS[PLAYER_ARCHETYPE].runSpeed,c.sprint,(btn & BTN.steady)!==0,this.crouched);
+        stepFoot(b,c,waterPace(this.map,b,pace,c.sprint),DT,this.world,false);
+      }
       blockBy(b, { r: PED_RADIUS }, this.obstacles.filter(o => this.overlapsHeight(o, c.height ?? pedTop(false))));
-      if (this.map.isWater(b.x, b.y) && !this.map.isWater(ox, oy)) { b.x = ox; b.y = oy; b.vx = 0; b.vy = 0; }
+      limitSwimmer(this.map,b);
     }
     this.leanStep(inp);
   }
@@ -247,7 +250,7 @@ export class Predictor {
     const jump = (inp[6] & BTN.jump) !== 0 && this.canStand && !this.crouched;
     if (!jump) this.held = false;
     if (!this.move) {
-      if (!jump || this.held) return false;
+      if (!jump || this.held || (this.body.alt<=.3 && depthAt(this.map,this.body.x,this.body.y)>=SWIM_DEPTH)) return false;
       this.held = true;
       // Guarding with a melee weapon (Aim held), it's a dodge, as the server's players.ts makes it.
       const dodge = this.melee && (inp[6] & BTN.aim) !== 0;

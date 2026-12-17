@@ -1,3 +1,4 @@
+import { REGIONS } from '../../../shared/regions';
 // The weather: spells of one kind (shared/world/weather.ts) a few game hours long, each drifting
 // into the next over a minute, picked at random by the universe's climate (WorldSpec.climate). Fog
 // comes mostly around dawn; snow only in a month or season whose odds list it (ClimateSpec.months,
@@ -25,11 +26,14 @@ export interface WeatherState { from: number; to: number; t: number; until: numb
  *  (shared/calendar.ts, shared/world/weather.ts oddsIn). */
 export function climateOdds(w: World): ClimateSpec['odds'] {
   const date = dateOf(w.calendarDay, 0, w.calendar);
-  return oddsIn(date.month, date.season);
+  const odds=oddsIn(date.month,date.season), region=REGIONS[w.settings.region];
+  if (region.rain===1 && region.cold) return odds;
+  return {...odds,rain:(odds.rain??0)*region.rain,storm:(odds.storm??0)*region.rain,
+    snow:region.cold?odds.snow:0,blizzard:region.cold?odds.blizzard:0};
 }
 
 /** The kind spell `i` really comes down as today (a winter storm is a blizzard). */
-const falls = (w: World, i: number): WeatherKind => fallsAs(i, freezes(dateOf(w.calendarDay, 0, w.calendar).season));
+const falls = (w: World, i: number): WeatherKind => fallsAs(i, (REGIONS[w.settings.region].cold && freezes(dateOf(w.calendarDay, 0, w.calendar).season)));
 
 const pick = (w: World, not: number): number => {
   const odds = climateOdds(w);
@@ -85,7 +89,7 @@ function lightning(w: World) {
   if (w.time < w.nextBolt) return;
   w.nextBolt = w.time + 1;
   const { from, to, t } = w.weather;
-  if (WEATHER_KINDS[t < 0.5 ? from : to] !== 'storm' || freezes(dateOf(w.calendarDay, 0, w.calendar).season)) return;
+  if (WEATHER_KINDS[t < 0.5 ? from : to] !== 'storm' || (REGIONS[w.settings.region].cold && freezes(dateOf(w.calendarDay, 0, w.calendar).season))) return;
   const players = [...w.players.values()];
   if (!players.length) return;
   const me = w.peds.get(w.rng.pick(players).pid);

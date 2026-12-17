@@ -1,3 +1,4 @@
+import { depthAt, SWIM_DEPTH, waterPace, limitSwimmer } from '../../../shared/world/bathymetry';
 import { recordDrive } from './pedestrianSweep';
 import { stanceOf, stepCrouch, stanceDrop, CROUCH_PACE, HEAD_GAP } from '../../../shared/sim/combatStance';
 import { pedTop } from '../../../shared/sim/aimRay';
@@ -45,9 +46,16 @@ export function stepPedBody(w: World, p: Ped, dt: number, speed: number): void {
     if (jolt > RINK.skate.fall && !untouchable(p.spec)) p.down = Math.max(p.down, SPILL_S);
   } else {
     // Players have no keys to staff-only doors (world/doors.ts); everyone else does.
-    stepFoot(b, p.ctl, speed, dt, w.statics, !p.player);
+    stepFoot(b, p.ctl, p.player?waterPace(w.map,b,speed,p.ctl.sprint):speed, dt, w.statics, !p.player);
   }
-  // Water is a wall for walkers.
+  // Player movement is predicted with this same bed profile. Keep NPC paths on land.
+  if(p.player){
+    limitSwimmer(w.map,b);
+    const deep=b.alt<=.3 && depthAt(w.map,b.x,b.y)>=SWIM_DEPTH;
+    if(deep && !p.swimT)w.emit(FX.Splash,Math.round(b.x),Math.round(b.y));
+    p.swimT=deep?p.swimT+dt:0;
+    return;
+  }
   if (w.map.isWater(b.x, b.y)) {
     if (w.map.isWater(ox, oy)) {
       p.swimT += dt;
@@ -171,7 +179,7 @@ export function updateVehicles(w: World, dt: number): void {
 function sink(w: World, v: Vehicle, dt: number): void {
   if (flies(v.spec) && v.body.alt > 0.5) { v.sinkT = 0; return; }
   if (floats(v.spec) && !v.wrecked) { v.sinkT = 0; return; } // it floats
-  if (!w.map.isWater(v.body.x, v.body.y)) { v.sinkT = 0; return; }
+  if (!w.map.isWater(v.body.x, v.body.y) || depthAt(w.map,v.body.x,v.body.y)<.65) { v.sinkT = 0; return; }
   if (v.sinkT === 0) w.emit(FX.Splash, Math.round(v.body.x), Math.round(v.body.y));
   v.sinkT += dt;
   v.body.vx *= Math.exp(-2 * dt); v.body.vy *= Math.exp(-2 * dt);

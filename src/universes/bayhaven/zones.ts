@@ -137,7 +137,7 @@ export const ZONES: ZoneSpec[] = [
         // A trader behind each stall, the buyers in front of them (harbourWork.ts).
         staff: [{ profession: 'fish_trader', count: 6, at: 'stalls' }, { profession: 'fish_buyer', count: 12, at: 'buyers' }], jobs: 6 },
       { id: 'crew_bar', name: 'Crew Bar', form: 'shop', row: 'quay', frontage: [15, 19], h: [6.5, 7.5], count: 1, wall: ['#5a3a2e', '#2f3d36'], dress: ['tables'] },
-      { id: 'bait_tackle', name: 'Bait & Tackle', form: 'shop', row: 'quay', frontage: [10, 13], h: [4.5, 5.5], count: 1, wall: ['#c9b37a', '#5e7d4e'] },
+      { id: 'bait_tackle', name: 'Bait & Tackle', icon: { color: '#dbad52', glyph: 'fish', label: 'Bait & Tackle', group: 'shops' }, form: 'shop', row: 'quay', frontage: [10, 13], h: [4.5, 5.5], count: 1, wall: ['#c9b37a', '#5e7d4e'] },
       { id: 'chowder_hut', name: 'Chowder Hut', sign: 'CHOWDER', signColor: '#2f5d78', form: 'shack', row: 'quay', frontage: [12, 16], h: [3.2, 3.6], count: 1, wall: ['#e0d6bc', '#2f5d78'], roof: ['#b8402f'], dress: ['tables'], icon: SEAFOOD, staff: SHACK_COOK },
       { id: 'net_loft', name: 'Net Loft', form: 'loft', row: 'quay', frontage: [9, 12], h: [9, 11.5], count: 1, wall: ['#2b2826', '#33302c'], roof: ['#2a2826'], dress: ['nets'], icon: NET_LOFT, staff: BOAT_CREW },
       { id: 'cannery', name: 'Cannery', sign: 'BAYHAVEN CANNING CO.', signColor: '#7a2e22', form: 'shed', row: 'back', frontage: [44, 56], h: [10, 12.5], count: 1, wall: ['#8a5a44', '#7a4e3c'], roof: ['#55595c'], dress: ['stack', 'vents'],

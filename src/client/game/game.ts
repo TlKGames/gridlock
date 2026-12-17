@@ -1,8 +1,11 @@
+import { WaterArms } from '../render/waterPose';
 // Client game: owns rendering, input, prediction and HUD for one connected session.
 import { launchProfile } from '../../shared/sim/launch';
 import { KeyboardMode } from '../hud/keyboardMode';
 import { BTN, type BuyKind, type ChoirSong, EK, type GearView, HEDGE_STEPS, type InputMsg, LIFT_CLOSE, Mode, PF, type PlayerInfo, type Profile, type S2C, type TableView, TICK_HZ, type YouState } from '../../shared/protocol';
 import type { CityMap } from '../../shared/world/city';
+import { LAND_SIGHT, OFFSHORE_LIMIT, offshore, seaCourse } from '../../shared/sim/offshore';
+import { REGIONS, DEFAULT_REGION } from '../../shared/regions';
 import { setDaysPerMonth } from '../../shared/calendar';
 import { formatGameDayTime, formatHudDateTime } from '../../shared/gameTime';
 import { setSeason, setAwakened } from './season';
@@ -112,6 +115,7 @@ import { Steering } from './steering';
 import { Input } from './input';
 import { atYard } from '../../shared/commercial';
 import { FleetPanel } from '../hud/commercial';
+import { depthAt, SWIM_DEPTH } from '../../shared/world/bathymetry';
 import { FishingPanel } from '../hud/fishing';
 import { flightMenu } from '../hud/flightDesk';
 import { atDesk, trainerPhase } from '../../shared/sim/trainer';
@@ -199,6 +203,8 @@ const PHONE_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', '
 const OVER_MAP = new Set(['map', 'menu', 'inventory', 'chat', 'lookEnd', 'scoreOn', 'scoreOff', 'songPrev', 'songNext']);
 
 export class Game {
+  private oceanX=0;
+  private oceanY=0;
   private map: CityMap;
   private stage: Stage;
   private frames: FrameQueue;
@@ -268,6 +274,7 @@ export class Game {
   private seats: SeatPrompt;
   private seatView: SeatView;
   /** What you hold, in view in first person on foot (render/fpWeapon.ts). */
+  private waterArms=new WaterArms();
   private fpWeapon = new FpWeapon();
   /** \ or L3 steps through the views: top-down, first person, chase (game/viewMode.ts). */
   private viewMode: ViewMode = pickView(null);
@@ -381,7 +388,7 @@ export class Game {
     this.railway = cs.railway;
     this.water = cs.water;
     this.jetBridges = cs.jetBridges;
-    this.view = new WorldView(this.stage.scene, this.fx, meshes.lamps, meshes.shells, this.railway.fade, this.water.fade);
+    this.view = new WorldView(this.stage.scene, this.fx, meshes.lamps, meshes.shells, this.railway.fade, this.water.fade,this.map);
     this.view.roofUnder = (x, y) => statics.floorAt(x, y);
     this.view.onAir = () => { const id = this.radio.onAirStation; return id ? RADIO.find((r) => r.id === id)?.name ?? null : null; };
     this.input = new Input(canvas);
@@ -934,6 +941,8 @@ export class Game {
         this.storefronts.setOwners(this.owners);
         break;
       case 'fleet': this.fleet.receive(m.view); break;
+      case 'angler': this.view.angler(m.pose);break;
+      case 'line': this.fishing.line(m.line); break;
       case 'fish': this.fishing.receive(m.view); break;
       case 'profile':
         this.profile = m.p;
@@ -986,6 +995,7 @@ export class Game {
       case 'cheats': this.cheatsUsed = true; this.pane.refresh(); break;
       case 'settings': {
         this.settings = m.settings;
+        this.map.city.region = m.settings.region;
         setDaysPerMonth(m.settings.daysPerMonth);
         if (m.cd !== undefined) this.calendarDay = m.cd;
         this.pane.refresh();
@@ -1215,8 +1225,14 @@ export class Game {
     // On stairs your eyes climb with the treads under you, eased (game/stairEye.ts).
     // (Mid-move your eyes go with you at once, not eased as up stairs.)
     const stood = !own ? 0 : own.vid ? upH + own.alt : this.stairEye.step(myMove ? 60 : dt, upH + own.alt + this.statics.stairs.liftAt(own.x, own.y));
+    const depth=own && !own.vid && own.alt<=.3 && !myMove && !sat?depthAt(this.map,own.x,own.y):0;
+    const rod=this.fishing.reel;
+    const cameraMode=rod?.fishing?'first':this.viewMode;
     const eyes = !sat && own && up && !shot && this.you?.mode !== Mode.Dead
-      ? viewSpot(this.viewMode, own, up, stood, this.input, walkIn, riding, seat, ceil, this.seatView) : null;
+      ? viewSpot(cameraMode, own, up, stood, this.input, walkIn, riding, seat, ceil, this.seatView) : null;
+    if(eyes && depth>0)eyes.eye=Math.max(eyes.back===undefined?.34:.78,(eyes.eye??1.65)-Math.min(depth,SWIM_DEPTH));
+    if(eyes && depth>=SWIM_DEPTH && eyes.back===undefined)eyes.eye=.36+.033*Math.sin(now*.008);
+    if(eyes && rod?.fishing){eyes.angle=rod.heading;eyes.pitch=rod.pitch;eyes.turn=0;}
     if (eyes && up && up.f !== 0) eyes.clear = false; // upstairs the street's things aren't round you
     // Kneeling to get someone up, your eyes come down with you (render/revivePose.ts).
     this.kneel += ((this.you?.rv ? 1 : 0) - this.kneel) * Math.min(1, dt * 8);
@@ -1258,9 +1274,9 @@ export class Game {
       hull && eyeLevel && this.viewMode === 'first' ? cameraFacing(this.stage.camera) : undefined);
     this.armed = this.feel.frame(dt, this.you, own, eyeLevel ? cameraFacing(this.stage.camera) : null, own ? Math.hypot(own.vx, own.vy) : 0,
       !own?.vid && this.input.scoped, this.recoil); // aiming tightens it, as the server's BTN.aim does
-    this.crosshair.armed = eyeLevel && this.armed.gun;
+    this.crosshair.armed = !rod && eyeLevel && this.armed.gun;
     // Your own body's out of the way only looking out of your eyes.
-    this.view.firstPerson = this.seatView.inside && (!!sat || this.viewMode === 'first');
+    this.view.firstPerson = this.seatView.inside && (!!sat || cameraMode === 'first');
     // Helping a robot up, your eyes go down with you (game/righting.ts).
     if (this.view.firstPerson && !sat && this.you) righting.eye(this.stage.camera, this.you.pid);
     // Taking off, landing, coming over the top: your knees bend, your eyes dip (game/moves.ts).
@@ -1274,7 +1290,7 @@ export class Game {
     // throw's held ready; in a vehicle, the same while you lean out or put your arm out to shoot.
     this.fpWeapon.windUp = this.throwAim.windUp;
     const fpHands = own && (!own.vid || this.view.leaning(own.pid));
-    this.fpWeapon.update(dt, this.view.firstPerson && !sat && fpHands && righting.body(own.pid) === null ? this.fpState(own) : null);
+    this.fpWeapon.update(dt, this.view.firstPerson && !sat && !rod && depth<SWIM_DEPTH && fpHands && righting.body(own.pid) === null ? this.fpState(own) : null);
     // A listing photo's taken before the frame's own lighting and render, which put everything back.
     this.photos.pump();
     const vr = this.cam.viewRect();
@@ -1286,8 +1302,10 @@ export class Game {
     // The time of year (game/season.ts): the sun's hours, the stars and the foliage follow it.
     const season = setSeason(this.calendarDay, this.gameMinutes);
     this.stage.stars.yearT = season.yearT;
-    this.weather.freezing = freezes(season.season);
+    const area=REGIONS[this.map.city.region??DEFAULT_REGION];
+    this.weather.freezing = area.cold && freezes(season.season);
     this.stage.setTime(forced ?? this.gameMinutes, this.cam.x, this.cam.y);
+    this.gulls.density=area.gulls;
     this.gulls.update(dt, forced ?? this.gameMinutes, this.you ? { x: this.cam.x, y: this.cam.y } : undefined);
     // The weather over it (render/weather.ts): rain, lightning, cloud and fog, kept out of the room
     // you're in, or the cabin you're looking out of.
@@ -1301,6 +1319,24 @@ export class Game {
     // you hide the faint ones.
     this.stage.stars.limit = starLimit(this.map, this.cam.x, this.cam.y);
     this.stage.applyWeather(this.weather.sky, this.weather.flash, this.dust);
+    if(own && riding?.movement==='boat' && this.map.city.edge==='sea'){
+      const d=offshore(own.x,own.y);
+      // Sea haze brings the skyline and the radar into range together.
+      const fog=this.stage.scene.fog;
+      if(fog && 'near' in fog && d>0){
+        const k=Math.min(1,d/LAND_SIGHT);
+        fog.near=Math.min(fog.near,500-390*k);
+        fog.far=Math.min(fog.far,900-608*k);
+      }
+      if(d>=OFFSHORE_LIMIT-1){
+        const nx=(own.x-Math.max(0,Math.min(MAP_W,own.x)))/d;
+        const ny=(own.y-Math.max(0,Math.min(MAP_H,own.y)))/d;
+        const drift=Math.max(0,own.vx*nx+own.vy*ny)*dt;
+        this.oceanX+=nx*drift;
+        this.oceanY+=ny*drift;
+      }else if(d===0)this.oceanX=this.oceanY=0;
+      this.water.scrollSea(this.oceanX,this.oceanY);
+    }else this.water.scrollSea(0,0);
     // Small detail past reach of the camera, now that it's placed and its eye level known (applyWeather).
     cullDetail(this.stage.camera.position);
     // Wet ground soaks in over a minute or so and dries slower.
@@ -1316,7 +1352,7 @@ export class Game {
     // server says, street by street (render/roadSnowMap.ts).
     const snow = this.predict.snow;
     this.roadSnow.update(snow, this.stage.sun);
-    updateSeason(dt, season.yearT, season.cold, this.weather.sky.snow, this.weather.sky.storm, snow.receivedGroundIn, rain);
+    updateSeason(dt, season.yearT, season.cold, this.weather.sky.snow, this.weather.sky.storm, snow.receivedGroundIn, rain, area.leaves, area.grass);
     this.foliageFx.update(dt, this.cam.x, this.cam.y);
     const night = this.stage.lighting.night;
     // Lamps, lit signs and headlights come on in the dark: at night, or under a black sky by day.
@@ -1366,7 +1402,7 @@ export class Game {
     this.hedges.update(dt, this.store, vr);
     worksSteam(this.map.city, this.fx, disp, dt);
     this.fixtures.update(dt);
-    this.water.update(dt);
+    this.water.update(dt,rain,this.weather.sky.storm);
     this.jetBridges.update(this.store, dt);
     this.jobs.update(dt, this.you, disp, this.fx.glow, night, this.store.serverNow(), this.players.find((p) => p.id === this.myId), this.sound, up?.f ?? 0, this.snapMark);
     this.story.update(dt, this.fx.glow);
@@ -1390,6 +1426,10 @@ export class Game {
     this.choirSongs.update(dt, this.choirNow, lead ?? null, disp, this.sound.musicLevel);
     this.combatDebug.metrics = this.feel.telemetry.summary();
     this.combatDebug.frame(own);
+    if(own)rod?.draw(this.stage.scene,this.stage.camera,own);
+    const arms=own && this.view.firstPerson && !sat && !own.vid && (rod?.fishing || depth>=SWIM_DEPTH);
+    this.waterArms.show(this.stage.scene,this.stage.camera,dt,own?Math.hypot(own.vx,own.vy):0,
+      arms && own ? this.fpState(own)?.who : undefined,rod?.grip);
     this.stage.render();
     this.fpWeapon.draw(this.stage.renderer, this.stage.camera, this.stage);
     this.frames.submitted();
@@ -1568,7 +1608,9 @@ export class Game {
       const load = sortie.kind==='charter' ? 'Charter · 1 passenger' : 'Cargo · 3 crates';
       flight += '\n'+load+' · '+sortie.remaining+' s left\n'+target+' · '+course+' · '+Math.round(Math.hypot(dx,dy)*3.28084)+' ft';
     }
-    this.hud.setFlight(flight || this.fleet.course(own,!!you.workboat));
+    const course=own.vid && VEHICLES[you.vt]?.movement==='boat' && this.map.city.edge==='sea'
+      ? seaCourse(own.x,own.y) : '';
+    this.hud.setFlight(flight || [course,this.fleet.course(own,!!you.workboat)].filter(Boolean).join('\n'));
     const nearbyFish = you.mode === Mode.Foot && own.alt <= .2 && !you.down && !this.pane.isOpen && !this.builder.active && !this.downNear
       ? (atYard(this.map.city,own.x,own.y) ? 'Boatyard' : this.fishing.near(this.map,this.statics,own.x,own.y)) : undefined;
     this.fishAction = nearbyFish === 'Boatyard' || nearbyFish === 'Fish market' || (nearbyFish && !spot && !chat && !seat && !build && !vehicleNear(this.store,own.x,own.y))
@@ -1599,7 +1641,7 @@ export class Game {
       : this.interact.openService(place, () => this.you!, (kind, id, at) => this.conn.send({ t: 'buy', kind, id, place: at }), () => this.bag));
     this.pane.refresh();
     const ctx = this.hud.radar.getContext('2d', { willReadFrequently: true })!;
-    const range = own.vid ? 260 : 170;
+    const range = own.vid && VEHICLES[you.vt]?.movement==='boat' ? 280 : own.vid ? 260 : 170;
     const hostiles = you.wl > 0 ? lawUnits(this.store) : [];
     const owned = new Set(this.profile.owned);
     const wp = this.waypoint, fol = wp.following, fp = fol && this.players.find((p) => p.id === fol.id);

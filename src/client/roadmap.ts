@@ -75,6 +75,14 @@ export const ROADMAP: RoadmapItem[] = [
     progress: [] },
   // Crime and the law
   // Work and money
+  { id: 'sea-travel', group: 'Work and money', title: 'Travel by sea', state: 'In progress',
+    summary: 'Sail between connected coastal maps.',
+    details: 'Choose an available sea route offshore and arrive with your passengers and cargo in the neighboring region. Route rules and map transfers are still planned.',
+    progress: [{ change: 699, line: 'Cruise past the island and follow a bearing back to shore.' }] },
+  { id: 'deep-sea-fishing', group: 'Work and money', title: 'Deep-sea fishing', state: 'Planned',
+    summary: 'Take a rod and reel offshore for big game fish.',
+    details: 'Find offshore grounds by region, rig heavier tackle and fight pelagic fish from a boat. Sell individually tagged catches at the fish market. Commercial trawls, nets and pots keep their own rules.',
+    progress: [] },
   { id: 'farm', group: 'Work and money', title: 'A farm', state: 'Planned',
     summary: 'Buy or rent a farm out in the country and work the fields with machines.',
     details: 'Plow, sow, spray and harvest with tractors and the machines that hitch to them, from a seeder to a combine. Each field shows what you\'ve done to it, and crops grow through the seasons. Haul the harvest to the grain elevator or the feed store at prices that move, and hire hands to help.',

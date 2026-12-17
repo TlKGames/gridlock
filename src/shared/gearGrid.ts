@@ -11,7 +11,7 @@ export type EquipSlot = (typeof EQUIP_SLOTS)[number];
 export const GUN_SLOTS = ['primary', 'secondary', 'holster', 'melee', 'throw'] as const satisfies readonly EquipSlot[];
 
 /** Where grids are: your pockets, the rig and backpack you wear, the stash you're at. */
-export type BoxKind = 'pockets' | 'rig' | 'backpack' | 'stash';
+export type BoxKind = `bag:${number}` | 'pockets' | 'rig' | 'backpack' | 'stash';
 
 export type Cells = [number, number];
 

@@ -1,6 +1,7 @@
 // Mesh each coast as one draw. The inner edge follows the waterline around each beach.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { MAP_W, MAP_H } from '../../shared/world/worldSpec';
 import type { Beach, Shore } from '../../shared/world/beaches';
 
 export const WATER_Y = 0.03, SAND_TOP = 0.045, SAND_EDGE = 0.026;
@@ -12,14 +13,26 @@ export function coastalWater(shore: Shore, from: number, to: number, quay: numbe
   const first = (b: Beach) => across ? b.rect.x0 : b.rect.y0;
   const spans = beaches.filter(b => b.shore === shore).sort((a, b) => first(a) - first(b));
   const pieces: THREE.BufferGeometry[] = [];
-  function band(a: number, b: number, inner: number): void {
-    if (a >= b) return;
+  // Concentrate vertices in the playable strip. The horizon stays coarse.
+  function band(a:number,b:number,inner:number){
+    if(a>=b)return;
+    const cut=inner+Math.sign(outer-inner)*Math.min(112,Math.abs(outer-inner));
+    const left=Math.max(a,-128),right=Math.min(b,(across?MAP_W:MAP_H)+128);
+    if(left>=right){sheet(a,b,inner,outer,512);return;}
+    sheet(a,left,inner,outer,512);
+    sheet(right,b,inner,outer,512);
+    sheet(left,right,inner,cut,4);
+    sheet(left,right,cut,outer,512);
+  }
+  function sheet(a: number, b: number, inner: number, outer:number,step:number): void {
+    if (a >= b || inner===outer) return;
     const width = across ? b - a : Math.abs(outer - inner);
     const depth = across ? Math.abs(outer - inner) : b - a;
     // Very large triangles clipped against the eye-level camera lose precision along the shore.
-    const geo = new THREE.PlaneGeometry(width, depth, Math.ceil(width / 512), Math.ceil(depth / 512));
+    const geo = new THREE.PlaneGeometry(width, depth, Math.ceil(width / step), Math.ceil(depth / step));
     const along = (a + b) / 2, off = (inner + outer) / 2;
     geo.rotateX(-Math.PI / 2).translate(across ? along : off, WATER_Y, across ? off : along);
+    geo.setAttribute('sandDepth',new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count).fill(Math.abs(quay-inner)),1));
     pieces.push(geo);
   }
   let cursor = from;

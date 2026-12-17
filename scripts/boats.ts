@@ -45,6 +45,26 @@ check(moored.every((m) => afloat({ x: m.x, y: m.y, angle: m.angle, vx: 0, vy: 0,
 // Drive squarely at every dock, then repeat just beyond its edge against the rail.
 const sedan = VEHICLES[vehicleIndex('sedan')];
 const controls = { ...emptyControls(), throttle: 1 };
+const { offshore, seaCourse, OFFSHORE_LIMIT, LAND_SIGHT } = await import('../src/shared/sim/offshore');
+const { MAP_W, MAP_H } = await import('../src/shared/world/worldSpec');
+const { floorOf } = await import('../src/shared/world/levels');
+for(const [id,x,y,angle] of [
+  ['speedboat',MAP_W-10,400,0], ['trawler',10,400,Math.PI],
+  ['cruiser',400,10,-Math.PI/2], ['skiff',400,MAP_H-10,Math.PI/2],
+  ['lobster_boat',MAP_W-10,MAP_H-10,Math.PI/4],
+] as const){
+  const hull=newBody(x,y,angle),spec=VEHICLES[vehicleIndex(id)];
+  const tick=()=>stepVehicle(hull,spec,controls,1/30,w.statics,true);
+  let hits=0;
+  for(let i=0;i<300*30;i++)if(tick())hits++;
+  check(!hits && floorOf(hull.x)===0 && Math.abs(offshore(hull.x,hull.y)-OFFSHORE_LIMIT)<.01 &&
+    Math.hypot(hull.vx,hull.vy)>5 && !!seaCourse(hull.x,hull.y),id+' cruises offshore for five minutes');
+  hull.angle+=Math.PI; hull.vx*=-1; hull.vy*=-1;
+  let ticks=0;
+  while(offshore(hull.x,hull.y)>LAND_SIGHT && ticks<900){tick();ticks++;}
+  check(Math.abs(ticks/30-15)<1 && !seaCourse(hull.x,hull.y) && offshore(hull.x,hull.y)>190,
+    id+' reaches chart range in '+(ticks/30).toFixed(1)+' seconds with approach remaining');
+}
 function crossesShore(site: ReturnType<typeof moorings>[number], along: number): boolean {
   const { nx, ny } = site;
   const x = site.x - ny * along, y = site.y + nx * along;
@@ -119,6 +139,17 @@ check(!p.vehicle && !w.map.isWater(p.body.x, p.body.y), 'getting out beside the 
 drive(1, 0, 0, BTN.enter);
 check(p.vehicle === boat.id, 'and back in');
 pl.mode = Mode.Driver;
+
+const beforeSea={...boat.body};
+Object.assign(boat.body,{x:-408,y:405,angle:Math.PI,vx:-10,vy:0,av:0});
+drive(30,1);
+check(boat.body.x<=-409 && boat.body.vx<-5 && p.vehicle===boat.id && !boat.sinkT,
+  'room keeps a moving player hull afloat beyond the western chart');
+Object.assign(boat.body,{x:MAP_W+408,angle:0,vx:10});
+drive(30,1);
+check(boat.body.x>=MAP_W+409 && floorOf(boat.body.x)===0 && p.vehicle===boat.id && !boat.sinkT,
+  'eastbound room travel stays below the first indoor floor');
+Object.assign(boat.body,beforeSea);
 
 // Out into the river and along it: open water, so no getting out; it floats.
 const away = boat.body.y < (river.y0 + river.y1) / 2 ? 1 : -1;

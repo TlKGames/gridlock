@@ -1,3 +1,4 @@
+import { depthAt, SWIM_DEPTH } from '../../../shared/world/bathymetry';
 // The jump button on foot (shared/sim/parkour.ts plans and runs each move): a jump, a climb, a vault,
 // a slide across a car's hood, a drop off whatever you stand on; guarding with a melee weapon, a
 // dodge (combat/meleeGuard.ts). Started on a press, run to the end
@@ -22,7 +23,7 @@ export { moveWire } from '../../../shared/sim/parkour';
 export function footMove(w: World, p: Ped, jump: boolean, mx: number, my: number, aim: number, dt: number, dodge = false): boolean {
   if (!jump) held.delete(p);
   if (!p.move) {
-    if (!jump || held.has(p) || p.down > 0 || p.dead) return false;
+    if (!jump || held.has(p) || p.down > 0 || p.dead || (p.body.alt<=.3 && depthAt(w.map,p.body.x,p.body.y)>=SWIM_DEPTH)) return false;
     held.add(p);
     start(w, p, mx, my, aim, dodge);
   }

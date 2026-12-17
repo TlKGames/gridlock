@@ -58,7 +58,7 @@ const FULL_IN = 3;
  *  and how hard it's snowing (`snow`, `storm`: sky, render/weather.ts). `lying`: how deep the snow
  *  is off the road (inches), as the server keeps it (shared/sim/snow.ts), when there's a server to
  *  say: the cover eases to it, so every client shows the same; without, it builds and melts here. */
-export function updateSeason(dt: number, yearT: number, cold: number, snow: number, storm: number, lying: number | null = null, rain = 0): void {
+export function updateSeason(dt: number, yearT: number, cold: number, snow: number, storm: number, lying: number | null = null, rain = 0, deciduous=1, green=1): void {
   // Joining in the middle of a snow, some is already lying.
   if (!started) { started = true; snowCover.value = lying !== null ? Math.min(1, lying / FULL_IN) : snow * cold * 0.8; }
   const c = snowCover.value;
@@ -71,7 +71,7 @@ export function updateSeason(dt: number, yearT: number, cold: number, snow: numb
   const targetWind = Math.min(1, 0.22 + storm * 0.65 + rain * 0.25 + snow * 0.22);
   windState.value.x += dt;
   windState.value.y += (targetWind - windState.value.y) * Math.min(1, dt * 1.5);
-  const k = UNIVERSE.sky.seasons ?? 1, y = ((yearT % 1) + 1) % 1, ss = THREE.MathUtils.smoothstep;
+  const k = (UNIVERSE.sky.seasons ?? 1)*deciduous, y = ((yearT % 1) + 1) % 1, ss = THREE.MathUtils.smoothstep;
   // Month-by-month foliage progression:
   //   Dec-Feb bare winter | Mar buds | Apr-May blossoms & bright unfurl | Jun-Aug lush summer
   //   Sep early gold tips | Oct peak New England mosaic | Nov thinning drop -> Dec bare again.
@@ -111,7 +111,7 @@ export function updateSeason(dt: number, yearT: number, cold: number, snow: numb
   const dry = ss(cold, 0.58, 0.95), late = ss(y, 0.62, 0.76) * (1 - ss(y, 0.88, 0.96));
   grassTint.value.set(
     1 + k * (-0.06 * fresh + 0.12 * late),
-    1 + k * (0.14 * fresh - 0.01 * late),
+    green + k * (0.14 * fresh - 0.01 * late),
     1 + k * (-0.12 * fresh - 0.16 * late),
     k * dry * 0.72,
   );

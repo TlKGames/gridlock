@@ -6,6 +6,7 @@ import { type RoomSettings, SETTINGS } from '../../shared/roomSettings';
 import { copyText, inviteRows } from './inviteLinks';
 import type { MenuRow } from './menuModal';
 
+import { REGIONS, nextRegion } from '../../shared/regions';
 export interface OnlineDeps {
   code: string;
   /** Public or private, and whether you're the host (who can switch it). */
@@ -53,6 +54,8 @@ export function onlineRows(d: OnlineDeps, chooseLength: () => void): () => MenuR
     if (d.cheats?.()) rows.push({ group: 'This game', name: 'Cheats', fixed: 'Cheats used' });
     rows.push(...invites());
     const s = d.settings();
+    if (s) rows.push({group:'Game rules',name:'US region',disabled:!host, sub:'Weather, foliage, shorebirds and fish',
+      value:{kind:'select',text:REGIONS[s.region].name,step:dir=>d.setSetting({region:nextRegion(s.region,dir)})}});
     if (s) rows.push({ group: 'Game rules', name: 'Days per month', disabled: !host,
       fixed: monthLengthLabel(s.daysPerMonth), onClick: chooseLength,
       sub: s.daysPerMonth === REAL_MONTHS ? actualMonth(d, s.daysPerMonth) : 'Fixed length for every month' });

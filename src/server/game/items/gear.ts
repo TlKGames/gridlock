@@ -51,8 +51,19 @@ export function* everything(gear: Gear): Generator<{ t: Thing; at: Spot }> {
   for (const grid of carried(gear)) for (let k = 0; k < grid.at.length; k++) yield { t: grid.at[k].t, at: { grid, k } };
 }
 
+// Keep bulk transfers at the root. Individual actions can address packed items.
+export function* contents(grids: Grid[]): Generator<{ t: Thing; at: {grid: Grid; k:number} }> {
+  for (const grid of grids) for (const [k,{t}] of grid.at.entries()) {
+    yield { t, at:{grid,k} };
+    if (!isGun(t) && t.grids) yield* contents(t.grids);
+  }
+}
+export function* accessible(gear:Gear): Generator<{t:Thing;at:Spot}> {
+  for (const slot of EQUIP_SLOTS) {const t=gear.slots[slot]; if (t) yield {t,at:{slot}};}
+  yield* contents(carried(gear));
+}
 export function find(gear: Gear, u: number, extra?: Grid): { t: Thing; at: Spot } | null {
-  for (const e of everything(gear)) if (e.t.u === u) return e;
+  for (const e of accessible(gear)) if (e.t.u === u) return e;
   if (extra) { const k = extra.at.findIndex((p) => p.t.u === u); if (k >= 0) return { t: extra.at[k].t, at: { grid: extra, k } }; }
   return null;
 }
@@ -94,7 +105,7 @@ export function stowItem(grids: readonly Grid[], i: number, n: number, opts: { c
     const t: ItemThing = { u: newU(), i, n: 1, grids: opts.inside ?? emptyGrids(i), ...paid };
     const wear = spec.container.wear;
     if (opts.gear && !opts.gear.slots[wear]) { opts.gear.slots[wear] = t; return 1; }
-    return !holdsAnything(t) && placeIn(grids, t) ? 1 : 0;
+    return placeIn(grids, t) ? 1 : 0;
   }
   let left = n;
   if (!opts.catchId && !opts.vin && !spec.key) {
@@ -130,14 +141,22 @@ export function takeOff(gear: Gear, u: number, n = Infinity, extra?: Grid): Thin
  *  too), then the slots'. */
 export function removeWhere(gear: Gear, test: (t: Thing) => boolean): Thing[] {
   const out: Thing[] = [];
-  for (const g of carried(gear)) g.at = g.at.filter((p) => (test(p.t) ? (out.push(p.t), false) : true));
+  function visit(g: Grid) {
+    g.at = g.at.filter(({t})=>{
+      if (!isGun(t)) t.grids?.forEach(visit);
+      if (!test(t)) return true;
+      out.push(t);
+      return false;
+    });
+  }
+  carried(gear).forEach(visit);
   for (const s of EQUIP_SLOTS) { const t = gear.slots[s]; if (t && test(t)) { out.push(t); delete gear.slots[s]; } }
   return out;
 }
 
 /** Items of yours matching `test` (in every grid you carry). */
 export const itemsWhere = (gear: Gear, test: (t: ItemThing) => boolean): ItemThing[] =>
-  [...everything(gear)].flatMap(({ t }) => (!isGun(t) && test(t) ? [t] : []));
+  [...accessible(gear)].flatMap(({ t }) => (!isGun(t) && test(t) ? [t] : []));
 
 export const holdsKey = (gear: Gear, vin: string): boolean => itemsWhere(gear, (t) => t.vin === vin && !!ITEMS[t.i].key).length > 0;
 

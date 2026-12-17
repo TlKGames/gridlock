@@ -1,6 +1,9 @@
-# Inventory (grid, Tarkov-style)
+# Inventory
 
-Decided with the user (2026-12-02):
+The default carry grid is 5×4. The loader repacks the four legacy pockets into that grid.
+Drag a loose container into a larger grid and use its labeled section below the backpack.
+Loaded bags can be packed, worn and removed intact. A bag cannot go inside itself or a descendant.
+A path can contain up to three bags, including the worn pack. Moving a bag moves its contents, and the weight includes each item once.
 
 - **Guns live in the grid.** Every gun is a grid item with a size (pistol 2×1, rifle 4×2). Only guns in
   an equip slot can be used: **Primary**, **Secondary** (long guns), **Holster** (pistols), **Melee**,

@@ -33,7 +33,9 @@ export function spotFor(v: GearView, held: Held, at: Target): Spot {
   const rect = { x: at.x, y: at.y, w, h };
   const from = findIn(v, held.u);
   const own = from && 'slot' in from && from.slot === at.box; // a worn rig or backpack into itself
-  const ok = !own && !(held.t.full && at.box !== 'stash') && clear(g.w, g.h, rectsIn(g, held.u), at.x, at.y, w, h);
+  const contains=(grids:typeof v.pockets):boolean=>grids.some(child=>child===g || child.at.some(([,,,item])=>item.inside && contains(item.inside)));
+  const children=from && 'slot' in from ? gridsOf(v,from.slot) : held.t.inside;
+  const ok = !own && !(children && contains(children)) && clear(g.w, g.h, rectsIn(g, held.u), at.x, at.y, w, h);
   return { dest: { box: at.box as 'pockets', g: at.g, x: at.x, y: at.y, r: held.r ? 1 : 0 }, ok, rect };
 }
 
@@ -41,6 +43,7 @@ export function spotFor(v: GearView, held: Held, at: Target): Spot {
 export function applyMove(v: GearView, u: number, dest: GearDest): void {
   const from = findIn(v, u);
   if (!from || 'onto' in dest) return;
+  if (from.t.inside || from.t.full || (!from.t.gun && ('slot' in from || 'slot' in dest))) return;
   if ('slot' in from) delete v.slots[from.slot]; else gridsOf(v, from.box)[from.g].at.splice(from.k, 1);
   if ('slot' in dest) v.slots[dest.slot] = from.t;
   else gridsOf(v, dest.box)[dest.g]?.at.push([dest.x, dest.y, dest.r, from.t]);

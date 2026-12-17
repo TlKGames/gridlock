@@ -199,7 +199,7 @@ function applyPlayerInput(w: World, pl: Player, p: Ped, inp: InputMsg, dt: numbe
     checkSeat(w, p, mx, my, (btn & BTN.jump) !== 0);
     if (p.sitAt) { holdSeat(p); tickWeapon(p, dt); tryFire(w, p); return; }
     if (righting(w, pl, p, dt)) { tickWeapon(p, dt); return; } // helping a robot up (systems/righting.ts)
-    p.ctl.mx = mx; p.ctl.my = my;
+    p.ctl.mx = mx; p.ctl.my = my; p.ctl.sprint = !!(btn & BTN.sprint);
     // On foot the gas slot carries how far you're aiming to throw, a share of its range (client
     // game/throwAim.ts).
     p.throwAt = Math.max(0, throttle);

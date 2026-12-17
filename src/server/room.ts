@@ -310,6 +310,7 @@ export class Room {
     }
     // An incompatible layout resets the city, not its calendar or purchased belongings.
     const settled = stale ? settle(stale) : null;
+    w.city.region=w.settings.region;
     this.profiles = Object.assign(Object.create(null), save ? save.profiles : settled?.profiles);
     this.bails = loadRefunds(save?.bails);
     w.registry.load(save?.vehicles ?? settled?.vehicles ?? []);
@@ -1136,6 +1137,7 @@ export class Room {
         const w = this.world, next = cleanSettings(msg.settings, w.settings);
         const date = next.daysPerMonth !== w.settings.daysPerMonth ? dateOf(w.calendarDay, 0, w.calendar) : null;
         w.settings = next;
+        w.city.region = next.region;
         if (date) w.calendarShift = calendarDayOf(date.year, date.month, date.day, w.calendar) - w.gameDay;
         w.broadcast({ t: 'settings', settings: next, cd: w.calendarDay } satisfies S2C);
         this.saveSoon();

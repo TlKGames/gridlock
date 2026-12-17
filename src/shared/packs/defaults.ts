@@ -160,7 +160,7 @@ export const DEFAULT_RULES = {
   // anything at all, and the most items); how many items lie about near each player; how often a
   // resident who drives has the car's key on them. What falls off a dead player (found things, cash,
   // found guns) lies there for `graveLife` s, marked on their map.
-  pockets: [[1, 1], [1, 1], [1, 1], [1, 1]] as [number, number][],
+  pockets: [[5, 4]] as [number, number][],
   stashGrid: [10, 12] as [number, number],
   itemPickupLife: 180,
   graveLife: 600,

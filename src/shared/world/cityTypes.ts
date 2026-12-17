@@ -209,6 +209,8 @@ export interface Place {
 }
 
 export interface City {
+  region?: import('../regions').Region;
+  inland?: import('./waterways').Inland[];
   suburbanLayout?: 1 | 2;
   garageBlocks?: import('./garageBlock').GarageBlock[];
   seed: number;

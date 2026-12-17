@@ -9,6 +9,7 @@ import { fetchHoldings, type Held, heldLines, LiveRooms } from '../rooms';
 import { cleanGameName, cleanSettings, defaultSettings, GAME_NAME_MAX, gameName, type RoomSettings, SETTINGS } from '../../../shared/roomSettings';
 import { gamesOf } from '../../lobby/characterStore';
 import { checkGames, gameListScreen } from './gameList';
+import { REGIONS, nextRegion } from '../../../shared/regions';
 import { actualMonthLabel, calendarFor, calendarSpec, dateOf, monthLengthLabel, nextMonthLength, REAL_MONTHS, realMonth, seasonOf, shiftToMonth } from '../../../shared/calendar';
 
 const PREFS = 'gridlock.newGame';
@@ -111,6 +112,11 @@ export function gamesScreen(f: Front): Screen {
       label: 'Starting month', value: monthName,
       step: (d) => set({ month: wrap(startMonth() - 1 + d, 12) + 1 }),
       detail: () => card(monthName(), [`The game starts on ${monthName()} 1, in ${seasonOf(startMonth())}: its daylight and weather, and in the depths of winter, snow on the ground.`, 'Left be, it\'s the month it is now.']),
+    },
+    {
+      label: 'US region', value: () => REGIONS[g.settings.region].name,
+      step: d => set({ settings: { ...g.settings, region: nextRegion(g.settings.region,d) } }),
+      detail: () => card('US region', ['Sets local fish, foliage, bird populations and weather. Older worlds start in the Mid-Atlantic.']),
     },
     {
       label: 'Days per month', value: () => monthLengthLabel(g.settings.daysPerMonth),

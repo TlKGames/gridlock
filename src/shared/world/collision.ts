@@ -19,8 +19,10 @@ import { DoorWorld } from './doorState';
 import { PlacedBoxes } from './placedBoxes';
 import { StairIndex } from './stairs';
 import { fenceRuns, type FenceRun, type FenceStrike } from './fenceRuns';
+import { inlandAt, type Inland } from './waterways';
 import { Hedges } from './hedges';
 import { gangSpots } from './gangSpots';
+import { OFFSHORE_LIMIT, offshore } from '../sim/offshore';
 import { WORLD_X } from './levels';
 import { KIND, massesFor } from './massing';
 import { roofDoors } from './roofDoors';
@@ -56,7 +58,7 @@ const TRUNK_R = 0.45;
  *  narrower than this. */
 const PERCH_MAX = 2.3, PERCH_SIDE = 0.9;
 /** How far past the map's edge a boat can go out to sea (the map has ~80 m of sea all round). */
-const SEA_MARGIN = 0;
+const SEA_MARGIN = OFFSHORE_LIMIT + 30;
 
 export class StaticWorld {
   private readonly overhead: HeadClearance;
@@ -129,6 +131,7 @@ export class StaticWorld {
       this.addBox({ x0: b.x1, x1: b.x1 + BRIDGE_RAIL, y0: b.y0, y1: b.y1, h: RAIL_HEIGHT });
     }
     this.sea = city.edge === 'sea';
+    this.inland=city.inland;
     this.ponds = city.ponds;
     // Walk-in buildings: their room's walls (with the door gap), furniture and the solid rest,
     // instead of one solid box.
@@ -226,17 +229,19 @@ export class StaticWorld {
   private shore: ReturnType<typeof waterfront>;
   private docks: ReturnType<typeof dockRect>[];
   private sea = true;
+  private inland?:Inland[];
   private ponds: { x0: number; y0: number; x1: number; y1: number }[] = [];
 
   /** Water a boat can be on: the sea round the island, the whole river, under the bridges too (a
    *  boat goes under the deck: from above, the bridge hides it), and ponds. Upper-floor strips are dry. */
   boatWater(x: number, y: number): boolean {
-    if (x >= MAP_W || y >= MAP_H || x < -SEA_MARGIN || y < -SEA_MARGIN) return false; // the edge of the world
+    if (x >= MAP_W || y >= MAP_H || x < 0 || y < 0)
+      return this.sea && offshore(x,y) <= SEA_MARGIN;
     const { lo, hiX, hiY, river } = this.shore;
     const outside = x < lo || x > hiX || y < lo || y > hiY;
     if (outside || (river && y > river.y0 && y < river.y1))
       return (!outside || this.sea) && !this.docks.some(d => rectContains(d, x, y));
-    return this.ponds.some((p) => x > p.x0 && x < p.x1 && y > p.y0 && y < p.y1);
+    return !!inlandAt(this.inland,x,y) || this.ponds.some((p) => x > p.x0 && x < p.x1 && y > p.y0 && y < p.y1);
   }
 
   /** The ground's height at a point, and its rise per meter heading along (dx, dy). */

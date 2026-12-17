@@ -3,6 +3,7 @@
 // and sideways drag (`grip`, low) slowly bleeds off the drift, so the stern swings out and the boat
 // slides through its turns. The rudder needs water flowing past it (or the prop's wash at a crawl).
 // Water drag stops a coasting boat in a glide. Land is a wall: a boat that runs aground bounces off.
+import { sail } from './offshore';
 import { rebound } from './impact';
 import { approach, clamp } from '../math';
 import type { VehicleSpec } from '../packs';
@@ -39,8 +40,7 @@ export function stepBoat(b: Body, spec: VehicleSpec, c: Controls, dt: number, wo
   b.vx = fx * vf - fy * vl;
   b.vy = fy * vf + fx * vl;
   const ox = b.x, oy = b.y;
-  b.x += b.vx * dt;
-  b.y += b.vy * dt;
+  sail(b,spec,dt);
   if (!afloat(b, spec, world)) {
     const x = b.x, y = b.y;
     b.x = ox; b.y = oy;

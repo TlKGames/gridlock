@@ -1,46 +1,20 @@
-// Sea and river surfaces with a scrolling procedural normal map, plus bridge decks over the river.
+// Regional waterways with shared lighting and wave shaders, plus bridge decks over the river.
 import * as THREE from 'three';
 import { SEASON_GLSL, seasonUniforms } from './seasonLook';
 import { trackUniforms } from './snowTrackLook';
 import { BridgeFade } from './bridgeFade';
-import { Rng } from '../../shared/rng';
+import { WaterSurface } from './waterSurface';
 import type { CityMap } from '../../shared/world/city';
 import { waterfrontRails, RAIL_HEIGHT } from '../../shared/world/waterfront';
 import { dockFittings, quayRails } from './quayModels';
 import { LANE_W } from '../../shared/world/cityTypes';
 import { CROWN, bridgeRise } from '../../shared/world/launchSurfaces';
-import { WORLD } from '../../shared/world/worldSpec';
+import { WORLD, MAP_H, MAP_W } from '../../shared/world/worldSpec';
 import { Batch, lambert, UNIT } from './instancing';
+import { addBasins, basinClock } from './basinWater';
 import { Beaches } from './beaches';
+import { type Inland, type WaterKind } from '../../shared/world/waterways';
 import { coastalWater, WATER_Y } from './coastalWater';
-
-function normalMap(): THREE.CanvasTexture {
-  const N = 256;
-  const c = document.createElement('canvas');
-  c.width = c.height = N;
-  const ctx = c.getContext('2d')!;
-  const img = ctx.createImageData(N, N);
-  const rng = new Rng(7);
-  // Sum of a few tileable sine waves gives a height field; normals from its gradient.
-  const waves = Array.from({ length: 6 }, () => ({ kx: rng.int(1, 6), ky: rng.int(-6, 6), ph: rng.next() * 6.28, a: rng.range(0.4, 1) }));
-  const hgt = (x: number, y: number) => waves.reduce((s, w) => s + w.a * Math.sin(((w.kx * x + w.ky * y) / N) * Math.PI * 2 + w.ph), 0);
-  for (let y = 0; y < N; y++) {
-    for (let x = 0; x < N; x++) {
-      const dx = hgt(x + 1, y) - hgt(x - 1, y), dy = hgt(x, y + 1) - hgt(x, y - 1);
-      const nx = -dx * 2, ny = -dy * 2, nz = 1;
-      const l = Math.hypot(nx, ny, nz);
-      const i = (y * N + x) * 4;
-      img.data[i] = ((nx / l) * 0.5 + 0.5) * 255;
-      img.data[i + 1] = ((ny / l) * 0.5 + 0.5) * 255;
-      img.data[i + 2] = ((nz / l) * 0.5 + 0.5) * 255;
-      img.data[i + 3] = 255;
-    }
-  }
-  ctx.putImageData(img, 0, 0);
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  return t;
-}
 
 // Reuse the cutaway's world position so the deck samples the same street and tire
 // textures as its approaches. Limit the effect to the pavement and raised paint.
@@ -72,33 +46,30 @@ function bridgeMaterial(fade: BridgeFade): THREE.Material {
 
 export class Water {
   readonly fade: BridgeFade;
-  private tex: THREE.CanvasTexture;
-  private t = 0;
-  private beaches: Beaches;
+  private surface: WaterSurface;
+
 
   constructor(scene: THREE.Scene, map: CityMap) {
     this.fade = new BridgeFade(map.city.bridges);
-    this.beaches = new Beaches(scene, map.city);
-    this.tex = normalMap();
-    this.tex.repeat.set(1 / 80, 1 / 80);
-    const mat = new THREE.MeshStandardMaterial({ color: '#163a47', roughness: 0.32, metalness: 0.1, normalMap: this.tex, normalScale: new THREE.Vector2(0.22, 0.22) });
-    // World-space UVs so the pattern is continuous across planes.
-    mat.onBeforeCompile = (sh) => {
-      sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
-        #ifdef USE_NORMALMAP
-          vNormalMapUv = (normalMapTransform * vec3((modelMatrix * vec4(position, 1.0)).xz, 1.0)).xy;
-        #endif`);
-    };
-    const surface = (geometry: THREE.BufferGeometry) => {
-      const m = new THREE.Mesh(geometry, mat);
+    new Beaches(scene, map.city);
+    addBasins(scene,map.city);
+    this.surface=new WaterSurface(map);
+    const materials=new Map<WaterKind,THREE.MeshStandardMaterial>();
+    const surface=(geometry:THREE.BufferGeometry,kind:WaterKind='ocean',a?:Inland)=>{
+      let material=a?undefined:materials.get(kind);
+      if(!material){
+        material=this.surface.material(kind,a);
+        if(!a)materials.set(kind,material);
+      }
+      const m = new THREE.Mesh(geometry, material);
       m.renderOrder = -3;
       m.receiveShadow = true;
       scene.add(m);
     };
-    const plane = (x0: number, y0: number, x1: number, y1: number) => {
-      surface(new THREE.PlaneGeometry(x1 - x0, y1 - y0).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, WATER_Y, (y0 + y1) / 2));
+    const plane = (x0: number, y0: number, x1: number, y1: number,kind:WaterKind='pond') => {
+      surface(new THREE.PlaneGeometry(x1 - x0, y1 - y0, Math.ceil((x1-x0)/4),Math.ceil((y1-y0)/4)).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, WATER_Y, (y0 + y1) / 2),kind);
     };
-    const far = 6000, { lo, hiX, hiY } = map.shore;
+    const far = Math.max(MAP_W,MAP_H)+3000, { lo, hiX, hiY } = map.shore;
     if (map.city.edge === 'sea') {
       const beaches = map.city.beaches ?? [];
       surface(coastalWater('n', -far, far, lo, -far, beaches));
@@ -107,7 +78,11 @@ export class Water {
       surface(coastalWater('e', lo, hiY, hiX, far, beaches));
     }
     const r = map.river;
-    if (r) plane(lo, r.y0, hiX, r.y1);
+    if (r) plane(lo, r.y0, hiX, r.y1,'river');
+    for(const a of map.city.inland??[]) {
+      const shape=new THREE.Shape(a.outline.map(p=>new THREE.Vector2(p.x,-p.y)));
+      surface(new THREE.ShapeGeometry(shape).rotateX(-Math.PI/2).translate(0,WATER_Y,0),a.kind,a);
+    }
     for (const p of map.city.ponds) plane(p.x0, p.y0, p.x1, p.y1);
     const timber = new Batch(UNIT.box(), lambert());
     // Piles and bollards from Blender (quayModels.ts); timber posts if they didn't load.
@@ -139,10 +114,7 @@ export class Water {
     // A hand-made map's rivers and ponds: its own polygons (y flipped so the face turns up).
     for (const w of map.city.authored?.water ?? []) {
       const shape = new THREE.Shape(w.map((p) => new THREE.Vector2(p.x, -p.y)));
-      const m = new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2), mat);
-      m.position.y = 0.03;
-      m.receiveShadow = true;
-      scene.add(m);
+      surface(new THREE.ShapeGeometry(shape).rotateX(-Math.PI/2).translate(0,WATER_Y,0),'pond');
     }
     if (map.city.authored) this.turnedBridges(scene, map);
   }
@@ -200,10 +172,12 @@ export class Water {
     deck.build(scene);
   }
 
-  update(dt: number): void {
-    this.t += dt;
-    this.tex.offset.set(this.t * 0.004, this.t * 0.0025);
-    this.beaches.update(dt);
+  scrollSea(dx:number,dy:number) {
+    this.surface.scroll.value.set(dx,dy);
+  }
+  update(dt:number,rain=0,storm=0):void {
+    this.surface.update(dt,rain,storm);
+    basinClock.value+=dt;
   }
 }
 

@@ -1,3 +1,4 @@
+import { REGIONS } from '../../../shared/regions';
 // How deep the snow lies on each street (shared/sim/snow.ts RoadSnow), which drives grip for
 // everyone (sim/physics.ts) and is drawn by the client. It builds while it snows (a blizzard
 // fastest, and it drifts deeper off the road), up to 6 inches on a street and 3 feet off it, and
@@ -164,9 +165,9 @@ export function tickRoadSnow(w: World): void {
   s.next = w.time + EVERY;
   s.bumped = w.time;
   const date = dateOf(w.calendarDay, w.gameMinutes, w.calendar);
-  skyOf(w.weather.from, w.weather.to, w.weather.t, sky, freezes(date.season));
+  skyOf(w.weather.from, w.weather.to, w.weather.t, sky, REGIONS[w.settings.region].cold && freezes(date.season));
   const hours = (EVERY * RULES.gameMinutesPerSecond) / 60;
-  const cold = coldOf(date.yearT);
+  const cold = REGIONS[w.settings.region].cold ? coldOf(date.yearT) : 0;
   const version = s.version;
   stepSnow(s, w, sky, cold, hours);
   // Streets whose use changed go out with this second's snow (one version, either way).

@@ -13,6 +13,7 @@ import { standOf } from '../../shared/zoo/stands';
 import { onZooView, zooOf, zooSpecOf } from '../game/zooState';
 import { parkModel } from './models';
 import { PropBatches } from './propBatches';
+import { exhibitPool } from './basinWater';
 import { penFloor } from './zooPenFloor';
 import { addRun, LEAF_TINTS, penAt, signFace } from './zooView';
 
@@ -56,6 +57,7 @@ function looksOf(city: City, k: number, g: Grounds, fronts: Grounds['barriers'])
 
 function drawPen(group: THREE.Group, props: PropBatches, g: Grounds, p: number, look: Look, front: Grounds['barriers'][number] | undefined): void {
   const pen = g.pens[p], { hw, at } = axes(pen), pool = look.pool ? poolOf(pen) : undefined;
+  if(pool)group.add(exhibitPool(pool));
   group.add(penFloor(pen.rect, look.color, pool, g.place * 977 + p * 131 + 5));
   if (front) addRun(props, front, look.glass ? 'glass' : 'front');
   const s = g.signs[p];

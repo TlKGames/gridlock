@@ -3,6 +3,16 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 699, date: '2026-12-16', title: 'Fishing American waters', items: [
+    'Choose a US region in world settings. Existing worlds start in the Mid-Atlantic. Each region affects weather, vegetation, gulls and local fish.',
+    'Buy a rod, reel, line, rig and bait at Bait & Tackle on Herring Quay. From a bank or pier, open Fish from shore and check the Field guide.',
+    'Take rod and aim with A/D. Hold left click or Space to enter first person and release to cast. Right click or Shift sets the hook. Reel with left click and use the wheel for drag. Lift near shore to land the fish.',
+    'Sell your tagged fish at the Fish Market from 4 AM to 8 AM. Rare fish pay double and new personal records pay 50% more.',
+    'Sail beyond the coastline. The open ocean shows your heading back to land. Turn back at cruising speed to spot the coast again in about 15 seconds in clear weather.',
+    'Wade in from a beach or take a dip in a backyard pool. You swim automatically in deep water. Use sprint for a faster stroke and stop to tread water.',
+    'Look for rolling breakers and foamy shallows on the coast, creek riffles, lake chop, still pond rings and splashing fountains. Fish change with the water at river mouths.',
+    'Your starting inventory is now a 5×4 grid. Drag a bag into another bag and use the storage grids below your backpack.',
+  ] },
   { id: 698, date: '2026-12-16', title: 'Commercial fishing', items: [
     'Visit the Boatyard at Herring Quay to buy a Gull Skiff, Lobster Boat or Trawler. Launch at the pier and bring your crew aboard.',
     'Slow down at least 60 meters offshore to set lobster pots, longlines and shrimp nets. Open Fishing boat to guide yourself back and haul after 30, 45 or 60 game minutes.',
