@@ -13,7 +13,7 @@ const LAY_S = 0.65, REACH_S = 0.2;
 const RUB_HZ = 6.5, RUB = 0.18;
 
 /** How far through (0..1) from the row's slot, or -1: not getting anyone up. */
-export const reviveK = (slot: number | undefined): number => (slot ? Math.min(1, (slot - 1) / 100) : -1);
+export const reviveK = (slot: number | undefined): number => (slot && slot>0 ? Math.min(1, (slot - 1) / 100) : -1);
 
 /** How long it takes (s): a player holding the action button, or a medic at work. */
 export const reviveTime = (player: boolean): number => (player ? RULES.revive.hold : RULES.revive.medic);

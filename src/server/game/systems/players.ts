@@ -1,3 +1,4 @@
+import { swimming } from '../../../shared/sim/diving';
 import { weighBoat } from './boatLoad';
 import { launchSkiff,tieUp } from './marinas';
 import { recordDrive } from './pedestrianSweep';
@@ -97,7 +98,7 @@ export function processPlayers(w: World, dt: number, pendingTicks = 0): void {
         spendIdleInput(pl, dt);
         const v = p.vehicle ? w.vehicles.get(p.vehicle) : undefined;
         const [seq, mx, my, throttle, steer, aim, btn] = pl.last;
-        const stance = btn & (BTN.crouch | BTN.manualAim);
+        const stance = btn & (p.swimT ? BTN.manualAim : BTN.crouch | BTN.manualAim);
         const cooking = p.cook ? BTN.fire : 0;
         const stale: InputMsg = v && flies(v.spec) && v.spec.movement !== 'plane'
           ? [seq, mx, my, throttle, steer, aim, btn & ~EDGE_BUTTONS & ~BTN.fire, -1]
@@ -146,7 +147,10 @@ function applyPlayerInput(w: World, pl: Player, p: Ped, inp: InputMsg, dt: numbe
   else if (btn & BTN.enter && (p.vehicle || !downedNear(w, p)) && (p.vehicle || !w.useDoor(p))) toggleVehicle(w, pl, p);
   if (p.vehicle) p.sitAt = undefined;
   const v = p.vehicle ? w.vehicles.get(p.vehicle) : undefined;
-  const stanceLock = !!v || !!p.sitAt || !!p.move || p.down > 0 || !!pl.reviving || isRighting(pl) || !!p.skating;
+  const swim = !v && !p.move && !p.sitAt && swimming(w.map,p.body);
+  if (!swim) p.body.dive=undefined;
+  if (swim) p.trigger=false;
+  const stanceLock = swim || !!v || !!p.sitAt || !!p.move || p.down > 0 || !!pl.reviving || isRighting(pl) || !!p.skating;
   let coverAvailable = !stanceLock && !holdsMelee(p) && WEAPONS[p.weapons[p.wi]?.w]?.kind !== 'thrown';
   const canStand = w.statics.headroomAt(p.body.x, p.body.y, p.body.alt) >= pedTop(false) + HEAD_GAP;
   p.crouchAmount = stanceLock ? 0 : stepCrouch(stanceOf(p), crouchFor(btn) || coverWantsCrouch(w, p, btn, coverAvailable), dt, canStand);
@@ -202,6 +206,8 @@ function applyPlayerInput(w: World, pl: Player, p: Ped, inp: InputMsg, dt: numbe
     checkSeat(w, p, mx, my, (btn & BTN.jump) !== 0);
     if (p.sitAt) { holdSeat(p); tickWeapon(p, dt); tryFire(w, p); return; }
     if (righting(w, pl, p, dt)) { tickWeapon(p, dt); return; } // helping a robot up (systems/righting.ts)
+    p.ctl.down = swim && !!(btn & BTN.crouch);
+    p.ctl.up = swim && !!(btn & BTN.jump);
     p.ctl.mx = mx; p.ctl.my = my; p.ctl.sprint = !!(btn & BTN.sprint);
     // On foot the gas slot carries how far you're aiming to throw, a share of its range (client
     // game/throwAim.ts).

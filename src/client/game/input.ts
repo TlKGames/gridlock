@@ -473,8 +473,13 @@ export class Input {
     return (this.held(pos) ? 1 : 0) - (this.held(neg) ? 1 : 0);
   }
 
+  // The default pad layout has no crouch button. Reuse Call while swimming.
+  get diveButton(): 'crouch'|'call' {
+    return this.pad.buttonFor('crouch')>=0?'crouch':'call';
+  }
+
   /** Buttons for this tick (held + latched edges); clears the latches. */
-  takeButtons(): number {
+  takeButtons(swimming=false): number {
     let b = this.edges | (this.aimHelp ? 0 : BTN.manualAim);
     this.edges = 0;
     if (this.held('fire') && !this.fireBlocked) b |= BTN.fire;
@@ -482,11 +487,16 @@ export class Input {
     if (this.held('climb')) b |= BTN.up;
     if (this.held('jump')) b |= BTN.jump;
     if (this.enabled && !this.inVehicle && this.crouchAvailable && this.held('coverHold')) b |= BTN.cover;
-    if (this.crouchInput.sample(this.held('crouch'), crouchToggle(), this.enabled && !this.inVehicle && this.crouchAvailable && !(b & BTN.jump))) b |= BTN.crouch;
+    if(swimming){
+      this.crouchInput.reset();
+      b &= ~BTN.call;
+      if(this.enabled && this.crouchAvailable && (this.held('crouch') ||
+          (!this.navMode && this.pad.held(this.diveButton)))) b |= BTN.crouch;
+    } else if (this.crouchInput.sample(this.held('crouch'), crouchToggle(), this.enabled && !this.inVehicle && this.crouchAvailable && !(b & BTN.jump))) b |= BTN.crouch;
     const region = this.precisionRegion();
     if (region === REGION.head) b |= BTN.preciseHead;
     if (region === REGION.extremity) b |= BTN.preciseLegs;
-    if (this.held('sprint') || this.held('gallop')) b |= BTN.sprint;
+    if (this.held('sprint') || (!swimming && this.held('gallop'))) b |= BTN.sprint;
     if (this.held('descend')) b |= BTN.down;
     if (this.held('action')) b |= BTN.act; // held over a downed player: getting them up (systems/revive.ts)
     if (this.aimingNow && this.enabled) b |= BTN.aim;

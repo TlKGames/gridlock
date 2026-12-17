@@ -1,3 +1,6 @@
+import { gameKeys } from './browserKeys';
+import { DiveView, clearDiveCamera } from '../render/diveView';
+import { BREATH, swimming } from '../../shared/sim/diving';
 import { hullOffset, soundings } from '../../shared/sim/hull';
 import { launchAt,slipAt } from '../../shared/world/marinas';
 import {sameLandscape} from '../../shared/landscape';
@@ -282,6 +285,7 @@ export class Game {
   private seatView: SeatView;
   /** What you hold, in view in first person on foot (render/fpWeapon.ts). */
   private waterArms=new WaterArms();
+  private diveView=new DiveView();
   private fpWeapon = new FpWeapon();
   /** \ or L3 steps through the views: top-down, first person, chase (game/viewMode.ts). */
   private viewMode: ViewMode = pickView(null);
@@ -1083,6 +1087,7 @@ export class Game {
       const lerp = (u: number, v: number) => u + (v - u) * alpha;
       return { pid: y.pid, vid: y.vid, driving: y.mode === Mode.Driver, x: lerp(a.x, b.x) + p.errX, y: lerp(a.y, b.y) + p.errY,
         angle: y.mode === Mode.Driver ? a.angle + Math.atan2(Math.sin(b.angle - a.angle), Math.cos(b.angle - a.angle)) * alpha : this.aimAngle, alt: lerp(a.alt, b.alt), vx: b.vx, vy: b.vy,
+        drop:lerp(a.dive?.[0]??0,b.dive?.[0]??0), diveRate:b.dive?.[1],
         crouched: p.crouched, pose: blendPose(p.prevPose, p.pose, alpha), trailer: p.prevTrailer + Math.atan2(Math.sin(p.trailer - p.prevTrailer), Math.cos(p.trailer - p.prevTrailer)) * alpha };
     }
     const ent = this.store.all.get(y.vid || y.pid);
@@ -1108,7 +1113,8 @@ export class Game {
     const inp = this.input;
     if (!this.you || !own) return;
     const afloat=this.fishingBoat();
-    const rod=(this.you.mode===Mode.Foot || afloat) && !this.you.down && this.you.hp>0 ? this.fishing.reel : undefined;
+    const swim=this.you.mode===Mode.Foot && swimming(this.map,own);
+    const rod=!swim && (this.you.mode===Mode.Foot || afloat) && !this.you.down && this.you.hp>0 ? this.fishing.reel : undefined;
     inp.rodHeld=!!rod;
     const c = this.steering.step(inp, this.you, own.angle, STEP, own, this.autoAim);
     // Helping a robot up: up to it if you're a step off, then still, facing it, as the server has you
@@ -1140,7 +1146,7 @@ export class Game {
     const msg: InputMsg = [
       ++this.seq, c.mx, c.my, this.you.mode === Mode.Foot ? this.throwAim.share : c.throttle, c.steer,
       Math.round(c.aim * 1000) / 1000,
-      inp.takeButtons() | (aim ? BTN.eye : 0),
+      inp.takeButtons(swim) | (aim ? BTN.eye : 0),
       inp.takeWeaponWish(),
     ];
     if(rod){
@@ -1151,6 +1157,7 @@ export class Game {
         if(afloat)msg[3]=msg[4]=0;
       }
     }else if (aim) msg[8] = aim.pitch;
+    if(swim)msg[6]&=~(BTN.fire|BTN.aim|BTN.steady|BTN.cover);
     if (this.hitFrame && Number.isFinite(this.store.renderTime)) {
       msg[8] ??= 0; msg[9] = Math.max(0, Math.round(this.store.renderTime)); msg[10] = this.hitFrame;
     }
@@ -1304,6 +1311,15 @@ export class Game {
     if(eyes && depth>0)eyes.floor+=waterZ-upH;
     if(eyes && depth>0)eyes.eye=Math.max(eyes.back===undefined?.34:.78,(eyes.eye??1.65)-Math.min(depth,SWIM_DEPTH));
     if(eyes && depth>=SWIM_DEPTH && eyes.back===undefined)eyes.eye=.36+.033*Math.sin(now*.008);
+    const drop=depth>=SWIM_DEPTH ? own?.drop??0 : 0;
+    if(eyes && drop>0){
+      eyes.floor-=drop;
+      if(eyes.back!==undefined){
+        const k=Math.min(1,drop/.85);
+        eyes.eye=.78-.52*k;
+        eyes.back+=(2.7-eyes.back)*k;
+      }
+    }
     if(eyes && rod?.fishing){
       eyes.angle=rod.heading;eyes.turn=0;
       const targetZ=own?waterLevel(this.map,own.x+Math.cos(rod.heading)*rod.lineRange,own.y+Math.sin(rod.heading)*rod.lineRange):0;
@@ -1350,13 +1366,15 @@ export class Game {
     // At eye level, a shot's kick, a blast's shake, a hit's flinch (render/eyeKick.ts); and how the
     // fight's going (game/combatFeel.ts): the crosshair up whenever a gun's out.
     eyeKick.apply(this.stage.camera, dt, this.seatView.k);
+    if(own && drop>0 && eyes && this.seatView.k>.99)
+      clearDiveCamera(this.map,this.stage.camera.position,own,waterZ,drop);
     const eyeLevel = this.seatView.inside && !!eyes;
     const hull = riding?.movement === 'boat' && !shot && !sat ? riding.length : 0;
     this.water.fade.follow(up?.x ?? 0, up?.y ?? 0, hull, eyeLevel ? this.stage.camera.position : undefined,
       hull && eyeLevel && this.viewMode === 'first' ? cameraFacing(this.stage.camera) : undefined);
     this.armed = this.feel.frame(dt, this.you, own, eyeLevel ? cameraFacing(this.stage.camera) : null, own ? Math.hypot(own.vx, own.vy) : 0,
       !own?.vid && this.input.scoped, this.recoil); // aiming tightens it, as the server's BTN.aim does
-    this.crosshair.armed = !rod && eyeLevel && this.armed.gun;
+    this.crosshair.armed = depth<SWIM_DEPTH && !rod && eyeLevel && this.armed.gun;
     // Your own body's out of the way only looking out of your eyes.
     this.view.firstPerson = this.seatView.inside && (!!sat || cameraMode === 'first');
     // Helping a robot up, your eyes go down with you (game/righting.ts).
@@ -1511,8 +1529,10 @@ export class Game {
     if(own)this.fishing.reel?.draw(this.stage.scene,this.stage.camera,own,!!rod && this.view.firstPerson,this.phone.isOpen?undefined:this.hud.root,this.map);
     const arms=own && this.view.firstPerson && !sat && (!own.vid || boatRod) && (!!rod || depth>=SWIM_DEPTH);
     this.waterArms.show(this.stage.scene,this.stage.camera,dt,own?Math.hypot(own.vx,own.vy):0,
-      arms && own ? this.fpState(own)?.who : undefined,rod?.grip);
-    this.stage.render();
+      arms && own ? this.fpState(own)?.who : undefined,rod?.grip,drop,own?.diveRate);
+    if(drop>0 && eyes && this.seatView.inside && this.stage.camera.position.y<waterZ)
+      this.diveView.render(this.stage,this.map,waterZ,now*.001,this.weather.sky.storm);
+    else this.stage.render();
     this.fpWeapon.draw(this.stage.renderer, this.stage.camera, this.stage);
     this.frames.submitted();
     // Call bubbles hang beside your head (upstairs: over your building, at your floor's height).
@@ -1692,9 +1712,18 @@ export class Game {
     }
     const course=own.vid && VEHICLES[you.vt]?.movement==='boat' && this.map.city.edge==='sea'
       ? seaCourse(own.x,own.y) : '';
+    if (you.mode===Mode.Foot && !you.down && swimming(this.map,own) && !this.pane.isOpen && !this.bigMap.isOpen && !this.phone.capturing) {
+      const key=(id:'jump'|'crouch')=>this.input.pad.active
+        ? padButtonName(this.input.pad.buttonFor(id==='crouch'?this.input.diveButton:id))
+        : keyName(gameKeys(this.input.bindings,id,this.input.keyboardCaptured(),false)[0]??'');
+      const [drop,,air,recover]=this.predict.body.dive??you.dive??[0,0,BREATH,false];
+      const hint=recover ? (drop>0?'Low air · Surfacing':'Catch your breath · Release dive') :
+        'Hold '+key('crouch')+' to dive · '+key('jump')+' to rise';
+      flight=(drop>0 || air<BREATH ? Math.max(0,(drop-.36)*3.28084).toFixed(1)+' ft · Air '+Math.ceil(air*100/BREATH)+'%\n' : '')+hint;
+    }
     const keel=own.vid && VEHICLES[you.vt]?.movement==='boat' ? soundings(this.map,{...own,payload:you.payload},VEHICLES[you.vt]) : '';
     this.hud.setFlight(flight || [keel,course,this.fleet.course(own,!!you.workboat)].filter(Boolean).join('\n'));
-    const nearbyFish = you.mode === Mode.Foot && own.alt <= .2 && !you.down && !this.pane.isOpen && !this.builder.active && !this.downNear
+    const nearbyFish = you.mode === Mode.Foot && own.alt <= .2 && !swimming(this.map,own) && !you.down && !this.pane.isOpen && !this.builder.active && !this.downNear
       ? (atYard(this.map.city,own.x,own.y) ? 'Boatyard' : this.fishing.near(this.map,own.x,own.y)) : undefined;
     this.fishAction=nearbyFish;
     const prompt = this.fishing.reel?.fishing || this.pane.isOpen || righting.body(you.pid) !== null ? null // (helping a robot up: game/righting.ts)

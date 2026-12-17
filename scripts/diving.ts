@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
+import { Room } from '../src/server/room';
+import { processPlayers } from '../src/server/game/systems/players';
+import { buildSnapshot } from '../src/server/game/systems/snapshot';
+import { Predictor } from '../src/client/game/predict';
+import { clearDiveCamera,visibility } from '../src/client/render/diveView';
+import { BTN,type InputMsg } from '../src/shared/protocol';
+import { BREATH,stepDive } from '../src/shared/sim/diving';
+import { depthAt } from '../src/shared/world/bathymetry';
+import { waterLevel } from '../src/shared/world/coastHeight';
+import { newBody,DT } from '../src/shared/sim/physics';
+import { yardBack } from '../src/shared/world/yardLayout';
+
+const room=new Room('DIVE',1337),w=room.world,{map}=w;
+const player=room.join('Diver',{send(){},close(){}});
+room.stop();
+if(typeof player==='string')throw Error(player);
+const pl=player,p=w.peds.get(pl.pid)!,b=p.body;
+const snap=()=>{const s=buildSnapshot(w,pl);assert(s.t==='s');return s;};
+const predictor=new Predictor(w.statics,map);
+const {lo}=map.shore;
+Object.assign(b,newBody(600,lo-30));
+w.rebuildHashes();
+const depth=depthAt(map,b.x,b.y);
+assert(depth>5);
+predictor.reconcile(snap().you,-1);
+let seq=0;
+function tick(btn:number,dx=0){
+  const input:InputMsg=[++seq,dx,0,0,0,0,btn,-1];
+  predictor.apply(input);pl.queue.push(input);processPlayers(w,DT);
+  assert.deepEqual(predictor.body.dive,b.dive);
+  assert(Math.abs(predictor.body.x-b.x)<.0001);
+  assert(!p.crouched && !p.move && !p.dead);
+  if(seq%6===0){
+    const s=snap();
+    assert.deepEqual(s.you.dive,b.dive);
+    assert.equal(pl.sent.get(p.id)![9],-Math.round((b.dive?.[0]??0)*100)||0);
+    predictor.reconcile(s.you,seq);
+  }
+}
+for(let i=0;i<60;i++)tick(BTN.crouch|BTN.sprint,1);
+assert(b.dive && b.dive[0]>2.5 && b.dive[2]<BREATH);
+for(let i=0;i<15;i++)tick(0);
+const held=b.dive[0];
+for(let i=0;i<30;i++)tick(0);
+assert.equal(b.dive[0],held);
+for(let i=0;i<70;i++)tick(BTN.jump);
+assert.equal(b.dive?.[0]??0,0);
+for(let i=0;i<1100;i++)tick(BTN.crouch);
+assert(b.dive?.[3] && b.dive[0]===0 && b.dive[2]===BREATH,'held control must not redive');
+tick(0);
+assert.equal(b.dive,undefined);
+const body=newBody(0,0);
+for(let i=0;i<480;i++)stepDive(body,40,true,false,DT);
+assert.equal(body.dive?.[0],18);
+stepDive(body,2,true,false,DT);
+assert(body.dive![0]<=1.16+.0001);
+stepDive(body,.8,true,false,DT);
+assert(!body.dive);
+const pool=w.city.lots.filter(l=>l.use==='yard').map(l=>yardBack(l).pool).find(Boolean)!;
+const x=pool.x1-.6,y=(pool.y0+pool.y1)/2,z=waterLevel(map,x,y);
+const eye=new Vector3(x-4,z-1.3,y);
+clearDiveCamera(map,eye,{x,y},z,1.5);
+assert(eye.y>=z-depthAt(map,eye.x,eye.z)+.22 && eye.x>x-4);
+eye.set(x+2,z-.4,y);
+clearDiveCamera(map,eye,{x,y},z,1.5);
+assert(eye.x<pool.x1);
+const river=map.river!,mid=(river.y0+river.y1)/2;
+const ocean=visibility(map,600,lo-30,1,0,0);
+assert(visibility(map,400,mid,1,0,0).far<ocean.far);
+assert(visibility(map,x,y,1,0,0).far>ocean.far);
+assert(visibility(map,600,lo-30,6,1,1).light<ocean.light);
+console.log(seq,'predicted inputs, neutral buoyancy, ascent, breath recovery, bed, bank and optics passed');
+
+// Restore the air scene even if another render pass throws.
+const THREE=await import('three');
+const {DiveView}=await import('../src/client/render/diveView');
+const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera();
+const fog=new THREE.Fog(0xabcdef,100,900);
+scene.fog=fog;
+camera.position.set(x,z-1,y);
+const sun=new THREE.DirectionalLight(),hemi=new THREE.HemisphereLight();
+const view=new DiveView();
+const stage={scene,camera,sun,hemi,lighting:{night:.3},render(){
+  assert.notEqual(scene.fog,fog);assert(sun.intensity<1);
+  assert.equal(scene.children.length,2);
+  throw Error('simulated interruption');
+}};
+assert.throws(()=>view.render(stage as unknown as import('../src/client/render/scene').Stage,map,z,1,.6),/simulated interruption/);
+assert.equal(scene.fog,fog);assert.equal(scene.children.length,0);
+assert.equal(sun.intensity,1);assert.equal(hemi.intensity,1);

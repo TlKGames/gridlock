@@ -89,6 +89,13 @@ check('both Ctrl keys generate crouch, never fire, across camera and vehicle con
   assert.ok(input.takeButtons() & BTN.fire, 'left click still fires');
   for (const f of handlers.get('mouseup') ?? []) f({ target: canvas, button: 0 });
   input.takeButtons();
+  const held=input.pad.held.bind(input.pad);
+  assert.equal(input.diveButton,'call');input.pad.held=a=>a==='call'||a==='gallop';
+  assert.equal(input.takeButtons(true) & (BTN.call|BTN.sprint|BTN.crouch),BTN.crouch);
+  input.pad.held=held;
+  setCrouchToggle(true); input.takeButtons(true); key('ControlRight', true);
+  assert.ok(input.takeButtons(true) & BTN.crouch);assert.ok(input.takeButtons(true) & BTN.crouch);
+  key('ControlRight', false);assert.ok(!(input.takeButtons(true) & BTN.crouch));
   setCrouchToggle(true); input.takeButtons(); key('ControlRight', true); assert.ok(input.takeButtons() & BTN.crouch);
   key('ControlRight', false); assert.ok(input.takeButtons() & BTN.crouch);
   key('ControlRight', true); assert.ok(!(input.takeButtons() & BTN.crouch)); key('ControlRight', false); input.takeButtons();

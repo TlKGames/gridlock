@@ -1,3 +1,4 @@
+import { stepDive, swimming } from '../../shared/sim/diving';
 // Client-side prediction of the local avatar (on foot or driving) with server reconciliation.
 import { waterPace, depthAt, SWIM_DEPTH, limitSwimmer } from '../../shared/world/bathymetry';
 import { FenceStrike, type FenceRun } from '../../shared/world/fenceRuns';
@@ -117,7 +118,8 @@ export class Predictor {
   private step(pending: Pending): void {
     const inp = pending.inp;
     const [, mx, my, throttle, steer, , btn] = inp;
-    const locked = this.mode !== Mode.Foot || !!this.move || this.stanceLock;
+    const swim=this.mode===Mode.Foot && !this.move && swimming(this.map,this.body);
+    const locked = swim || this.mode !== Mode.Foot || !!this.move || this.stanceLock;
     this.canStand = this.world.headroomAt(this.body.x, this.body.y, this.body.alt) >= pedTop(false) + HEAD_GAP;
     this.pose.crouch = locked ? 0 : stepCrouch(this.pose.crouch, crouchFor(btn) || (shelterRequested(btn, !locked && !this.melee && !this.thrown) && shelterCrouch(btn, coverKind(this.body.x, this.body.y, this.body.alt, inp[5], this.solidLine))), DT, this.canStand);
     this.crouched = this.pose.crouch > 1e-6;
@@ -220,8 +222,10 @@ export class Predictor {
       }
       blockBy(b, { r: PED_RADIUS }, this.obstacles.filter(o => this.overlapsHeight(o, c.height ?? pedTop(false))));
       limitSwimmer(this.map,b);
+      stepDive(b,b.alt<=.3?depthAt(this.map,b.x,b.y):0,swim && !!(btn & BTN.crouch),swim && !!(btn & BTN.jump),DT);
     }
-    this.leanStep(inp);
+    if(swim)this.coverState=0;
+    else this.leanStep(inp);
   }
 
   private overlapsHeight(o: Obb, height: number): boolean {
@@ -339,6 +343,7 @@ export class Predictor {
     const b = this.body;
     b.x = x; b.y = y; b.angle = angle; b.vx = vx; b.vy = vy; b.av = av; b.alt = alt; b.skid = skid ?? 0;
     // A snowmobile's jump and the depth it last rode on (shared/sim/sled.ts).
+    b.dive = you.dive;
     b.payload = you.payload; b.flight = you.flight; b.landing = undefined;
     b.crashed = undefined;
     b.vz = you.climbRate ?? you.sl?.[0] ?? 0; b.bed = you.sl && you.sl[1] >= 0 ? you.sl[1] : undefined;

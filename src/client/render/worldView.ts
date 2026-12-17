@@ -72,7 +72,7 @@ import { showCabin, type CabinLive } from './cabinView';
 /** At eye level, lamp pools are drawn this far round you (m). */
 const POOLS = 160;
 
-export interface OwnState { pid: number; vid: number; x: number; y: number; angle: number; alt: number; driving: boolean; vx: number; vy: number; trailer?: number; crouched?: boolean; pose?: CombatPose }
+export interface OwnState { drop?:number; diveRate?:number; pid: number; vid: number; x: number; y: number; angle: number; alt: number; driving: boolean; vx: number; vy: number; trailer?: number; crouched?: boolean; pose?: CombatPose }
 /** `me`: your own character (drawn in your colors and look, never with a name over it); `down`:
  *  waiting to be got up (server systems/revive.ts), said on their tag. */
 export interface PlayerTag { name: string; color: string; look?: CharLook; me?: boolean; down?: boolean }
@@ -99,6 +99,7 @@ function setVesselOrder(root: THREE.Object3D, order: number): void {
 }
 
 export class WorldView {
+  private swimDrops=new WeakMap<object,number>();
   private boarding = new BusBoarding();
   private peds = new Map<number, PedView>();
   private jumpShadows = new Map<number, JumpShadow>();
@@ -416,10 +417,17 @@ export class WorldView {
     // A medic's bag, defibrillator and gurney (render/medGear.ts).
     medGear(v, PEDS[d[2]], flags, (v.reviveK ?? -1) >= 0);
     if(depth>=SWIM_DEPTH && !(flags&(PF.dead|PF.down))){
-      swimPose(v,this.time,speed,e.id);v.root.position.y+=surface;
-      if(speed>.3 && Math.random()<dt*13)this.fx.alpha.spawn({x:x-.27*Math.cos(a),y:y-.27*Math.sin(a),z:surface+.08,
+      const drop=isMe ? own!.drop??0 : Math.max(0,-(d[REVIVE_SLOT]??0)/100);
+      const last=this.swimDrops.get(v)??drop;
+      const shown=isMe?drop:last+(drop-last)*Math.min(1,dt*13);
+      this.swimDrops.set(v,shown);
+      const rate=isMe ? own!.diveRate??0 : Math.max(-2,Math.min(2,(shown-last)/Math.max(dt,.001)));
+      swimPose(v,this.time,speed,e.id,shown,rate);v.root.position.y+=surface;
+      if(shown>.4 && Math.random()<dt*6)this.fx.alpha.spawn({x,y,z:surface-shown+.23,
+        size:.045,grow:.05,max:Math.min(1.2,shown-.22),vz:.75,r:.77,g:.96,b:1,a:.52,drag:.12});
+      if(shown<.4 && speed>.3 && Math.random()<dt*13)this.fx.alpha.spawn({x:x-.27*Math.cos(a),y:y-.27*Math.sin(a),z:surface+.08,
         size:.18,grow:.52,max:.47,r:.78,g:.93,b:.99,a:.48,drag:1});
-    } else if(v.head)v.head.rotation.z=0;
+    } else { this.swimDrops.delete(v); if(v.head)v.head.rotation.z=0; }
     if((flags&PF.player) && !(flags&(PF.dead|PF.down|PF.sit)) && depth<SWIM_DEPTH){
       if(isMe && this.heldRod!==undefined && !this.firstPerson)
         this.anglers.receive({pid:e.id,rod:this.heldRod,angle:a,distance:0,idle:true,wind:false,lift:false,tension:0},this.time);

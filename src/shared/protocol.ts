@@ -209,7 +209,7 @@ export const EK = { Ped: 0, Veh: 1, Proj: 2, Pickup: 3, Fire: 4 } as const;
  *  index + 1, plus the backpack's index + 1 times this (server snapshot wornCode). */
 export const WORN_PACK = 1024;
 /** A ped row's [8] is the vehicle they're in (0: on foot) and [9] their seat in it; on foot [9] is how
- *  far they are through getting someone up, 1..101 (0: they aren't: server snapshot reviveWork). */
+ *  far they are through getting someone up, 1..101. Zero is idle and negative values give a diver's drop in cm. */
 export const REVIVE_SLOT = 9;
 
 /** `roof`: up on a roof (body.alt), drawn at the roof's height under them. `pole`: dancing on a
@@ -343,6 +343,7 @@ export interface YouState {
   workboat?: boolean;
   ownPlane?: boolean;
   climbRate?: number;      // fixed-wing vertical velocity in m/s
+  dive?: import('./sim/diving').Dive;
   payload?: number; // boat crew, carried items and catch in kg
   flight?: number;         // car vertical velocity, including zero at the apex
   sl?: [number, number];   // your snowmobile: [speed up in the air off a berm, the depth it last rode on] (sim/sled.ts), absent: not on one

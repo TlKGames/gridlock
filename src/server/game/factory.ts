@@ -90,6 +90,7 @@ export function spawnVehicle(w: World, type: number, x: number, y: number, angle
 export function seatPed(w: World, p: Ped, v: Vehicle, seat: number): void {
   if (p.vehicle) unseatPed(w, p, false);
   p.move = null; p.jumpT = 0; // (any jump or climb under way ends: systems/parkour.ts)
+  p.body.dive = undefined;
   v.seats[seat] = p.id;
   if (v.spec.movement === 'boat') weighBoat(w,v);
   if (seat === 0) {

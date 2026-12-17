@@ -1,3 +1,4 @@
+import { caustics } from './caustics';
 import * as THREE from 'three';
 import { bedNoise, vegetation } from '../../shared/world/aquaticHabitat';
 import { depthAt, seaFloor } from '../../shared/world/bathymetry';
@@ -60,10 +61,12 @@ export class Submerged {
     g.setIndex(new THREE.BufferAttribute(new Uint16Array(size*size*6),1));
     this.floor.material.onBeforeCompile=sh=>{
       Object.assign(sh.uniforms,this.field);
+      sh.uniforms.causticTime=this.clock;
       sh.vertexShader='varying vec3 bedPoint;\n'+sh.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\nbedPoint=position;');
-      sh.fragmentShader=bedGLSL+'varying vec3 bedPoint;\n'+sh.fragmentShader.replace('#include <color_fragment>',`
+      sh.fragmentShader=caustics+bedGLSL+'varying vec3 bedPoint;\n'+sh.fragmentShader.replace('#include <color_fragment>',`
         #include <color_fragment>
+        diffuseColor.rgb*=causticLight(bedPoint.xz,max(0.,-bedPoint.y));
         // The bank and the floor must use the very same cutout.
         if(bedPoint.y>-.3 && localBed(bedPoint.xz).y<=.95)discard;
       `);

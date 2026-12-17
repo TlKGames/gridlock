@@ -52,6 +52,7 @@ const ROLL = 9.8 * 0.6;
 
 export interface Body {
   /** Vertical velocity in world space, defined only in free flight. alt is clearance. */
+  dive?: import('./diving').Dive;
   payload?: number; // boat crew, carried items and catch in kg
   flight?: number;
   crashed?: boolean; // trainer awaiting server recovery
@@ -89,6 +90,7 @@ export const newBody = (x: number, y: number, angle = 0): Body => ({ x, y, angle
 export function copyBody(dst: Body, src: Body): Body {
   dst.x = src.x; dst.y = src.y; dst.angle = src.angle; dst.vx = src.vx; dst.vy = src.vy; dst.av = src.av; dst.alt = src.alt;
   dst.crashed = src.crashed;
+  dst.dive = src.dive;
   dst.payload = src.payload; dst.flight = src.flight; dst.landing = src.landing;
   dst.skid = src.skid; dst.vz = src.vz; dst.bed = src.bed;
   return dst;

@@ -1,3 +1,4 @@
+import { stepDive } from '../../../shared/sim/diving';
 import { weighBoat } from './boatLoad';
 import { holdLines } from './marinas';
 import { depthAt, SWIM_DEPTH, waterPace, limitSwimmer } from '../../../shared/world/bathymetry';
@@ -53,7 +54,10 @@ export function stepPedBody(w: World, p: Ped, dt: number, speed: number): void {
   // Player movement is predicted with this same bed profile. Keep NPC paths on land.
   if(p.player){
     limitSwimmer(w.map,b);
-    const deep=b.alt<=.3 && depthAt(w.map,b.x,b.y)>=SWIM_DEPTH;
+    const depth=b.alt<=.3?depthAt(w.map,b.x,b.y):0;
+    const deep=depth>=SWIM_DEPTH;
+    if(p.dead || p.down>0 || p.stagger) b.dive=undefined;
+    else stepDive(b,depth,p.ctl.down,p.ctl.up,dt);
     if(deep && !p.swimT)w.emit(FX.Splash,Math.round(b.x),Math.round(b.y));
     p.swimT=deep?p.swimT+dt:0;
     return;

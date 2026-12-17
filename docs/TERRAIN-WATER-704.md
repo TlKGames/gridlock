@@ -63,7 +63,7 @@ The build, type check and 36 distinct regression checks passed after fixes to ho
 
 ## 707 underwater terrain and vegetation
 
-Bayhaven uses a fixed bed beneath moving tides. Fishing soundings and wading sample the same slopes as the nearby mesh. The renderer keeps a 32 m square around the camera with samples every half meter. It reuses overlapping rows and columns as the camera moves. The surface blends back to distant shading beyond the shallows. Regional grass clumps and stones use separate instanced draws, with placement based on world coordinates. The five plant styles vary with regional climate, water type, depth and flow. They are visual cover for now. Diving and fish responses to cover remain in 710 and 712 respectively.
+Bayhaven uses a fixed bed beneath moving tides. Fishing soundings and wading sample the same slopes as the nearby mesh. The renderer keeps a 32 m square around the camera with samples every half meter. It reuses overlapping rows and columns as the camera moves. The surface blends back to distant shading beyond the shallows. Regional grass clumps and stones use separate instanced draws, with placement based on world coordinates. The five plant styles vary with regional climate, water type, depth and flow. They are visual cover for now. See 710 for diving. Fish responses to cover remain in 712.
 
 On seed 1337, compare a lake shelf around (368, 130), the creek around (741, 1131) and the pond around (368, 193). At the north beach near (1162, 42), look down through a break in the foam and compare both tides. Move out from the north riverbank near (400, 1254) toward the channel. Check for exposed plant tips, gaps along the shoreline, sudden changes in visibility and a consistent return to the same plants after leaving the area.
 
@@ -88,3 +88,15 @@ The five hulls use estimated block coefficients, a common water density of 1,025
 Run `node scripts/test-all.mjs hull-draft boats marinas shore-contours submerged commercial-fishing` for focused checks. The 709 re-audit passed 21 targeted suites plus type checking, core, socket and lobby audits and a production build. Chromium checks used the North Shore ramp at both tide extremes. Live multiplayer playtesting remains open.
 
 For playtesting, reverse slowly up the launch ramp at high tide. Back away after first contact, then wait through a falling tide in shallow water. Compare clearance with another person aboard, watch the boat settle from shore, and check that both clients see the same departure when the tide returns.
+
+## 710 diving and underwater visibility
+
+In swimming depth, hold the crouch binding to descend and jump to ascend. The HUD shows the browser-safe crouch alternative outside keyboard capture. On a default controller, use B to dive and A to rise. Release both once submerged to hold depth. Sprint still controls horizontal speed. First-person and chase views follow the swimmer. Top-down stays above water.
+
+The server and predictor track vertical speed, drop from the surface, remaining breath and recovery independently of rooftop altitude. The initial tuning allows 25 seconds of breath with a reserve for ascent, caps vertical travel at 18 m (59 ft) and leaves 0.84 m above the bed. Low air forces a controlled ascent. Catch a full breath and release the dive control before diving again. Wading and boarding clear the dive state. It is transient and requires no save migration.
+
+Camera clearance follows the bottom and shortens the chase boom near banks and pool walls. Water type, estuary mixing, weather, depth and daylight affect visibility. The local bed and tiled pools receive moving sunlight. No diving equipment, underwater combat or new fishing rules are included.
+
+The re-audit covered 24 regression suites and a follow-up controller and camera pass. Run `node scripts/test-all.mjs diving swimming submerged ctrl-crouch pad-guard camera-switch` for focused checks. The diving replay compares prediction against 1,276 server inputs and checks camera clearance, air recovery, snapshot depth and restoration after an interrupted render. Chromium scene checks covered the ocean, river and backyard pool. Live multiplayer playtesting remains open.
+
+For playtesting, swim out from a beach, dive over the shelf and turn toward shore in chase view. Compare the same depth in the river. Hold the dive control through automatic ascent, then release it and check that crouch works normally back on land. Have another player watch the ascent and the return to surface strokes.

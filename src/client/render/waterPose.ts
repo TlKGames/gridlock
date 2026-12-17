@@ -23,7 +23,7 @@ export class WaterArms {
   });
   private phase=0;
   private who?:FpState['who'];
-  show(scene:Scene,camera:Camera,dt:number,speed:number,who?:FpState['who'],grip?:{left:Vector3;right:Vector3}){
+  show(scene:Scene,camera:Camera,dt:number,speed:number,who?:FpState['who'],grip?:{left:Vector3;right:Vector3},drop=0,rate=0){
     this.root.visible=!!who;
     if(!who)return;
     if(!this.root.parent)scene.add(this.root);
@@ -41,7 +41,12 @@ export class WaterArms {
       if(grip)hand.position.copy(side<0?grip.left:grip.right);
       else {
         const pull=Math.min(1,speed/1.45);
+        const dive=Math.min(1,drop/.6);
         hand.position.set(side*(.265+Math.sin(phase)*.2),-.21+.063*Math.cos(phase)-.07*Math.sin(phase),-.47-pull*.18*Math.cos(phase));
+        // Streamline, sweep out, then recover beneath the chin.
+        const sweep=.5-.5*Math.cos(phase);
+        hand.position.lerp(target.set(side*(.08+.32*sweep),-.16-.11*sweep-.058*rate,
+          -.71+.36*sweep+.06*Math.sin(phase)),dive);
       }
       elbow.set(side*.32,-.37,-.08);
       fore.position.lerpVectors(elbow,hand.position,.5);
@@ -122,16 +127,25 @@ export class Anglers {
   }
 }
 
-export function swimPose(v:PedView,time:number,speed:number,id:number){
+export function swimPose(v:PedView,time:number,speed:number,id:number,drop=0,rate=0){
   const stroke=time*(speed>1.7?6.1:4.2)+id,reach=Math.min(1,speed/1.4);
-  const lean=.18+reach*.92;
-  v.root.position.y=-1.33*Math.cos(lean)+reach*.108+.04*Math.sin(stroke*2);
+  const dive=Math.min(1,drop/.65);
+  const lean=(.18+reach*.92)*(1-dive)+dive*(1.46+.27*rate);
+  v.root.position.y=-1.33*Math.cos(lean)+reach*.108*(1-dive)+.04*Math.sin(stroke*2)-drop;
+  // Rotate about the upper torso, keeping the swimmer on their sim position.
+  v.root.translateX(-1.18*Math.sin(lean)*dive);
   v.body.rotation.z=-lean;
   if(v.head)v.head.rotation.z=lean*.8;
   for(const side of [-1,1]){
     const arm=side<0?v.armL:v.armR,fore=side<0?v.foreL:v.foreR,leg=side<0?v.legL:v.legR;
     arm.rotation.set(-side*(.82+.42*Math.cos(stroke)),0,1.44+reach*1.08+.75*Math.sin(stroke));
     fore.rotation.set(0,0,.63+.4*Math.cos(stroke));
-    leg.rotation.z=side*.31*Math.sin(stroke*2);
+    if(dive){
+      const sweep=.5-.5*Math.cos(stroke);
+      arm.rotation.x+=(-side*(.13+1.12*sweep)-arm.rotation.x)*dive;
+      arm.rotation.z+=(3.08-1.6*sweep-arm.rotation.z)*dive;
+      fore.rotation.z+=(.09+.94*sweep-fore.rotation.z)*dive;
+    }
+    leg.rotation.z=side*(.31+.09*dive)*Math.sin(stroke*2);
   }
 }

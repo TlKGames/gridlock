@@ -67,6 +67,8 @@ function heldWeapon(p: Ped): number {
  *  render/gunBuild.ts draws them), sent only when there's something. */
 function pedRow(row: number[], p: Ped, worn: number): number[] {
   const parts = row[7] >= 0 ? p.weapons[p.wi].parts : undefined;
+  // On foot negative values in the revive slot encode submersion in cm.
+  if (!row[8] && !row[9] && p.body.dive?.[0]) row[9]=-Math.round(p.body.dive[0]*100);
   if (parts?.length) row.push(worn, ...parts);
   else if (worn) row.push(worn);
   return row;
@@ -398,6 +400,7 @@ function youState(w: World, pl: Player, p: Ped | undefined, stalls: YouState['st
     ...(v?.spec.movement === 'rail' ? { fellowPassengers: fellowPassengers(w, v) } : {}),
     // A snowmobile's jump and the depth it last rode on, exact for your prediction (sim/sled.ts).
     ...(v?.spec.movement === 'plane' ? { climbRate: v.body.vz ?? 0 } : {}),
+    ...(!v && p?.body.dive ? {dive:p.body.dive} : {}),
     ...(v?.spec.movement==='boat' ? {payload:v.body.payload ?? 0} : {}),
     ...(v && v.body.flight !== undefined ? { flight: v.body.flight } : {}),
     ...(v && onSkis(v.spec) ? { sl: [a2(v.body.vz ?? 0), v.body.bed ?? -1] as [number, number] } : {}),

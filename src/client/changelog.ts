@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 710, date: '2026-12-16', title: 'Below the surface', items: [
+    'Swim into deep water, hold crouch to dive and hold jump to swim up. Release both to hold depth underwater.',
+    'Watch your depth in feet and your remaining air. You automatically swim up when you need a breath.',
+    'Explore in first person or chase view. Clear pools, green rivers and coastal waters have different visibility. Storms, darkness and depth cut the light.',
+  ] },
   { id: 709, date: '2026-12-16', title: 'Watch your draft', items: [
     'The helm shows your draft and the least water left under the hull in feet. Watch the bow and stern when turning near a bank.',
     'Passengers, gear and the catch in the hold set your boat lower in the water and slow acceleration. Look for the wake spreading off the bow.',
