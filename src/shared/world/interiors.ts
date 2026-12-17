@@ -121,7 +121,7 @@ function frame(lot: Lot) {
   const along = f === Dir.N || f === Dir.S;
   const W = along ? b.x1 - b.x0 : b.y1 - b.y0, D = along ? b.y1 - b.y0 : b.x1 - b.x0;
   const rect = (a0: number, a1: number, d0: number, d1: number): Rect => {
-    const [lo, hi] = [Math.min(a0, a1), Math.max(a0, a1)], [n0, n1] = [Math.min(d0, d1), Math.max(d0, d1)];
+    const lo = Math.min(a0, a1), hi = Math.max(a0, a1), n0 = Math.min(d0, d1), n1 = Math.max(d0, d1);
     switch (f) {
       case Dir.N: return { x0: b.x0 + lo, x1: b.x0 + hi, y0: b.y0 + n0, y1: b.y0 + n1 };
       case Dir.S: return { x0: b.x0 + lo, x1: b.x0 + hi, y0: b.y1 - n1, y1: b.y1 - n0 };

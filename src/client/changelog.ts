@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 738, date: '2026-12-17', title: 'Getting into Bayhaven', items: [
+    'Room creation reuses rooftop access plans and speeds up resident naming.',
+    'The loading screen waits for the first control update and radar. Movement can start while driving shaders finish preparing.',
+  ] },
   { id: 737, date: '2026-12-17', title: 'Smoother busy streets', items: [
     'Drivers reuse planned turns, and parking searches and walking detours can continue over several simulation ticks.',
     'Multiplayer map updates share public vehicle positions. The housing market prepares its hourly checks between updates.',

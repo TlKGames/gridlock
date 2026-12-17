@@ -8,7 +8,7 @@
 // floor.
 import type { Rect } from '../math';
 import type { Box, Prop, PropKind, Spot } from './interiors';
-import { onFloor } from './levels';
+import { LEVEL_BAND, onFloor } from './levels';
 import type { Plate } from './plates';
 import { LIFT_D, LIFT_W, LIFT_WAIT } from './roofStairs';
 import { type StairPlan, type Stairwell, stairwell } from './stairs';
@@ -45,7 +45,8 @@ export function upperFloors(
   const am = (s.a0 + s.a1) / 2, liftE = s.d0 - T, waitD = liftE - LIFT_D - 0.9;
   plan.plates.forEach((P, idx) => {
     const f = idx + 1, use = plan.uses[idx];
-    const lift = (r: Rect): Rect => { const a = onFloor(r.x0, r.y0, f), b = onFloor(r.x1, r.y1, f); return { x0: a.x, y0: a.y, x1: b.x, y1: b.y }; };
+    const offset = f * LEVEL_BAND;
+    const lift = (r: Rect): Rect => ({ x0: r.x0 + offset, y0: r.y0, x1: r.x1 + offset, y1: r.y1 });
     const walls: Box[] = [], props: Prop[] = [], doors: Spot[] = [];
     const wall = (a0: number, a1: number, e0: number, e1: number, h = WALL_H) => { if (a1 - a0 > 0.05 && e1 - e0 > 0.05) walls.push({ rect: lift(rect(Math.min(a0, a1), Math.max(a0, a1), Math.min(e0, e1), Math.max(e0, e1))), h }); };
     const prop = (kind: PropKind, a0: number, a1: number, e0: number, e1: number, h: number) => props.push({ kind, rect: lift(rect(Math.min(a0, a1), Math.max(a0, a1), Math.min(e0, e1), Math.max(e0, e1))), h });

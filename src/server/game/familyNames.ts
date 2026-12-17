@@ -7,7 +7,7 @@ import type { Census, Resident } from './census';
 // city. Keep only the name counts between arrivals. Any other change to the
 // roster (a birth, a new post or loading a save) takes the full rebuild path.
 interface Names {
-  used: Set<string>; frequency: Map<string, number>; surnameUse: Map<string, number>;
+  used: Map<string, Set<string>>; frequency: Map<string, number>; surnameUse: Map<string, number>;
   residents: number; households: number;
 }
 const indexes = new WeakMap<Census, Names>();
@@ -21,11 +21,15 @@ export function assignFamilyNames(census: Census, seed: number, arriving?: Resid
   const incremental = births || (appended && prior.households < census.households.length &&
     arriving.every(r => r.household === census.households.length));
   const members = new Map<number, Resident[]>();
-  const used = incremental ? prior.used : new Set<string>();
+  const used = incremental ? prior.used : new Map<string, Set<string>>();
   const frequency = incremental ? prior.frequency : new Map<string, number>();
   const remember = (name: string) => {
-    used.add(name);
-    const given = name.split(' ')[0];
+    const split = name.indexOf(' ');
+    const given = split < 0 ? name : name.slice(0, split);
+    const surname = name.slice(split + 1);
+    let family = used.get(surname);
+    if (!family) used.set(surname, family = new Set());
+    family.add(given);
     frequency.set(given, (frequency.get(given) ?? 0) + 1);
   };
   for (const r of incremental ? arriving : census.residents) {
@@ -75,13 +79,21 @@ export function assignFamilyNames(census: Census, seed: number, arriving?: Resid
       const surname = r.role === 'roommate' ? r.surname! : h.surname!;
       const gender: Gender = r.identity?.gender ??
         (new Rng(seed ^ Math.imul(r.id, 0x85ebca6b)).chance(0.5) ? 'male' : 'female');
-      const choices = NAME_PARTS[gender].filter(g => g.length + surname.length < 16);
-      const unused = choices.filter(g => !used.has(g + ' ' + surname));
-      const pool = unused.length ? unused : choices;
-      const least = Math.min(...pool.map(g => frequency.get(g) ?? 0));
+      // Keep pack order and the exact RNG draw, without allocating every
+      // possible full name or filtering the whole pack several times.
+      const taken = used.get(surname), pool: string[] = [];
+      let least = Infinity, unused = false;
+      for (const g of NAME_PARTS[gender]) {
+        if (g.length + surname.length >= 16) continue;
+        if (!taken?.has(g)) {
+          if (!unused) { least = Infinity; unused = true; }
+        } else if (unused) continue;
+        const count = frequency.get(g) ?? 0;
+        if (count < least) { pool.length = 0; least = count; }
+        if (count === least) pool.push(g);
+      }
       const previous = r.identity?.name.split(' ')[0];
-      const given = previous && pool.includes(previous) && (frequency.get(previous) ?? 0) <= least
-        ? previous : rng.pick(pool.filter(g => (frequency.get(g) ?? 0) === least));
+      const given = previous && pool.includes(previous) ? previous : rng.pick(pool);
       r.identity = { gender, name: given + ' ' + surname };
       remember(r.identity.name);
     }

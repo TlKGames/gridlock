@@ -263,6 +263,7 @@ export class Room {
    *  saves and books as the lobby read them from the store, and where it keeps things (made without
    *  one, by a check: the process's memory store, read now). */
   constructor(readonly code: string, seed: number, mode?: string, month?: number, days?: number, requireSave = false, env: RoomEnv = localEnv(code)) {
+    const roomStart = performance.now();
     this.storage = env.storage;
     this.startOvers = { ...env.startOvers };
     this.saver = new RoomSaver(code, () => this.storage.saveSink(), (extras) => {
@@ -289,7 +290,9 @@ export class Room {
     // Build the city-wide parking lookup before the first live tow / traffic tick.
     parkingIndex(w);
     sightGrid(w);
+    const censusStart = performance.now();
     this.census = save?.census ?? createCensus(w.city, seed);
+    const censusEnd = performance.now();
     if (save?.census) {
       relocateCircuitAddresses(w.city, this.census);
       restoreHarbourWorkplaces(w.city, this.census);
@@ -524,6 +527,9 @@ export class Room {
     w.onGear = (pl) => this.items.gave(pl);
     w.earn = (pl, amount) => { pl.cash += amount; pl.earned += amount; };
     w.earnToBank = (pl, amount) => { pl.bank += amount; pl.earned += amount; };
+    if (process.env.GRIDLOCK_STARTUP_TRACE === '1') console.log('[startup] room ms', JSON.stringify({
+      census: censusEnd - censusStart, restored: !!save?.census, total: performance.now() - roomStart,
+    }));
   }
 
   /** Homes for sale and players' homes (game/housing.ts). */

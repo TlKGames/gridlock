@@ -351,6 +351,23 @@ export class Game {
   private ambience: Ambience;
   private you: YouState | null = null;
   private loadingScreen = document.getElementById('loading');
+  private prepareDriver?: () => void;
+  private controlsStarted = false;
+
+  // On a slow first frame, spend one already-due simulation step on the
+  // keyboard event. The next frame counts only the remaining time.
+  private firstKey = (event: KeyboardEvent) => {
+    if (!this.running || !this.input.enabled || event.repeat || !this.you) return;
+    if (!this.input.axis('footDown', 'footUp') && !this.input.axis('footLeft', 'footRight') &&
+        !this.input.axis('brake', 'gas') && !this.input.axis('steerLeft', 'steerRight')) return;
+    window.removeEventListener('keydown', this.firstKey);
+    const now = performance.now();
+    const elapsed = Math.min(0.1, (now - this.last) / 1000);
+    if (this.acc + elapsed < STEP) return;
+    this.last = now;
+    this.acc += elapsed - STEP;
+    this.tick(this.ownState(1));
+  };
   private players: PlayerInfo[] = [];
   /** A downed player you're standing over: the action key held gets them up (hud/revivePrompt.ts). */
   private downNear: Patient | null = null;
@@ -668,7 +685,9 @@ export class Game {
     // The connection delivers its queued inventory in a microtask after construction.
     await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
     if (this.you?.mode === Mode.Foot) this.hud.hotbar.prepareIcons();
-    this.stage.preparePreset = await warmShaders(this.stage.renderer, this.stage.scene, this.stage.camera, this.view.snowTracks);
+    const passes = await warmShaders(this.stage.renderer, this.stage.scene, this.stage.camera, this.view.snowTracks);
+    this.stage.preparePreset = passes.preparePreset;
+    this.prepareDriver = passes.prepareDriver;
     requestAnimationFrame(() => this.frame());
   }
 
@@ -1251,6 +1270,7 @@ export class Game {
     this.recoil.tick(STEP, this.you, msg[6], !!aim, this.predict.coverState);
     if (msg[6] & BTN.fire) this.feel.telemetry.input(msg[0]);
     this.conn.send({ t: 'in', i: [msg] });
+    this.controlsStarted = true;
     this.net.input();
   }
 
@@ -1264,7 +1284,7 @@ export class Game {
     requestAnimationFrame((t) => this.frame(t));
     const now = ts;
     let dt = Math.max(0, Math.min(0.1, (now - this.last) / 1000));
-    this.last = now;
+    this.last = Math.max(this.last, now);
     // The phone takes the controller's sticks to browse it; by touch it's tapped, so thumbs keep going.
     // At the wheel it takes only the D-pad, A and B, as a ringing call does: the sticks and triggers
     // keep driving.
@@ -1621,12 +1641,14 @@ export class Game {
     const arms=own && !this.telescope.active && this.view.firstPerson && !sat && (!own.vid || boatRod) && (!!rod || depth>=SWIM_DEPTH);
     this.waterArms.show(this.stage.scene,this.stage.camera,dt,own?Math.hypot(own.vx,own.vy):0,
       arms && own ? this.fpState(own)?.who : undefined,rod?.grip,drop,own?.diveRate);
+    if (this.loadingScreen && this.you && disp && this.controlsStarted) performance.mark('join-draw-start');
     if(drop>0 && eyes && this.seatView.inside && this.stage.camera.position.y<waterZ)
       this.diveView.render(this.stage,this.map,waterZ,now*.001,this.weather.sky.storm);
     else this.stage.render();
     this.telescope.restore();
     this.fpWeapon.draw(this.stage.renderer, this.stage.camera, this.stage);
     this.frames.submitted();
+    if (this.loadingScreen && this.you && disp && this.controlsStarted) performance.mark('join-draw-end');
     // Call bubbles hang beside your head (upstairs: over your building, at your floor's height).
     this.talk.update(this.stage.camera, own && up ? { x: up.x, h: upH + own.alt + 2.9, y: up.y } : null);
     this.meetCard.update(this.stage.camera, own);
@@ -1654,7 +1676,16 @@ export class Game {
     this.compass.update(facing, disp ?? { x: 0, y: 0 }, this.compassMarks);
     this.objectiveBadge.update(this.stage.camera, dt, this.you, this.jobs.objectiveAt(this.you), this.heading.job, up?.f ?? 0);
     this.updateHud(own, disp, formatHudDateTime(this.gameMinutes, this.calendarDay), sat?.angle);
-    if (this.loadingScreen && this.you && disp) {
+    if (this.loadingScreen && this.you && disp && this.controlsStarted) {
+      performance.mark('join-playable');
+      window.addEventListener('keydown', this.firstKey);
+      const warm = this.prepareDriver;
+      this.prepareDriver = undefined;
+      if (warm) {
+        const compile = () => { if (this.running) warm(); };
+        if (window.requestIdleCallback) window.requestIdleCallback(compile, { timeout: 5000 });
+        else setTimeout(compile, 1500);
+      }
       this.loadingScreen.hidden = true;
       this.conn.firstFrame();
       this.loadingScreen = null;
@@ -2023,6 +2054,7 @@ export class Game {
     this.compass.remove();
     this.ground.far?.stopWorker();
     this.combatDebug.dispose();
+    window.removeEventListener('keydown', this.firstKey);
     this.frames.dispose();
     this.weather.dispose();
     this.telescope?.dispose();

@@ -37,18 +37,43 @@ export function topAt(ms: Mass[], x: number, y: number, m = 0): Mass | undefined
  *  a point: no room to come out there. */
 export const walled = (all: Mass[], roof: Mass, x: number, y: number) => all.some((s) => s !== roof && s.h > roof.h + 0.3 && inside(s.r, x, y, -CLEAR));
 
-/** The masses of the buildings round a roof (theirs can stand right against its edge). */
+// Static building footprints. Index each occupied strip once, preserving
+// building order even for a large roof spanning multiple strips.
+const strips = new WeakMap<City, Map<number, number[]>>();
+const strip = (x: number) => Math.floor(x / 32);
 export function neighbours(city: City, bi: number, r: Rect): Mass[] {
+  let index = strips.get(city);
+  if (!index) {
+    index = new Map();
+    for (let i = 0; i < city.buildings.length; i++) {
+      const b = city.buildings[i].rect;
+      for (let x = strip(b.x0); x <= strip(b.x1); x++) {
+        let row = index.get(x);
+        if (!row) index.set(x, row = []);
+        row.push(i);
+      }
+    }
+    strips.set(city, index);
+  }
+  const hits: number[] = [], first = strip(r.x0 - 3);
+  for (let x = first; x <= strip(r.x1 + 3); x++) {
+    for (const i of index.get(x) ?? []) {
+      const b = city.buildings[i].rect;
+      if (i === bi || (x !== first && strip(b.x0) < x) ||
+          b.x1 < r.x0 - 3 || b.x0 > r.x1 + 3 || b.y1 < r.y0 - 3 || b.y0 > r.y1 + 3) continue;
+      hits.push(i);
+    }
+  }
   const out: Mass[] = [];
-  city.buildings.forEach((o, oi) => {
-    if (oi === bi || o.rect.x1 < r.x0 - 3 || o.rect.x0 > r.x1 + 3 || o.rect.y1 < r.y0 - 3 || o.rect.y0 > r.y1 + 3) return;
-    out.push(...massesFor(o, city.seed, oi));
-  });
+  for (const i of hits.sort((a, b) => a - b)) out.push(...massesFor(city.buildings[i], city.seed, i));
   return out;
 }
 
+const roofs = new WeakMap<City, RoofDoor[]>();
 /** Every roof door in the city (one at most a building). */
 export function roofDoors(city: City): RoofDoor[] {
+  const cached = roofs.get(city);
+  if (cached) return cached;
   const out: RoofDoor[] = [];
   city.interiors.forEach((i, k) => {
     // The top floor's stairwell; a building with only stairs to the roof (world/roofStairs.ts), the ground floor's.
@@ -79,5 +104,6 @@ export function roofDoors(city: City): RoofDoor[] {
       return;
     }
   });
+  roofs.set(city, out);
   return out;
 }

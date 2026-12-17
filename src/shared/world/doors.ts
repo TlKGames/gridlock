@@ -51,11 +51,13 @@ function gaps(walls: Box[], vault?: Rect): Gap[] {
   }
   const out: Gap[] = [];
   for (const run of runs.values()) {
+    if (run.s.length < 2 || run.c1 - run.c0 >= 0.45) continue;
     run.s.sort((a, b) => a[0] - b[0]);
     let end = run.s[0][1];
-    for (const [s0, s1] of run.s.slice(1)) {
+    for (let j = 1; j < run.s.length; j++) {
+      const [s0, s1] = run.s[j];
       const w = s0 - end;
-      if (w > MIN_GAP && w < MAX_GAP && run.c1 - run.c0 < 0.45) {
+      if (w > MIN_GAP && w < MAX_GAP) {
         const g: Gap = { ax: run.ax, c0: run.c0, c1: run.c1, s0: end, s1: s0 };
         const r = g.ax === 'y' ? { x0: end + 0.05, x1: s0 - 0.05, y0: g.c0 + 0.02, y1: g.c1 - 0.02 } : { x0: g.c0 + 0.02, x1: g.c1 - 0.02, y0: end + 0.05, y1: s0 - 0.05 };
         if (!walls.some((x) => hit(x.rect, r)) && !(vault && hit(vault, r))) out.push(g);

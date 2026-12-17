@@ -151,7 +151,9 @@ export class World {
   private nextId = 1;
 
   constructor(readonly seed: number, suburbanLayout: 1 | 2 = 2, landscape?: Landscape) {
+    const start = performance.now();
     this.city = generateCity(seed, { suburbanLayout, landscape });
+    const generated = performance.now();
     this.corn = new CornEvent(this.city);
     if(this.city.landscape)this.settings.landscape=this.city.landscape;
     this.fuel = new FuelStations(this.city);
@@ -160,10 +162,15 @@ export class World {
     this.map = new CityMap(this.city);
     this.snow = newSnow(this.city.segs.length);
     curbZones(this.map);
-    this.statics = new StaticWorld(this.city, true);
+    const indexStart = performance.now();
+    this.statics = new StaticWorld(this.city, true, this.map);
+    const indexed = performance.now();
     this.stairs = this.statics.stairs;
     prepareFlood(this.map);
     compactFloors(this.city);
+    if (process.env.GRIDLOCK_STARTUP_TRACE === '1') console.log('[startup] world ms', JSON.stringify({
+      generation: generated - start, staticIndex: indexed - indexStart, total: performance.now() - start,
+    }));
     this.rng = new Rng(seed ^ 0x5eed);
   }
 

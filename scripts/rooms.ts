@@ -125,9 +125,11 @@ check(breakdown([{ at: 0 }, { at: 4, phase: 'Towing' }], []).cpuMs === undefined
 const server = new Lobby({ universes: await loadAllUniverses() });
 const srooms = (server as unknown as { rooms: Map<string, { size: number; close(): void }> }).rooms;
 const cy = socket();
+const workerStart = performance.now();
 server.attach(cy.ws as never);
 cy.say(hello('Cy', '', true, character('cy1', 'Cy')));
 for (let i = 0; i < 100 && !cy.got.some((m) => m.t === 'welcome' || m.t === 'reject'); i++) await wait(100);
+console.log('Worker hello to reply ms', (performance.now() - workerStart).toFixed(1), '(100 × 100 ms polling limit)');
 const wcode = [...srooms.keys()][0];
 check(cy.got.some((m) => m.t === 'welcome'), `a room runs in a worker thread (${wcode}) and seats a character`);
 for (let i = 0; i < 30 && !cy.got.some((m) => m.t === 's'); i++) await wait(100);

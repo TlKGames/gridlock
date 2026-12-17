@@ -111,8 +111,11 @@ export function squarePlan(lot: Lot): ParkPlan {
     const along = Math.abs(Math.cos(s.angle)) < 0.5, hw = (along ? STALL_W : STALL_D) / 2 + gap, hh = (along ? STALL_D : STALL_W) / 2 + gap;
     return Math.abs(x - s.x) < hw && Math.abs(y - s.y) < hh;
   };
+  // Most pieces lie outside a lawn sample's clearance square.
+  const near = (dx: number, dy: number, radius: number) =>
+    Math.abs(dx) < radius && Math.abs(dy) < radius && Math.hypot(dx, dy) < radius;
   const busy = (x: number, y: number, gap: number, own?: Walk) =>
-    pieces.some((p) => Math.hypot(p.x - x, p.y - y) < (p.r ?? 0) + gap) || rounds.some((q) => Math.hypot(q.x - x, q.y - y) < q.r + gap) ||
+    pieces.some((p) => near(p.x - x, p.y - y, (p.r ?? 0) + gap)) || rounds.some((q) => near(q.x - x, q.y - y, q.r + gap)) ||
     walks.some((wk) => wk !== own && offWalk(wk, x, y) < wk.half + gap) || stalls.some((s) => pitched(s, x, y, gap));
 
   // Market days (SquareSpec.market): stalls either side of the walks across, east and south of the
@@ -164,7 +167,7 @@ export function squarePlan(lot: Lot): ParkPlan {
   // Old trees on the lawns, their trunks clear of the walks (their crowns over them), SPACING apart.
   const trees: Tree[] = [];
   for (let y = cy - hy + 1; y <= cy + hy - 1; y += 1) for (let x = cx - hx + 1; x <= cx + hx - 1; x += 1) {
-    if (busy(x, y, TREE_CLEAR) || trees.some((t) => Math.hypot(t.x - x, t.y - y) < SPACING)) continue;
+    if (busy(x, y, TREE_CLEAR) || trees.some((t) => near(t.x - x, t.y - y, SPACING))) continue;
     trees.push({ x, y, r: 3 + ((Math.round(x) * 7 + Math.round(y) * 13) % 5) * 0.15 });
   }
   return { pieces, walks, rounds, solids, trees, ...(stalls.length ? { stalls } : {}) };

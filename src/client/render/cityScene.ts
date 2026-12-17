@@ -126,7 +126,7 @@ function* onStage(seed: number, city: City, map: CityMap, stage: Stage): Generat
   // the title's first frame doesn't wait for them (the game, which finishes the build, has them).
   if (RULES.graffiti) frozen(scene, () => new Graffiti(scene, city, meshes.graffitiSpots));
   yield null;
-  const statics = new StaticWorld(city);
+  const statics = new StaticWorld(city, false, map);
   yield null;
   const tables = new GameTables(scene, city);
   yield null;

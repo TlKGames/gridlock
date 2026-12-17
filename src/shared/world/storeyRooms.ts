@@ -31,11 +31,14 @@ export function unitLength(use: StoreyUse, deep: number): number {
 /** A room's own frame and what's kept clear in it. */
 function frame(k: UnitKit) {
   const dir = Math.sign(k.outer - k.corr), w = Math.abs(k.outer - k.corr), len = k.u1 - k.u0;
-  const clear: [number, number, number, number][] = [[0, 1.4, k.door - 0.9, k.door + 0.9]];
-  const free = (x0: number, x1: number, v0: number, v1: number) => clear.every(([a, b, c, d]) => x1 <= a || x0 >= b || v1 <= c || v0 >= d);
+  // All rooms have an entrance. Only a deep flat adds a bedroom doorway.
+  let partition: number | undefined, doorway = 0;
   /** Something `x0..x1` across from the corridor and `v0..v1` along, if it fits and is clear. */
   const put = (kind: PropKind, x0: number, x1: number, v0: number, v1: number, h: number) => {
-    if (x0 < 0.02 || x1 > w - 0.02 || v0 < k.u0 + 0.02 || v1 > k.u1 - 0.02 || !free(x0, x1, v0, v1)) return false;
+    if (x0 < 0.02 || x1 > w - 0.02 || v0 < k.u0 + 0.02 || v1 > k.u1 - 0.02) return false;
+    if (x1 > 0 && x0 < 1.4 && v1 > k.door - 0.9 && v0 < k.door + 0.9) return false;
+    if (partition !== undefined && x1 > partition - 1.1 && x0 < partition + 1.1 &&
+        v1 > doorway - 0.8 && v0 < doorway + 0.8) return false;
     k.prop(kind, k.corr + dir * x0, k.corr + dir * x1, v0, v1, h);
     return true;
   };
@@ -43,7 +46,7 @@ function frame(k: UnitKit) {
   const split = (x: number, gap: number) => {
     k.wall(k.corr + dir * (x - T / 2), k.corr + dir * (x + T / 2), k.u0, gap - GAP / 2);
     k.wall(k.corr + dir * (x - T / 2), k.corr + dir * (x + T / 2), gap + GAP / 2, k.u1);
-    clear.push([x - 1.1, x + 1.1, gap - 0.8, gap + 0.8]);
+    partition = x; doorway = gap;
   };
   return { w, len, put, split, mid: (k.u0 + k.u1) / 2 };
 }

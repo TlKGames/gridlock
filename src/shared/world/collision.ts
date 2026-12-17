@@ -9,7 +9,7 @@ import { type LoadingDock, loadingDock, dockHeight } from './launchSurfaces';
 import { dockRect, moorings } from './moorings';
 import { harbourDecks } from './harbour';
 import { waterfront, waterfrontRails, RAIL_HEIGHT } from './waterfront';
-import { rectContains } from '../math';
+import { rectContains, type Rect } from '../math';
 import type { City } from './cityTypes';
 import { MAP_H, MAP_W } from './cityTypes';
 import { FIXTURES, UNIVERSE } from '../packs';
@@ -111,23 +111,24 @@ export class StaticWorld {
   readonly ramp?: PracticeRamp;
   private readonly circuits: CircuitSite[];
 
-  constructor(city: City, private readonly compact = false) {
+  constructor(city: City, private readonly compact = false, existingMap?: CityMap) {
     this.airports = city.airports ?? [];
     this.overhead = new HeadClearance(city);
     this.terrain = city.terrain;
     this.circuits = city.circuits ?? [];
     this.ramp = this.circuits.find(c => c.ramp)?.ramp;
     if (UNIVERSE.id === 'bayhaven' && city.xs && city.ys && city.lots) {
-      const map = new CityMap(city);
+      const map = existingMap?.city === city ? existingMap : new CityMap(city);
       if (raisedPavements(map)) {
         this.launchMap = map;
         this.grades = streetGrades(map);
         this.dock = loadingDock(city);
       }
     }
-    this.shore = waterfront(city);
+    this.shore = this.launchMap?.shore ?? waterfront(city);
     // The landings, and a harbor's decks (world/harbour.ts): dry, no water for a boat.
-    this.docks = [...moorings(city).filter((m) => !m.berth).map(dockRect), ...harbourDecks(city)];
+    this.docks = this.launchMap ? [...this.launchMap.docks, ...this.launchMap.decks]
+      : [...moorings(city).filter((m) => !m.berth).map(dockRect), ...harbourDecks(city)];
     for (const rail of waterfrontRails(city, this.shore, [...this.docks,...(this.launchMap?.marinaGaps??[])])) this.addBox({ ...rail, h: RAIL_HEIGHT });
     for(const m of this.launchMap?.marinas??[])for(const rail of handrails(m))
       this.addBox({...rail,h:RAIL_HEIGHT});
@@ -157,13 +158,13 @@ export class StaticWorld {
     // A turned building (a hand-made map) carries its exact box.
     city.buildings.forEach((b, bi) => { if (!open.has(bi)) this.addBox({ ...b.rect, h: b.h, ...(b.obb ? { o: b.obb } : {}) }); });
     city.interiors.forEach((i, k) => {
-      for (const w of i.walls) this.addBox({ ...w.rect, h: w.h });
-      for (const p of i.props) if (solidProp(p.kind, p.on)) this.addBox({ ...p.rect, h: p.h });
+      for (const w of i.walls) this.interiorBox(w.rect, w.h);
+      for (const p of i.props) if (solidProp(p.kind, p.on)) this.interiorBox(p.rect, p.h);
       if (i.vault) this.addBox({ ...i.vault.door, h: 3.2, gate: k });
       // Upper floors, out in their strips east of the map (world/levels.ts).
       for (const fl of i.floors) {
-        for (const w of fl.walls) this.addBox({ ...w.rect, h: w.h });
-        for (const p of fl.props) if (solidProp(p.kind, p.on)) this.addBox({ ...p.rect, h: p.h });
+        for (const w of fl.walls) this.interiorBox(w.rect, w.h);
+        for (const p of fl.props) if (solidProp(p.kind, p.on)) this.interiorBox(p.rect, p.h);
       }
     });
     for (const court of city.garageBlocks ?? []) for (const g of court.homes) {
@@ -364,15 +365,25 @@ export class StaticWorld {
     return !this.placed.hasCandidates(x0, y0, x1, y1);
   }
 
+  // The many plain walls and chairs have no per-box state. Copy their
+  // coordinates straight into packed storage without a temporary object.
+  private interiorBox(r: Rect, h: number): void {
+    if (!this.compact) { this.indexBox(r, this.boxList.push({ ...r, h }) - 1); return; }
+    const id = this.boxList.length++;
+    const a = this.packed[id >>> 12] ??= new Float64Array(4096 * 5), i = (id & 4095) * 5;
+    a[i] = r.x0; a[i + 1] = r.y0; a[i + 2] = r.x1; a[i + 3] = r.y1; a[i + 4] = h;
+    this.indexBox(r, id);
+  }
+
   private addBox(b: Box2): void {
-    this.cover(b.x0, b.y0, b.x1, b.y1);
-    const id = this.boxList.length;
     if (this.compact && !b.fence && !b.shelter && b.door === undefined && b.gate === undefined && b.z0 === undefined && !b.o) {
-      const a = this.packed[id >>> 12] ??= new Float64Array(4096 * 5), i = (id & 4095) * 5;
-      a[i] = b.x0; a[i + 1] = b.y0; a[i + 2] = b.x1; a[i + 3] = b.y1; a[i + 4] = b.h;
-      this.boxList.length++;
-    } else this.boxList.push(b);
-    const [i0, j0, i1, j1] = StaticWorld.cellRange(b.x0, b.y0, b.x1, b.y1);
+      this.interiorBox(b, b.h);
+    } else this.indexBox(b, this.boxList.push(b) - 1);
+  }
+
+  private indexBox(b: Rect, id: number): void {
+    if (b.x0 < MAP_W) this.cover(b.x0, b.y0, b.x1, b.y1);
+    const i0 = cellX(b.x0), i1 = cellX(b.x1), j0 = cellY(b.y0), j1 = cellY(b.y1);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) (this.boxCells[j * NX + i] ??= []).push(id);
   }
 

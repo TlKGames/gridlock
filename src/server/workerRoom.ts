@@ -28,7 +28,7 @@ export type ToWorker =
 export type FromWorker =
   | { t: 'omeQuery'; rid: number; actor: string; cmd: import('../shared/ome').OMeQuery }
   | { t: 'lookup'; rid: number; sender: string; request: string }
-  | { t: 'ready' }
+  | { t: 'ready'; sentAt: number }
   | { t: 'consumed'; cid: number }
   | { t: 'joined'; cid: number; error?: string }
   | { t: 'send'; cid: number; data: string; sentAt: number }
@@ -61,6 +61,7 @@ export class WorkerRoom implements RoomHost {
   private occupied = 0;
   get size(): number { return this.occupied + this.pending.size; }
   private ready = false;
+  private readonly startedAt = performance.now();
   /** World initialization, not the first player's join, consumes a startup slot in the lobby. */
   get starting(): boolean { return !this.ready && !this.failed && !this.exited; }
   tickMs = 0;
@@ -196,7 +197,12 @@ export class WorkerRoom implements RoomHost {
 
   private receive(m: FromWorker): void {
     switch (m.t) {
-      case 'ready': this.ready = true; break;
+      case 'ready':
+        this.ready = true;
+        if (process.env.GRIDLOCK_STARTUP_TRACE === '1') console.log('[startup] worker ms', JSON.stringify({
+          handoff: performance.now() - m.sentAt, total: performance.now() - this.startedAt,
+        }));
+        break;
       case 'consumed':
         if (this.backlog.has(m.cid)) this.backlog.set(m.cid, this.backlog.get(m.cid)! - 16);
         break;

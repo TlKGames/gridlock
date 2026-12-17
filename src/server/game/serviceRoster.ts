@@ -70,6 +70,8 @@ export class ServiceRoster {
   private readonly available: { person: Resident; view: Readonly<Resident> }[];
   private readonly employees = new Map<string, Resident>();
   private nextReview = 0;
+  // Nobody can move house during the initial synchronous hiring pass.
+  private initialLots?: number[];
   /** While addPost hires: households to hire from last. */
   private spread?: ReadonlySet<number>;
 
@@ -104,6 +106,7 @@ export class ServiceRoster {
       if (!r.job && !r.deceased) settleProfession(r, PROFESSIONS.find(s => s.life === 'unemployed'));
     }
     // Those free to work, and those with a day job who could take a second (hire() checks the shifts).
+    this.initialLots = census.households.map(h => h.lot);
     this.available = census.residents.filter(r => (canWork(r) || (r.job && !r.job.role && !r.side && !r.deceased)) && !r.walk && !r.commuteVin && !r.pickupVin)
       .map(person => ({ person, view: residentView(census, person) }));
     for (const r of census.residents) for (const job of [r.job, r.side]) if (job?.role === 'service' && !r.deceased)
@@ -189,6 +192,7 @@ export class ServiceRoster {
       if (count) a.airportShifts = count;
       else delete a.airportShifts;
     }
+    this.initialLots = undefined;
     this.countJobs();
     this.assignBeats();
   }
@@ -315,10 +319,12 @@ export class ServiceRoster {
       if (r.job && !second) continue;
       if (r.deceased || r.walk || r.pickupVin || r.commuteVin || this.pool?.live(person)) continue;
       if (gender && r.identity?.gender !== gender) continue;
-      const home = this.census.households[r.household - 1].lot;
+      const home = this.initialLots?.[r.household - 1] ?? this.census.households[r.household - 1].lot;
       if (home === post.lot) continue;
       const rect = this.w.city.lots[home].rect;
-      const d = Math.hypot(rect.x0 + rect.x1 - site.x0 - site.x1, rect.y0 + rect.y1 - site.y0 - site.y1) / 2;
+      const dx = rect.x0 + rect.x1 - site.x0 - site.x1, dy = rect.y0 + rect.y1 - site.y0 - site.y1;
+      if (Math.abs(dx) >= best * 2 || Math.abs(dy) >= best * 2) continue;
+      const d = Math.hypot(dx, dy) / 2;
       const rank = d + (this.spread?.has(r.household) ? 1e6 : 0);
       if (rank >= best) continue;
       if (r.job && (r.side || r.job.role ||

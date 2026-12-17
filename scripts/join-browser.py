@@ -17,7 +17,13 @@ mode = parser.add_mutually_exclusive_group()
 mode.add_argument("--matrix", action="store_true", help="one fresh start per resolution and preset")
 parser.add_argument("--hardware", action="store_true", help="use a visible accelerated Chromium window")
 mode.add_argument("--opening", action="store_true", help="check first radar on cold starts and rejoins with and without screencasting")
+mode.add_argument("--startup", action="store_true", help="three cold/rejoin pairs per preset with first-input timing")
+subset = parser.add_mutually_exclusive_group()
+subset.add_argument("--preset", choices=["low", "medium", "high"], help="limit --startup to one preset")
+subset.add_argument("--trial", type=int, choices=range(1, 10), help="repeat a single numbered --startup pair")
 args = parser.parse_args()
+if (args.preset or args.trial) and not args.startup:
+    parser.error("--preset and --trial require --startup")
 
 
 def check_renderer(page, trial, quality):
@@ -60,7 +66,7 @@ def cold_start(browser, url, trial, width, quality):
     page.on("websocket", connected)
     page.on("crash", lambda: record("crash"))
     page.on("dialog", lambda dialog: (record(dialog.message), dialog.dismiss()))
-    page.add_init_script(f"localStorage.setItem('gridlock.quality', '{quality}')")
+    page.add_init_script(f"if (location.protocol === 'http:') localStorage.setItem('gridlock.quality', '{quality}')")
     if args.matrix or args.hardware:
         page.on("console", lambda msg: print(trial, msg.text, flush=True)
                 if msg.text.startswith("join-probe ") else None)
@@ -106,7 +112,7 @@ def cold_start(browser, url, trial, width, quality):
 def opening_pair(browser, url, trial, width, quality, recording):
     """Read pixels at loading dismissal, before another animation frame can fix a blank radar."""
     page = browser.new_page(viewport={"width": width, "height": width * 9 // 16})
-    page.add_init_script(f"localStorage.setItem('gridlock.quality', '{quality}')")
+    page.add_init_script(f"if (location.protocol === 'http:') localStorage.setItem('gridlock.quality', '{quality}')")
     page.add_init_script("""(() => {
         const observer = new MutationObserver(() => {
             const radar = document.querySelector('#hud:not([hidden]) .hud-map canvas');
@@ -118,6 +124,47 @@ def opening_pair(browser, url, trial, width, quality, recording):
         });
         observer.observe(document, {attributes: true, subtree: true, attributeFilter: ['hidden']});
     })()""")
+    if args.startup:
+        page.on("pageerror", lambda error: print("PAGEERROR", trial, str(error)[:300], flush=True))
+        page.on("crash", lambda: print("CRASH", trial, flush=True))
+        page.add_init_script("""(() => {
+            const trace = window.joinTrace = { snapshots: 0, ready: 0, welcomes: 0 };
+            const send = WebSocket.prototype.send;
+            const sockets = new WeakSet();
+            window.addEventListener('keydown', e => {
+                if (['KeyW', 'KeyS'].includes(e.code) && !e.repeat && trace.keyMs === undefined) {
+                    trace.keyMs = performance.now();
+                    trace.key = e.code;
+                    trace.position = __game.you.body.slice(0, 2);
+                }
+            }, true);
+            WebSocket.prototype.send = function(data) {
+                if (!sockets.has(this)) {
+                    sockets.add(this);
+                    this.addEventListener('message', e => {
+                        if (typeof e.data !== 'string') return;
+                        if (e.data.startsWith('{"t":"s"')) {
+                            trace.snapshots++;
+                            trace.last = JSON.parse(e.data).st;
+                        } else if (e.data.startsWith('{"t":"welcome"')) {
+                            trace.welcomes++;
+                            trace.welcomeMs = performance.now();
+                        }
+                    });
+                    this.addEventListener('close', () => trace.closed = true);
+                }
+                const result = send.call(this, data);
+                if (typeof data === 'string') {
+                    if (data.startsWith('{"t":"ready"')) trace.ready++;
+                    if (data.startsWith('{"t":"in"')) {
+                        trace.firstInputMs ??= performance.now();
+                        if (trace.keyMs && JSON.parse(data).i.some(i => i[1] || i[2]))
+                            trace.packetMs ??= performance.now();
+                    }
+                }
+                return result;
+            };
+        })()""")
     frames = 0
     if recording:
         session = page.context.new_cdp_session(page)
@@ -135,7 +182,31 @@ def opening_pair(browser, url, trial, width, quality, recording):
         before = frames
         page.goto(f"{url}/?play={name}{room}")
         page.wait_for_function("window.firstRadar && window.__game?.you", timeout=180000)
-        check_renderer(page, trial, quality)
+        start = check_renderer(page, trial, quality)
+        if args.startup:
+            page.keyboard.down("w")
+            try:
+                page.wait_for_function("""() => joinTrace.packetMs && Math.hypot(
+                    __game.you.body[0]-joinTrace.position[0], __game.you.body[1]-joinTrace.position[1]) > .15""",
+                                       timeout=20000)
+            except Exception:
+                print("MOVEMENT", trial, visit, start, page.evaluate(
+                    "() => [joinTrace, __game.you.body, __game.you.mode, __game.input.enabled]"), flush=True)
+                raise
+            finally:
+                page.keyboard.up("w")
+            for _ in range(3):
+                previous = page.evaluate("joinTrace.last")
+                page.wait_for_timeout(5000)
+                assert page.evaluate("joinTrace.last") > previous, "lost live snapshots"
+            trace = page.evaluate("""() => {
+                const at = name => performance.getEntriesByName('join-' + name)[0].startTime;
+                return {...joinTrace, playableMs: at('playable'), uploadMs: at('upload-end') - at('upload-start'),
+                    drawMs: at('draw-end') - at('draw-start'), keyToPacketMs: joinTrace.packetMs - joinTrace.keyMs};
+            }""")
+            print("STARTUP", trial, quality, visit, json.dumps(trace), flush=True)
+            assert trace["ready"] == trace["welcomes"] == 1 and not trace.get("closed"), trace
+            assert trace["firstInputMs"] <= trace["playableMs"] <= trace["keyMs"] <= trace["packetMs"], trace
         sample, code = page.evaluate("() => [firstRadar, location.hash]")
         print(width, quality, recording, visit, sample, frames - before, flush=True)
         assert code and (not room or room == code)
@@ -155,10 +226,13 @@ with tempfile.TemporaryDirectory() as data, sync_playwright() as pw:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     base = f"http://127.0.0.1:{port}"
+    env = dict(os.environ, GRIDLOCK_PORT=str(port), GRIDLOCK_STORE="memory", GRIDLOCK_DATA=data)
+    if args.startup:
+        env["GRIDLOCK_STARTUP_TRACE"] = "1"
     server = subprocess.Popen(
         ["node", "--require", "./scripts/visual-replay/local-only.cjs", "--import", "tsx", "src/server/main.ts"],
         cwd=Path(__file__).resolve().parents[1],
-        env=dict(os.environ, GRIDLOCK_PORT=str(port), GRIDLOCK_STORE="memory", GRIDLOCK_DATA=data))
+        env=env)
     try:
         for _ in range(120):
             if server.poll() is not None:
@@ -172,7 +246,10 @@ with tempfile.TemporaryDirectory() as data, sync_playwright() as pw:
         else:
             raise RuntimeError("Server failed to start")
         failures = []
-        if args.opening:
+        if args.startup:
+            cases = [(w, q, False) for w, q in ((1280, "low"), (1920, "medium"), (1920, "high"))
+                     for _ in range(3)]
+        elif args.opening:
             cases = [(w, q, record) for record in (False, True)
                      for w, q in ((1280, "low"), (1920, "medium"))]
         elif args.matrix:
@@ -180,11 +257,13 @@ with tempfile.TemporaryDirectory() as data, sync_playwright() as pw:
         else:
             cases = [(1280, "low", False)] * 3
         for trial, (width, quality, recording) in enumerate(cases, 1):
+            if args.startup and ((args.preset and quality != args.preset) or (args.trial and trial != args.trial)):
+                continue
             b = pw.chromium.launch(executable_path=os.getenv("CHROME"),
                                    headless=not args.hardware,
                                    args=[] if args.hardware else ["--enable-unsafe-swiftshader", "--use-angle=swiftshader", "--disable-gpu-watchdog"])
             try:
-                if args.opening:
+                if args.opening or args.startup:
                     opening_pair(b, base, trial, width, quality, recording)
                 else:
                     cold_start(b, base, trial, width, quality)

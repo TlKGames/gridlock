@@ -978,7 +978,10 @@ for (const [look, pieces, draws] of [
   const raf = globalThis.requestAnimationFrame;
   try {
     globalThis.requestAnimationFrame = cb => { cb(0); return 1; };
-    stage.preparePreset = await warmShaders(renderer, city, camera, tracks);
+    const warm = await warmShaders(renderer, city, camera, tracks);
+    stage.preparePreset = warm.preparePreset;
+    assert.deepEqual(passes, [2, 2, 2, 3, 10]);
+    warm.prepareDriver();
   } finally { globalThis.requestAnimationFrame = raf; }
   assert.deepEqual(passes.splice(0), [2, 2, 2, 3, 10, 9]);
   stage.setQuality('low');

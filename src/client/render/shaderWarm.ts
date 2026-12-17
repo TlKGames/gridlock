@@ -13,7 +13,7 @@ const nextFrame = () => new Promise<void>(resolve => requestAnimationFrame(() =>
 
 /** Start each shader pass separately. Poll completion before asking Three for the
  *  uniform locations that would otherwise stall its first draw. */
-export async function warmShaders(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, tracks: SnowTracks): Promise<(samples: THREE.Group) => void> {
+export async function warmShaders(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, tracks: SnowTracks): Promise<{ preparePreset: (samples: THREE.Group) => void; prepareDriver: () => void }> {
   // Keep the same representative materials for all presets. Creating new ones on
   // each change would keep increasing Three's program reference counts.
   const spin = wheelSpin(), wheels = spinMesh(new THREE.BufferGeometry(), spin);
@@ -52,17 +52,15 @@ export async function warmShaders(renderer: THREE.WebGLRenderer, scene: THREE.Sc
 
   const gl = renderer.getContext();
   const parallel = gl.getExtension('KHR_parallel_shader_compile');
-  // Queue the driver-only variants behind startup work. Do not wait for their
-  // uniforms before showing the city. The driver can compile them in parallel
-  // while the original program set settles and the canvas uploads finish.
+  // Defer the driver-only pass until controls are available.
   const startup = [...(renderer.info.programs ?? [])];
-  renderer.compile(driver, camera, scene);
+  const passes = { preparePreset, prepareDriver: () => renderer.compile(driver, camera, scene) };
   const deadline = performance.now() + 10000;
   let slice = performance.now();
   for (const program of startup) {
     while (parallel && program.usedTimes > 0 && performance.now() < deadline &&
       !gl.getProgramParameter(program.program, parallel.COMPLETION_STATUS_KHR)) await nextFrame();
-    if (gl.isContextLost()) return preparePreset;
+    if (gl.isContextLost()) return passes;
     if (program.usedTimes > 0) program.getUniforms();
     if (performance.now() - slice >= 6) {
       await nextFrame();
@@ -71,6 +69,7 @@ export async function warmShaders(renderer: THREE.WebGLRenderer, scene: THREE.Sc
   }
 
   // Upload canvas artwork in small batches, without changing the live HUD canvas.
+  performance.mark('join-upload-start');
   let pixels = 0;
   for (const texture of texturesIn(scene)) {
     const image = texture.image;
@@ -83,7 +82,8 @@ export async function warmShaders(renderer: THREE.WebGLRenderer, scene: THREE.Sc
       pixels = 0;
     }
   }
-  return preparePreset;
+  performance.mark('join-upload-end');
+  return passes;
 }
 
 /** First-person entry on the recorded Bayhaven drive. Only shader features
