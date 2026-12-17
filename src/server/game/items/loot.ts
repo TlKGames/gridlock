@@ -58,7 +58,7 @@ export function dropThings(w: World, x: number, y: number, things: readonly Thin
     if (isGun(t)) w.pickups.set(id, { id, kind: 'pickup', type: PK.weapon, x: px, y: py, value: Math.max(1, t.h.ammo + t.h.clip), weapon: t.h.w, life, ...bought });
     else {
       const inside = t.grids?.some((g) => g.at.length) ? { inside: t.grids.map(saveGrid) } : {};
-      w.pickups.set(id, { id, kind: 'pickup', type: PK.item, x: px, y: py, value: t.n, weapon: t.i, life, ...(t.vin ? { vin: t.vin } : {}), ...bought, ...inside });
+      w.pickups.set(id, { id, kind: 'pickup', type: PK.item, x: px, y: py, value: t.n, weapon: t.i, life, ...(t.catchId ? {catchId:t.catchId,catchLb:t.catchLb} : {}), ...(t.vin ? { vin: t.vin } : {}), ...bought, ...inside });
     }
     ids.push(id);
   });

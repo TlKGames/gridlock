@@ -26,6 +26,7 @@ import { Cell, newCell } from './game/missions/cell';
 import { Business } from './game/systems/business';
 import { Robberies } from './game/systems/robbery';
 import { LapDances } from './game/systems/lapDances';
+import { ShoreFishing } from './game/systems/shoreFishing';
 import { Rinks } from './game/systems/rinks';
 import { Races } from './game/systems/races';
 import { AirportTravellers } from './game/systems/airportTravellers';
@@ -388,6 +389,7 @@ export class Room {
     w.useDoor = (p) => this.doorways.use(p);
     this.robberies = new Robberies(w, this.econ.owners, this.business);
     this.lapDances = new LapDances(w);
+    this.fishing = new ShoreFishing(w,()=>this.checkpoint());
     this.rinks = new Rinks(w);
     this.races = new Races(w);
     this.races.load(save?.races);
@@ -546,6 +548,7 @@ export class Room {
   readonly lapDances: LapDances;
   /** The parks' skating rinks: the huts, who's skating, the rinks' own skaters (game/systems/rinks.ts). */
   readonly rinks: Rinks;
+  readonly fishing: ShoreFishing;
   readonly races: Races;
   /** Dancers stepping off the stage to talk (game/systems/dancerChats.ts). */
   readonly dancerChats: DancerChats;
@@ -608,7 +611,7 @@ export class Room {
       respawnT: 0, garage: [...prof.garage].filter((v) => v < VEHICLES.length), cover: loadCover(prof.cover, prof.garage), owned: [...this.econ.owners].filter(([, owner]) => owner === key).map(([id]) => id),
       garageCar: 0, ping: 0, send: (m) => conn.send(JSON.stringify(m)), sendRaw: (s) => conn.send(s),
       spawnCdT: 0, bustT: 0, lastPlace: -1, gunCrimeT: -9, seenCheckT: 0, sent: new Map(), snapCount: 0,
-      skills: { ...(prof.skills ?? {}) }, respect: { ...(prof.respect ?? {}) }, met: new Set(prof.met ?? []), journal: roomProf?.journal, gear: loadGear(prof.gear), mission: null, boothCd: new Map(), blownRun: 0, cell: newCell(w, prof.respect ?? {}), frags: 0, earned: 0, itTime: 0,
+      skills: { ...(prof.skills ?? {}) }, respect: { ...(prof.respect ?? {}) }, met: new Set(prof.met ?? []), journal: roomProf?.journal, fishing: roomProf?.fishing, gear: loadGear(prof.gear), mission: null, boothCd: new Map(), blownRun: 0, cell: newCell(w, prof.respect ?? {}), frags: 0, earned: 0, itTime: 0,
       tackRoom: [...(prof.tack ?? [])], ...(prof.groom ? { groomKit: true } : {}), ...(prof.robots ? { robots: { ...prof.robots } } : {}), ...(prof.mods ? { mods: prof.mods.map((e) => ({ ...e })) } : {}),
       ...(character ? { character: { id: character.id, identity: character.identity, played: character.played ?? 0 }, look: character.look, hard: { rules: fate!.rules, played: character.played ?? 0, joined: Date.now(), kept: fate!.kept } } : {}),
       close: () => conn.close(),
@@ -736,6 +739,7 @@ export class Room {
 
   leave(pl: Player): void | Promise<void> {
     const w = this.world;
+    this.fishing.leave(pl);
     endLesson(w, pl, true);
     this.tables.leave(pl); // cashed out first, so it's saved
     this.barGames.leave(pl);
@@ -1047,6 +1051,7 @@ export class Room {
         if (!this.payments.busy(pl)) handleHangar(this.world,pl,msg);
         else this.world.notify('warn','Wait for your payment to finish saving.',pl);
         break;
+      case 'fish': this.fishing.handle(pl,msg); break;
       case 'rink': this.rinks.handle(pl, msg); break;
       case 'table': {
         if (msg.op === 'meet') meetFriend(this.world, pl, Number(msg.table));
@@ -1191,7 +1196,7 @@ export class Room {
 
   private storeProfile(pl: Player, notify = true): void {
     const reset = this.profiles[pl.ownerKey]?.reset;
-    this.profiles[pl.ownerKey] = { ...(reset ? { reset } : {}), name: pl.name, hearing: pl.hearing, fines: pl.fines, cash: this.savedCash(pl), bank: this.payments.savedBank(pl), garage: pl.garage, owned: pl.owned, felonies: pl.felonies, crimes: pl.crimes, deaths: pl.deaths, xp: pl.xp, skills: pl.skills, respect: pl.respect, met: [...pl.met], journal: pl.journal, gear: saveGear(pl.jailed?.custody ?? pl.gear), cover: pl.cover,
+    this.profiles[pl.ownerKey] = { ...(reset ? { reset } : {}), name: pl.name, hearing: pl.hearing, fines: pl.fines, cash: this.savedCash(pl), bank: this.payments.savedBank(pl), garage: pl.garage, owned: pl.owned, felonies: pl.felonies, crimes: pl.crimes, deaths: pl.deaths, xp: pl.xp, skills: pl.skills, respect: pl.respect, met: [...pl.met], journal: pl.journal, fishing: pl.fishing, gear: saveGear(pl.jailed?.custody ?? pl.gear), cover: pl.cover,
       tack: [...(pl.tackRoom ?? [])], ...(pl.groomKit ? { groom: true } : {}), ...(pl.robots ? { robots: { ...pl.robots } } : {}), ...(pl.mods ? { mods: pl.mods.map((e) => ({ ...e })) } : {}) };
     this.sendSave(pl, notify);
   }
@@ -1674,6 +1679,7 @@ export class Room {
     g.run('Grow', () => this.grow.tick());
     // Who's on skates on a rink, before anyone moves (game/systems/rinks.ts).
     g.run('Rinks', () => this.rinks.update());
+    this.fishing.update();
     g.run('Players', () => processPlayers(w, DT, Math.floor(this.acc / TICK_MS + 1e-7)));
     mark?.('Player inputs and doorways');
     g.run('NPC AI', () => updateAi(w, DT, traceWalk));

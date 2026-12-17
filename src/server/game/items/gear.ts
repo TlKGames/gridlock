@@ -6,7 +6,7 @@ import { type Cells, clear, EQUIP_SLOTS, type EquipSlot, gunCells, itemCells, MA
 import { ITEMS, RULES, WEAPONS } from '../../../shared/packs';
 import type { HeldWeapon } from '../entities';
 
-export interface ItemThing { u: number; i: number; n: number; vin?: string; bought?: true; grids?: Grid[] }
+export interface ItemThing { catchId?: string; catchLb?: number; u: number; i: number; n: number; vin?: string; bought?: true; grids?: Grid[] }
 export interface GunThing { u: number; h: HeldWeapon }
 export type Thing = ItemThing | GunThing;
 export interface Placed { x: number; y: number; r: boolean; t: Thing }
@@ -82,11 +82,11 @@ export function placeAt(g: Grid, t: Thing, x: number, y: number, r: boolean): bo
 
 /** Whether two items stack together. */
 export const stacks = (a: ItemThing, i: number, bought: boolean, vin?: string): boolean =>
-  a.i === i && !a.vin && !vin && !ITEMS[i].key && !a.grids && !!a.bought === bought && a.n < MAX_STACK;
+  a.i === i && !a.catchId && !a.vin && !vin && !ITEMS[i].key && !a.grids && !!a.bought === bought && a.n < MAX_STACK;
 
 /** Puts up to `n` of item `i` among `grids` (on stacks of it first, then new cells); how many went
  *  in. A rig or backpack is worn if `gear`'s slot for it is free. */
-export function stowItem(grids: readonly Grid[], i: number, n: number, opts: { vin?: string; bought?: boolean; gear?: Gear; inside?: Grid[] } = {}): number {
+export function stowItem(grids: readonly Grid[], i: number, n: number, opts: { catchId?: string; catchLb?: number; vin?: string; bought?: boolean; gear?: Gear; inside?: Grid[] } = {}): number {
   const bought = !!opts.bought, spec = ITEMS[i];
   if (!spec || n < 1) return 0;
   const paid = bought ? { bought: true as const } : {};
@@ -97,7 +97,7 @@ export function stowItem(grids: readonly Grid[], i: number, n: number, opts: { v
     return !holdsAnything(t) && placeIn(grids, t) ? 1 : 0;
   }
   let left = n;
-  if (!opts.vin && !spec.key) {
+  if (!opts.catchId && !opts.vin && !spec.key) {
     for (const g of grids) for (const p of g.at) {
       if (!left || isGun(p.t) || !stacks(p.t, i, bought)) continue;
       const add = Math.min(left, MAX_STACK - p.t.n);
@@ -105,8 +105,8 @@ export function stowItem(grids: readonly Grid[], i: number, n: number, opts: { v
     }
   }
   while (left > 0) {
-    const k = opts.vin || spec.key ? 1 : Math.min(left, MAX_STACK);
-    if (!placeIn(grids, { u: newU(), i, n: k, ...(opts.vin ? { vin: opts.vin } : {}), ...paid })) break;
+    const k = opts.catchId || opts.vin || spec.key ? 1 : Math.min(left, MAX_STACK);
+    if (!placeIn(grids, { u: newU(), i, n: k, ...(opts.catchId ? {catchId:opts.catchId,catchLb:opts.catchLb} : {}), ...(opts.vin ? { vin: opts.vin } : {}), ...paid })) break;
     left -= k;
   }
   return n - left;
@@ -145,7 +145,7 @@ export function weightOf(things: Iterable<Thing>): number {
   let kg = 0;
   for (const t of things) {
     if (isGun(t)) { const [w, h] = gunCells(t.h.w); kg += w * h * GUN_KG_A_CELL; continue; }
-    kg += ITEMS[t.i].weight * t.n;
+    kg += t.catchLb ? t.catchLb * 0.45359237 : ITEMS[t.i].weight * t.n;
     for (const g of t.grids ?? []) kg += weightOf(g.at.map((p) => p.t));
   }
   return kg;

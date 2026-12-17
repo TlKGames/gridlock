@@ -125,7 +125,7 @@ export interface RobotRecord { wrecked: number; robbed: number; tipped: number; 
 /** A thing in an inventory as saved: an item (`i`, its pack id; how many, a key's car, a worn
  *  container's grids) or a gun (`g`; its ammo and clip). `b`: it was bought (kept through death). */
 /** `p`: a gun's fitted parts, by item id. */
-export interface SavedThing { i?: string; g?: string; n?: number; vin?: string; b?: 1; ammo?: number; clip?: number; p?: string[]; in?: SavedPlaced[][] }
+export interface SavedThing { catchId?: string; catchLb?: number; i?: string; g?: string; n?: number; vin?: string; b?: 1; ammo?: number; clip?: number; p?: string[]; in?: SavedPlaced[][] }
 /** A thing where it lies in a grid: [column, row, 1 turned on its side, the thing]. */
 export type SavedPlaced = [number, number, 0 | 1, SavedThing];
 /** Equip slots by name, and the pockets' grids. */

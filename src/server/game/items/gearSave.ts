@@ -15,7 +15,7 @@ export function saveThing(t: Thing): SavedThing {
     return { g: WEAPONS[t.h.w].id, ammo: t.h.ammo, clip: t.h.clip, ...(t.h.bought ? { b: 1 as const } : {}), ...(t.h.parts?.length ? { p: t.h.parts.map((i) => ITEMS[i].id) } : {}) };
   }
   return {
-    i: ITEMS[t.i].id, ...(t.n !== 1 ? { n: t.n } : {}), ...(t.vin ? { vin: t.vin } : {}), ...(t.bought ? { b: 1 as const } : {}),
+    ...(t.catchId ? {catchId:t.catchId,catchLb:t.catchLb} : {}), i: ITEMS[t.i].id, ...(t.n !== 1 ? { n: t.n } : {}), ...(t.vin ? { vin: t.vin } : {}), ...(t.bought ? { b: 1 as const } : {}),
     ...(t.grids ? { in: t.grids.map(saveGrid) } : {}),
   };
 }
@@ -49,8 +49,12 @@ export function loadThing(raw: unknown, budget: { left: number }): Thing | null 
   if (i < 0 || !spec) return null;
   const vin = typeof s.vin === 'string' && VIN.test(s.vin) ? s.vin : undefined;
   if (spec.key && !vin) return null;
-  const n = spec.key || spec.container ? 1 : Math.max(1, Math.min(MAX_STACK, Math.floor(Number(s.n ?? 1)) || 1));
-  const t: Thing = { u: newU(), i, n, ...(spec.key && vin ? { vin } : {}), ...bought };
+  const fish = spec.id.startsWith('catch_');
+  const catchId = fish && typeof s.catchId === 'string' && VIN.test(s.catchId) ? s.catchId : undefined;
+  if (fish && !catchId) return null;
+  const catchLb = typeof s.catchLb==='number' && s.catchLb>0 && s.catchLb<=25 ? s.catchLb : undefined;
+  const n = fish || spec.key || spec.container ? 1 : Math.max(1, Math.min(MAX_STACK, Math.floor(Number(s.n ?? 1)) || 1));
+  const t: Thing = { u: newU(), i, n, ...(catchId ? {catchId,catchLb} : {}), ...(spec.key && vin ? { vin } : {}), ...bought };
   if (spec.container) {
     t.grids = emptyGrids(i);
     const saved = Array.isArray(s.in) ? s.in : [];

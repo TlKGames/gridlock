@@ -197,7 +197,7 @@ export class Inventory {
         if (pk.type !== PK.item || leftWhereDropped(pk, p.id, p.body.x, p.body.y, 1.4)) continue;
         if (Math.abs(pk.x - p.body.x) > 1.4 || Math.abs(pk.y - p.body.y) > 1.4) continue;
         const inside = pk.inside && ITEMS[pk.weapon].container ? this.unpack(pk) : undefined;
-        const got = stowItem(carried(pl.gear), pk.weapon, pk.value, { vin: pk.vin, bought: !!pk.bought, gear: pl.gear, inside });
+        const got = stowItem(carried(pl.gear), pk.weapon, pk.value, { catchId: pk.catchId, catchLb: pk.catchLb, vin: pk.vin, bought: !!pk.bought, gear: pl.gear, inside });
         if (!got) {
           // Said once while you stand on it, not over and over.
           if (!told?.has(pk.id)) w.notify('warn', `No room for the ${ITEMS[pk.weapon].name.toLowerCase()}.`, pl);

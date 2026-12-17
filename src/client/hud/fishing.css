@@ -1,0 +1,9 @@
+.fish-water { position:relative; height:clamp(54px,13vh,124px); overflow:hidden; background:linear-gradient(#19354a,#156276 54%,#75c8c2 55%,#105368 57%,#0d2a40); }
+.fish-water i { position:absolute; left:50%; top:54%; width:14px; height:32px; border-radius:50%; background:linear-gradient(#ff6438 48%,#fff 49%); box-shadow:0 -8px #ff6438; animation:float-fish 2s ease-in-out infinite alternate; }
+.fish-water i::after { content:""; position:absolute; width:80px; height:10px; left:-34px; top:13px; border:1px solid #bbfcff; border-radius:50%; }
+.fish-water.bite i, .fish-water.fight i { animation-duration:.28s; }
+.fish-water.bite { outline:2px solid #ffbe38; outline-offset:-2px; }
+.fish-meter { height:9px; position:relative; margin:12px 18px; border-radius:6px; background:linear-gradient(90deg,#fb6351,#ffcb51 15%,#71c994 30% 62%,#ffcb51 78%,#fb6351); }
+.fish-meter i { position:absolute; top:-4px; height:17px; width:4px; background:white; box-shadow:0 0 4px black; }
+@keyframes float-fish { from { transform:translate(-50%,-65%) rotate(-6deg); } to { transform:translate(-50%,-30%) rotate(6deg); } }
+@media (prefers-reduced-motion:reduce) { .fish-water i { animation:none; transform:translate(-50%,-50%); } }

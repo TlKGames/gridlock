@@ -335,6 +335,7 @@ export interface Pickup {
   value: number;            // cash amount, ammo, or how many items
   weapon: number;           // weapon index, or ITEMS index (PK.item)
   life: number;
+  catchId?: string; catchLb?: number;
   /** An item pickup that's a car's key: the car (game/items). */
   vin?: string;
   /** Lying about in the street (game/items): counts toward the items kept near each player. */
@@ -447,6 +448,7 @@ export interface Player {
   /** Face to face (systems/faceTalk.ts): when you can talk to someone again, and each gang's wait
    *  before its people have work for you again. */
   talkT?: number;
+  fishing?: import('../../shared/fishing').FishingBook;
   journal?: import('../../shared/conversations').Encounter[];
   /** When you can next throw bills at a dancer (systems/makeItRain.ts). */
   rainT?: number;

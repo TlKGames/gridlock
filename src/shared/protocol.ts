@@ -91,6 +91,7 @@ export interface PaymentReceipt {
   id: string; request: string; sender: string; recipient: string; amount: number; note?: string;
 }
 export type C2S =
+  | import('./fishing').FishCommand
   | import('./ome').OMeCommand
   | { t: 'pay'; request: string; recipient: string; amount: number; note?: string }
   | { t: 'inspect'; kind?: InspectionTarget['kind']; id: number }
@@ -469,6 +470,7 @@ export interface SalvageSave {
 export interface SalvageMark { x: number; y: number; label: string }
 
 export type S2C =
+  | { t: 'fish'; view: import('./fishing').FishView | null }
   | import('./ome').OMeReply
   | { t: 'payment'; request: string; status: 'pending' | 'rejected'; reason: string }
   | { t: 'payment'; request: string; status: 'paid'; receipt: PaymentReceipt }

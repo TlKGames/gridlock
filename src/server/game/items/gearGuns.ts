@@ -93,7 +93,7 @@ export function stowThing(gear: Gear, t: Thing, p?: Ped): number {
       const slot = GUN_SLOTS.find((s) => !gear.slots[s] && fitsSlot(s, t));
       if (slot) { gear.slots[slot] = t; got = 1; } else got = placeIn(carried(gear), t) ? 1 : 0;
     }
-  } else got = stowItem(carried(gear), t.i, t.n, { vin: t.vin, bought: !!t.bought, gear, inside: t.grids });
+  } else got = stowItem(carried(gear), t.i, t.n, { catchId: t.catchId, catchLb: t.catchLb, vin: t.vin, bought: !!t.bought, gear, inside: t.grids });
   if (got && p) arm(gear, p);
   return got;
 }

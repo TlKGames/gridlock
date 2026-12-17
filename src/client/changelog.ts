@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 697, date: '2026-12-16', title: 'Shore fishing', items: [
+    'Walk to a clear bank or pier and choose Fish from shore. Pick a free rod, line and bait. Leave one inventory cell open.',
+    'Set the hook when the float dips. Reel when the line is slack, ease off when the fish runs, then net it. Check Catch log and Records for lengths and weights.',
+    'Bring your own catch to the stalls at Herring Quay’s Fish Market from 4 AM to 8 AM in game. Sold fish stay in your log for that world.',
+  ] },
   { id: 696, date: '2026-12-16', title: 'Charter and cargo flights', items: [
     'Planes and helicopters keep their chase distance above rooftops. The overhead view follows your altitude, and planes dip the inside wing when turning.',
     'At the gold airplane circle outside Bayhaven International, take a passenger on a $450 coastal charter or fly three crates on a $600 cargo circuit. Both include a company plane.',

@@ -110,6 +110,7 @@ import { OnFire } from '../hud/onFire';
 import { makeAimAssist } from './aimAssist';
 import { Steering } from './steering';
 import { Input } from './input';
+import { FishingPanel } from '../hud/fishing';
 import { flightMenu } from '../hud/flightDesk';
 import { atDesk, trainerPhase } from '../../shared/sim/trainer';
 import { keyName } from './controls';
@@ -315,6 +316,8 @@ export class Game {
   /** A downed player you're standing over: the action key held gets them up (hud/revivePrompt.ts). */
   private downNear: Patient | null = null;
   private owners = new Map<number, string>();
+  private fishing = new FishingPanel(this.pane, msg => this.conn.send(msg));
+  private fishAction?: string;
   private profile: Profile = { garage: [], owned: [] };
   /** Your inventory as the server last sent it (server game/items), and its screen (hud/inventory). */
   private bag: GearView | null = null;
@@ -719,6 +722,7 @@ export class Game {
         if (this.you?.down) break;
         if (this.downNear) break; // held, it's getting them up (input.ts sends it held)
         if (this.builder.active) { this.builder.place(); break; }
+        if (this.fishAction && this.you?.mode === Mode.Foot) { this.fishing.open(); break; }
         if (this.you) {
           const o = this.ownState(1);
           if (this.you.mode === Mode.Foot && o && atDesk(this.map.city,o.x,o.y)) {
@@ -859,6 +863,7 @@ export class Game {
         this.store.ingest(m.st, m.e, m.k, m.names, m.oc);
         this.inspect.refresh();
         this.gameMinutes = m.gt;
+        this.fishing.clock(m.gt);
         this.gameDay = m.gd ?? this.gameDay;
         this.calendarDay = m.cd ?? this.gameDay;
         syncMarket(this.map.city, this.statics, m.gd, m.gt);
@@ -924,6 +929,7 @@ export class Game {
         this.owners = new Map(m.list.filter((o): o is [number, string] => o[1] !== null));
         this.storefronts.setOwners(this.owners);
         break;
+      case 'fish': this.fishing.receive(m.view); break;
       case 'profile':
         this.profile = m.p;
         this.hud.setFines(finesDue(m.p.fines), paroleNotice(m.p.parole) || courtNotice(m.p.hearing));
@@ -1558,11 +1564,16 @@ export class Game {
       flight += '\n'+load+' · '+sortie.remaining+' s left\n'+target+' · '+course+' · '+Math.round(Math.hypot(dx,dy)*3.28084)+' ft';
     }
     this.hud.setFlight(flight);
+    const nearbyFish = you.mode === Mode.Foot && own.alt <= .2 && !you.down && !this.pane.isOpen && !this.builder.active && !this.downNear
+      ? this.fishing.near(this.map,this.statics,own.x,own.y) : undefined;
+    this.fishAction = nearbyFish === 'Fish market' || (nearbyFish && !spot && !chat && !seat && !build && !vehicleNear(this.store,own.x,own.y))
+      ? nearbyFish : undefined;
     const prompt = this.pane.isOpen || righting.body(you.pid) !== null ? null // (helping a robot up: game/righting.ts)
       : this.downNear ? revivePrompt(this.downNear, you)
       : trainer && sortie ? 'Flight options'
       : trainer ? (own.alt <= 0 && airspeed < 1 ? (you.ownPlane ? 'Store Skylark' : 'Return trainer') : null)
       : you.mode === Mode.Foot && atDesk(this.map.city,own.x,own.y) ? 'Flight school & hangars'
+      : this.fishAction ? this.fishAction
       : this.builder.active ? build
       : this.seats.verb === 'stand' ? chat ?? seat
       : this.seats.verb === 'sit' && !spot && (!chat || this.faceTalk.rain) ? seat

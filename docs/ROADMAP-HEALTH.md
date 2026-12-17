@@ -1,10 +1,10 @@
 # Gridlock roadmap health
 
-**December 16, 2026 · TlKGames/gridlock · [original audit at c0e149c](https://github.com/TlKGames/gridlock/tree/c0e149cd4efeef6c593be208032dbe3e909a7614) · Branch review through #696**
+**December 16, 2026 · TlKGames/gridlock · [original audit at c0e149c](https://github.com/TlKGames/gridlock/tree/c0e149cd4efeef6c593be208032dbe3e909a7614) · Branch review through #697**
 
-## What players see on Branch 34 at #696
+## What players see on Branch 35 at #697
 
-The [in-game roadmap](../src/client/roadmap.ts) has **17 planned cards** and **none in progress**. [Work at the airport](CHARTER-696-AUDIT.md) moved to What’s New in #696. [Fly your own plane](HANGAR-695-AUDIT.md) moved to What’s New in #695 after [free practice](TRAINER-694-AUDIT.md) in #694. [Cars that take off](LAUNCH-693-AUDIT.md) moved to What’s New in #693. [Garages and back yards](SUBURBS-691-AUDIT.md) moved to What’s New in #691. [Drive through fences](FENCES-689-AUDIT.md) moved to What’s New in #689. [House Money](CASINO-688-AUDIT.md) moved to What’s New in #688. [Winter shelters](WINTER-687-AUDIT.md) moved to What’s New in #687. [Camp sweeps](CAMP-686-AUDIT.md) moved to What’s New in #686. [Street workers](NIGHT-685-AUDIT.md) moved to What’s New in #685. [New gangs](TURF-684-AUDIT.md) moved to What’s New in #684. [Residents’ health](HEALTH-683-AUDIT.md) moved to What’s New in #683. [Walk styles](GAITS-682-AUDIT.md) moved to What’s New in #682. [Rush hour](REGIONAL-681-AUDIT.md) moves regional commuting to What’s New in #681. [Outside hires](OUTSIDE-680-AUDIT.md) began filling business vacancies in #680. Airport work now includes [paid ramp shifts](RAMP-678-AUDIT.md) in #678 and [airport staff](AIRPORT-679-AUDIT.md) in #679. The court card moves to What’s New with ordinary fines in #675, hearings in #676 and good behavior and parole in #677. Overdue fine enforcement remains a separate follow-up. Gas station extras moved to What’s New with kiosks in #673 and fuel gauges and pump reactions in #674. Swiftbox moved to What’s New with doorstep deliveries in #671 and shop counters in #672. Send cash moved to What’s New with server settlement in #669 and O-Me in #670. Locked cars moved to What’s New with access rules in #667 and both skills in #668. Street races moved to What’s New with five selectable Bayhaven routes in #666. The separate Speedway follow-up from #639 moves to What’s New. Pit tuning arrived in #663. Update #664 adds class selection, rating checks and temporary loaners. See the [Speedway design](SPEEDWAY.md) and [class checks](../scripts/race-classes.ts). The original backlog below counts Speedway only once.
+The [in-game roadmap](../src/client/roadmap.ts) has **16 planned cards** and **one in progress**. [Fishing](FISHING-697-AUDIT.md) now includes shore catches and sales. [Work at the airport](CHARTER-696-AUDIT.md) moved to What’s New in #696. [Fly your own plane](HANGAR-695-AUDIT.md) moved to What’s New in #695 after [free practice](TRAINER-694-AUDIT.md) in #694. [Cars that take off](LAUNCH-693-AUDIT.md) moved to What’s New in #693. [Garages and back yards](SUBURBS-691-AUDIT.md) moved to What’s New in #691. [Drive through fences](FENCES-689-AUDIT.md) moved to What’s New in #689. [House Money](CASINO-688-AUDIT.md) moved to What’s New in #688. [Winter shelters](WINTER-687-AUDIT.md) moved to What’s New in #687. [Camp sweeps](CAMP-686-AUDIT.md) moved to What’s New in #686. [Street workers](NIGHT-685-AUDIT.md) moved to What’s New in #685. [New gangs](TURF-684-AUDIT.md) moved to What’s New in #684. [Residents’ health](HEALTH-683-AUDIT.md) moved to What’s New in #683. [Walk styles](GAITS-682-AUDIT.md) moved to What’s New in #682. [Rush hour](REGIONAL-681-AUDIT.md) moves regional commuting to What’s New in #681. [Outside hires](OUTSIDE-680-AUDIT.md) began filling business vacancies in #680. Airport work now includes [paid ramp shifts](RAMP-678-AUDIT.md) in #678 and [airport staff](AIRPORT-679-AUDIT.md) in #679. The court card moves to What’s New with ordinary fines in #675, hearings in #676 and good behavior and parole in #677. Overdue fine enforcement remains a separate follow-up. Gas station extras moved to What’s New with kiosks in #673 and fuel gauges and pump reactions in #674. Swiftbox moved to What’s New with doorstep deliveries in #671 and shop counters in #672. Send cash moved to What’s New with server settlement in #669 and O-Me in #670. Locked cars moved to What’s New with access rules in #667 and both skills in #668. Street races moved to What’s New with five selectable Bayhaven routes in #666. The separate Speedway follow-up from #639 moves to What’s New. Pit tuning arrived in #663. Update #664 adds class selection, rating checks and temporary loaners. See the [Speedway design](SPEEDWAY.md) and [class checks](../scripts/race-classes.ts). The original backlog below counts Speedway only once.
 
 ## Original backlog
 
@@ -14,15 +14,15 @@ Of the 56 cards on the [original roadmap](https://github.com/TlKGames/gridlock/b
 |---|---:|---|---|
 | Shipped | 39 | The original player experience works, even if follow-ups remain | What’s New |
 | Close | 0 | One specific behavior remains to finish or verify | In progress |
-| Partial | 0 | A promised part works, with substantial gameplay still missing | In progress |
-| Foundation | 10 | A relevant asset, setting or related system exists | Planned |
+| Partial | 1 | A promised part works, with substantial gameplay still missing | In progress |
+| Foundation | 9 | A relevant asset, setting or related system exists | Planned |
 | Planned | 7 | No dedicated implementation found on main | Planned |
 
 ## What to tackle next
 
 1. **Playtest Weed Grow** with two players. Check the time to the first order, payroll and the balance between runner deliveries and rival interference.
 2. **Check performance in a busy multiplayer room.** The airport separation and ranch staff checks both pass on the default seed. Keep them in the regular suite.
-3. **Split the largest proposals into playable milestones.** Start fishing with one catch sold at the quay, farming with one field saved through harvest, and hockey with one two-team match. Each has a location, but the main activity still needs implementation.
+3. **Split the largest proposals into playable milestones.** Follow shore fishing with commercial fishing. Start farming with one field saved through harvest and hockey with one two-team match.
 
 ## Evidence and limits
 
@@ -91,12 +91,12 @@ Branch counts below describe each release at the time. Use the live totals above
 | Seasons and holidays | 4 | 0 | 0 | 1 | 3 | 8 |
 | The city | 5 | 0 | 0 | 4 | 1 | 10 |
 | Crime and the law | 6 | 0 | 0 | 0 | 0 | 6 |
-| Work and money | 4 | 0 | 0 | 3 | 1 | 8 |
+| Work and money | 4 | 0 | 1 | 2 | 1 | 8 |
 | You and your phone | 4 | 0 | 0 | 0 | 0 | 4 |
 | The people of Bayhaven | 4 | 0 | 0 | 0 | 0 | 4 |
 | Story | 4 | 0 | 0 | 0 | 0 | 4 |
 | Game modes | 0 | 0 | 0 | 2 | 2 | 4 |
-| Total | 39 | 0 | 0 | 10 | 7 | 56 |
+| Total | 39 | 0 | 1 | 9 | 7 | 56 |
 
 ### Menus
 
@@ -161,7 +161,7 @@ Branch counts below describe each release at the time. Use the live totals above
 |---|---|---|---|
 | Ranching | Shipped | 256, 277, 482, 589 · Raise cattle, sheep and chickens. Sell at auction or the packing plant. | A hired hauler delivers each batch. Check prices and growth times during playtesting. |
 | Weed grow | Shipped | 220, 593, 594 · The Grow app connects placed equipment to harvests, named mixes, repeat customers, resident shifts, crew sales and rivals. | Test prices and pacing. Dedicated storefronts and visible runner journeys remain follow-ups. |
-| Fishing | Foundation | 251, 274, 287 · Boats, market staff and harbor activity exist. | Deliver a first recorded catch and sale, then gear, commercial crews and enforcement. |
+| Fishing | Partial | 251, 274, 287, 697 · [Shore fishing](FISHING-697-AUDIT.md), tackle, personal records and market sales. | Boat ownership, crew fishing and fisheries enforcement remain. |
 | A farm | Foundation | 436, 557 · Fields change with the season in the renderer. | Persist player-worked fields, connect implements to harvests, then add buyers, pricing and help. |
 | Character name changes | Shipped | 506 · Character edits retain identity. Act 1 mission 1.6 uses the remembered name. | Original card covered. Keep alias, late-save, rejoin and reset checks. |
 | The Swiftbox warehouse | Foundation | 116 · Trucks, parcels and a depot exist. | Build a shared editable line with jams, targets and unlocks. |
