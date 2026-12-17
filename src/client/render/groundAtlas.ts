@@ -61,10 +61,10 @@ export class GroundAtlas extends THREE.PlaneGeometry {
     // Replace the flat pair of triangles, including in depressions. Retain
     // the original six index slots so tile streaming can switch both ways.
     const grades=streetGrades(map);
-    if(grades.sites.length)for(let j=0;j<this.rows;j++)for(let i=0;i<this.columns;i++){
+    if(grades.sites.length||grades.district)for(let j=0;j<this.rows;j++)for(let i=0;i<this.columns;i++){
       const x=(i+this.i0)*CHUNK,y=(j+this.j0)*CHUNK;
       const {xs,ys}=grades.cuts(x,y,CHUNK);
-      if(!xs.length&&!ys.length)continue;
+      if(!xs.length&&!ys.length&&!grades.survey(x+CHUNK/2,y+CHUNK/2))continue;
       const key=j*this.columns+i, pieces=this.ramps.get(key)??[];
       this.graded.add(key);this.ramps.set(key,pieces);
       indices.fill(0,key*6,key*6+6);
@@ -73,11 +73,12 @@ export class GroundAtlas extends THREE.PlaneGeometry {
       for(let v=1;v<ys.length;v++)for(let u=1;u<xs.length;u++){
         const a=pos.length/3;
         for(const py of [ys[v-1],ys[v]])for(const px of [xs[u-1],xs[u]]){
-          pos.push(px-(lo+hiX)/2,grades.height(px,py),py-(lo+hiY)/2);
+          const q=grades.district?.transform(px,py);
+          pos.push((q?.x??px)-(lo+hiX)/2,grades.survey(px,py),(q?.y??py)-(lo+hiY)/2);
           uv.push((px-lo)/(hiX-lo),(hiY-py)/(hiY-lo));
         }
         pieces.push(indices.length);
-        const mid=grades.height((xs[u]+xs[u-1])/2,(ys[v]+ys[v-1])/2);
+        const mid=grades.survey((xs[u]+xs[u-1])/2,(ys[v]+ys[v-1])/2);
         const gap=(j:number,k:number)=>Math.abs(mid-(pos[3*(a+j)+1]+pos[3*(a+k)+1])/2);
         if(gap(0,3)<gap(1,2)) indices.push(a,a+2,a+3,a,a+3,a+1);
         else indices.push(a,a+2,a+1,a+2,a+3,a+1);

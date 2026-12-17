@@ -15,7 +15,7 @@ const w = new World(1337), server = w.statics, client = new StaticWorld(w.city);
 const r = server.ramp!, d = server.dock!, bridge = w.city.bridges[1];
 const bx = (bridge.x0+bridge.x1)/2, by = (bridge.y0+bridge.y1)/2;
 installTerrain(w.city.terrain);
-installGroundLift((x,y) => streetLift(w.map,x,y) + circuitLift(w.city.circuits!,x,y) + dockHeight(d,x,y));
+installGroundLift((x,y) => streetLift(w.map,x,y) + (server.grades?.surface(x,y)??0) + circuitLift(w.city.circuits!,x,y) + dockHeight(d,x,y));
 assert(Math.abs(groundAt(bx,by) - DECK - CROWN) < .001);
 assert.equal(groundAt(d.x,d.y), 1.2);
 const mesh = dockMesh(d), pos = mesh.geometry.getAttribute('position');

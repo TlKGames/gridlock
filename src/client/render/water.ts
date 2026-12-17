@@ -1,3 +1,4 @@
+import {reliefOf} from '../../shared/world/districtRelief';
 import {seaHeight,tidal} from '../../shared/world/coastHeight';
 import {shoreWorks} from './shoreWorks';
 // Regional waterways with shared lighting and wave shaders, plus bridge decks over the river.
@@ -54,7 +55,11 @@ export class Water {
 
 
   constructor(scene: THREE.Scene, private map: CityMap) {
-    this.fade = new BridgeFade(map.city.bridges);
+    const field=reliefOf(map.city);
+    this.fade = new BridgeFade(map.city.bridges.map(b=>{
+      const bow=field?.bridgeAt((b.x0+b.x1)/2)?.bow??0;
+      return {...b,x0:b.x0+Math.min(0,bow),x1:b.x1+Math.max(0,bow)};
+    }));
     this.beach=new Beaches(scene,map.city);
     if(tidal(map.city))shoreWorks(scene,map);
     addBasins(scene,map.city);
@@ -154,10 +159,23 @@ export class Water {
     }), { cast: false, receive: false });
     for (const b of map.city.bridges) {
       const w = b.x1 - b.x0, len = b.y1 - b.y0, cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
-      channel.add(cx, .02, cy, w + 0.8, 0.01, len, '#ffffff');
+      const curve=reliefOf(map.city)?.bridgeAt(cx);
+      if(!curve)channel.add(cx, .02, cy, w + 0.8, 0.01, len, '#ffffff');
+      else for(let i=1;i<curve.offsets.length;i++){
+        const a=curve.offsets[i-1],z=curve.offsets[i];
+        channel.add(cx+(a+z)/2,.02,b.y0+(i-.5)*curve.step,w+.8,.01,curve.step,'#ffffff',0,0,z-a);
+      }
       if (!WORLD.modern) { timberBridge(deck, cx, cy, w, len, r); continue; }
       // Split every layer at the same crest, including paint and parapets.
       const span = (x: number, base: number, width: number, h: number, color: string) => {
+        if(curve){
+          for(let i=1;i<curve.offsets.length;i++){
+            const a=curve.offsets[i-1],z=curve.offsets[i],y=b.y0+(i-.5)*curve.step;
+            const h0=bridgeRise(b,y-curve.step/2),h1=bridgeRise(b,y+curve.step/2);
+            deck.add(x+(a+z)/2,base+(h0+h1)/2,y,width,h,curve.step,color,0,h1-h0,z-a);
+          }
+          return;
+        }
         for (const side of [-1,1]) deck.add(x, base+CROWN/2, cy+side*len/4, width, h, len/2, color, 0, -side*CROWN);
       };
       span(cx, -1.4, w + 0.6, 1.44, '#5d5f62');
@@ -174,7 +192,7 @@ export class Water {
         span(x, 1.0, 0.4, 0.12, '#b8b5ac');
       }
       // Piers in the river.
-      for (let y = r.y0 + 12; y < r.y1 - 6; y += 22) deck.add(cx, -4, y, w * 0.6, 4 + bridgeRise(b,y), 3, '#6d6b66');
+      for (let y = r.y0 + 12; y < r.y1 - 6; y += 22) deck.add(cx+(curve?.offset(y)??0), -4, y, w * 0.6, 4 + bridgeRise(b,y), 3, '#6d6b66');
     }
     for (const mesh of channel.build(scene)) {
       mesh.renderOrder=-1;

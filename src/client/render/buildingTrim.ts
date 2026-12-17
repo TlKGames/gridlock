@@ -39,7 +39,7 @@ export class BuildingTrim {
     b.y0 = Math.min(b.y0, r.y0);
     b.y1 = Math.max(b.y1, r.y1);
     for (const level of [cell.levels.near, cell.levels.far]) for (const batch of Object.values(level)) {
-      batch.owner = owner; batch.lot = lot;
+      batch.owner = owner; batch.lot = lot; batch.elevation=base.box.elevation;
     }
     return cell.levels;
   }

@@ -121,6 +121,8 @@ export function addGarageBlocks(city: City, map: CityMap, version: 1 | 2): void 
         zone: lot.zone, lot: lot.id, garage: true }) - 1;
       const k = existing ?? city.interiors.length;
       city.interiors[k] = room;
+      // An appended room needs a counter without changing the legacy property list.
+      if (!place.counter) room.place = { ...place, counter: { x: room.counter.x, y: room.counter.y } };
       homes.push({ lot: lot.id, bay, room: k, shell, drive, gate, rear });
       for (const edge of [shell.y0, shell.y1]) wall(rect(back, end, edge - .12, edge + .12), 3, b.wall);
       // Low timber enclosure. A hinged gate shares the regular door simulation.

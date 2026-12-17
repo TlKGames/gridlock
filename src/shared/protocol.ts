@@ -91,6 +91,7 @@ export interface PaymentReceipt {
   id: string; request: string; sender: string; recipient: string; amount: number; note?: string;
 }
 export type C2S =
+  | { t: 'mapStats' }
   | import('./commercial').FleetCommand
   | import('./fishing').FishCommand
   | import('./ome').OMeCommand
@@ -472,6 +473,7 @@ export interface SalvageSave {
 export interface SalvageMark { x: number; y: number; label: string }
 
 export type S2C =
+  | { t: 'mapStats'; residents:number[]; jobs:number[] }
   | { t: 'fleet'; view: import('./commercial').FleetView | null }
   | { t:'fishBoard'; board:import('./fishingLog').FishBoard }
   | { t:'holder'; pid:number; slot:number; pose?:import('./fishing').HolderPose }

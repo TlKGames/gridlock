@@ -1,3 +1,4 @@
+import { MapLayers } from './mapLayers';
 import { portrait } from '../story/portrait';
 import { drawTow, drawTractor, drawYard } from './impoundIcon';
 import { drawWorks } from './worksMarks';
@@ -58,6 +59,7 @@ const JOB_COLOR = '#ffd21f';
 
 
 export class BigMap {
+  readonly layers: MapLayers;
   private baked: HTMLCanvasElement;
   private cx = MAP_W / 2;
   private cy = MAP_H / 2;
@@ -79,7 +81,8 @@ export class BigMap {
   /** Another player picked: the waypoint follows them. */
   onFollow: (p: PlayerInfo) => void = () => {};
 
-  constructor(private root: HTMLElement, private canvas: HTMLCanvasElement, private map: CityMap) {
+  constructor(private root: HTMLElement, private canvas: HTMLCanvasElement, private map: CityMap, request=()=>{}) {
+    this.layers=new MapLayers(root,map,request);
     this.baked = bakeCityMap(map, 1);
     const venues = cardVenues(map.city);
     // Card rooms with their own pin (a casino's floor) list their games on its hover label.
@@ -125,6 +128,7 @@ export class BigMap {
   }
 
   open(x: number, y: number): void {
+    this.layers?.open();
     const ground = groundOf(x, y);
     this.margin=offshore(ground.x,ground.y)>0?OFFSHORE_LIMIT:0;
     this.center(ground.x, ground.y);
@@ -213,29 +217,33 @@ export class BigMap {
     ctx.imageSmoothingEnabled = this.zoom < 1.5;
     const [ox, oy] = this.toScreen(0, 0);
     ctx.drawImage(this.baked, ox, oy, MAP_W * this.zoom, MAP_H * this.zoom);
+    const sample=this.padMode ? null : this.mouse;
+    const focus=this.layers?.draw(ctx,ox,oy,this.zoom,this.toWorld(sample?.x??w/2,sample?.y??h/2));
     this.labels(ctx);
     this.route(ctx, f);
     this.pins = [];
-    drawTransit(ctx, this.map.city, f.transit, (x, y) => this.toScreen(x, y), false, this.hidden, this.pins);
-    if (!this.hidden.has('impound')) drawYard(ctx,this.map.city,(x,y) => this.toScreen(x,y),false,this.pins);
-    if (!this.hidden.has('heavyYard')) drawYard(ctx,this.map.city,(x,y) => this.toScreen(x,y),false,this.pins,true);
-    if (!this.hidden.has('heavyTruck')) drawTow(ctx, f.heavyTowTruck, (x,y) => this.toScreen(x,y), false, this.pins);
-    if (!this.hidden.has('yardTractor')) drawTractor(ctx, f.yardTractor, (x,y) => this.toScreen(x,y), false, this.pins);
-    if (!this.hidden.has('towTruck')) drawTow(ctx, f.towTruck, (x,y) => this.toScreen(x,y), false, this.pins);
-    if (!this.hidden.has('works')) drawWorks(ctx, f.works, (x, y) => this.toScreen(x, y), false, this.pins);
-    // Place pins are gathered, then drawn grouped when zoomed out (mapClusters.ts).
-    const marks: PinMark[] = [];
-    const mark = (x: number, y: number, color: string, glyph: string, label: string, r = 9, ring?: string) => {
-      const [px, py] = this.toScreen(x, y);
-      if (px > -20 && py > -20 && px < w + 20 && py < h + 20) marks.push({ x: px, y: py, color, glyph, r, label, ring });
-    };
-    this.properties(ctx, f, mark); // each kind hides with its own toggle
-    for (const p of this.places) if (!this.hidden.has(p.key)) mark(p.x, p.y, p.color, p.glyph, p.label, p.r);
-    this.legend.count('cards', f.cards.length);
-    if (!this.hidden.has('cards')) for (const v of f.cards) mark(v.x, v.y, CARD_ICON.color, CARD_ICON.glyph, venueLabel(v));
-    drawPins(ctx, marks, this.zoom, this.pins, pin);
-    this.legend.count('yours', f.blips.filter((b) => b.kind === 'yours').length);
-    this.blips(ctx, f.blips);
+    if (!focus) {
+      drawTransit(ctx, this.map.city, f.transit, (x, y) => this.toScreen(x, y), false, this.hidden, this.pins);
+      if (!this.hidden.has('impound')) drawYard(ctx,this.map.city,(x,y) => this.toScreen(x,y),false,this.pins);
+      if (!this.hidden.has('heavyYard')) drawYard(ctx,this.map.city,(x,y) => this.toScreen(x,y),false,this.pins,true);
+      if (!this.hidden.has('heavyTruck')) drawTow(ctx, f.heavyTowTruck, (x,y) => this.toScreen(x,y), false, this.pins);
+      if (!this.hidden.has('yardTractor')) drawTractor(ctx, f.yardTractor, (x,y) => this.toScreen(x,y), false, this.pins);
+      if (!this.hidden.has('towTruck')) drawTow(ctx, f.towTruck, (x,y) => this.toScreen(x,y), false, this.pins);
+      if (!this.hidden.has('works')) drawWorks(ctx, f.works, (x, y) => this.toScreen(x, y), false, this.pins);
+      // Place pins are gathered, then drawn grouped when zoomed out (mapClusters.ts).
+      const marks: PinMark[] = [];
+      const mark = (x: number, y: number, color: string, glyph: string, label: string, r = 9, ring?: string) => {
+        const [px, py] = this.toScreen(x, y);
+        if (px > -20 && py > -20 && px < w + 20 && py < h + 20) marks.push({ x: px, y: py, color, glyph, r, label, ring });
+      };
+      this.properties(ctx, f, mark); // each kind hides with its own toggle
+      for (const p of this.places) if (!this.hidden.has(p.key)) mark(p.x, p.y, p.color, p.glyph, p.label, p.r);
+      this.legend.count('cards', f.cards.length);
+      if (!this.hidden.has('cards')) for (const v of f.cards) mark(v.x, v.y, CARD_ICON.color, CARD_ICON.glyph, venueLabel(v));
+      drawPins(ctx, marks, this.zoom, this.pins, pin);
+      this.legend.count('yours', f.blips.filter((b) => b.kind === 'yours').length);
+      this.blips(ctx, f.blips);
+    }
     if (!this.hidden.has('players')) this.people(ctx, f);
     if (this.padMode) crosshair(ctx, w / 2, h / 2);
     // A pad's crosshair names what it's on (a player: that A makes the waypoint follow them).

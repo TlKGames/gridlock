@@ -1,3 +1,4 @@
+import {reliefOf} from '../../shared/world/districtRelief';
 // The city map image shared by the radar and the big map: dark land, streets drawn as streets,
 // blocks in muted zone colors, buildings, and gang turf hatched in the gang's color.
 import { MOUTH, WATER, riverShare } from '../../shared/world/waterways';
@@ -122,7 +123,16 @@ export function bakeCityMap(map: CityMap, scale: number): HTMLCanvasElement {
     ctx.fillStyle = s.lanes > 1 ? MAP_COLORS.arterial : MAP_COLORS.road;
     const half = s.width / 2;
     const x0 = Math.min(s.x0, s.x1), x1 = Math.max(s.x0, s.x1), y0 = Math.min(s.y0, s.y1), y1 = Math.max(s.y0, s.y1);
-    if (s.axis === 'h') ctx.fillRect(x0, (y0 + y1) / 2 - half, x1 - x0, half * 2);
+    const bend=reliefOf(city)?.bends.get(s.id);
+    if(bend){
+      ctx.save();ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=s.width;
+      ctx.beginPath();ctx.moveTo(x0,y0);
+      bend.offsets.forEach((d,i)=>{
+        const a=bend.start+i*bend.step;
+        ctx.lineTo(bend.horizontal?a:bend.center+d,bend.horizontal?bend.center+d:a);
+      });
+      ctx.lineTo(x1,y1);ctx.stroke();ctx.restore();
+    }else if (s.axis === 'h') ctx.fillRect(x0, (y0 + y1) / 2 - half, x1 - x0, half * 2);
     else ctx.fillRect((x0 + x1) / 2 - half, y0, half * 2, y1 - y0);
   }
   // The railway: a dark line with cross ties, its stations as blocks.

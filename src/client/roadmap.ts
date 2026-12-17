@@ -77,8 +77,9 @@ export const ROADMAP: RoadmapItem[] = [
   // Terrain and water, branches 704–712. Deep-sea fishing already has a card.
   { id: 'graded-streets', group: 'Terrain and water', title: 'Hills and curved roads', state: 'In progress',
     summary: 'Drive across rolling neighborhoods, bends and elevated crossings.',
-    details: 'Follow winding streets through hills, across bridges and under elevated roads. Homes and sidewalks will meet the street at different heights. Whole neighborhoods and curved lanes are next.',
-    progress: [{ change: 704, line: 'First graded residential junctions and level home sites.' }] },
+    details: 'Follow rolling streets through neighborhoods and across river bridges. Expand the gentle bends to more routes as new layouts are built.',
+    progress: [{ change: 705, line: 'Raised residential blocks, curved roads and bridges, plus elevation, zoning, population and jobs on the full map.' },
+      { change: 704, line: 'First graded residential junctions and level home sites.' }] },
   { id: 'natural-banks', group: 'Terrain and water', title: 'Rivers and coastlines', state: 'In progress',
     summary: 'Follow bends in rivers and irregular shores shaped by the water.',
     details: 'Look for sheltered coves, eroded banks and river mouths where currents and habitats blend. Tides expose different parts of the shore.',

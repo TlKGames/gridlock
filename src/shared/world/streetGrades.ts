@@ -1,3 +1,4 @@
+import {reliefOf} from './districtRelief';
 import {yardDrive} from './pavement';
 import type { CityMap } from './city';
 import type { City } from './cityTypes';
@@ -14,10 +15,12 @@ export const TOE=2.35, CAP=2.8, GUTTER=.36;
 const cache=new WeakMap<City,StreetGrades>();
 const key=(x:number,y:number)=>Math.floor(x/64)+Math.floor(y/64)*65536;
 export class StreetGrades {
+  readonly district;
   readonly sites:GradeSite[]=[];
   private cells=new Map<number,GradeSite[]>();
   constructor(map:CityMap){
     const c=map.city;
+    this.district=reliefOf(c);
     if(UNIVERSE.id!=='bayhaven'||c.authored||c.terrain||!c.nodes)return;
     for(const n of c.nodes){
       const {x,y}=n;
@@ -50,6 +53,14 @@ export class StreetGrades {
           cell.push(site);this.cells.set(k,cell);
         }
     }
+  }
+  // Heights on the grid before bending, and at physical world coordinates.
+  survey(x:number,y:number){
+    return this.height(x,y)+(this.district?.height(x,y)??0);
+  }
+  surface(x:number,y:number){
+    const p=this.district?.transform(x,y,true);
+    return p?this.survey(p.x,p.y):this.survey(x,y);
   }
   height(x:number,y:number){
     const sites=this.cells.get(key(x,y));
@@ -85,6 +96,7 @@ export class StreetGrades {
         }
       }
     }
+    this.district?.cuts(x,y,size,xs,ys);
     const within=(set:Set<number>,a:number)=>[...set].filter(t=>t>a&&t<a+size).sort((a,b)=>a-b);
     return {xs:within(xs,x),ys:within(ys,y)};
   }

@@ -1,3 +1,4 @@
+import {DistrictRelief,reliefOf} from './districtRelief';
 import {beachBed,seaHeight,bankBed} from './coastHeight';
 import { UNIVERSE } from '../packs';
 import { DEFAULT_REGION } from '../regions';
@@ -192,7 +193,7 @@ export function generateCity(seed: number, options: { suburbanLayout?: 1 | 2; ga
   city.obstacles.splice(stallIndex, 0, ...stallObstacles(city));
   if (options.garageBlock !== false) addGarageBlocks(city, map, options.suburbanLayout ?? 2);
   city.region=DEFAULT_REGION;
-  if(UNIVERSE.id==='bayhaven') addInland(city);
+  if(UNIVERSE.id==='bayhaven'){addInland(city);new DistrictRelief(map);}
   return city;
 }
 
@@ -283,7 +284,8 @@ export class CityMap {
     if (a) return a.water.some((p) => inPoly(p, x, y)) && !this.onBridge(x, y);
     const r = this.river;
     if (r && y > r.y0 && y < r.y1) {
-      for (const b of this.city.bridges) if (x >= b.x0 && x <= b.x1) return false;
+      const px=reliefOf(this.city)?.transform(x,y,true)?.x??x;
+      for (const b of this.city.bridges) if (px >= b.x0 && px <= b.x1) return false;
       return !this.onDock(x, y)&&(bankBed(this,x,y)??-Infinity)<seaHeight(this.city);
     }
     if(inlandAt(this.city.inland,x,y)) return true;
@@ -299,6 +301,8 @@ export class CityMap {
     // A hand-made map: on one of its roads (world/authored.ts).
     if (this.city.authored) return this.roadUnder(x, y, false) !== null;
     if (this.isWater(x, y)) return false;
+    const plan=reliefOf(this.city)?.transform(x,y,true);
+    if(plan){x=plan.x;y=plan.y;}
     const block = this.blockAt(x, y);
     return !block || (!!block.court && inCourt(block.court, x, y));
   }
@@ -355,6 +359,15 @@ export class CityMap {
         const len = segLength(s), t = Math.max(0, Math.min(len, (x - s.x0) * s.ux + (y - s.y0) * s.uy!));
         const d = (s.x0 + s.ux * t - x) ** 2 + (s.y0 + s.uy! * t - y) ** 2;
         if (d < bd) { bd = d; best = s; bt = t; }
+        continue;
+      }
+      const bend=reliefOf(this.city)?.bends.get(si);
+      if(bend){
+        const a=s.axis==='h'?x:y,off=bend.offset(a);
+        const start=s.axis==='h'?s.x0:s.y0,end=s.axis==='h'?s.x1:s.y1;
+        const t=Math.min(end-start,Math.max(0,a-start));
+        const d=(a-start-t)**2+((s.axis==='h'?y:x)-bend.center-off)**2;
+        if(d<bd){bd=d;best=s;bt=t;}
         continue;
       }
       const len = s.axis === 'h' ? s.x1 - s.x0 : s.y1 - s.y0;

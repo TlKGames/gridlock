@@ -1,3 +1,4 @@
+import {reliefOf} from '../../shared/world/districtRelief';
 import { DISTRICTS } from '../../shared/packs';
 import { addAtms } from './atms';
 import { addPhoneKiosks } from './booths';
@@ -181,7 +182,9 @@ export class CityMeshes {
         const color = colors.get(DISTRICTS[district].name)!;
         for (const mass of ms) mass.wall = color;
       }
-      if (homes.draw(b, lot, bi, ms[0].base, owner)) continue; // a trailer home (houseModels.ts)
+      const elevation=reliefOf(city)?.height((b.rect.x0+b.rect.x1)/2,(b.rect.y0+b.rect.y1)/2)??0;
+      for(const batch of Object.values(out))batch.elevation=elevation;
+      if (homes.draw(b, lot, bi, ms[0].base+elevation, owner)) continue; // a trailer home (houseModels.ts)
       const rear = lot?.courtYard && city.blocks[lot.block].court?.homes.find(g => g.lot === lot.id)?.rear;
       masses.push(...ms.map((m) => ({ ...m, lot: b.lot, owner, rear: rear && m.base === 0 ? rear.y - m.r.y0 : 0, front: lot?.front ?? -1, wallBases: wallBases(m, ms), door: doorAlong(m, lot) })));
       // A turned building (a hand-made map): a house gets its pitched roof (and often a stovepipe),
@@ -203,7 +206,7 @@ export class CityMeshes {
       const gang = lot ? turfGang(city, turfDistrict(city.blocks[lot.block])) : null;
       if (gang) for (const s of graffitiSpots(b, lot, ms, deco)) this.graffitiSpots.push({ ...s, gang });
     }
-    for (const batch of Object.values(out)) batch.owner = -1;
+    for (const batch of Object.values(out)) {batch.owner = -1;batch.elevation=0;}
     addFireEscapes(city, out.box);
     yield* this.buildMasses(scene, masses, rng);
     yield;
@@ -240,6 +243,7 @@ export class CityMeshes {
       if (o.kind === 'depot' && depots) continue; // worksView.ts
       if (o.kind === 'container' && boxes) continue;
       const r = o.rect;
+      obs.elevation=reliefOf(city)?.height((r.x0+r.x1)/2,(r.y0+r.y1)/2)??0;
       // Turned (a hand-made map); drawing only, so an angle is fine here.
       if (o.obb) obs.add(o.obb.cx, 0, o.obb.cy, o.obb.hl * 2, o.h, o.obb.hw * 2, o.color, Math.atan2(-o.obb.uy, o.obb.ux));
       else obs.add((r.x0 + r.x1) / 2, 0, (r.y0 + r.y1) / 2, r.x1 - r.x0, o.h, r.y1 - r.y0, o.color);
@@ -302,7 +306,7 @@ export class CityMeshes {
       const n = group.length;
       const geo = base.clone();
       const wall = new Float32Array(n * 3), roof = new Float32Array(n * 3), win = new Float32Array(n * 4);
-      const rear = new Float32Array(n), bases = new Float32Array(n * 4), door = new Float32Array(n * 4);
+      const pads = new Float32Array(n), rear = new Float32Array(n), bases = new Float32Array(n * 4), door = new Float32Array(n * 4);
       const mesh = new THREE.InstancedMesh(geo, mat, n);
       group.forEach((ms, i) => {
         const r = ms.r, o = ms.o;
@@ -311,6 +315,8 @@ export class CityMeshes {
           xa.set(o.ux, 0, o.uy); za.set(-o.uy, 0, o.ux);
           m4.makeBasis(xa, ya, za).scale(sv.set(o.hl * 2, ms.h - ms.base, o.hw * 2)).setPosition(o.cx, ms.base, o.cy);
         } else m4.makeScale(r.x1 - r.x0, ms.h - ms.base, r.y1 - r.y0).setPosition((r.x0 + r.x1) / 2, ms.base, (r.y0 + r.y1) / 2);
+        pads[i]=reliefOf(this.city)?.height(m4.elements[12],m4.elements[14])??0;
+        m4.elements[13]+=pads[i];
         mesh.setMatrixAt(i, m4);
         if (ms.owner >= 0) ownInstance(ms.owner, mesh, i, m4);
         // Color.set() converts sRGB hex to the linear working space already.
@@ -322,6 +328,7 @@ export class CityMeshes {
         door[i * 4] = ms.door;
         rear[i] = ms.rear ?? 0;
       });
+      geo.setAttribute('aPad',new THREE.InstancedBufferAttribute(pads,1));
       geo.setAttribute('aRear', new THREE.InstancedBufferAttribute(rear, 1));
       geo.setAttribute('aDoor', new THREE.InstancedBufferAttribute(door, 4));
       geo.setAttribute('aWall', new THREE.InstancedBufferAttribute(wall, 3));

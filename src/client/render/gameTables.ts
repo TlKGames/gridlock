@@ -1,3 +1,4 @@
+import {groundAt} from '../../shared/world/terrain';
 // The card and casino tables as furniture (art/furniture.py models, loaded by render/models.ts):
 // each table spot (world/tables.ts) gets its game's model, stretched to the spot's footprint and
 // turned so its dealer's side is away from where you stand (a slot machine's front toward you),
@@ -100,7 +101,7 @@ export class GameTables {
     }
     group.scale.set(sx, 1, sz);
     // (Lifted onto the counter it stands on.)
-    group.position.set(cx - ((box.min.x + box.max.x) / 2) * sx * Math.cos(rot) - ((box.min.z + box.max.z) / 2) * sz * Math.sin(rot), spot.prop?.on ?? 0,
+    group.position.set(cx - ((box.min.x + box.max.x) / 2) * sx * Math.cos(rot) - ((box.min.z + box.max.z) / 2) * sz * Math.sin(rot), (spot.prop?.on ?? 0)+groundAt(cx,cy),
       cy + ((box.min.x + box.max.x) / 2) * sx * Math.sin(rot) - ((box.min.z + box.max.z) / 2) * sz * Math.cos(rot));
     group.rotation.y = rot;
     this.put(group, spot.interior);
@@ -128,7 +129,7 @@ export class GameTables {
     }
     // The model faces -Z (its front, +Y in Blender, is -Z here): turn that toward the table.
     const dx = tx - x, dy = ty - y, d = Math.hypot(dx, dy) || 1;
-    g.position.set(x + (dx / d) * 0.05, 0, y + (dy / d) * 0.05);
+    g.position.set(x + (dx / d) * 0.05, groundAt(x,y), y + (dy / d) * 0.05);
     g.rotation.y = Math.atan2(-dx, -dy);
     this.put(g, room);
   }

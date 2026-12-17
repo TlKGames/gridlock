@@ -1,3 +1,4 @@
+import {groundAt} from '../../shared/world/terrain';
 // What players have put down in their rooms (shared/placing.ts): each thing as its furniture model
 // (art/grow.py), drawn while its room is the open one; a lamp's light on what's under it; and the
 // ghost of what you're placing (game/build.ts), green where it fits, red where it doesn't.
@@ -48,7 +49,7 @@ export class PlacedView {
     o.userData.stage = p.stage;
     o.userData.wilt = p.wilt;
     if (p.stage !== undefined) crop(o, spec.model, p.stage, !!p.wilt, color => this.material(color, new THREE.Color(color), 'fixed'));
-    o.position.set(p.x, 0, p.y);
+    o.position.set(p.x, groundAt(p.x,p.y), p.y);
     o.rotation.y = -p.r * Math.PI / 2;
     o.visible = p.k === this.open;
     this.root.add(o);
@@ -99,7 +100,7 @@ export class PlacedView {
     }
     const o = this.ghost.obj, mat = g.ok ? this.okMat : this.noMat;
     o.traverse((c) => { if (c instanceof THREE.Mesh) c.material = mat; });
-    o.position.set(g.x, 0.01, g.y);
+    o.position.set(g.x, groundAt(g.x,g.y)+0.01, g.y);
     o.rotation.y = -g.r * Math.PI / 2;
   }
 
@@ -108,7 +109,7 @@ export class PlacedView {
     for (const p of this.list) {
       const spec = placeSpec(p.i);
       if (p.k !== this.open || !spec?.light) continue;
-      layer.put(p.x, p.y, 0.03, spec.light, 1, 0, 1, 0.8, 0.5, 0.16);
+      layer.put(p.x, p.y, groundAt(p.x,p.y)+0.03, spec.light, 1, 0, 1, 0.8, 0.5, 0.16);
     }
   }
 

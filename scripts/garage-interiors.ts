@@ -40,6 +40,7 @@ function checkRooms(seed: number) {
     assert(!rooms.has(h.room), label);
     rooms.add(h.room);
     assert.equal(room.layout, 'home', label);
+    assert.deepEqual(room.place.counter, { x: room.counter.x, y: room.counter.y }, label);
     assert.equal(room.place.lot, h.lot, label);
     assert.equal(city.buildings[room.building].lot, h.lot, label);
   }

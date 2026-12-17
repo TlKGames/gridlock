@@ -566,7 +566,7 @@ export class Game {
       else if (c === 'back') this.bigMap.close();
       else this.bigMap.nav(c);
     };
-    this.bigMap = new BigMap(this.hud.bigmap, this.hud.bigmapCanvas, this.map);
+    this.bigMap = new BigMap(this.hud.bigmap, this.hud.bigmapCanvas, this.map, () => this.conn.send({t:'mapStats'}));
     // The city map open: the mouse is let go and shows, to drag, zoom and click the map, and the
     // game's controls stop (you stand, a car rolls on with no gas) until it closes.
     const phoneCursor = this.input.wantsCursor;
@@ -898,6 +898,7 @@ export class Game {
         this.meetCard.show(m.ped, m.card);
         if (m.says) this.talk.reply(m.card[0], m.says, m.ped);
         break;
+      case 'mapStats': this.bigMap.layers.receive(m); break;
       case 'inspect': this.inspect.answer(m); break;
       case 's':
         this.hitFrame = m.hf ?? 0;

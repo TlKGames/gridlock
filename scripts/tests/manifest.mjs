@@ -133,6 +133,7 @@ export const CHECKS = [
   { script: 'jail-restart', covers: ['src/server/fate.ts', 'src/server/characters.ts', 'src/server/game/systems/{jail,players}.ts', 'src/shared/hardcore.ts', 'src/server/game/items/gearSave.ts'] },
   { script: 'commercial-fishing', covers: ['src/shared/commercial.ts','src/server/game/systems/{commercial,moorings,crews}.ts','src/client/hud/commercial.ts','src/server/room.ts'] },
   { script: 'boats', covers: ['src/shared/sim/{boat,offshore}.ts','src/client/hud/bigMap.ts','src/client/render/coastalWater.ts'] },
+  { script: 'district-relief', covers: ['src/shared/world/districtRelief.ts','src/client/{hud/mapLayers,game/route}.ts','src/server/game/mapStats.ts'] },
   { script: 'street-grades', covers: ['src/shared/world/{alignment,streetGrades,pavement,collision}.ts','src/client/render/{streetGround,groundAtlas,streetDrainage,cityScene}.ts'] },
   { script: 'tidal-coast', covers: ['src/shared/world/{coastHeight,city,bathymetry,collision}.ts','src/client/render/{beaches,coastalWater,shoreWorks,water,waterSurface}.ts','src/server/game/world.ts'] },
   { script: 'swimming', covers: ['src/shared/world/{waterways,bathymetry,yardLayout}.ts','src/server/game/systems/{players,movement}.ts','src/client/game/predict.ts','src/client/render/{waterPose,worldView,basinWater,waterSurface}.ts'] },

@@ -1,3 +1,4 @@
+import {reliefOf} from '../../shared/world/districtRelief';
 import * as THREE from 'three';
 import type { City } from '../../shared/world/cityTypes';
 import { parkPieces } from '../../shared/world/parkLayout';
@@ -95,7 +96,7 @@ export function addBasins(scene:THREE.Scene,city:City){
   const pools:THREE.Matrix4[]=[],bowls:THREE.Matrix4[]=[],jets:THREE.Matrix4[]=[];
   for(const lot of city.lots)if(lot.use==='yard'){
     const p=yardBack(lot).pool;
-    if(p)pools.push(rectPosition(p,.047));
+    if(p)pools.push(rectPosition(p,.047+(reliefOf(city)?.height(p.x0,p.y0)??0)));
   }
   for(const p of parkPieces(city))if(p.kind==='fountain'){
     const r=p.r??4,k=THREE.MathUtils.clamp(r/4,.45,1.25);

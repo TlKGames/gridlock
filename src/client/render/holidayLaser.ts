@@ -14,7 +14,7 @@ export interface Patch { o: V; a: V; b: V }
 /** One projector: where it stands (ground x, y) facing `angle`, its surfaces and its dots (on patch
  *  `k` at `u` along and `v` up it, drifting `s` of its length a second, in `color`); `owner` the house. */
 export interface Laser {
-  x: number; y: number; angle: number; owner: number; patches: Patch[];
+  x: number; y: number; z?: number; angle: number; owner: number; patches: Patch[];
   dots: { k: number; u: number; v: number; s: number; color: number }[];
 }
 
@@ -65,7 +65,7 @@ export class LaserView {
     for (const l of lasers) {
       const p = new THREE.Group();
       p.add(new THREE.Mesh(box, dark), new THREE.Mesh(stake, dark), new THREE.Mesh(lens, lit));
-      p.position.set(l.x, 0, l.y);
+      p.position.set(l.x, l.z ?? 0, l.y);
       p.rotation.y = -l.angle;
       group.add(p);
     }

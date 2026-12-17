@@ -1,3 +1,4 @@
+import {reliefOf} from './districtRelief';
 // Street level (street audit G1): the land is at 0 (sidewalks, lots, parks, yards, building floors,
 // the quays) and the roadway a curb's height (13 cm) below it, so the curb is the step down to
 // the road. The curb drops to the road where people cross at a junction and across every driveway,
@@ -209,6 +210,8 @@ export function blockLift(map: CityMap, b: Block, x: number, y: number): number 
 /** The ground's height at (x, y) over the flat town (m): 0 on the land, -KERB_H on the road. */
 export function streetLift(map: CityMap, x: number, y: number): number {
   if (x >= LEVEL_BAND || !raisedPavements(map)) return 0;
+  const plan=reliefOf(map.city)?.transform(x,y,true);
+  if(plan){x=plan.x;y=plan.y;}
   const b = map.blockAt(x, y);
   if (b) return blockLift(map, b, x, y);
   return roadAt(map, x, y) ? roadZ(map, x, y) : 0;

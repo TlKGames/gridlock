@@ -1,3 +1,4 @@
+import { mapStats } from './game/mapStats';
 // A room: one shared city, up to RULES.maxPlayers players, its own fixed-rate simulation.
 import { PROPERTIES, RADIO, RULES, UNIVERSE, VEHICLES, ZONES } from '../shared/packs';
 import { type C2S, Mode, type NetReport, MAX_RECOVERY_TICKS, PLAYER_COLORS, type Profile, type S2C, SNAP_EVERY, TICK_BUDGET_MS, TICK_HZ } from '../shared/protocol';
@@ -176,6 +177,7 @@ export class Room {
    *  (the server's copy of the character), dropped from here once it's kept. */
   private dirty = new Map<string, CharacterWrite>();
   /** When each player joined (their play time: sendSave). */
+  private mapRequest = new WeakMap<Player, number>();
   private since = new WeakMap<Player, number>();
   private profiles: Record<string, SavedProfile>;
   /** Bail paid in full, owed back when the sentence would have ended (systems/bail.ts). */
@@ -952,6 +954,13 @@ export class Room {
           this.sendSave(pl);
         }
         break;
+      case 'mapStats': {
+        const now = Date.now();
+        if (now - (this.mapRequest.get(pl) ?? 0) < 500) break;
+        this.mapRequest.set(pl, now);
+        pl.send(mapStats(this.world.city, this.census, now) satisfies S2C);
+        break;
+      }
       case 'inspect': {
         const kind = msg.kind ?? 'entity';
         const observer = this.world.peds.get(pl.pid);

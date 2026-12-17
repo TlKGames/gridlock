@@ -47,7 +47,8 @@ export function takeoff(w: StaticWorld, s: VehicleSpec, b: Body, x: number, y: n
     const mid = (map.river.y0 + map.river.y1)/2;
     if ((y-mid)*(b.y-mid) <= 0 && y !== mid) {
       const t = (mid-y)/(b.y-y), at = x+(b.x-x)*t;
-      if (map.city.bridges.some(q => at > q.x0+s.width/2 && at < q.x1-s.width/2)) {
+      const px=w.grades?.district?.transform(at,mid,true)?.x??at;
+      if (map.city.bridges.some(q => px > q.x0+s.width/2 && px < q.x1-s.width/2)) {
         b.flight = ay * .105 * p.lift;
         return 1-t;
       }

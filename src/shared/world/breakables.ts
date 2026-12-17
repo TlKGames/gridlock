@@ -1,3 +1,4 @@
+import {reliefOf} from './districtRelief';
 // Street furniture vehicles can knock over (packs/streetProps.ts): where the city puts it, a grid to
 // find it near a point, and what a vehicle does when it meets one. Worked out from the city alone, so
 // the server, the client's prediction and the drawing agree. Fast enough, a vehicle knocks it flat
@@ -124,7 +125,10 @@ export class Breakables {
         }
       }
     }
+    const field=reliefOf(city);
     this.list.forEach((p, i) => {
+      const moved=field?.transform(p.x,p.y);
+      if(moved){p.x=moved.x;p.y=moved.y;}
       const k = this.key(Math.floor(p.x / CELL), Math.floor(p.y / CELL));
       const arr = this.cells.get(k);
       if (arr) arr.push(i); else this.cells.set(k, [i]);

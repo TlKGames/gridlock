@@ -29,3 +29,20 @@ Seed 1337 produced 10 graded junctions on layout 2 and 18 on layout 1. Seed 42 p
 NPC walking and driving both failed on the #703 baseline. The walking fix excludes garage court lanes from sidewalk detours and permits a tighter search near court entrances. The driving fix sizes upper-floor strips when the map is installed, including when a tool loads level helpers before Bayhaven. Production Bayhaven already used the wider strips. Both original checks passed unchanged.
 
 The regression pass covered street grades and curves, driving and walking, vehicle launches, rail, boats, bridges, tides, swimming, cameras, garage saves, suburban layouts, rendering, snow and interiors. The browser checks covered the roadmap at nine sizes and an isolated street scene. A live multiplayer drive remains a playtest item.
+
+## 705 playtest
+
+Use Bayhaven seed 1337 and suburban layout 2. The survey grid, junctions, lot and property IDs stay fixed. The generator raises 54 eligible residential blocks and bends 11 road segments and five inner bridge spans. The exact selection depends on the seed and layout. Court garages, railway clearances and river landings stay clear of the new hills.
+
+- Drive east along y = 581 from x = 1980 through Eastfield toward Pine Acres. Follow the yellow center lines and check the sidewalk edges, driveways, fences and house entrances on both sides. Look at the road again from above.
+- Follow the north–south road at x = 2235 over the river around y = 1271. Try a GPS route in both directions and take a boat across under the bridge. The deck, rails, depth mask and traffic share the bend.
+- Open the full map. Elevation shows feet relative to the city's original ground plane. The color raster samples every five meters and the cursor reads the ground at its exact position. Zoning shows the generated land use of each block.
+- Population counts living local residents by home block. Jobs counts filled primary jobs by workplace. Neither is a live pedestrian count. Only block totals travel to the client, on demand and every 30 seconds while viewing a census layer. Standard restores the regular pins and filters.
+
+The curves return to the existing grid before junctions. They keep the original intersection connections and fit inside the right of way. The river channel and coast outlines remain scheduled for 706.
+
+## 705 audit
+
+The district-relief check exercises both directions of GPS travel, curb offsets, deck contact, upper floors, census messages and NPC steering. On seed 1337 the fresh room reported 8,220 housed residents and 5,687 primary jobs. The test sedan stayed within 0.03 m of its lane center on the sampled avenue. The street-grades check measured less than 0.015 m of error across 117,927 sampled triangles. The snow-state check covers 324 bridge approach positions across three seeds before and after switching terrain detail.
+
+The interiors check also failed on main at 81d144e. Two appended homes on seed 606 lacked a counter location on the room's place record. Appended rooms now retain that position locally without changing the original property list. Garage compatibility tests check counter positions as well as saved room IDs.

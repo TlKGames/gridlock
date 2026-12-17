@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 705, date: '2026-12-16', title: 'Bayhaven hills and city maps', items: [
+    'Drive through rolling residential blocks and follow gentle bends on selected avenues and river bridges. GPS routes follow the new lanes.',
+    'Open the full map and choose Elevation, Zoning, Population or Jobs. Point at a block for its land use, elevation in feet or census counts. Choose Standard to bring back place icons.',
+  ] },
   { id: 704, date: '2026-12-16', title: 'Rolling streets', items: [
     'Drive up and down gentle grades at selected residential intersections. Sidewalks meet level home sites, and nearby streets rise and dip with the terrain.',
     'Pedestrians can take a tighter route past parked vans without cutting through garage courts.',

@@ -15,7 +15,8 @@ export function streetDrainage(scene:THREE.Scene,map:CityMap){
       const point=(d:number,w:number)=>{
         const a=dir*d,b=side*((vertical?s.halfX:s.halfY)+w);
         const x=s.x+(vertical?b:a),y=s.y+(vertical?a:b);
-        return [x,grades.height(x,y)-(w<0?KERB_H:0),y];
+        const p=grades.district?.transform(x,y);
+        return [p?.x??x,grades.survey(x,y)-(w<0?KERB_H:0),p?.y??y];
       };
       const strip=(start:number,end:number,w0:number,w1:number,color:string,offset:number)=>{
         const c=new THREE.Color(color);

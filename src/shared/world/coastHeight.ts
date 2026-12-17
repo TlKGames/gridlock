@@ -1,3 +1,4 @@
+import {reliefOf} from './districtRelief';
 // Heights relative to the promenade. Each city owns its own clock, including
 // when several server rooms share a process. No additional save state.
 import type {City} from './cityTypes';
@@ -20,7 +21,8 @@ export function setTide(city:City,minutes:number){
 export const seaHeight=(city:City)=>tidal(city)?levels.get(city)??MEAN_SEA:0;
 export function waterLevel(map:CityMap,x:number,y:number){
   const s=map.shore,r=map.river;
-  return x<s.lo||x>s.hiX||y<s.lo||y>s.hiY||r&&y>r.y0&&y<r.y1?seaHeight(map.city):0;
+  if(x>=LEVEL_BAND)return 0;
+  return x<s.lo||x>s.hiX||y<s.lo||y>s.hiY||r&&y>r.y0&&y<r.y1?seaHeight(map.city):(reliefOf(map.city)?.height(x,y)??0);
 }
 
 // Keep the upper beach dry. A fixed intertidal slope continues six meters
@@ -71,7 +73,9 @@ export function coastLift(map:CityMap,x:number,y:number){
     if(map.onDock(x,y))return 0;
     return beachBed(map.city,x,y)??seaHeight(map.city);
   }
-  if(river&&y>river.y0&&y<river.y1&&!map.onDock(x,y)&&!map.city.bridges.some(b=>x>=b.x0&&x<=b.x1))
-    return bankBed(map,x,y)??seaHeight(map.city);
+  if(river&&y>river.y0&&y<river.y1&&!map.onDock(x,y)){
+    const px=reliefOf(map.city)?.transform(x,y,true)?.x??x;
+    if(!map.city.bridges.some(b=>px>=b.x0&&px<=b.x1))return bankBed(map,x,y)??seaHeight(map.city);
+  }
   return 0;
 }

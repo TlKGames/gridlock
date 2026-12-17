@@ -5,7 +5,7 @@ import { markBuilding } from './buildingPicking';
 import { isSmall, smallDetail } from './detailReach';
 import { ownInstance } from './hideable';
 
-interface Inst { x: number; y: number; z: number; sx: number; sy: number; sz: number; rot: number; rise?: number; color: string; owner: number; lot?: number }
+interface Inst { x: number; y: number; z: number; sx: number; sy: number; sz: number; rot: number; rise?: number; skew?:number; color: string; owner: number; lot?: number }
 
 export const TILE = 160;
 
@@ -36,12 +36,13 @@ export class Batch {
   /** Instances added from now on belong to this owner (a building that can be hidden; -1 none). */
   owner = -1;
   lot?: number;
+  elevation=0;
 
   constructor(private geo: THREE.BufferGeometry, private mat: THREE.Material, private shadows: { cast: boolean; receive: boolean } = { cast: true, receive: true }) {}
 
   /** (x, z) is the ground position in world meters, y the base height. */
-  add(x: number, y: number, z: number, sx: number, sy: number, sz: number, color: string, rot = 0, rise?: number): void {
-    this.items.push({ x, y, z, sx, sy, sz, rot, rise, color, owner: this.owner, lot: this.lot });
+  add(x: number, y: number, z: number, sx: number, sy: number, sz: number, color: string, rot = 0, rise?: number, skew?:number): void {
+    this.items.push({ x, y:y+this.elevation, z, sx, sy, sz, rot, rise, skew, color, owner: this.owner, lot: this.lot });
   }
 
   get size(): number {
@@ -83,6 +84,7 @@ export class Batch {
       m.compose(p.set(it.x, it.y, it.z), q, s.set(it.sx, it.sy, it.sz));
       // Rise from one end of local Z to the other, keeping both ends vertical.
       if (it.rise) m.elements[9] = it.rise;
+      if (it.skew) m.elements[8] = it.skew;
       mesh.setMatrixAt(i, m);
       mesh.setColorAt(i, c.set(it.color));
       if (it.owner >= 0) ownInstance(it.owner, mesh, i, m);

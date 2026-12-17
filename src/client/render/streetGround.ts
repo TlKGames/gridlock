@@ -195,8 +195,8 @@ export function streetGround(map: CityMap, X0: number, Y0: number, size: number)
     if(cuts.length&&vs.length===4&&hint.y>0){
       const gap=(i:number)=>{
         const a=vs[i],b=vs[i+2];
-        return Math.abs(grades.height((a.x+b.x)/2,(a.y+b.y)/2)-
-          (grades.height(a.x,a.y)+grades.height(b.x,b.y))/2);
+        return Math.abs(grades.survey((a.x+b.x)/2,(a.y+b.y)/2)-
+          (grades.survey(a.x,a.y)+grades.survey(b.x,b.y))/2);
       };
       if(gap(0)>gap(1)+1e-6)vs.push(vs.shift()!);
     }
@@ -222,7 +222,7 @@ export function streetGround(map: CityMap, X0: number, Y0: number, size: number)
   }
 
   function tri(a: V, b: V, c: V): void {
-    const h=(p:V)=>p.h+(cuts.length?grades.height(p.x,p.y):0);
+    const h=(p:V)=>p.h+grades.survey(p.x,p.y);
     e1.set(b.x - a.x, h(b) - h(a), b.y - a.y);
     e2.set(c.x - a.x, h(c) - h(a), c.y - a.y);
     e1.cross(e2);
@@ -230,7 +230,8 @@ export function streetGround(map: CityMap, X0: number, Y0: number, size: number)
     if (e1.dot(hint) < 0) { e1.negate(); [b, c] = [c, b]; }
     e1.normalize();
     for (const p of [a, b, c]) {
-      pos.push(p.x - cx, h(p), p.y - cy);
+      const shifted=grades.district?.transform(p.x,p.y);
+      pos.push((shifted?.x??p.x) - cx, h(p), (shifted?.y??p.y) - cy);
       nrm.push(e1.x, e1.y, e1.z);
       // The paint sample, kept on this chunk's texture.
       uv.push(Math.min(1, Math.max(0, (p.sx - X0) / size)), 1 - Math.min(1, Math.max(0, (p.sy - Y0) / size)));

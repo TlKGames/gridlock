@@ -131,6 +131,17 @@ export class StaticWorld {
     // The road bridges' parapets, either side of the deck (drawn in render/water.ts); a hand-made
     // map's are its own obstacles (world/authored.ts).
     if (!city.authored) for (const b of city.bridges) {
+      const curve=this.grades?.district?.bridgeAt((b.x0+b.x1)/2);
+      if(curve){
+        for(let i=1;i<curve.offsets.length;i++)for(const side of [-1,1]){
+          const a=curve.offsets[i-1],z=curve.offsets[i],len=Math.hypot(z-a,curve.step);
+          const x=curve.center+side*(curve.half+BRIDGE_RAIL/2)+(a+z)/2,y=b.y0+(i-.5)*curve.step;
+          const ex=(Math.abs(z-a)+BRIDGE_RAIL)/2,ey=(curve.step+BRIDGE_RAIL)/2;
+          this.addBox({x0:x-ex,x1:x+ex,y0:y-ey,y1:y+ey,h:RAIL_HEIGHT,
+            o:{cx:x,cy:y,ux:(z-a)/len,uy:curve.step/len,hl:len/2+.015,hw:BRIDGE_RAIL/2}});
+        }
+        continue;
+      }
       this.addBox({ x0: b.x0 - BRIDGE_RAIL, x1: b.x0, y0: b.y0, y1: b.y1, h: RAIL_HEIGHT });
       this.addBox({ x0: b.x1, x1: b.x1 + BRIDGE_RAIL, y0: b.y0, y1: b.y1, h: RAIL_HEIGHT });
     }
@@ -254,7 +265,7 @@ export class StaticWorld {
 
   /** The ground's height at a point, and its rise per meter heading along (dx, dy). */
   private platformHeight(x: number, y: number): number {
-    return (this.grades?.height(x,y)??0)+(this.launchMap?coastLift(this.launchMap,x,y):0)+(this.ramp ? rampHeight(this.ramp, x, y) : 0) + (this.dock ? dockHeight(this.dock, x, y) : 0);
+    return (this.grades?.surface(x,y)??0)+(this.launchMap?coastLift(this.launchMap,x,y):0)+(this.ramp ? rampHeight(this.ramp, x, y) : 0) + (this.dock ? dockHeight(this.dock, x, y) : 0);
   }
   groundAt(x: number, y: number): number {
     const map = this.launchMap, river = map?.river;

@@ -1,3 +1,4 @@
+import {reliefOf} from '../../shared/world/districtRelief';
 // Ground-floor cutaways. The interior perimeter shares the exterior footprint:
 // the street can also see a room through its open entrance.
 import { markBuilding } from './buildingPicking';
@@ -171,6 +172,7 @@ export class Interiors {
 
   private build(i: Interior, k: number): THREE.Group {
     const group = new RoomRoot();
+    group.position.y=reliefOf(this.city)?.height((i.room.x0+i.room.x1)/2,(i.room.y0+i.room.y1)/2)??0;
     shown(group, false);
     this.rooms.set(k, group);
     this.scene.add(group);
@@ -350,6 +352,7 @@ export class Interiors {
     box.build(group);
     this.scene.add(group);
     markBuilding(group, i.place.lot);
+    group.position.y=reliefOf(this.city)?.height(g0.x,g0.y)??0;
     this.floor = { key, group };
   }
 

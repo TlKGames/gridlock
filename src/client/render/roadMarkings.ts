@@ -1,3 +1,4 @@
+import {reliefOf} from '../../shared/world/districtRelief';
 import { ZONES } from '../../shared/packs';
 import { paintedCurbs } from '../../shared/world/driveway';
 import { heavyImpound, impound, impoundAt } from '../../shared/world/impound';
@@ -21,6 +22,7 @@ export function buildRoadMarkings(scene: THREE.Scene, map: CityMap, overview?: C
   // Buried under deep snow (render/roadSnowLook.ts); light snow leaves it showing.
   const mat = withSnow(new THREE.MeshLambertMaterial({ polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), 2);
   mat.vertexColors = true;
+  const field=reliefOf(map.city);
   const tiles = new Map<number, { positions: number[]; colors: number[]; indices: number[] }>();
   const tint = new THREE.Color();
   const rect = (x: number, y: number, w: number, h: number, color: string): void => {
@@ -33,7 +35,8 @@ export function buildRoadMarkings(scene: THREE.Scene, map: CityMap, overview?: C
     // Over ground that isn't level (a bridge's ramp), in short pieces that follow it.
     const z = (px: number, py: number) => groundAt(px, py);
     const zs = [z(x, y), z(x + w, y), z(x, y + h), z(x + w, y + h), z(x + w / 2, y + h / 2)];
-    if (Math.max(...zs) - Math.min(...zs) > 0.002 && Math.max(w, h) > 0.5) {
+    const bend=field?.transform(x+w/2,y+h/2)||field?.transform(x,y)||field?.transform(x+w,y+h);
+    if ((bend||Math.max(...zs) - Math.min(...zs) > 0.002) && Math.max(w, h) > 0.5) {
       const n = Math.ceil(Math.max(w, h) / 0.5);
       for (let k = 0; k < n; k++) {
         if (w >= h) paint(x + (w * k) / n, y, w / n, h, color);
@@ -47,7 +50,10 @@ export function buildRoadMarkings(scene: THREE.Scene, map: CityMap, overview?: C
     if (!tile) { tile = { positions: [], colors: [], indices: [] }; tiles.set(key, tile); }
     // On the ground under each corner: the road a curb down from a parking lot's (world/pavement.ts).
     const i = tile.positions.length / 3, z = (px: number, py: number) => groundAt(px, py) + 0.005;
-    tile.positions.push(x, z(x, y), y, x, z(x, y + h), y + h, x + w, z(x + w, y + h), y + h, x + w, z(x + w, y), y);
+    for(const [px,py] of [[x,y],[x,y+h],[x+w,y+h],[x+w,y]]){
+      const p=field?.transform(px,py),ax=p?.x??px,ay=p?.y??py;
+      tile.positions.push(ax,z(ax,ay),ay);
+    }
     tint.set(color);
     for (let v = 0; v < 4; v++) tile.colors.push(tint.r, tint.g, tint.b);
     tile.indices.push(i, i + 1, i + 2, i, i + 2, i + 3);

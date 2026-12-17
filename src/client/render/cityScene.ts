@@ -74,7 +74,7 @@ export function* cityBuild(seed: number, canvas: HTMLCanvasElement, suburbanLayo
   const street = raisedPavements(map) ? (x: number, y: number) => streetLift(map, x, y) : null, circuits = city.circuits ?? [];
   const dock = loadingDock(city);
   installGroundLift(circuits.length || dock || tidal(city) ? (x, y) => (street ? street(x, y) : 0)
-    + grades.height(x,y) + coastLift(map,x,y) + circuitLift(circuits, x, y) + (dock ? dockHeight(dock,x,y) : 0) : street, (x,y)=>grades.height(x,y));
+    + grades.surface(x,y) + coastLift(map,x,y) + circuitLift(circuits, x, y) + (dock ? dockHeight(dock,x,y) : 0) : street, (x,y)=>grades.surface(x,y));
   yield null;
   const stage = new Stage(canvas);
   // A piece that throws takes its renderer with it: nothing half built is left on the canvas.

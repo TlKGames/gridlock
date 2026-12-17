@@ -1,3 +1,4 @@
+import {streetGrades} from "../src/shared/world/streetGrades";
 // Exercise the production far-terrain cache and mirror scheduler with the browser boundaries stubbed.
 import { leaf } from '../src/client/render/doorStyle';
 import { presets, cameraReport, adapterProblem, type CameraSession } from './camera-report';
@@ -81,7 +82,7 @@ assert.equal(ground.full, false);
     const x = (seg.x0 + seg.x1) / 2, y = (seg.y0 + seg.y1) / 2;
     probe.set(new THREE.Vector3(x, 10, y), new THREE.Vector3(0, -1, 0));
     const hit = probe.intersectObject(base)[0];
-    assert.ok(hit && hit.point.y < streetLift(map, x, y) + 0.005);
+    assert.ok(hit && hit.point.y < streetGrades(map).surface(x,y) + streetLift(map, x, y) + 0.005);
   }
   probe.set(new THREE.Vector3(map.shore.lo - 1, 10, map.shore.lo + 200), new THREE.Vector3(0, -1, 0));
   assert.equal(probe.intersectObject(base).length, 0, 'the artwork ends at the quay');

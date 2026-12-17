@@ -1,3 +1,4 @@
+import {reliefOf} from '../../shared/world/districtRelief';
 import { Heap } from '../../shared/heap';
 // Waypoint routing: A* over the city's road graph. You join the network at the nearest point on
 // a road and leave it at the road nearest the waypoint, so the line follows streets end to end.
@@ -20,6 +21,8 @@ export class Router {
 
   /** Nearest point on any street's center line (you join and leave the route on the street). */
   private snap(x: number, y: number): { seg: Segment; p: Pt } {
+    const plan=reliefOf(this.city)?.transform(x,y,true);
+    if(plan)({x,y}=plan);
     let best = this.city.segs[0], bp: Pt = { x, y }, bd = Infinity;
     for (const s of this.city.segs) {
       const px = Math.max(Math.min(s.x0, s.x1), Math.min(Math.max(s.x0, s.x1), x));
@@ -34,7 +37,7 @@ export class Router {
   route(from: Pt, to: Pt): Pt[] {
     const nodes = this.city.nodes;
     const s = this.snap(from.x, from.y), e = this.snap(to.x, to.y);
-    if (s.seg.id === e.seg.id) return [from, s.p, e.p, to];
+    if (s.seg.id === e.seg.id) return this.trace(from,[s.p,e.p],to);
     const goal = new Map<number, number>([[e.seg.a, dist(nodes[e.seg.a], e.p)], [e.seg.b, dist(nodes[e.seg.b], e.p)]]);
     const g = new Map<number, number>();
     const prev = new Map<number, number>();
@@ -63,7 +66,24 @@ export class Router {
     if (end < 0) return [];
     const path: Pt[] = [];
     for (let n = end; n >= 0; n = prev.get(n)!) path.push({ x: nodes[n].x, y: nodes[n].y });
-    return [from, s.p, ...path.reverse(), e.p, to];
+    return this.trace(from,[s.p,...path.reverse(),e.p],to);
+  }
+
+  private trace(from:Pt,path:Pt[],to:Pt){
+    const field=reliefOf(this.city);
+    if(!field?.bends.size)return [from,...path,to];
+    const result=[from];
+    for(let i=0;i<path.length;i++){
+      const a=path[i],b=path[i+1];
+      result.push(field.transform(a.x,a.y)??a);
+      if(!b)break;
+      const steps=Math.ceil(dist(a,b)/3);
+      for(let j=1;j<steps;j++){
+        const p=field.transform(a.x+(b.x-a.x)*j/steps,a.y+(b.y-a.y)*j/steps);
+        if(p)result.push(p);
+      }
+    }
+    return [...result,to];
   }
 }
 

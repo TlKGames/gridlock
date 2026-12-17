@@ -871,7 +871,8 @@ export function cruise(w: World, v: Vehicle, p: Ped, dt: number, panic = false, 
     });
   }
   const look = clearBend ? cornerLook : pt.axis ? straightLook : 2.8 + Math.abs(vf)*0.15;
-  const aim = laneAim(P, d, look);
+  const rawAim = laneAim(P, d, look);
+  const aim = w.statics.grades?.district?.transform(rawAim.x,rawAim.y)??rawAim;
   const lead = pt.stop !== undefined && Math.hypot(pt.x - P.x, pt.y - P.y) > look ? aim : undefined;
   w.traceStep?.(p.id, 'Check lane clearance');
   let clear = clearance(w, v, false, true, d.bypassT > 0 ? undefined : d.pts, d.bypassT > 0 ? d.passing : 0, lead);

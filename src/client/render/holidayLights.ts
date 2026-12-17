@@ -1,3 +1,4 @@
+import {reliefOf} from '../../shared/world/districtRelief';
 // Where December's decorations go (render/holidayView.ts draws them), the same on every client: a
 // seeded share of the buildings put up lights, most homes in the suburbs and many along the shopping
 // streets, fewer in the industrial and the poor parts of town. A house's strings run along its eaves,
@@ -155,6 +156,17 @@ export function holidayDecorations(city: City, eaves: ReadonlyMap<number, Eave[]
           if (rng.next() < 0.75 && parkClear(lot, x, y)) puts.push({ id: 'yard_tree', x, y, z: 0, angle: 0, owner: -1 });
         }
       }
+    }
+  }
+  // Wires reuse bulbs. Model eaves and park snowmen already have world heights.
+  const field=reliefOf(city);
+  if(field){
+    for(const bulb of bulbs)if(!eaves.has(bulb.owner))bulb.z+=field.height(bulb.x,bulb.y);
+    for(const item of puts)item.z+=field.height(item.x,item.y);
+    for(const item of snowmen)if(item.owner>=0)item.z+=field.height(item.x,item.y);
+    for(const laser of lasers){
+      laser.z=field.height(laser.x,laser.y);
+      for(const patch of laser.patches)patch.o[2]+=field.height(patch.o[0],patch.o[1]);
     }
   }
   return { bulbs, wire, puts, lasers, snowmen };

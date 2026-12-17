@@ -34,20 +34,22 @@ for(const [seed,suburbanLayout] of [[1337,2],[1337,1],[42,2]] as const){
   const g=streetGrades(map);
   assert(g.sites.length>=2);
   assert.deepEqual(g.sites,streetGrades(new CityMap({...city})).sites);
-  installGroundLift((x,y)=>streetLift(map,x,y)+g.height(x,y));
+  installGroundLift((x,y)=>streetLift(map,x,y)+g.surface(x,y));
   for(const b of city.buildings){
     const r=b.rect;
     for(const x of [r.x0,r.x1])for(const y of [r.y0,r.y1])assert.equal(g.height(x,y),0);
   }
   for(const {x,y,rise,halfY} of g.sites){
     close(g.height(x,y),rise);close(g.height(x+LEVEL_BAND,y),0);
-    close(world.groundAt(x,y),rise);close(world.flightFloor(x,y),rise-KERB_H);
+    const pad=g.district!.height(x,y);
+    close(world.groundAt(x,y),pad+rise);close(world.flightFloor(x,y),pad+rise-KERB_H);
     assert(g.height(x+20,y+halfY-GUTTER)<g.height(x+20,y)-.06);
     close(g.height(x+20,y+halfY+3),0);
     for(let u=-RUN;u<=RUN;u+=.5){
       close(world.flightFloor(x+u,y),groundAt(x+u,y));
       close(world.flightFloor(x,y+u),groundAt(x,y+u));
-      assert(Math.abs(world.gradeAt(x+u,y,1,0))<.035);
+      const cross=(g.district!.height(x+u+.5,y)-g.district!.height(x+u-.5,y));
+      assert(Math.abs(world.gradeAt(x+u,y,1,0)-cross)<.035);
     }
     for(const sign of [-1,1]){
       const ride=rideOver(newRide(),sedan,x+sign*27,y,0,10,1/60);
@@ -79,7 +81,7 @@ for(const [seed,suburbanLayout] of [[1337,2],[1337,1],[42,2]] as const){
         if(n.getY(a)<.87)continue;
         const avg=(k:number)=>(p.array[3*a+k]+p.array[3*a+k+3]+p.array[3*a+k+6])/3;
         const px=u*64+32+avg(0),py=v*64+32+avg(2);
-        if(!g.height(px,py))continue;
+        if(!g.surface(px,py))continue;
         const error=Math.abs(avg(1)-groundAt(px,py));
         worst=Math.max(worst,error);
         samples++;
