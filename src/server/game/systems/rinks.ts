@@ -12,6 +12,7 @@ import { rinkAt, rinks } from '../../../shared/world/rinks';
 import type { Player } from '../entities';
 import { carried, everything, isGun, stowItem } from '../items/gear';
 import type { World } from '../world';
+import { RinkHockey } from './hockey';
 import { RinkSkaters } from './rinkSkaters';
 
 /** At the hut's window: this near it (m). A rented pair goes back once you're this far from its rink. */
@@ -30,20 +31,22 @@ export function ownsSkates(pl: Player): boolean {
 }
 
 /** Skates on: a pair rented, or your own. */
-export const skatesOn = (w: World, pl: Player): boolean => RINK.on && (pl.rinkRental !== undefined || ownsSkates(pl));
+export const skatesOn = (w: World, pl: Player): boolean => RINK.on && ((!!pl.hockey && pl.hockey.phase !== 'queue') || pl.rinkRental !== undefined || ownsSkates(pl));
 
-export type RinkOp = { op: string; rink: number };
+export type RinkOp = { op: string; rink: number; aim?: number };
 
 export class Rinks {
+  readonly hockey: RinkHockey;
   readonly skaters: RinkSkaters;
 
-  constructor(private w: World) { this.skaters = new RinkSkaters(w); }
+  constructor(private w: World) { this.hockey = new RinkHockey(w); this.skaters = new RinkSkaters(w); }
 
   /** Each tick, before anyone moves. */
   update(): void {
     const w = this.w;
     if (!RINK.on || !rinks(w.city).length) return;
     const ice = rinkIced(w) ? 1 : 2;
+    this.hockey.update(ice === 1);
     for (const pl of w.players.values()) {
       const p = w.peds.get(pl.pid);
       // A rented pair, given back once you've left its rink behind (or died).
@@ -58,15 +61,26 @@ export class Rinks {
       const on = !p.vehicle && !p.dead && !p.sitAt && p.body.alt <= ROOF_MIN && skatesOn(w, pl) && !!rinkAt(w.city, p.body.x, p.body.y);
       p.skating = on ? ice : 0;
     }
-    this.skaters.update(ice);
+    this.skaters.update(ice, this.hockey);
   }
 
   /** At a hut's window: rent a pair, buy one to keep, or give a rented pair back. */
   handle(pl: Player, msg: RinkOp): void {
     const w = this.w, say = (t: string, kind: 'warn' | 'money' | 'info' = 'warn') => w.notify(kind, t, pl);
+    if (!Number.isInteger(msg.rink)) return;
+    if (msg.op === 'leave' && pl.hockey?.rink === msg.rink) { this.hockey.leave(pl); return; }
+    if (msg.op === 'pass' || msg.op === 'shoot') {
+      if (typeof msg.aim === 'number') this.hockey.play(pl, msg.rink, msg.op === 'shoot', msg.aim);
+      return;
+    }
     const r = rinks(w.city)[Number(msg.rink)], p = w.peds.get(pl.pid);
     if (!RINK.on || !r || !p || p.dead || p.vehicle) return;
     if (dist(p.body.x, p.body.y, r.window.x, r.window.y) > AT_WINDOW) { say('Walk up to the skate hut first.'); return; }
+    if (msg.op === 'join') {
+      if (!rinkIced(w) || p.body.alt > ROOF_MIN || p.sitAt) return;
+      this.hockey.join(pl, r);
+      return;
+    }
     if (msg.op === 'return') {
       if (pl.rinkRental === undefined) return;
       pl.rinkRental = undefined;

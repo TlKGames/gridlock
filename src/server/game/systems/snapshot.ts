@@ -402,6 +402,7 @@ function youState(w: World, pl: Player, p: Ped | undefined, stalls: YouState['st
     ...(pl.givingUp ? { gu: Math.min(1, Math.round(pl.givingUp / RULES.revive.giveUp * 100) / 100) } : {}),
     // A jump, climb, vault or slide under way (systems/parkour.ts), exact for your prediction.
     ...(p?.move && !v ? { mv: moveWire(p.move, true) } : {}),
+    ...(pl.hockey ? { hockey: pl.hockey } : {}),
     ...(skatesOn(w, pl) ? { sk: rinkIced(w) ? 1 : 2, ...(pl.rinkRental !== undefined ? { skr: 1 as const } : {}) } : {}),
     ...(v?.feeder ? { fellowPassengers: otherBusPassengers(v, pl.pid) } : {}),
     ...(v?.spec.movement === 'rail' ? { fellowPassengers: fellowPassengers(w, v) } : {}),

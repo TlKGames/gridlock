@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 728, date: '2026-12-17', title: 'Three on three at the rink', items: [
+    'Join hockey at a park skate hut from December through February. Stay nearby until six players sign up. Loaner skates are free for the match.',
+    'Skate onto the puck to take it. Point and shoot with left click. Press R to pass toward a teammate or to steal from a nearby opponent.',
+    'Defend the net that matches your color. The three-minute clock pauses after each goal. Skate out through the gate to end the match early.',
+  ] },
   { id: 727, date: '2026-12-17', title: 'Paper Route and Mudline', items: [
     'Throw left with Z or right with X. Papers arc over low obstacles. Press C or both cabinet buttons to jump, then finish Sunday to see your whole week of deliveries.',
     'Mudline has eight circuits. The first player chooses the opening course with Left and Right. Each driver uses Up and Down to choose a vehicle, then presses Space to get ready.',

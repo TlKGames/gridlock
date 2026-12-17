@@ -1,6 +1,6 @@
 # Gridlock roadmap health
 
-**December 17, 2026 · TlKGames/gridlock · [original audit at c0e149c](https://github.com/TlKGames/gridlock/tree/c0e149cd4efeef6c593be208032dbe3e909a7614) · Branch review through #727**
+**December 17, 2026 · TlKGames/gridlock · [original audit at c0e149c](https://github.com/TlKGames/gridlock/tree/c0e149cd4efeef6c593be208032dbe3e909a7614) · Branch review through #728**
 
 ## Fireworks over Bayhaven · #721
 
@@ -68,21 +68,21 @@ The [in-game roadmap](../src/client/roadmap.ts) has **nine planned cards** and *
 
 ## Original backlog
 
-Of the 56 cards on the [original roadmap](https://github.com/TlKGames/gridlock/blob/c0e149cd4efeef6c593be208032dbe3e909a7614/src/client/roadmap.ts), **50 meet their original goals and six still need work**. The original list tracked upcoming work, so these counts measure only that backlog. Each card counts once regardless of size. They cannot tell us the percentage of the whole game built or how many weeks remain.
+Of the 56 cards on the [original roadmap](https://github.com/TlKGames/gridlock/blob/c0e149cd4efeef6c593be208032dbe3e909a7614/src/client/roadmap.ts), **51 meet their original goals and five still need work**. The original list tracked upcoming work, so these counts measure only that backlog. Each card counts once regardless of size. They cannot tell us the percentage of the whole game built or how many weeks remain.
 
 | Stage | Cards | Evidence required | In-game location |
 |---|---:|---|---|
-| Shipped | 50 | The original player experience works, even if follow-ups remain | What’s New |
+| Shipped | 51 | The original player experience works, even if follow-ups remain | What’s New |
 | Close | 0 | One specific behavior remains to finish or verify | In progress |
 | Partial | 0 | A promised part works, with substantial gameplay still missing | In progress |
-| Foundation | 3 | A relevant asset, setting or related system exists | Planned |
+| Foundation | 2 | A relevant asset, setting or related system exists | Planned |
 | Planned | 3 | No dedicated implementation found on main | Planned |
 
 ## What to tackle next
 
 1. **Playtest Weed Grow** with two players. Check the time to the first order, payroll and the balance between runner deliveries and rival interference.
 2. **Check performance in a busy multiplayer room.** Recheck airport ground separation. The Branch 48 audit measured 21 m on both #725 and #726, below the required clearance of more than 40 m.
-3. **Split the largest proposals into playable milestones.** Start hockey with one two-team match.
+3. **Play hockey with six live clients.** Compare puck tracking and pass timing under latency.
 
 ## Evidence and limits
 
@@ -155,8 +155,8 @@ Branch counts below describe each release at the time. Use the live totals above
 | You and your phone | 4 | 0 | 0 | 0 | 0 | 4 |
 | The people of Bayhaven | 4 | 0 | 0 | 0 | 0 | 4 |
 | Story | 4 | 0 | 0 | 0 | 0 | 4 |
-| Game modes | 0 | 0 | 0 | 2 | 2 | 4 |
-| Total | 50 | 0 | 0 | 3 | 3 | 56 |
+| Game modes | 1 | 0 | 0 | 1 | 2 | 4 |
+| Total | 51 | 0 | 0 | 2 | 3 | 56 |
 
 ### Menus
 
@@ -262,4 +262,4 @@ Branch counts below describe each release at the time. Use the live totals above
 | Dallas, 1930 | Foundation | Parked prototype in `universes/dallas/index.ts` has a map, cars and law. | Outside Bayhaven. Ambient traffic, period content and a dedicated story remain. |
 | Build a city | Planned | [City design](CITY-BUILDER.md) exists. No playable mode found. | Start with zoning, roads, budget and a walkable populated city before linked regions. |
 | Life | Planned | Shared jobs, revival and jail exist separately. No dedicated Life mode found. | Create a persistent ruleset with player occupations, emergency response, licensing, courts and economy. |
-| 3v3 hockey | Foundation | 473 · Rink skating and rentals work. | Add team assignment, puck possession, passing, goals, scoring and match reset. |
+| 3v3 hockey | Shipped | 728 · Six skaters, faceoffs, steals, passes, shots and timed games at winter rinks. | [Hockey checks](../scripts/hockey.ts) cover both goals, a disconnect, rematch and rental cleanup. |

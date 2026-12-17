@@ -100,6 +100,7 @@ import type { FixturesView } from '../render/fixtures';
 import type { Storefronts } from '../render/storefronts';
 import type { GasStations } from '../render/gasStations';
 import type { HolidayView } from '../render/holidayView';
+import { HockeyView } from '../render/hockeyView';
 import type { RinkView } from '../render/rinkView';
 import type { Interiors } from '../render/interiors';
 import type { Water } from '../render/water';
@@ -320,6 +321,8 @@ export class Game {
   private armed = { weapon: false, gun: false };
   private gas: GasStations;
   private holiday: HolidayView;
+  private hockey: HockeyView;
+  private shootingPuck = false;
   private rinks: RinkView;
   private interiors: Interiors;
   /** The client's collision world (prediction); vault gates and doors mirror the server's. */
@@ -639,6 +642,7 @@ export class Game {
     this.storefronts = cs.storefronts;
     this.gas = cs.gas;
     this.holiday = cs.holiday;
+    this.hockey = new HockeyView(this.stage.scene, city);
     this.rinks = cs.rinks;
     this.interiors = cs.interiors;
     this.doorLeaves = new DoorLeaves(this.stage.scene, city, this.statics.doors, this.sound, this.interiors);
@@ -972,6 +976,8 @@ export class Game {
         // In the game, or back from the hospital: the camera comes down onto you.
         if (this.you?.pid !== m.you.pid) this.cam.arrive();
         if (m.you.snowball && !this.you?.snowball) this.hud.notify('Snowball packed', 'info');
+        if (m.you.hockey && !this.you?.hockey && this.pane.isOpen) this.pane.close();
+        if (this.you?.hockey && this.you.hockey.phase !== 'queue' && !m.you.hockey) this.input.release();
         this.you = m.you;
         this.predict.reconcile(m.you, m.ack);
         this.net.snapshot(this.predict.pulled);
@@ -1161,7 +1167,9 @@ export class Game {
     if (!this.you || !own) return;
     const afloat=this.fishingBoat();
     const swim=this.you.mode===Mode.Foot && swimming(this.map,own);
-    const rod=!swim && (this.you.mode===Mode.Foot || afloat) && !this.you.down && this.you.hp>0 ? this.fishing.reel : undefined;
+    const match = this.you.hockey;
+    inp.hockey = !!match && match.phase !== 'queue';
+    const rod=!inp.hockey && !swim && (this.you.mode===Mode.Foot || afloat) && !this.you.down && this.you.hp>0 ? this.fishing.reel : undefined;
     inp.rodHeld=!!rod;
     const c = this.steering.step(inp, this.you, own.angle, STEP, own, this.autoAim);
     // Helping a robot up: up to it if you're a step off, then still, facing it, as the server has you
@@ -1187,6 +1195,7 @@ export class Game {
         inp.enabled && !this.phone.isOpen && !this.bigMap.isOpen && !inp.navigating);
       c.aim=rod.heading;
     }else if(this.fishing.reel?.fishing)this.fishing.reel.cancel();
+    if (inp.hockey) c.aim = inp.fp ? inp.fpYaw : inp.mouseDirection() ?? c.aim;
     this.aimAngle = c.aim;
     // On foot the gas slot carries how far you're aiming a throw, a share of its range (game/throwAim.ts).
     inp.crouchAvailable = this.you.mode === Mode.Foot && !this.you.stanceLock && !this.you.down && this.you.hp > 0;
@@ -1204,6 +1213,15 @@ export class Game {
         if(afloat)msg[3]=msg[4]=0;
       }
     }else if (aim) msg[8] = aim.pitch;
+    if (match && inp.hockey) {
+      const shoot = !!(msg[6] & BTN.fire), pass = !!(msg[6] & BTN.reload);
+      if (match.phase === 'live' && ((shoot && !this.shootingPuck) || pass)) {
+        this.conn.send({ t: 'rink', rink: match.rink, op: pass ? 'pass' : 'shoot', aim: c.aim });
+      }
+      if (match.phase === 'faceoff') msg[1] = msg[2] = 0;
+      msg[6] &= ~(BTN.fire | BTN.reload | BTN.aim | BTN.steady | BTN.eye | BTN.snowball);
+      this.shootingPuck = shoot;
+    } else this.shootingPuck = false;
     if(swim)msg[6]&=~(BTN.fire|BTN.aim|BTN.steady|BTN.cover);
     if (this.hitFrame && Number.isFinite(this.store.renderTime)) {
       msg[8] ??= 0; msg[9] = Math.max(0, Math.round(this.store.renderTime)); msg[10] = this.hitFrame;
@@ -1236,7 +1254,7 @@ export class Game {
     this.input.pollPad(dt, this.inventory.isOpen || this.pane.isOpen || this.bigMap.isOpen || this.garage.isOpen || this.shop.isOpen || this.smith.isOpen || this.tables.isOpen || (phonePad && !wheel), this.phone.ringingNow || (phonePad && wheel));
     // From above, on foot, a gun fires only aimed: no hip fire in the top view (game/input.ts held).
     const inHand = this.you?.w[this.you.wi], kind = inHand ? WEAPONS[inHand[0]]?.kind : undefined;
-    this.input.fireNeedsAim = !this.fishing.reel && this.viewMode === 'top' && this.you?.mode === Mode.Foot && (kind === 'hitscan' || kind === 'projectile' || kind === 'flame');
+    this.input.fireNeedsAim = !this.input.hockey && !this.fishing.reel && this.viewMode === 'top' && this.you?.mode === Mode.Foot && (kind === 'hitscan' || kind === 'projectile' || kind === 'flame');
     this.predict.thrown = kind === 'thrown';
     this.predict.melee = kind === 'melee'; // jump with Aim held is a dodge (server combat/meleeGuard.ts)
     this.builder.padTick(); // every frame: the HUD's update, which moves the ghost, runs every other one
@@ -1516,6 +1534,7 @@ export class Game {
     // December's lights and trees, and the snowmen while snow lies (render/holidayView.ts).
     this.holiday.update(season.month, lit, now / 1000, snow.live && snow.ground > 0);
     // The rinks' ice or roller court (render/rinkView.ts).
+    this.hockey.update(this.you?.hockey, this.you?.pid, this.store.all);
     this.rinks.update(season.month);
     // Up on a roof you're outside: the building stays whole under you.
     if (own && up) this.interiors.update(up.x, up.y, grounded, isWayStrip(up.f) ? 0 : up.f);
@@ -1983,6 +2002,7 @@ export class Game {
     this.combatDebug.dispose();
     this.frames.dispose();
     this.weather.dispose();
+    this.hockey?.dispose();
     this.snowballs.dispose();
     this.corn.dispose();
     this.fireworks.dispose();

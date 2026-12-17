@@ -488,6 +488,7 @@ export interface Player {
   /** What they carry, guns and all: equip slots and grids (game/items/gear.ts, docs/INVENTORY.md).
    *  Their ped's weapons are made from its gun slots (game/items/gearGuns.ts). */
   gear: import('./items/gear').Gear;
+  hockey?: import('../../shared/hockey').Hockey;
   /** A pair of skates rented at a rink's hut (its id: systems/rinks.ts), given back when you leave
    *  the rink behind. Never saved. */
   rinkRental?: number;

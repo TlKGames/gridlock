@@ -157,6 +157,7 @@ export const CHECKS = [
   { script: 'snotify-shuffle', engine: false, covers: ['src/client/hud/snotify.ts', 'content/radio/*/tracks.json'] },
   { script: 'vendor-playback', covers: ['src/client/audio/{vendorMusic,vendorSynth,vendorWorker}.ts', 'src/client/game/ambient.ts', 'src/universes/bayhaven/vendorSongs.ts'] },
   { script: 'holiday-months', covers: ['src/shared/radioSeason.ts', 'src/client/audio/{radio,snotify,venueMusic,radioDefault}.ts', 'src/client/hud/jukebox/catalog.ts', 'src/server/game/systems/jukebox.ts', 'src/universes/bayhaven/radio.ts', 'content/radio/*/tracks.json'] },
+  { script: 'hockey', covers: ['src/shared/hockey.ts', 'src/server/game/systems/{hockey,rinks,rinkSkaters}.ts', 'src/client/render/hockeyView.ts', 'src/client/hud/rinkHut.ts'] },
   { script: 'rinks', covers: ['src/server/game/systems/{rinks,rinkSkaters}.ts', 'src/shared/world/{rinks,parkLayout}.ts', 'src/shared/sim/skate.ts', 'src/universes/bayhaven/{rink,items}.ts'] },
   { script: 'arcade-upgrades', covers: ['src/shared/arcade/{racer,route}/*.ts', 'src/client/arcade/{screen,route,racer/*}.ts', 'src/server/game/systems/arcade.ts', 'src/client/hud/arcadeScreen.ts'] },
   { script: 'pad-guard', engine: false, covers: ['src/client/game/{padGuard,gamepad,layouts,input}.ts', 'src/client/arcade/screen.ts'] },

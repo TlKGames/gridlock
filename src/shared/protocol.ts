@@ -157,7 +157,7 @@ export type C2S =
   | { t: 'console'; line: string; host?: boolean; words?: boolean } // a line typed at the ` console (host: set by the lobby, never the client's; words: send what Tab completes)
   | { t: 'flight'; op: FlightKind | 'cancel'; vid?: number }
   | { t: 'hangar'; op: 'buy' | 'deploy' | 'recover'; vin?: string }
-  | { t: 'rink'; op: 'rent' | 'buy' | 'return'; rink: number } // at a rink's skate hut (server systems/rinks.ts)
+  | { t: 'rink'; op: 'rent' | 'buy' | 'return' | 'join' | 'leave' | 'pass' | 'shoot'; rink: number; aim?: number } // at a rink's skate hut (server systems/rinks.ts)
   | { t: 'radio'; station: number; unlessTuned?: boolean } // retune the radio of the car you're in (-1 off); unlessTuned: your station for getting in, kept only if nobody's tuned it yet
   | { t: 'waypoint'; at: [number, number] | null } // your map waypoint (shared with whoever rides with you)
   /** The phone's property app (server game/sellow.ts): `list` asks for the listings; buy a listing
@@ -370,6 +370,7 @@ export interface YouState {
   /** Skates on (server systems/rinks.ts: rented or your own): 1 this month's rinks are ice, 2 roller
    *  courts; absent, none. On a rink's surface you skate (shared/sim/skate.ts; game/predict.ts). */
   sk?: number;
+  hockey?: import('./hockey').Hockey;
   /** The skates on are rented (given back at the hut's window, or once you leave the rink); absent,
    *  they're your own (hud/rinkHut.ts). */
   skr?: 1;

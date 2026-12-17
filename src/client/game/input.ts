@@ -100,6 +100,7 @@ export class Input {
   }
   /** Set by the game each frame: on foot in the top view with a gun out, which fires only while
    *  aiming (Aim held, or the right stick pointing): no hip fire from above. */
+  hockey = false;
   rodHeld=false;
   rodWheel?:(dy:number,speed:boolean)=>void;
   fireNeedsAim = false;
@@ -178,7 +179,7 @@ export class Input {
       }
       // From above a click inspects what's under the pointer (Aim held: it fires). At eye level (first
       // person, the chase view) a click is always the fire button: from the hip, or aimed.
-      if (!this.rodHeld && e.target === canvas && e.button === 0 && !this.scoped && !this.fp && !this.bindings.actionsFor('Mouse0').includes('aim')) {
+      if (!this.hockey && !this.rodHeld && e.target === canvas && e.button === 0 && !this.scoped && !this.fp && !this.bindings.actionsFor('Mouse0').includes('aim')) {
         if (this.enabled && !this.navMode) this.onInspect(e.clientX, e.clientY);
         return;
       }

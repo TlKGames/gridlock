@@ -94,12 +94,6 @@ export const ROADMAP: RoadmapItem[] = [
     summary: 'A server mode made for role-playing an everyday life in the city.',
     details: 'A whole server runs as a slower, lasting city where players take the jobs: police, paramedics, mechanics, drivers, shop owners and the criminal side. Get hurt and you go down and wait for a medic. Licenses, fines, a court and an economy run by players fill in the rest, and the host sets the server\'s rules.',
     progress: [] },
-  { id: '3v3-hockey', group: 'Game modes', title: '3v3 hockey', state: 'Planned',
-    summary: 'Play three-on-three ice hockey at a Bayhaven rink.',
-    details: 'Take the ice with two teammates. Pass the puck, shoot on goal and defend your net against the other team of three.',
-    progress: [
-      { change: 473, line: 'Rent or buy skates and take the ice at a park rink in winter.' },
-    ] },
 ];
 
 /** The groups, in the order they first appear. */

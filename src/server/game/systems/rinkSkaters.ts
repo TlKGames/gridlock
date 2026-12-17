@@ -39,12 +39,17 @@ export class RinkSkaters {
   get count(): number { return this.skaters.size; }
 
   /** Each tick (`ice` 1 or 2: what the rinks are this month). */
-  update(ice: 1 | 2): void {
+  update(ice: 1 | 2, hockey?: import('./hockey').RinkHockey): void {
     const w = this.w, all = rinks(w.city);
     for (const [id, s] of this.skaters) {
       const p = w.peds.get(id), r = all[s.rink];
       if (!p || p.dead || p.vehicle || !r) {
         if (p) p.skating = 0;
+        this.skaters.delete(id);
+        continue;
+      }
+      if (hockey?.reserved(s.rink)) {
+        removePed(w, p);
         this.skaters.delete(id);
         continue;
       }
@@ -57,6 +62,7 @@ export class RinkSkaters {
       this.steer(p, s, r);
     }
     for (const r of all) {
+      if (hockey?.reserved(r.id)) continue;
       if (w.nearestPlayerDist2(r.x, r.y) > LIVE * LIVE) continue;
       let have = 0;
       for (const s of this.skaters.values()) if (s.rink === r.id) have++;

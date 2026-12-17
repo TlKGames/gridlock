@@ -5,7 +5,7 @@ import type { YouState } from '../../shared/protocol';
 import type { MenuContent } from './menuModal';
 import type { MenuRow } from './menuRows';
 
-export type RinkOp = 'rent' | 'buy' | 'return';
+export type RinkOp = 'rent' | 'buy' | 'return' | 'join' | 'leave';
 
 const $ = (n: number) => `$${n.toLocaleString('en-US')}`;
 
@@ -13,6 +13,9 @@ const $ = (n: number) => `$${n.toLocaleString('en-US')}`;
 export function rinkHut(name: string, you: YouState, iced: boolean, send: (op: RinkOp) => void): MenuContent {
   const cash = you.cash + you.bank, renting = !!you.sk && !!you.skr, own = !!you.sk && !you.skr;
   const rows: MenuRow[] = [];
+  if (iced) rows.push(you.hockey
+    ? { name: 'Leave hockey', sub: 'Withdraw from this rink', onClick: () => send('leave') }
+    : { name: 'Join 3v3 hockey', sub: 'Six players · 3 minutes · free loaner skates', onClick: () => send('join') });
   if (renting) rows.push({ name: 'Return skates', sub: 'Hand the rented pair back', onClick: () => send('return') });
   else rows.push({ name: 'Rent skates', sub: own ? 'You have your own' : 'For this visit', price: $(RINK.rent), affordable: cash >= RINK.rent, disabled: own,
     onClick: () => send('rent') });

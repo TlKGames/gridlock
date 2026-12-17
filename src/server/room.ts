@@ -772,6 +772,7 @@ export class Room {
 
   leave(pl: Player): void | Promise<void> {
     const w = this.world;
+    this.rinks.hockey.leave(pl);
     this.cultivation.leave(pl);
     this.fishing.leave(pl);
     this.commercial.leave(pl);

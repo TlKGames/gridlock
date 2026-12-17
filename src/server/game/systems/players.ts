@@ -131,7 +131,10 @@ function applyInput(w: World, pl: Player, p: Ped, inp: InputMsg, dt: number): vo
 }
 function applyPlayerInput(w: World, pl: Player, p: Ped, inp: InputMsg, dt: number): void {
   if (p.dead) return;
-  const [, mx, my, throttle, steer, aim, btn, wish, pitch] = inp;
+  const [, mx, my, throttle, steer, aim, buttons, wish, pitch] = inp;
+  const btn = pl.hockey && pl.hockey.phase !== 'queue'
+    ? buttons & ~(BTN.fire | BTN.aim | BTN.steady | BTN.reload | BTN.snowball)
+    : buttons;
   p.aim = aim;
   p.manualAim = !!(btn & BTN.manualAim);
   // Eye-level views supply pitch; top-down chooses height before recoil using shared physical targets.
