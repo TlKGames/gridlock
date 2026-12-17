@@ -73,7 +73,7 @@ export class Input {
     this.on = v;
     if (!v) this.release();
     this.onInputAvailability();
-    if (!v && document.pointerLockElement) document.exitPointerLock();
+    if (!v && document.pointerLockElement) this.releaseMouse();
     // Refused without a click when it was Esc that let it go: then a click takes it, as before.
     else if (v && this.fp && !this.wantsCursor()) this.takeMouse();
   }
@@ -206,6 +206,14 @@ export class Input {
   /** The canvas had the mouse at the last pointerlockchange; when it was last taken from the game
    *  (performance.now()). */
   private hadLock = false;
+  private releasingMouse = false;
+
+  private releaseMouse(): void {
+    if (!this.lock || document.pointerLockElement !== this.lock || this.releasingMouse) return;
+    this.releasingMouse = true;
+    document.exitPointerLock();
+  }
+
   private lostAt = -1e9;
 
   /** First person on or off: on, you look the way you already face and the mouse is the game's;
@@ -215,7 +223,7 @@ export class Input {
     if (on) {
       this.fpYaw = this.facingHint; this.fpPitch = 0;
       if (!this.wantsCursor()) this.takeMouse();
-    } else if (document.pointerLockElement) document.exitPointerLock();
+    } else if (document.pointerLockElement) this.releaseMouse();
     this.syncPointer();
   }
 
@@ -232,7 +240,12 @@ export class Input {
    *  it, and `on` is off while anything is open, so this only ever opens the menu, never shuts one. */
   private lockChanged(): void {
     const locked = !!this.lock && document.pointerLockElement === this.lock;
-    if (!locked && this.hadLock && this.wantsLock()) {
+    // The change event can arrive after a fast trip through overhead view.
+    // Resume mouse look only for an exit we requested, never for Esc.
+    const intentional = this.releasingMouse;
+    this.releasingMouse = false;
+    if (!locked && intentional && this.wantsLock()) this.takeMouse();
+    else if (!locked && this.hadLock && this.wantsLock()) {
       this.lostAt = performance.now();
       this.onUi('menu');
     }
@@ -249,7 +262,7 @@ export class Input {
     const free = this.wantsCursor();
     if (free && document.pointerLockElement === lock) {
       this.restorePointer = true;
-      document.exitPointerLock();
+      this.releaseMouse();
     } else if (!free && this.freed) {
       // Closing an overlay is a user gesture. It must not turn a previously
       // rejected lock into an unsolicited capture on an idle client.

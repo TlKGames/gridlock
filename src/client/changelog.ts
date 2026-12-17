@@ -3,6 +3,9 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 714, date: '2026-12-17', title: 'Keep your view', items: [
+    'Switch quickly through overhead view and back to first person or chase without opening the pause menu. Esc still opens the menu when the browser releases your mouse.',
+  ] },
   { id: 713, date: '2026-12-17', title: 'Beyond the skyline', items: [
     'Stop a boat when Open ocean appears. Check Reel Deal for tuna and mahi-mahi in your region.',
     'Pair a heavy surf rod and 5000 reel with 50 lb offshore braid. Ease off during long runs and lift at the rail.',

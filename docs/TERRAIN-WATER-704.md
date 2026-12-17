@@ -124,3 +124,7 @@ In Bayhaven, buy the heavy surf rod, 5000 saltwater reel and $46 offshore braid 
 New England and the Pacific Northwest have albacore and bluefin. The Gulf and Southeast have yellowfin and mahi-mahi. Mid-Atlantic and Pacific Coast have all four. Freshwater regions have no pelagic grounds. Test a waiting rod in a holder, lift on the bite, ease the drag during runs and reel between them. Lift at the rail once the fish tires. A kept catch retains its weight, so plan for the trip to the buyer.
 
 Follow the mainland bearing home. Check the tagged catch after a reload, sell it at an open fish market and verify the log. Run `node scripts/test-all.mjs shore-fishing boats commercial-fishing rod-holders fish-habitat item-models inventory` for regression coverage.
+
+## 714 integrated audit
+
+See the [Bayhaven results, captures and reproduction steps](TERRAIN-AUDIT-714.md). To check the camera fix, face the river from South Bank marina in chase view. Tap the camera key twice quickly to pass through overhead into first person. Mouse look should resume without the pause menu. Press Esc once while the game has the mouse and check that the menu opens.

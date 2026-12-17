@@ -1,0 +1,1744 @@
+{
+  "server": [
+    {
+      "run": "a",
+      "seed": 1337,
+      "label": "day",
+      "ticks": 450,
+      "p95": 10.02,
+      "p99": 17.77,
+      "worst": 171.42,
+      "index": 113,
+      "where": "Snapshots",
+      "part": 155.6,
+      "late": {
+        "NPC AI": 2,
+        "Snapshots": 1
+      },
+      "peakHeap": 246,
+      "retained": 177,
+      "peds": 180,
+      "vehicles": 150,
+      "sent": [
+        225,
+        225,
+        225
+      ],
+      "sea": -0.68,
+      "closed": 0
+    },
+    {
+      "run": "a",
+      "seed": 1337,
+      "label": "night",
+      "ticks": 450,
+      "p95": 18.88,
+      "p99": 29.98,
+      "worst": 335.99,
+      "index": 371,
+      "where": "NPC AI",
+      "part": 275.31,
+      "late": {
+        "Save capture": 1,
+        "Save encoding": 1,
+        "Spatial index": 1,
+        "NPC AI": 1
+      },
+      "peakHeap": 280,
+      "retained": 192,
+      "peds": 254,
+      "vehicles": 182,
+      "sent": [
+        225,
+        225,
+        225
+      ],
+      "sea": -0.68,
+      "closed": 0
+    },
+    {
+      "run": "a",
+      "seed": 1337,
+      "label": "onset",
+      "ticks": 450,
+      "p95": 19.27,
+      "p99": 26.47,
+      "worst": 402.25,
+      "index": 105,
+      "where": "NPC AI",
+      "part": 372.09,
+      "late": {
+        "NPC AI": 3
+      },
+      "peakHeap": 281,
+      "retained": 192,
+      "peds": 263,
+      "vehicles": 180,
+      "sent": [
+        225,
+        225,
+        225
+      ],
+      "sea": -0.32,
+      "closed": 0
+    },
+    {
+      "run": "a",
+      "seed": 1337,
+      "label": "peak",
+      "ticks": 450,
+      "p95": 15.68,
+      "p99": 28.33,
+      "worst": 248.72,
+      "index": 167,
+      "where": "Collisions",
+      "part": 88.67,
+      "late": {
+        "Collisions": 1,
+        "Snapshots": 1,
+        "NPC AI": 1
+      },
+      "peakHeap": 254,
+      "retained": 194,
+      "peds": 260,
+      "vehicles": 179,
+      "sent": [
+        225,
+        225,
+        225
+      ],
+      "sea": 0.68,
+      "closed": 210
+    },
+    {
+      "run": "a",
+      "seed": 1337,
+      "label": "ebb",
+      "ticks": 450,
+      "p95": 17.12,
+      "p99": 24.16,
+      "worst": 142.41,
+      "index": 287,
+      "where": "NPC AI",
+      "part": 103.26,
+      "late": {
+        "Movement and transit": 1,
+        "NPC AI": 1
+      },
+      "peakHeap": 291,
+      "retained": 200,
+      "peds": 268,
+      "vehicles": 182,
+      "sent": [
+        225,
+        225,
+        225
+      ],
+      "sea": 0.04,
+      "closed": 65
+    },
+    {
+      "run": "a",
+      "seed": 1337,
+      "label": "return",
+      "ticks": 450,
+      "p95": 18.35,
+      "p99": 30.82,
+      "worst": 148.77,
+      "index": 223,
+      "where": "Snapshots",
+      "part": 131.95,
+      "late": {
+        "Movement and transit": 2,
+        "Snapshots": 1
+      },
+      "peakHeap": 286,
+      "retained": 196,
+      "peds": 262,
+      "vehicles": 180,
+      "sent": [
+        225,
+        225,
+        225
+      ],
+      "sea": -0.68,
+      "closed": 0
+    },
+    {
+      "run": "a",
+      "seed": 42,
+      "label": "day",
+      "ticks": 450,
+      "p95": 11.87,
+      "p99": 20.9,
+      "worst": 151.91,
+      "index": 262,
+      "where": "NPC AI",
+      "part": 120.93,
+      "late": {
+        "NPC AI": 2
+      },
+      "peakHeap": 245,
+      "retained": 175,
+      "peds": 239,
+      "vehicles": 158,
+      "sent": [
+        225,
+        225,
+        225
+      ],
+      "sea": -0.68,
+      "closed": 0
+    },
+    {
+      "run": "a",
+      "seed": 42,
+      "label": "night",
+      "ticks": 450,
+      "p95": 17.14,
+      "p99": 38.77,
+      "worst": 154.98,
+      "index": 446,
+      "where": "Player inputs and doorways",
+      "part": 74.8,
+      "late": {
+        "NPC AI": 3,
+        "Movement and transit": 1,
+        "Population": 1,
+        "Player inputs and doorways": 1
+      },
+      "peakHeap": 250,
+      "retained": 189,
+      "peds": 280,
+      "vehicles": 176,
+      "sent": [
+        225,
+        225,
+        225
+      ],
+      "sea": -0.68,
+      "closed": 0
+    },
+    {
+      "run": "a",
+      "seed": 42,
+      "label": "onset",
+      "ticks": 450,
+      "p95": 18.21,
+      "p99": 27.29,
+      "worst": 147.96,
+      "index": 331,
+      "where": "Movement and transit",
+      "part": 69.68,
+      "late": {
+        "NPC AI": 1,
+        "Movement and transit": 2,
+        "Player inputs and doorways": 1
+      },
+      "peakHeap": 252,
+      "retained": 189,
+      "peds": 321,
+      "vehicles": 179,
+      "sent": [
+        225,
+        225,
+        225
+      ],
+      "sea": -0.32,
+      "closed": 0
+    },
+    {
+      "run": "a",
+      "seed": 42,
+      "label": "peak",
+      "ticks": 450,
+      "p95": 16.68,
+      "p99": 28.89,
+      "worst": 158.49,
+      "index": 57,
+      "where": "Collisions",
+      "part": 81.48,
+      "late": {
+        "Collisions": 1,
+        "NPC AI": 1,
+        "Snapshots": 1
+      },
+      "peakHeap": 276,
+      "retained": 191,
+      "peds": 327,
+      "vehicles": 187,
+      "sent": [
+        225,
+        225,
+        225
+      ],
+      "sea": 0.68,
+      "closed": 230
+    },
+    {
+      "run": "a",
+      "seed": 42,
+      "label": "ebb",
+      "ticks": 450,
+      "p95": 19.71,
+      "p99": 32.38,
+      "worst": 161.49,
+      "index": 125,
+      "where": "NPC AI",
+      "part": 148.13,
+      "late": {
+        "Movement and transit": 1,
+        "NPC AI": 3
+      },
+      "peakHeap": 274,
+      "retained": 195,
+      "peds": 336,
+      "vehicles": 189,
+      "sent": [
+        225,
+        225,
+        225
+      ],
+      "sea": 0.04,
+      "closed": 81
+    },
+    {
+      "run": "a",
+      "seed": 42,
+      "label": "return",
+      "ticks": 450,
+      "p95": 16.74,
+      "p99": 22.05,
+      "worst": 136,
+      "index": 219,
+      "where": "NPC AI",
+      "part": 112.18,
+      "late": {
+        "NPC AI": 2
+      },
+      "peakHeap": 263,
+      "retained": 192,
+      "peds": 329,
+      "vehicles": 184,
+      "sent": [
+        225,
+        225,
+        225
+      ],
+      "sea": -0.68,
+      "closed": 0
+    },
+    {
+      "run": "b",
+      "seed": 1337,
+      "label": "day",
+      "ticks": 450,
+      "p95": 9.88,
+      "p99": 17.65,
+      "worst": 106.21,
+      "index": 223,
+      "where": "Snapshots",
+      "part": 94.14,
+      "late": {
+        "NPC AI": 2,
+        "Snapshots": 1
+      },
+      "peakHeap": 238,
+      "retained": 176,
+      "peds": 179,
+      "vehicles": 154,
+      "sent": [
+        225,
+        225,
+        225
+      ],
+      "sea": -0.68,
+      "closed": 0
+    },
+    {
+      "run": "b",
+      "seed": 1337,
+      "label": "night",
+      "ticks": 450,
+      "p95": 12.98,
+      "p99": 18.54,
+      "worst": 164.95,
+      "index": 383,
+      "where": "NPC AI",
+      "part": 143.24,
+      "late": {
+        "Snapshots": 1,
+        "NPC AI": 1
+      },
+      "peakHeap": 264,
+      "retained": 191,
+      "peds": 250,
+      "vehicles": 184,
+      "sent": [
+        225,
+        225,
+        225
+      ],
+      "sea": -0.68,
+      "closed": 0
+    },
+    {
+      "run": "b",
+      "seed": 1337,
+      "label": "onset",
+      "ticks": 450,
+      "p95": 14.67,
+      "p99": 29.34,
+      "worst": 101.69,
+      "index": 138,
+      "where": "NPC AI",
+      "part": 75.73,
+      "late": {
+        "Population": 1,
+        "NPC AI": 2,
+        "Spatial index": 1
+      },
+      "peakHeap": 269,
+      "retained": 191,
+      "peds": 260,
+      "vehicles": 177,
+      "sent": [
+        225,
+        225,
+        225
+      ],
+      "sea": -0.32,
+      "closed": 0
+    },
+    {
+      "run": "b",
+      "seed": 1337,
+      "label": "peak",
+      "ticks": 450,
+      "p95": 12.79,
+      "p99": 26.69,
+      "worst": 124.63,
+      "index": 181,
+      "where": "NPC AI",
+      "part": 106.52,
+      "late": {
+        "NPC AI": 1,
+        "Snapshots": 1,
+        "Collisions": 1
+      },
+      "peakHeap": 257,
+      "retained": 193,
+      "peds": 260,
+      "vehicles": 176,
+      "sent": [
+        225,
+        225,
+        225
+      ],
+      "sea": 0.68,
+      "closed": 210
+    },
+    {
+      "run": "b",
+      "seed": 1337,
+      "label": "ebb",
+      "ticks": 450,
+      "p95": 15.05,
+      "p99": 26.73,
+      "worst": 138.85,
+      "index": 395,
+      "where": "NPC AI",
+      "part": 117.59,
+      "late": {
+        "Population": 1,
+        "Snapshots": 1,
+        "NPC AI": 1
+      },
+      "peakHeap": 273,
+      "retained": 198,
+      "peds": 268,
+      "vehicles": 181,
+      "sent": [
+        225,
+        225,
+        225
+      ],
+      "sea": 0.04,
+      "closed": 65
+    },
+    {
+      "run": "b",
+      "seed": 1337,
+      "label": "return",
+      "ticks": 450,
+      "p95": 12.38,
+      "p99": 19.5,
+      "worst": 121.03,
+      "index": 198,
+      "where": "Movement and transit",
+      "part": 65.88,
+      "late": {
+        "Movement and transit": 1,
+        "NPC AI": 1
+      },
+      "peakHeap": 253,
+      "retained": 195,
+      "peds": 261,
+      "vehicles": 180,
+      "sent": [
+        225,
+        225,
+        225
+      ],
+      "sea": -0.68,
+      "closed": 0
+    },
+    {
+      "run": "b",
+      "seed": 42,
+      "label": "day",
+      "ticks": 450,
+      "p95": 9.63,
+      "p99": 20.18,
+      "worst": 72.41,
+      "index": 59,
+      "where": "Movement and transit",
+      "part": 48.21,
+      "late": {
+        "Movement and transit": 2
+      },
+      "peakHeap": 248,
+      "retained": 174,
+      "peds": 233,
+      "vehicles": 158,
+      "sent": [
+        225,
+        225,
+        225
+      ],
+      "sea": -0.68,
+      "closed": 0
+    },
+    {
+      "run": "b",
+      "seed": 42,
+      "label": "night",
+      "ticks": 450,
+      "p95": 12.97,
+      "p99": 16.46,
+      "worst": 114.25,
+      "index": 232,
+      "where": "NPC AI",
+      "part": 96.62,
+      "late": {
+        "NPC AI": 2
+      },
+      "peakHeap": 272,
+      "retained": 189,
+      "peds": 285,
+      "vehicles": 179,
+      "sent": [
+        225,
+        225,
+        225
+      ],
+      "sea": -0.68,
+      "closed": 0
+    },
+    {
+      "run": "b",
+      "seed": 42,
+      "label": "onset",
+      "ticks": 450,
+      "p95": 17.01,
+      "p99": 29.01,
+      "worst": 125.03,
+      "index": 215,
+      "where": "Snapshots",
+      "part": 113.31,
+      "late": {
+        "Spatial index": 1,
+        "Snapshots": 1,
+        "NPC AI": 2
+      },
+      "peakHeap": 265,
+      "retained": 188,
+      "peds": 325,
+      "vehicles": 179,
+      "sent": [
+        225,
+        225,
+        225
+      ],
+      "sea": -0.32,
+      "closed": 0
+    },
+    {
+      "run": "b",
+      "seed": 42,
+      "label": "peak",
+      "ticks": 450,
+      "p95": 17.42,
+      "p99": 34.77,
+      "worst": 154.23,
+      "index": 337,
+      "where": "NPC AI",
+      "part": 107.69,
+      "late": {
+        "NPC AI": 2,
+        "Movement and transit": 3
+      },
+      "peakHeap": 271,
+      "retained": 188,
+      "peds": 320,
+      "vehicles": 177,
+      "sent": [
+        225,
+        225,
+        225
+      ],
+      "sea": 0.68,
+      "closed": 230
+    },
+    {
+      "run": "b",
+      "seed": 42,
+      "label": "ebb",
+      "ticks": 450,
+      "p95": 17.75,
+      "p99": 37.69,
+      "worst": 141.2,
+      "index": 46,
+      "where": "NPC AI",
+      "part": 107.4,
+      "late": {
+        "NPC AI": 4,
+        "Towing": 1
+      },
+      "peakHeap": 264,
+      "retained": 195,
+      "peds": 326,
+      "vehicles": 183,
+      "sent": [
+        225,
+        225,
+        225
+      ],
+      "sea": 0.04,
+      "closed": 81
+    },
+    {
+      "run": "b",
+      "seed": 42,
+      "label": "return",
+      "ticks": 450,
+      "p95": 15.98,
+      "p99": 23.95,
+      "worst": 126.83,
+      "index": 165,
+      "where": "NPC AI",
+      "part": 87.54,
+      "late": {
+        "NPC AI": 1
+      },
+      "peakHeap": 264,
+      "retained": 192,
+      "peds": 325,
+      "vehicles": 185,
+      "sent": [
+        225,
+        225,
+        225
+      ],
+      "sea": -0.68,
+      "closed": 0
+    }
+  ],
+  "lateTicks": [
+    {
+      "run": "a",
+      "seed": 1337,
+      "label": "day",
+      "tick": 0,
+      "phase": "NPC AI",
+      "phaseMs": 9.79,
+      "ms": 54.93,
+      "gcMs": 0
+    },
+    {
+      "run": "a",
+      "seed": 1337,
+      "label": "day",
+      "tick": 113,
+      "phase": "Snapshots",
+      "phaseMs": 155.6,
+      "ms": 171.42,
+      "gcMs": 0
+    },
+    {
+      "run": "a",
+      "seed": 1337,
+      "label": "day",
+      "tick": 114,
+      "phase": "NPC AI",
+      "phaseMs": 28.54,
+      "ms": 91.88,
+      "gcMs": 0
+    },
+    {
+      "run": "a",
+      "seed": 1337,
+      "label": "night",
+      "tick": 150,
+      "phase": "Save capture",
+      "phaseMs": 19.41,
+      "ms": 35.29,
+      "gcMs": 0
+    },
+    {
+      "run": "a",
+      "seed": 1337,
+      "label": "night",
+      "tick": 175,
+      "phase": "Save encoding",
+      "phaseMs": 32.01,
+      "ms": 117.86,
+      "gcMs": 0
+    },
+    {
+      "run": "a",
+      "seed": 1337,
+      "label": "night",
+      "tick": 176,
+      "phase": "Spatial index",
+      "phaseMs": 107.83,
+      "ms": 196.52,
+      "gcMs": 0
+    },
+    {
+      "run": "a",
+      "seed": 1337,
+      "label": "night",
+      "tick": 371,
+      "phase": "NPC AI",
+      "phaseMs": 275.31,
+      "ms": 335.99,
+      "gcMs": 0
+    },
+    {
+      "run": "a",
+      "seed": 1337,
+      "label": "onset",
+      "tick": 105,
+      "phase": "NPC AI",
+      "phaseMs": 372.09,
+      "ms": 402.25,
+      "gcMs": 0
+    },
+    {
+      "run": "a",
+      "seed": 1337,
+      "label": "onset",
+      "tick": 264,
+      "phase": "NPC AI",
+      "phaseMs": 300.82,
+      "ms": 361.85,
+      "gcMs": 0
+    },
+    {
+      "run": "a",
+      "seed": 1337,
+      "label": "onset",
+      "tick": 430,
+      "phase": "NPC AI",
+      "phaseMs": 291.78,
+      "ms": 316.11,
+      "gcMs": 0
+    },
+    {
+      "run": "a",
+      "seed": 1337,
+      "label": "peak",
+      "tick": 167,
+      "phase": "Collisions",
+      "phaseMs": 88.67,
+      "ms": 248.72,
+      "gcMs": 0
+    },
+    {
+      "run": "a",
+      "seed": 1337,
+      "label": "peak",
+      "tick": 371,
+      "phase": "Snapshots",
+      "phaseMs": 115.37,
+      "ms": 168.83,
+      "gcMs": 0
+    },
+    {
+      "run": "a",
+      "seed": 1337,
+      "label": "peak",
+      "tick": 372,
+      "phase": "NPC AI",
+      "phaseMs": 18,
+      "ms": 40.19,
+      "gcMs": 0
+    },
+    {
+      "run": "a",
+      "seed": 1337,
+      "label": "ebb",
+      "tick": 96,
+      "phase": "Movement and transit",
+      "phaseMs": 82.57,
+      "ms": 105.04,
+      "gcMs": 0
+    },
+    {
+      "run": "a",
+      "seed": 1337,
+      "label": "ebb",
+      "tick": 287,
+      "phase": "NPC AI",
+      "phaseMs": 103.26,
+      "ms": 142.41,
+      "gcMs": 0
+    },
+    {
+      "run": "a",
+      "seed": 1337,
+      "label": "return",
+      "tick": 21,
+      "phase": "Movement and transit",
+      "phaseMs": 9.37,
+      "ms": 38.64,
+      "gcMs": 3.55
+    },
+    {
+      "run": "a",
+      "seed": 1337,
+      "label": "return",
+      "tick": 223,
+      "phase": "Snapshots",
+      "phaseMs": 131.95,
+      "ms": 148.77,
+      "gcMs": 0
+    },
+    {
+      "run": "a",
+      "seed": 1337,
+      "label": "return",
+      "tick": 404,
+      "phase": "Movement and transit",
+      "phaseMs": 76.96,
+      "ms": 103.26,
+      "gcMs": 0
+    },
+    {
+      "run": "a",
+      "seed": 42,
+      "label": "day",
+      "cpuMs": 54.59,
+      "tick": 0,
+      "phase": "NPC AI",
+      "phaseMs": 9.03,
+      "ms": 56.29,
+      "gcMs": 0
+    },
+    {
+      "run": "a",
+      "seed": 42,
+      "label": "day",
+      "cpuMs": 129.79,
+      "tick": 262,
+      "phase": "NPC AI",
+      "phaseMs": 120.93,
+      "ms": 151.91,
+      "gcMs": 0
+    },
+    {
+      "run": "a",
+      "seed": 42,
+      "label": "night",
+      "cpuMs": 95.48,
+      "tick": 60,
+      "phase": "NPC AI",
+      "phaseMs": 85.47,
+      "ms": 108.49,
+      "gcMs": 0
+    },
+    {
+      "run": "a",
+      "seed": 42,
+      "label": "night",
+      "cpuMs": 109.09,
+      "tick": 267,
+      "phase": "NPC AI",
+      "phaseMs": 88.73,
+      "ms": 115.83,
+      "gcMs": 0
+    },
+    {
+      "run": "a",
+      "seed": 42,
+      "label": "night",
+      "cpuMs": 43.58,
+      "tick": 333,
+      "phase": "NPC AI",
+      "phaseMs": 25.11,
+      "ms": 46.01,
+      "gcMs": 0
+    },
+    {
+      "run": "a",
+      "seed": 42,
+      "label": "night",
+      "cpuMs": 35.99,
+      "tick": 347,
+      "phase": "Movement and transit",
+      "phaseMs": 18.17,
+      "ms": 33.86,
+      "gcMs": 0
+    },
+    {
+      "run": "a",
+      "seed": 42,
+      "label": "night",
+      "cpuMs": 36.15,
+      "tick": 445,
+      "phase": "Population",
+      "phaseMs": 10.83,
+      "ms": 38.77,
+      "gcMs": 0
+    },
+    {
+      "run": "a",
+      "seed": 42,
+      "label": "night",
+      "cpuMs": 152.62,
+      "tick": 446,
+      "phase": "Player inputs and doorways",
+      "phaseMs": 74.8,
+      "ms": 154.98,
+      "gcMs": 0
+    },
+    {
+      "run": "a",
+      "seed": 42,
+      "label": "onset",
+      "cpuMs": 40.14,
+      "tick": 0,
+      "phase": "NPC AI",
+      "phaseMs": 11.03,
+      "ms": 40.23,
+      "gcMs": 0
+    },
+    {
+      "run": "a",
+      "seed": 42,
+      "label": "onset",
+      "cpuMs": 53.1,
+      "tick": 136,
+      "phase": "Movement and transit",
+      "phaseMs": 23.66,
+      "ms": 57.67,
+      "gcMs": 0
+    },
+    {
+      "run": "a",
+      "seed": 42,
+      "label": "onset",
+      "cpuMs": 116.46,
+      "tick": 137,
+      "phase": "Player inputs and doorways",
+      "phaseMs": 70.67,
+      "ms": 144.5,
+      "gcMs": 0
+    },
+    {
+      "run": "a",
+      "seed": 42,
+      "label": "onset",
+      "cpuMs": 138.71,
+      "tick": 331,
+      "phase": "Movement and transit",
+      "phaseMs": 69.68,
+      "ms": 147.96,
+      "gcMs": 0
+    },
+    {
+      "run": "a",
+      "seed": 42,
+      "label": "peak",
+      "cpuMs": 147.96,
+      "tick": 57,
+      "phase": "Collisions",
+      "phaseMs": 81.48,
+      "ms": 158.49,
+      "gcMs": 0
+    },
+    {
+      "run": "a",
+      "seed": 42,
+      "label": "peak",
+      "cpuMs": 66.99,
+      "tick": 239,
+      "phase": "NPC AI",
+      "phaseMs": 62.17,
+      "ms": 76.1,
+      "gcMs": 0
+    },
+    {
+      "run": "a",
+      "seed": 42,
+      "label": "peak",
+      "cpuMs": 99.57,
+      "tick": 445,
+      "phase": "Snapshots",
+      "phaseMs": 74.92,
+      "ms": 115.13,
+      "gcMs": 0
+    },
+    {
+      "run": "a",
+      "seed": 42,
+      "label": "ebb",
+      "cpuMs": 31.86,
+      "tick": 7,
+      "phase": "Movement and transit",
+      "phaseMs": 13.15,
+      "ms": 33.33,
+      "gcMs": 0
+    },
+    {
+      "run": "a",
+      "seed": 42,
+      "label": "ebb",
+      "cpuMs": 39.77,
+      "tick": 9,
+      "phase": "NPC AI",
+      "phaseMs": 20.42,
+      "ms": 38.06,
+      "gcMs": 2.42
+    },
+    {
+      "run": "a",
+      "seed": 42,
+      "label": "ebb",
+      "cpuMs": 132.67,
+      "tick": 125,
+      "phase": "NPC AI",
+      "phaseMs": 148.13,
+      "ms": 161.49,
+      "gcMs": 137.16
+    },
+    {
+      "run": "a",
+      "seed": 42,
+      "label": "ebb",
+      "cpuMs": 40,
+      "tick": 148,
+      "phase": "NPC AI",
+      "phaseMs": 28.7,
+      "ms": 37.89,
+      "gcMs": 0
+    },
+    {
+      "run": "a",
+      "seed": 42,
+      "label": "return",
+      "cpuMs": 83.75,
+      "tick": 50,
+      "phase": "NPC AI",
+      "phaseMs": 64.8,
+      "ms": 94.12,
+      "gcMs": 0
+    },
+    {
+      "run": "a",
+      "seed": 42,
+      "label": "return",
+      "cpuMs": 121.12,
+      "tick": 219,
+      "phase": "NPC AI",
+      "phaseMs": 112.18,
+      "ms": 136,
+      "gcMs": 0
+    },
+    {
+      "run": "b",
+      "seed": 1337,
+      "label": "day",
+      "cpuMs": 49.73,
+      "tick": 0,
+      "phase": "NPC AI",
+      "phaseMs": 9.06,
+      "ms": 52.19,
+      "gcMs": 0
+    },
+    {
+      "run": "b",
+      "seed": 1337,
+      "label": "day",
+      "cpuMs": 84.26,
+      "tick": 223,
+      "phase": "Snapshots",
+      "phaseMs": 94.14,
+      "ms": 106.21,
+      "gcMs": 0
+    },
+    {
+      "run": "b",
+      "seed": 1337,
+      "label": "day",
+      "cpuMs": 52.01,
+      "tick": 224,
+      "phase": "NPC AI",
+      "phaseMs": 17.89,
+      "ms": 51.72,
+      "gcMs": 0
+    },
+    {
+      "run": "b",
+      "seed": 1337,
+      "label": "night",
+      "cpuMs": 43.08,
+      "tick": 99,
+      "phase": "Snapshots",
+      "phaseMs": 37.63,
+      "ms": 47.45,
+      "gcMs": 0
+    },
+    {
+      "run": "b",
+      "seed": 1337,
+      "label": "night",
+      "cpuMs": 139.06,
+      "tick": 383,
+      "phase": "NPC AI",
+      "phaseMs": 143.24,
+      "ms": 164.95,
+      "gcMs": 0
+    },
+    {
+      "run": "b",
+      "seed": 1337,
+      "label": "onset",
+      "cpuMs": 42.14,
+      "tick": 0,
+      "phase": "Population",
+      "phaseMs": 25.76,
+      "ms": 45.13,
+      "gcMs": 0
+    },
+    {
+      "run": "b",
+      "seed": 1337,
+      "label": "onset",
+      "cpuMs": 90.97,
+      "tick": 138,
+      "phase": "NPC AI",
+      "phaseMs": 75.73,
+      "ms": 101.69,
+      "gcMs": 0
+    },
+    {
+      "run": "b",
+      "seed": 1337,
+      "label": "onset",
+      "cpuMs": 86.09,
+      "tick": 388,
+      "phase": "Spatial index",
+      "phaseMs": 52.58,
+      "ms": 93.76,
+      "gcMs": 0
+    },
+    {
+      "run": "b",
+      "seed": 1337,
+      "label": "onset",
+      "cpuMs": 36,
+      "tick": 389,
+      "phase": "NPC AI",
+      "phaseMs": 17.04,
+      "ms": 34.49,
+      "gcMs": 0
+    },
+    {
+      "run": "b",
+      "seed": 1337,
+      "label": "peak",
+      "cpuMs": 123.13,
+      "tick": 181,
+      "phase": "NPC AI",
+      "phaseMs": 106.52,
+      "ms": 124.63,
+      "gcMs": 0
+    },
+    {
+      "run": "b",
+      "seed": 1337,
+      "label": "peak",
+      "cpuMs": 120,
+      "tick": 255,
+      "phase": "Snapshots",
+      "phaseMs": 67.94,
+      "ms": 118.79,
+      "gcMs": 0
+    },
+    {
+      "run": "b",
+      "seed": 1337,
+      "label": "peak",
+      "cpuMs": 57.03,
+      "tick": 415,
+      "phase": "Collisions",
+      "phaseMs": 45.31,
+      "ms": 65.76,
+      "gcMs": 0
+    },
+    {
+      "run": "b",
+      "seed": 1337,
+      "label": "ebb",
+      "cpuMs": 106.83,
+      "tick": 1,
+      "phase": "Population",
+      "phaseMs": 85.71,
+      "ms": 107.06,
+      "gcMs": 0
+    },
+    {
+      "run": "b",
+      "seed": 1337,
+      "label": "ebb",
+      "cpuMs": 105.35,
+      "tick": 149,
+      "phase": "Snapshots",
+      "phaseMs": 48.58,
+      "ms": 119.45,
+      "gcMs": 0
+    },
+    {
+      "run": "b",
+      "seed": 1337,
+      "label": "ebb",
+      "cpuMs": 130.37,
+      "tick": 395,
+      "phase": "NPC AI",
+      "phaseMs": 117.59,
+      "ms": 138.85,
+      "gcMs": 0
+    },
+    {
+      "run": "b",
+      "seed": 1337,
+      "label": "return",
+      "cpuMs": 102.77,
+      "tick": 198,
+      "phase": "Movement and transit",
+      "phaseMs": 65.88,
+      "ms": 121.03,
+      "gcMs": 0
+    },
+    {
+      "run": "b",
+      "seed": 1337,
+      "label": "return",
+      "cpuMs": 35.81,
+      "tick": 311,
+      "phase": "NPC AI",
+      "phaseMs": 25.82,
+      "ms": 36.83,
+      "gcMs": 20.45
+    },
+    {
+      "run": "b",
+      "seed": 42,
+      "label": "day",
+      "cpuMs": 57.23,
+      "tick": 0,
+      "phase": "Movement and transit",
+      "phaseMs": 9.64,
+      "ms": 57.71,
+      "gcMs": 0
+    },
+    {
+      "run": "b",
+      "seed": 42,
+      "label": "day",
+      "cpuMs": 71.96,
+      "tick": 59,
+      "phase": "Movement and transit",
+      "phaseMs": 48.21,
+      "ms": 72.41,
+      "gcMs": 0
+    },
+    {
+      "run": "b",
+      "seed": 42,
+      "label": "night",
+      "cpuMs": 36,
+      "tick": 158,
+      "phase": "NPC AI",
+      "phaseMs": 26.18,
+      "ms": 37.33,
+      "gcMs": 20.87
+    },
+    {
+      "run": "b",
+      "seed": 42,
+      "label": "night",
+      "cpuMs": 111.9,
+      "tick": 232,
+      "phase": "NPC AI",
+      "phaseMs": 96.62,
+      "ms": 114.25,
+      "gcMs": 0
+    },
+    {
+      "run": "b",
+      "seed": 42,
+      "label": "onset",
+      "cpuMs": 59.98,
+      "tick": 21,
+      "phase": "Spatial index",
+      "phaseMs": 34.16,
+      "ms": 57.73,
+      "gcMs": 0
+    },
+    {
+      "run": "b",
+      "seed": 42,
+      "label": "onset",
+      "cpuMs": 127.9,
+      "tick": 215,
+      "phase": "Snapshots",
+      "phaseMs": 113.31,
+      "ms": 125.03,
+      "gcMs": 0
+    },
+    {
+      "run": "b",
+      "seed": 42,
+      "label": "onset",
+      "cpuMs": 31.82,
+      "tick": 216,
+      "phase": "NPC AI",
+      "phaseMs": 17.18,
+      "ms": 33.3,
+      "gcMs": 0
+    },
+    {
+      "run": "b",
+      "seed": 42,
+      "label": "onset",
+      "cpuMs": 63.81,
+      "tick": 407,
+      "phase": "NPC AI",
+      "phaseMs": 36.01,
+      "ms": 66.25,
+      "gcMs": 0
+    },
+    {
+      "run": "b",
+      "seed": 42,
+      "label": "peak",
+      "cpuMs": 51.94,
+      "tick": 124,
+      "phase": "NPC AI",
+      "phaseMs": 29.62,
+      "ms": 50.69,
+      "gcMs": 0
+    },
+    {
+      "run": "b",
+      "seed": 42,
+      "label": "peak",
+      "cpuMs": 44,
+      "tick": 178,
+      "phase": "Movement and transit",
+      "phaseMs": 29.18,
+      "ms": 42.95,
+      "gcMs": 0
+    },
+    {
+      "run": "b",
+      "seed": 42,
+      "label": "peak",
+      "cpuMs": 148.04,
+      "tick": 337,
+      "phase": "NPC AI",
+      "phaseMs": 107.69,
+      "ms": 154.23,
+      "gcMs": 4.71
+    },
+    {
+      "run": "b",
+      "seed": 42,
+      "label": "peak",
+      "cpuMs": 41.99,
+      "tick": 338,
+      "phase": "Movement and transit",
+      "phaseMs": 14.09,
+      "ms": 40.99,
+      "gcMs": 0
+    },
+    {
+      "run": "b",
+      "seed": 42,
+      "label": "peak",
+      "cpuMs": 35.99,
+      "tick": 392,
+      "phase": "Movement and transit",
+      "phaseMs": 19.81,
+      "ms": 34.77,
+      "gcMs": 0
+    },
+    {
+      "run": "b",
+      "seed": 42,
+      "label": "ebb",
+      "cpuMs": 128.35,
+      "tick": 46,
+      "phase": "NPC AI",
+      "phaseMs": 107.4,
+      "ms": 141.2,
+      "gcMs": 0
+    },
+    {
+      "run": "b",
+      "seed": 42,
+      "label": "ebb",
+      "cpuMs": 52,
+      "tick": 164,
+      "phase": "Towing",
+      "phaseMs": 44.33,
+      "ms": 52.05,
+      "gcMs": 0
+    },
+    {
+      "run": "b",
+      "seed": 42,
+      "label": "ebb",
+      "cpuMs": 126.7,
+      "tick": 235,
+      "phase": "NPC AI",
+      "phaseMs": 81.67,
+      "ms": 133.25,
+      "gcMs": 0
+    },
+    {
+      "run": "b",
+      "seed": 42,
+      "label": "ebb",
+      "cpuMs": 33.96,
+      "tick": 422,
+      "phase": "NPC AI",
+      "phaseMs": 15.41,
+      "ms": 37.69,
+      "gcMs": 0
+    },
+    {
+      "run": "b",
+      "seed": 42,
+      "label": "ebb",
+      "cpuMs": 111.65,
+      "tick": 423,
+      "phase": "NPC AI",
+      "phaseMs": 88.51,
+      "ms": 115.56,
+      "gcMs": 0
+    },
+    {
+      "run": "b",
+      "seed": 42,
+      "label": "return",
+      "cpuMs": 119.77,
+      "tick": 165,
+      "phase": "NPC AI",
+      "phaseMs": 87.54,
+      "ms": 126.83,
+      "gcMs": 0
+    }
+  ],
+  "browser": [
+    {
+      "seed": "1337",
+      "name": "day",
+      "menu": false,
+      "mode": "top",
+      "clock": 720.1,
+      "weather": [
+        0,
+        0,
+        1
+      ],
+      "flood": null,
+      "switch": 5128.200000000186,
+      "ms": [
+        3726.399999999907,
+        1574.3999999999069,
+        858.2000000001863
+      ],
+      "heap": 497404637,
+      "lost": 0,
+      "draws": 217
+    },
+    {
+      "seed": "1337",
+      "name": "low",
+      "menu": false,
+      "mode": "chase",
+      "clock": 1080,
+      "weather": [
+        0,
+        0,
+        1
+      ],
+      "flood": null,
+      "switch": 1967.7999999998137,
+      "ms": [
+        1689.5,
+        1549.7999999998137,
+        1273.7999999998137
+      ],
+      "heap": 504215808,
+      "lost": 0,
+      "draws": 187
+    },
+    {
+      "seed": "1337",
+      "name": "night",
+      "menu": false,
+      "mode": "first",
+      "clock": 0.1,
+      "weather": [
+        0,
+        0,
+        1
+      ],
+      "flood": null,
+      "switch": 3785.5,
+      "ms": [
+        3573.2999999998137,
+        3011.7999999998137,
+        2847.4000000003725
+      ],
+      "heap": 507709992,
+      "lost": 0,
+      "draws": 822
+    },
+    {
+      "seed": "1337",
+      "name": "storm",
+      "menu": false,
+      "mode": "chase",
+      "clock": 720.1,
+      "weather": [
+        3,
+        3,
+        1
+      ],
+      "flood": [
+        1360,
+        680
+      ],
+      "switch": 2847.6999999997206,
+      "ms": [
+        3534.399999999907,
+        3711.4000000003725,
+        3773.7999999998137
+      ],
+      "heap": 501015292,
+      "lost": 0,
+      "draws": 880
+    },
+    {
+      "seed": "1337",
+      "name": "ebb",
+      "menu": false,
+      "mode": "top",
+      "clock": 1080.1,
+      "weather": [
+        3,
+        3,
+        1
+      ],
+      "flood": [
+        1360,
+        356
+      ],
+      "switch": 2618.1999999997206,
+      "ms": [
+        3193.3000000002794,
+        1188.6999999997206,
+        919.6000000000931
+      ],
+      "heap": 514480456,
+      "lost": 0,
+      "draws": 188
+    },
+    {
+      "seed": "1337",
+      "name": "return",
+      "menu": false,
+      "mode": "first",
+      "clock": 720.1,
+      "weather": [
+        0,
+        0,
+        1
+      ],
+      "flood": null,
+      "switch": 741.7999999998137,
+      "ms": [
+        964.8000000002794,
+        880.2999999998137,
+        991.2999999998137
+      ],
+      "heap": 515787734,
+      "lost": 0,
+      "draws": 833
+    },
+    {
+      "seed": "42",
+      "name": "day",
+      "menu": false,
+      "mode": "top",
+      "clock": 720.1,
+      "weather": [
+        0,
+        0,
+        1
+      ],
+      "flood": null,
+      "switch": 5136.699999999721,
+      "ms": [
+        2593.2000000001863,
+        1458.6000000000931,
+        1299.1000000000931
+      ],
+      "heap": 532376731,
+      "lost": 0,
+      "draws": 184
+    },
+    {
+      "seed": "42",
+      "name": "low",
+      "menu": false,
+      "mode": "chase",
+      "clock": 1080.1,
+      "weather": [
+        0,
+        0,
+        1
+      ],
+      "flood": null,
+      "switch": 1312.9000000003725,
+      "ms": [
+        1529.8999999999069,
+        1427.8000000002794,
+        1385.1000000000931
+      ],
+      "heap": 549838101,
+      "lost": 0,
+      "draws": 161
+    },
+    {
+      "seed": "42",
+      "name": "night",
+      "menu": false,
+      "mode": "first",
+      "clock": 0.1,
+      "weather": [
+        0,
+        0,
+        1
+      ],
+      "flood": null,
+      "switch": 1063.1999999997206,
+      "ms": [
+        5724.799999999814,
+        6075.700000000186,
+        4496.899999999907
+      ],
+      "heap": 530408564,
+      "lost": 0,
+      "draws": 1246
+    },
+    {
+      "seed": "42",
+      "name": "storm",
+      "menu": false,
+      "mode": "chase",
+      "clock": 720.1,
+      "weather": [
+        3,
+        3,
+        1
+      ],
+      "flood": [
+        1360,
+        680
+      ],
+      "switch": 3988.7000000001863,
+      "ms": [
+        3809.899999999907,
+        4397.600000000093,
+        4754.399999999907
+      ],
+      "heap": 514607511,
+      "lost": 0,
+      "draws": 1289
+    },
+    {
+      "seed": "42",
+      "name": "ebb",
+      "menu": false,
+      "mode": "top",
+      "clock": 1080,
+      "weather": [
+        3,
+        3,
+        1
+      ],
+      "flood": [
+        1360,
+        348
+      ],
+      "switch": 3666.100000000093,
+      "ms": [
+        3764.5999999996275,
+        1824.7000000001863,
+        1600.7999999998137
+      ],
+      "heap": 517276522,
+      "lost": 0,
+      "draws": 161
+    },
+    {
+      "seed": "42",
+      "name": "return",
+      "menu": false,
+      "mode": "first",
+      "clock": 720,
+      "weather": [
+        0,
+        0,
+        1
+      ],
+      "flood": null,
+      "switch": 1307.2000000001863,
+      "ms": [
+        1303.3000000002794,
+        1462.2999999998137,
+        1519.6000000000931
+      ],
+      "heap": 517971792,
+      "lost": 0,
+      "draws": 1068
+    }
+  ]
+}

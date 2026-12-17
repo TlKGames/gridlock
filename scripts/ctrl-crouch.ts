@@ -123,4 +123,33 @@ check('both Ctrl keys generate crouch, never fire, across camera and vehicle con
   setAimAssistMode('off'); assert.ok(input.takeButtons() & BTN.manualAim);
   input.pad.active = false; setAimAssistMode('all'); assert.ok(!(input.takeButtons() & BTN.manualAim));
 });
-console.log(`${groups} Ctrl crouch groups passed`);
+check('rapid chase to overhead to first-person keeps playing, external unlock still pauses', () => {
+  let changed = () => {};
+  const doc = {
+    pointerLockElement: null as HTMLCanvasElement | null,
+    addEventListener(name: string, handler: () => void) {
+      if (name === 'pointerlockchange') changed = handler;
+    },
+    exitPointerLock() { this.pointerLockElement = null; },
+  };
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: doc });
+  const surface = Object.assign(canvas, { requestPointerLock() { doc.pointerLockElement = canvas; } });
+  const input = new Input(surface);
+  let menus = 0;
+  input.onUi = action => { if (action === 'menu') menus++; };
+  input.setFirstPerson(true);
+  changed();
+  input.setFirstPerson(false);
+  // Delay exit completion until after the second switch requests mouse look.
+  doc.pointerLockElement = canvas;
+  input.setFirstPerson(true);
+  doc.pointerLockElement = null;
+  changed();
+  assert.equal(menus, 0);
+  assert.equal(doc.pointerLockElement, canvas);
+  changed();
+  doc.pointerLockElement = null;
+  changed();
+  assert.equal(menus, 1);
+});
+console.log(`${groups} input groups passed`);
