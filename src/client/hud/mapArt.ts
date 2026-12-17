@@ -72,6 +72,13 @@ export function bakeCityMap(map: CityMap, scale: number): HTMLCanvasElement {
   }
   ctx.fillStyle = '#79634c';
   for (const d of map.docks) ctx.fillRect(d.x0, d.y0, d.x1 - d.x0, d.y1 - d.y0);
+  for(const m of map.marinas){
+    ctx.fillStyle='#c19d68';
+    for(const d of m.decks)ctx.fillRect(d.x0,d.y0,d.x1-d.x0,d.y1-d.y0);
+    const r=m.ramp;
+    ctx.fillStyle='#b5bab9';
+    ctx.fillRect(r.x0,r.y0,r.x1-r.x0,r.y1-r.y0);
+  }
   // A harbor's wharf and piers in timber, its hardstand, slipway and breakwater in concrete.
   for (const h of city.harbours ?? []) {
     for (const d of [h.wharf, ...h.piers]) ctx.fillRect(d.x0, d.y0, d.x1 - d.x0, d.y1 - d.y0);

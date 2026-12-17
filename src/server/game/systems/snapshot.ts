@@ -122,6 +122,7 @@ export function pedFlags(p: Ped): number {
 function vehFlags(w: World, v: Vehicle): number {
   let f = 0;
   if (v.body.flight !== undefined) f |= VF.flight;
+  if (v.tie && !v.wrecked) f |= VF.moored;
   if (v.liftedEnd && !v.spec.hitchAs) f |= v.liftedEnd === 1 ? VF.liftFront : VF.liftRear;
   if (v.siren) f |= VF.siren;
   if (v.tune && !v.wrecked) f |= VF.tune;

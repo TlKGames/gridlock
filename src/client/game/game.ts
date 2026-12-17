@@ -1,3 +1,4 @@
+import { launchAt,slipAt } from '../../shared/world/marinas';
 import {sameLandscape} from '../../shared/landscape';
 import type { Landscape } from '../../shared/landscape';
 import {setTide,waterLevel} from '../../shared/world/coastHeight';
@@ -1696,7 +1697,9 @@ export class Game {
     this.fishAction=nearbyFish;
     const prompt = this.fishing.reel?.fishing || this.pane.isOpen || righting.body(you.pid) !== null ? null // (helping a robot up: game/righting.ts)
       : this.downNear ? revivePrompt(this.downNear, you)
+      : you.mode===Mode.Foot && own.alt<=.3 && launchAt(this.map,own.x,own.y) ? 'Launch public skiff'
       : you.workboat ? 'Fishing boat'
+      : you.mode===Mode.Driver && VEHICLES[you.vt]?.movement==='boat' && airspeed<3 && slipAt(this.map,own.x,own.y) ? 'Tie up and step off'
       : trainer && sortie ? 'Flight options'
       : trainer ? (own.alt <= 0 && airspeed < 1 ? (you.ownPlane ? 'Store Skylark' : 'Return trainer') : null)
       : you.mode === Mode.Foot && atDesk(this.map.city,own.x,own.y) ? 'Flight school & hangars'

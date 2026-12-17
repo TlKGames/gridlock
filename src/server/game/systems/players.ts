@@ -1,3 +1,4 @@
+import { launchSkiff,tieUp } from './marinas';
 import { recordDrive } from './pedestrianSweep';
 import { withHitView } from '../combat/hitHistory';
 // Applies player inputs (movement, weapons, vehicles) and handles death/busted/respawn.
@@ -268,7 +269,7 @@ function toggleVehicle(w: World, pl: Player, p: Ped): void {
       if (!at) { w.notify('info', 'Pull up to the shore to get out.', pl); return; }
       unseatPed(w, p, false);
       p.body.x = at.x; p.body.y = at.y; p.body.alt = 0;
-      if (v.seats[0] === 0) { v.ctl.throttle = 0; v.ctl.steer = 0; }
+      if (v.seats[0] === 0) { v.ctl.throttle = 0; v.ctl.steer = 0; tieUp(w,v,pl); }
       return;
     }
     // Bailing out on the move: step out at a crawl, get thrown down and hurt faster, and at speed
@@ -284,6 +285,7 @@ function toggleVehicle(w: World, pl: Player, p: Ped): void {
     }
     return;
   }
+  if (launchSkiff(w,pl,p))return;
   if (beginLesson(w, pl, p)) return;
   if (busEnter(w, pl, p)) return;
   const v = nearestVehicle(w, p);

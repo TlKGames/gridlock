@@ -262,6 +262,7 @@ export interface Vehicle {
   persistent: boolean;
   sinkT: number;
   idleT: number;
+  tie?: {x:number;y:number;angle:number};
   spot: number;             // parking/fixed spot key that spawned it, -1 none
   stolenBy: number;         // player id who stole it (for chop shop)
   horn: boolean;

@@ -78,7 +78,7 @@ function refloat(b: Body, spec: VehicleSpec, world: StaticWorld): void {
   // Old saves can have a floating hull inside a newly exposed bend.
   // Only extend the local recovery radius on the modeled shore itself.
   const map = world.launchMap;
-  const shore = map && (bankBed(map, x, y) !== undefined || beachBed(map.city, x, y) !== undefined);
+  const shore = map && (map.marinaHeight(x,y)!==undefined || bankBed(map, x, y) !== undefined || beachBed(map.city, x, y) !== undefined);
   const limit = spec.width + spec.length / 2 + (shore ? 16 : 0);
   for (let r = 0.25; r <= limit; r += 0.25) {
     for (let k = 0; k < 8; k++) {

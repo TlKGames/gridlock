@@ -147,7 +147,7 @@ export class Submerged {
         .multiplyScalar((.79+.36*grain)*Math.exp(-h*.21));
       if(marine&&h<1.1)shade.lerp(wetSand,1-THREE.MathUtils.smoothstep(h,.54,1.1));
       color.setXYZ(k,shade.r,shade.g,shade.b);
-      if(h<.31||h>4.3||(coast&&!this.map.isWater(u,v)))continue;
+      if(h<.31||h>4.3||(coast&&(this.map.marinaHeight(u,v)!==undefined||!this.map.isWater(u,v))))continue;
       const plant=vegetation(kind,h,u,v,city.seed,city.region);
       if(plant){
         const w=widths[plant.type],height=plant.height;

@@ -1,3 +1,4 @@
+import { marinaSites,at,LANE } from '../../shared/world/marinas';
 // The fixed places both maps pin (hud/bigMap.ts, hud/minimap.ts), each under its legend toggle:
 // every service by its verb's icon, ATMs, radio studios, a harbor's premises that no property has
 // taken (the fish market: ZoneSpec.premises' icon), and the railway's stations. The names come
@@ -81,6 +82,7 @@ export function reservePins(city: City): Lot[] {
 }
 
 /** The railway stations' legend toggle and pin; an airport's (at its terminal). */
+export const MARINA_ICON={color:'#50d9cf',glyph:'anchor',label:'Public marina'};
 export const STATIONS = 'stations';
 export const STATION_ICON = { color: TRAIN_COLOR, glyph: 'train' };
 export const AIRPORT_ICON = { color: '#9fc8ff', glyph: '✈' };
@@ -127,6 +129,9 @@ export function placePins(city: City, atms: Atm[], rooms: CardVenue[]): PlacePin
   }
   // The parks' skating rinks, at the skate hut (world/rinks.ts).
   for (const r of rinks(city)) out.push({ key: iconKey(RINK.icon.label), x: r.hut.x, y: r.hut.y, color: RINK.icon.color, glyph: RINK.icon.glyph, label: RINK.name, r: 8.5 });
+  if(city.landscape)for(const m of marinaSites(city)){
+    out.push({key:'marina',...at(m,LANE,2),...MARINA_ICON,label:m.name+' Marina · Skiff ramp and slips'});
+  }
   for (const a of city.airports ?? []) {
     const t = city.lots.find((l) => l.airport === 'terminal' && l.block === a.block);
     const at = t ? t.door ?? { x: (t.rect.x0 + t.rect.x1) / 2, y: (t.rect.y0 + t.rect.y1) / 2 } : { x: (a.site.x0 + a.site.x1) / 2, y: (a.site.y0 + a.site.y1) / 2 };

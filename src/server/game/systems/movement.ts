@@ -1,3 +1,4 @@
+import { holdLines } from './marinas';
 import { depthAt, SWIM_DEPTH, waterPace, limitSwimmer } from '../../../shared/world/bathymetry';
 import { recordDrive } from './pedestrianSweep';
 import { stanceOf, stepCrouch, stanceDrop, CROUCH_PACE, HEAD_GAP } from '../../../shared/sim/combatStance';
@@ -126,7 +127,9 @@ export function updateVehicles(w: World, dt: number): void {
       const vx = v.body.vx, vy = v.body.vy;
       const load = v.wheelLoad ? w.vehicles.get(v.wheelLoad) : undefined;
       const previous = load ? { ...v.body } : undefined;
-      if (v.recoveryPose) {
+      if (!driven && floats(v.spec) && holdLines(v)) {
+        v.surface=0;
+      } else if (v.recoveryPose) {
         moveBody(v, v.recoveryPose, dt);
         delete v.recoveryPose;
       } else if (!driven && !load && v.spec.movement === 'wheels' && !v.spec.gaits &&

@@ -1,3 +1,4 @@
+import { at as marinaPoint, SLIPS } from '../../../shared/world/marinas';
 import { restrictedCurb } from '../../../shared/world/driveway';
 import { impoundAt } from '../../../shared/world/impound';
 // Keeps the streets alive around players: ambient peds, traffic, parked cars, and
@@ -53,6 +54,7 @@ const GANG_CARS = VEHICLES.filter((v) => v.roles.includes('gang')).map((v) => ({
  *  `hours`: only then (hours of the day; default always). */
 /** `home`, `typeOf`, `clear`: a yard's van's (systems/depotYard.ts YardVan). */
 interface FixedSpawn {
+  marina?:boolean;
   ranch?: number;
   boarded?: { horse: Vehicle; stall: import('./stables').Stall };
   managed?: boolean; x: number; y: number; angle: number; type: number; veh: number; readyAt: number; leash?: number; hours?: Hours;
@@ -219,6 +221,11 @@ export class Population {
     // A harbor market's buyers' vans, at their hours (last: the slots above keep their numbers), and
     // the harbor's people at their posts out in the open, on shift (world/harbourCrew.ts).
     for (const v of marketVans(w)) this.fixed.push({ ...v, veh: 0, readyAt: 0 });
+    // Append after all existing posts to preserve the registry's saved slot numbers.
+    for(const m of w.map.marinas){
+      this.fixed.push({...marinaPoint(m,SLIPS[0],13.5),angle:Math.atan2(m.ny,m.nx),
+        type:vehicleIndex('skiff'),marina:true,veh:0,readyAt:0});
+    }
     for (const c of w.services?.airport ?? []) {
       const post = w.services!.posts.get(c.lot + '/' + c.duty)!;
       this.guards.push({ ...c, arch: pedIndex(post.arch), ped: 0, readyAt: 0 });
@@ -756,6 +763,7 @@ export class Population {
         w.vehiclesNear(f.x, f.y, f.clear ?? 5, () => { blocked = true; });
         if (blocked) continue;
         const nv = spawnVehicle(w, type, f.x, f.y, f.angle, -1, { slot });
+        if(f.marina)nv.tie={x:f.x,y:f.y,angle:f.angle};
         nv.spot = -2;
         f.veh = nv.id;
       }

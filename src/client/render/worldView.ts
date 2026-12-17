@@ -1,3 +1,4 @@
+import { mooringLines } from './marinas';
 import {waterLevel} from '../../shared/world/coastHeight';
 import {Shoal} from './fishingWater';
 import {groundItem} from './groundItem';
@@ -669,6 +670,7 @@ export class WorldView {
     }
     if (spec.movement === 'boat') {
       floatBoat(v.root, this.fx, spec, this.time + e.id * 1.7, dt, x, y, a, mine ? own!.vx : e.vx, mine ? own!.vy : e.vy, wreck,this.swimMap?waterLevel(this.swimMap,x,y):0);
+      if(this.swimMap)mooringLines(v.root,this.swimMap,!!(flags&VF.moored),spec);
     }
     // From above, a vehicle off the screen's edge (and its margin) isn't drawn or walked for its
     // matrices at all, as with people (perf review); yours always is.

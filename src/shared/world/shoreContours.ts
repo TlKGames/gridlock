@@ -82,6 +82,7 @@ class Channel {
     const bend=profile(length,Array.from({length:turns+1},(_,i)=>
       (i%2?1:-1)*(.76+.23*Math.sin(seed+i*37))),n);
     const capacity=Math.min(15,(river.y1-river.y0)*.27)*(map.city.landscape?.river??100)/100;
+    const openings=[...map.docks,...map.marinaGaps];
     for(let i=0;i<=n;i++){
       const x=lo+i*this.step;
       let clear=fade((Math.min(x-lo,hiX-x)-44)/55);
@@ -89,7 +90,7 @@ class Channel {
       for(const side of [1,-1]){
         const line=side===1?river.y0:river.y1;
         let room=clear;
-        for(const d of map.docks)if(d.y0<=line+2&&d.y1>=line-2)
+        for(const d of openings)if(d.y0<=line+2&&d.y1>=line-2)
           room=Math.min(room,fade((Math.max(d.x0-x,x-d.x1)-17)/37));
         const bar=.5+.5*side*bend[i];
         const ripple=.88+.08*Math.sin(x*.057+seed)+.04*Math.cos(x*.13+side);

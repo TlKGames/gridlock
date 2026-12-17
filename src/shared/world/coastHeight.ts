@@ -80,6 +80,8 @@ export function bankBed(map:CityMap,x:number,y:number){
 export function coastLift(map:CityMap,x:number,y:number){
   const {lo,hiX,hiY,river}=map.shore;
   if(x>=LEVEL_BAND||!tidal(map.city))return 0;
+  const marina=map.marinaHeight(x,y);
+  if(marina!==undefined)return Math.max(marina,seaHeight(map.city));
   if(x<lo||x>hiX||y<lo||y>hiY){
     if(map.onDock(x,y))return 0;
     return beachBed(map.city,x,y)??seaHeight(map.city);

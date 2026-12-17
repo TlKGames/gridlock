@@ -1,3 +1,4 @@
+import { handrails } from './marinas';
 import {streetGrades, type StreetGrades} from './streetGrades';
 import {beachBed,seaHeight,coastLift,bankBed} from './coastHeight';
 // Static collision world: axis-aligned boxes (buildings, containers, fences) and tree trunks,
@@ -127,7 +128,9 @@ export class StaticWorld {
     this.shore = waterfront(city);
     // The landings, and a harbor's decks (world/harbour.ts): dry, no water for a boat.
     this.docks = [...moorings(city).filter((m) => !m.berth).map(dockRect), ...harbourDecks(city)];
-    for (const rail of waterfrontRails(city, this.shore, this.docks)) this.addBox({ ...rail, h: RAIL_HEIGHT });
+    for (const rail of waterfrontRails(city, this.shore, [...this.docks,...(this.launchMap?.marinaGaps??[])])) this.addBox({ ...rail, h: RAIL_HEIGHT });
+    for(const m of this.launchMap?.marinas??[])for(const rail of handrails(m))
+      this.addBox({...rail,h:RAIL_HEIGHT});
     // The road bridges' parapets, either side of the deck (drawn in render/water.ts); a hand-made
     // map's are its own obstacles (world/authored.ts).
     if (!city.authored) for (const b of city.bridges) {
@@ -255,6 +258,8 @@ export class StaticWorld {
     const { lo, hiX, hiY, river } = this.shore;
     const outside = x < lo || x > hiX || y < lo || y > hiY;
     if(this.launchMap&&(outside||river&&y>river.y0&&y<river.y1)){
+      const deck=this.launchMap.marinaHeight(x,y);
+      if(deck!==undefined)return deck<seaHeight(this.launchMap.city);
       const bed=outside?beachBed(this.launchMap.city,x,y):bankBed(this.launchMap,x,y);
       if(bed!==undefined&&bed>=seaHeight(this.launchMap.city))return false;
     }

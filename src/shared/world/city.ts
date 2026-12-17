@@ -1,3 +1,4 @@
+import {marinaSites,deckHeight,type Marina} from './marinas';
 import {cleanLandscape,type Landscape} from '../landscape';
 import {DistrictRelief,reliefOf} from './districtRelief';
 import {beachBed,seaHeight,bankBed} from './coastHeight';
@@ -223,13 +224,18 @@ export class CityMap {
   private readonly streetsByJunction = new Map<number, Set<number>>();
   readonly shore: ReturnType<typeof waterfront>;
   readonly docks: Rect[];
+  readonly marinas: Marina[];
+  readonly marinaGaps: Rect[];
 
   constructor(readonly city: City) {
     this.nx = city.xs.length - 1;
     this.ny = city.ys.length - 1;
     this.shore = waterfront(city);
     this.river = this.shore.river;
-    this.docks = moorings(city).filter((m) => !m.berth).map(dockRect);
+    const landings=moorings(city).filter(m=>!m.berth);
+    this.docks=landings.map(dockRect);
+    this.marinas=marinaSites(city,this.shore,landings);
+    this.marinaGaps=this.marinas.flatMap(m=>[m.decks[0],m.ramp]);
     this.decks = harbourDecks(city);
   }
 
@@ -297,7 +303,19 @@ export class CityMap {
     return !!this.city.terrain && groundOf(this.city.terrain, x, y).water;
   }
 
-  onDock(x: number, y: number): boolean { return this.docks.some(d => rectContains(d, x, y)) || this.decks.some(d => rectContains(d, x, y)); }
+  marinaHeight(x:number,y:number){
+    for(const m of this.marinas){
+      if(!rectContains(m.bounds,x,y))continue;
+      const z=deckHeight(m,x,y,seaHeight(this.city));
+      if(z!==undefined)return z;
+    }
+  }
+
+  onDock(x: number, y: number): boolean {
+    const height=this.marinaHeight(x,y);
+    return height!==undefined?height>=seaHeight(this.city):
+      this.docks.some(d => rectContains(d, x, y)) || this.decks.some(d => rectContains(d, x, y));
+  }
 
   /** True when (x,y) lies on a road surface (not sidewalk/lot). */
   onRoad(x: number, y: number): boolean {

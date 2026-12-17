@@ -14,7 +14,7 @@ import { feederRoute } from '../../shared/world/busRoute';
 import { CARD_ICON } from './cardMarks';
 import { glyphCanvas } from './mapGlyphs';
 import { iconKey, STUDIO_GLYPH, studioKey } from './mapPlaces';
-import { AIRPORT_ICON, BLIP_KIND, PLACE_ICON, type PlacePin, premisesIcon, reservePins, STATION_ICON, STATIONS, VERB_GROUP, verbLabel } from './placePins';
+import { MARINA_ICON, AIRPORT_ICON, BLIP_KIND, PLACE_ICON, type PlacePin, premisesIcon, reservePins, STATION_ICON, STATIONS, VERB_GROUP, verbLabel } from './placePins';
 import { dot, house, phone } from './legendIcons';
 
 const FONT = 'Bahnschrift, "Segoe UI", sans-serif';
@@ -65,6 +65,7 @@ export function legendRows(map: CityMap, places: PlacePin[], cards: boolean): { 
       { key: 'busStops', label: 'Bus stops', icon: dot(BUS_COLOR, '•'), group: 'transport' as const },
       { key: 'buses', label: 'In-service buses', icon: dot(BUS_COLOR, 'B'), group: 'transport' as const },
     ] : []),
+    ...(count.has('marina') ? [{ key:'marina',label:MARINA_ICON.label,icon:canvas(MARINA_ICON),group:'transport' as const }] : []),
     ...(count.has('airport') ? [{ key: 'airport', label: 'Airport', icon: canvas(AIRPORT_ICON), group: 'transport' as const }] : []),
     ...(rail ? [
       { key: STATIONS, label: `${line} ${rail.spec.stationName.toLowerCase()}s`, icon: canvas(STATION_ICON), group: 'transport' as const },

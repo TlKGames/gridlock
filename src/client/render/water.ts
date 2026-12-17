@@ -1,3 +1,4 @@
+import { MarinaView } from './marinas';
 import { Submerged } from './submerged';
 import {channelOf} from '../../shared/world/shoreContours';
 import {reliefOf} from '../../shared/world/districtRelief';
@@ -51,6 +52,7 @@ function bridgeMaterial(fade: BridgeFade): THREE.Material {
 
 export class Water {
   readonly fade: BridgeFade;
+  private marinas:MarinaView[];
   private bed?:Submerged;
   private surface: WaterSurface;
   private moving:THREE.Mesh[]=[];
@@ -63,6 +65,8 @@ export class Water {
       const bow=field?.bridgeAt((b.x0+b.x1)/2)?.bow??0;
       return {...b,x0:b.x0+Math.min(0,bow),x1:b.x1+Math.max(0,bow)};
     }));
+    this.marinas=map.marinas.map(m=>new MarinaView(scene,m));
+    for(const view of this.marinas)view.update(seaHeight(map.city));
     this.beach=new Beaches(scene,map.city);
     if(tidal(map.city))shoreWorks(scene,map);
     addBasins(scene,map.city);
@@ -128,7 +132,7 @@ export class Water {
         timber.add(x, 0, y, 0.24, 0.4, 0.24, '#584431');
     }
     timber.build(scene);
-    const runs = waterfrontRails(map.city, map.shore, map.docks);
+    const runs = waterfrontRails(map.city, map.shore, [...map.docks,...map.marinaGaps]);
     // The railing from Blender (quayModels.ts); a concrete parapet if it didn't load.
     const rails = new Batch(UNIT.box(), lambert());
     if (!quayRails(scene, runs)) for (const wall of runs) {
@@ -224,6 +228,7 @@ export class Water {
     if(camera)this.bed?.update(dt,camera);
     const z=seaHeight(this.map.city);
     for(const mesh of this.moving)mesh.position.y=z;
+    for(const view of this.marinas)view.update(z);
     this.beach.level.value=z;
     this.surface.update(dt,rain,storm);
     basinClock.value+=dt;

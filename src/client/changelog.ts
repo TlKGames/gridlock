@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 708, date: '2026-12-16', title: 'Public marinas', items: [
+    'Look for anchor pins on the map. Walk down the metal gangway to fish from the floating docks, or board a skiff in a slip.',
+    'Stand on the yellow-striped ramp and use the action key to launch a public skiff. Leave the launch lane clear for other players.',
+    'Slow down inside a slip and get out to tie up. The lines come off when you take the helm again.',
+  ] },
   { id: 707, date: '2026-12-16', title: 'Below the surface', items: [
     'Look down through calm shallows for sandbars, stones and swaying grass. The plants vary with region, depth and current.',
     'Follow the deeper river channel or fish the edge of a lake shelf. Fishing depth and the transition from wading to swimming follow the same bottom you see nearby.',

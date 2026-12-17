@@ -1,3 +1,5 @@
+import { rectContains } from '../math';
+import { out,GRADE } from './marinas';
 import {channelOf,beachContour} from './shoreContours';
 import {beachBed,seaHeight,MEAN_SEA,tidal,bankBed,armored,APRON,BEACH_GRADE} from './coastHeight';
 import { MAP_W, MAP_H } from './worldSpec';
@@ -64,6 +66,7 @@ export function inlandDepth(kind:Inland['kind'],bank:number,x:number,y:number){
 // The same profile drives fishing soundings, wading and the near-field mesh.
 export function seaFloor(map:CityMap,x:number,y:number,kind:'river'|'ocean'){
   const r=map.river,s=map.shore;
+  for(const m of map.marinas)if(rectContains(m.ramp,x,y))return -out(m,x,y)*GRADE;
   const bed=kind==='ocean'?beachBed(map.city,x,y):bankBed(map,x,y);
   if(bed!==undefined)return bed;
   const coast=Math.max(0,s.lo-x,x-s.hiX,s.lo-y,y-s.hiY);

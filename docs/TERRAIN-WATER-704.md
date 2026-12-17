@@ -68,3 +68,13 @@ Bayhaven uses a fixed bed beneath moving tides. Fishing soundings and wading sam
 On seed 1337, compare a lake shelf around (368, 130), the creek around (741, 1131) and the pond around (368, 193). At the north beach near (1162, 42), look down through a break in the foam and compare both tides. Move out from the north riverbank near (400, 1254) toward the channel. Check for exposed plant tips, gaps along the shoreline, sudden changes in visibility and a consistent return to the same plants after leaving the area.
 
 The submerged regression samples seeds 1337, 42 and 99 at both tide extremes. All 137,750 wet vertex probes matched gameplay heights within 0.1 mm. Of 264,979 sampled triangle centers, 182 differed by more than 10 cm. Maximum observed interpolation error was 15.6 cm on a steep bank. The test also checked 11,742 plant root and tip positions, region changes, window reuse and returning to the same patch. Browser previews used software WebGL. Live multiplayer and frame rates on player hardware remain unverified.
+
+## 708 working marinas
+
+Find the turquoise anchor pins under Transport → Public marina. On Bayhaven seed 1337, North Shore is at (245, 77), South Shore at (215, 1971), West Shore at (77, 215) and East Shore at (2995, 245). The river sites are North Bank near (465, 1243) and South Bank near (325, 1299). Each occupies a gap beside an existing landing. Commercial fishing berths stay separate.
+
+- Walk from the quay onto the metal gangway. The outer end follows the floating deck, which rides 44 cm above the water. Try a cast from the end of the center finger at high and low tide.
+- Use the normal action key near the painted arrow on the upper ramp to launch a public skiff. The server checks for swimmers and boats before seating the driver. Each ramp allows one active launch skiff, with a 150-second minimum between launches. A separate skiff can spawn in the first slip.
+- Idle into a slip, slow below 3 m/s and get out. Look for the bow and stern lines. Taking the helm releases them. A tie holds the boat while it is present in the simulation. Public slips do not provide permanent vehicle storage.
+
+The marinas regression covers 18 sites on seeds 1337, 42 and 99. At both tide extremes it checks 8,568 surface samples and 72 skiff departures, plus ramp obstructions, duplicate launch rejection, boarding, mooring snapshots, casting off and fishing. Browser checks cover overhead and gangway views at both tides. The collision replay now selects uninterrupted seawall away from the ramp. The shore fishing replay requires a usable cast at both tide extremes and reads the current room after reload. Live multiplayer playtesting remains open. Hull draft and grounding are planned for 709.

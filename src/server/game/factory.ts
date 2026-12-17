@@ -91,6 +91,7 @@ export function seatPed(w: World, p: Ped, v: Vehicle, seat: number): void {
   p.move = null; p.jumpT = 0; // (any jump or climb under way ends: systems/parkour.ts)
   v.seats[seat] = p.id;
   if (seat === 0) {
+    if(v.tie)v.tie=undefined;
     const slot = w.registry.get(v)?.slot;
     const bay = v.spot >= 0 ? v.spot : slot?.startsWith('parking:') ? Number(slot.slice(8)) : undefined;
     v.departureBay = !p.player && v.spec.movement === 'wheels' && !v.spec.trailer ? bay : undefined;

@@ -34,11 +34,23 @@ function open() {
 }
 const a=open(), {w,send,last,wait}=a;
 const {climateOdds}=await import('../src/server/game/systems/weather');
+// The replay spans several tides and closes the original room. Choose
+// a spot with access at both extremes and aim in the live room each time.
 function shore(water:string) {
+  const saved=w.gameMinutes;
+  function accessible(x:number,y:number){
+    try{
+      for(const time of [360,0,saved]){
+        w.gameMinutes=time;
+        if(castAt(w.map,w.statics,x,y)?.kind!==water)return false;
+      }
+      return true;
+    }finally{w.gameMinutes=saved;}
+  }
   const r=w.map.river!;
   for (const rect of [...w.map.decks,...(r?[{...r,y0:r.y0-3,y1:r.y0}]:[])]) {
     for(let x=rect.x0+.6;x<rect.x1;x++) for(let y=rect.y0+.6;y<rect.y1;y++) {
-      if((water!=='river'||(x>w.map.shore.lo+160 && x<w.map.shore.hiX-160)) && castAt(w.map,w.statics,x,y)?.kind===water && !buyerAt(w.map,x,y) && !w.statics.resolveCircle({x,y},.36,0,true)) return {x,y};
+      if((water!=='river'||(x>w.map.shore.lo+160 && x<w.map.shore.hiX-160)) && accessible(x,y) && !buyerAt(w.map,x,y) && !w.statics.resolveCircle({x,y},.36,0,true)) return {x,y};
     }
   }
   throw Error('Missing shore '+water);
@@ -82,7 +94,11 @@ assert(!speciesHere('gulf','ocean').some(f=>f.id==='lingcod'));
 assert.equal(w.city.inland?.length,3);
 for(const r of w.city.inland!)assert.equal(waterAt(w.map,(r.x0+r.x1)/2,(r.y0+r.y1)/2),r.kind);
 const tackle={rod:0,line:1,bait:1,reel:1,rig:0,depth:3};
-const aimAt=(site:typeof salt)=>castAt(w.map,w.statics,site.x,site.y)!.angle;
+const aimAt=(site:typeof salt,world=w)=>{
+  const target=castAt(world.map,world.statics,site.x,site.y);
+  assert(target,'clear water for cast');
+  return target.angle;
+};
 const cast=()=>send('cast',{power:.35,aim:aimAt(salt)});
 function setup(player:ReturnType<typeof open>,t:typeof tackle){
   const item=[...everything(player.pl.gear)].find(({t:item})=>!isGun(item)&&item.i===itemIndex(inventoryFor(t)[0].id))!.t;
@@ -189,7 +205,7 @@ for(const site of [salt,fresh]) {
     const rig={...tackle,rod,line,bait};
     for(const it of inventoryFor(rig))assert(placeIn(carried(c.pl.gear),{u:newU(),i:itemIndex(it.id),n:1}));
     setup(c,rig);
-    c.send('cast',{power:.4,aim:aimAt(site)});
+    c.send('cast',{power:.4,aim:aimAt(site,c.w)});
     play(c);
     c.send('keep');
     const caught=c.last().entries[0];
@@ -212,7 +228,7 @@ const startLine=(rod:number,line:number,bait:number,rig:number)=>{
   const t={rod,line,bait,rig,reel:0,depth:3};
   for(const it of inventoryFor(t))assert(placeIn(carried(c.pl.gear),{u:newU(),i:itemIndex(it.id),n:1}));
   setup(c,t);
-  c.send('cast',{aim:aimAt(salt),power:.85});
+  c.send('cast',{aim:aimAt(salt,c.w),power:.85});
   assert.equal(c.line()?.phase,'waiting');
 };
 startLine(1,2,1,0);

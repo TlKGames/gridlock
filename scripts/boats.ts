@@ -83,7 +83,9 @@ check(sites.every(site => crossesShore(site, 0)), 'a car can drive onto and off 
 check(sites.every(site => !crossesShore(site, 8) && !crossesShore(site, -8)), 'rails stop a full-speed sedan on both sides of every dock');
 
 // Approach the same straight seafront from either side at a fixed speed.
-const northDock = sites.find(site => site.ny === -1 && site.y === w.map.shore.lo)!;
+// Keep the impact lane on continuous rail, clear of the public boat ramp.
+const northDock = sites.find(site => site.ny === -1 && site.y === w.map.shore.lo &&
+  !w.map.marinaGaps.some(g => g.x0 < site.x + 30 && g.x1 > site.x + 20 && g.y1 === site.y))!;
 function strike(type: number, degrees: number) {
   const spec = VEHICLES[type], boat = spec.movement === 'boat', side = boat ? 1 : -1;
   const angle = degrees * Math.PI / 180;
