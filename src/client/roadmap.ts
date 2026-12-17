@@ -26,11 +26,6 @@ export interface RoadmapItem {
 
 export const ROADMAP: RoadmapItem[] = [
   // Getting around
-  // Seasons and holidays
-  { id: 'nicky-claus', group: 'Seasons and holidays', title: 'Nicky Claus over the city', state: 'Planned',
-    summary: 'Nicky Claus over the city in December.',
-    details: 'Look up on a December night and you might catch Nicky Claus and his reindeer crossing the sky over Bayhaven, with the police giving chase. Help him on his way, or bring him down.',
-    progress: [] },
   // The city
   { id: 'arcade-cabinets', group: 'The city', title: 'Arcade cabinets, upgraded', state: 'Planned',
     summary: 'More tracks and cars in the arcade racer, and a better paper route.',

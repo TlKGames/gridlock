@@ -204,6 +204,7 @@ export interface Ped {
 }
 
 export interface Vehicle {
+  flightSlot?: number;
   fuel?: number;
   pump?: import('../../shared/protocol').YouState['pump'];
   towedBy?: number;
@@ -333,6 +334,7 @@ export interface Projectile {
 }
 
 export interface Pickup {
+  gift?: { start: number; x: number; y: number; z: number };
   id: number;
   kind: 'pickup';
   type: number;             // PK.*

@@ -322,6 +322,7 @@ export class Room {
     this.profiles = Object.assign(Object.create(null), save ? save.profiles : settled?.profiles);
     this.bails = loadRefunds(save?.bails);
     w.registry.load(save?.vehicles ?? settled?.vehicles ?? []);
+    w.flyover.restore(w, save?.flyover);
     // What places are worth: before the housing market, which asks it.
     w.estimates = this.estimates = new Sellestimate(w, save?.estimates);
     this.deals = new SellowDeals(w, () => this.market, save?.deals);
@@ -1601,7 +1602,7 @@ export class Room {
     // Always capture fresh progress for the database. Browser copies already
     // have their own cadence and immediate event notifications.
     for (const pl of this.world.players.values()) this.storeProfile(pl, false);
-    return { suburbanLayout: this.world.city.suburbanLayout, fences: this.world.fences.save(), vehicles:this.world.registry.save(), census: this.census, version: SAVE_VERSION, universe: UNIVERSE.id, seed: this.world.seed, mode: this.rounds.mode.id, settings: this.world.settings, ...(this.world.cheated ? { cheated: true } : {}), gameMinutes: this.world.gameMinutes, gameDay: this.world.gameDay, calendarShift: this.world.calendarShift, salvage: this.world.salvage && { ...this.world.salvage }, voyage: this.voyage.save(), warehouse: this.warehouse.save(), cultivation: this.cultivation.save(), storm: saveStorm(this.world), groundSnow: this.world.snow.ground || undefined, owners: [...this.econ.owners.entries()].map(([id, key]) => { const p = this.world.city.properties[id]; return [id, key, PROPERTIES[p.spec]?.price ?? 0, p.name] as [number, string, number, string]; }), safes: [...this.business.safes.entries()], stashes: this.items.stashes.save(), placed: this.placements.save(), grow: this.grow.save(), zoos: this.zoos.save(), estimates: this.estimates.save(), deals: this.deals.save(), owned: this.owned.save(), crews: this.crews.save(), jukeboxes: this.jukeboxes.saved(), arcade: this.arcade.saved(), profiles: this.profiles, bails: this.bails, races: this.races.saved() };
+    return { suburbanLayout: this.world.city.suburbanLayout, fences: this.world.fences.save(), vehicles:this.world.registry.save(), census: this.census, version: SAVE_VERSION, universe: UNIVERSE.id, seed: this.world.seed, mode: this.rounds.mode.id, settings: this.world.settings, ...(this.world.cheated ? { cheated: true } : {}), gameMinutes: this.world.gameMinutes, gameDay: this.world.gameDay, calendarShift: this.world.calendarShift, salvage: this.world.salvage && { ...this.world.salvage }, voyage: this.voyage.save(), warehouse: this.warehouse.save(), cultivation: this.cultivation.save(), storm: saveStorm(this.world), flyover: this.world.flyover.save(), groundSnow: this.world.snow.ground || undefined, owners: [...this.econ.owners.entries()].map(([id, key]) => { const p = this.world.city.properties[id]; return [id, key, PROPERTIES[p.spec]?.price ?? 0, p.name] as [number, string, number, string]; }), safes: [...this.business.safes.entries()], stashes: this.items.stashes.save(), placed: this.placements.save(), grow: this.grow.save(), zoos: this.zoos.save(), estimates: this.estimates.save(), deals: this.deals.save(), owned: this.owned.save(), crews: this.crews.save(), jukeboxes: this.jukeboxes.saved(), arcade: this.arcade.saved(), profiles: this.profiles, bails: this.bails, races: this.races.saved() };
   }
 
   start(): void {
@@ -1723,6 +1724,7 @@ export class Room {
     w.time += DT;
     w.gameMinutes += RULES.gameMinutesPerSecond * DT;
     if (w.gameMinutes >= 1440) { w.gameMinutes -= 1440; w.gameDay++; }
+    g.run('December flyover', () => w.flyover.update(w));
     g.run('Spatial index', () => w.rebuildHashes());
     mark?.('Spatial index');
     // Record starting poses before player and NPC movement for swept car contacts.

@@ -1,12 +1,13 @@
 # Nicky Claus (lore, second pass)
 
-Status (2026-12-06): a lore and design draft. Nothing of Nicky Claus is built: no sleigh flights, no
-chase, no gifts, no El Gordo mission. SPRINT queue 20 (Nicky Claus) and 25 (El Gordo de Navidad) are
-not started, and the user will do El Gordo later. What shipped from this doc: the kids and the
-Children's Home (#460), the choir's songs on the radio (#455, #459, #462), and the caroling choir
-(#472), which sings "El Gordo" for a player nearby and skips the ask to help (no mission to start).
-The sleigh and festive helicopter models exist in the art folders (see docs/SPRINT.md, Artist 2).
-`feature/santa` was never merged and no branch for it is open.
+Status (2026-12-17) · #726 ships the Bayhaven December flyover. At 8 PM one
+police helicopter takes up pursuit. Reinforcements arrive at 8:45 and 9:30.
+Destroy the active pursuit to help Nicky escape, or shoot down the sleigh.
+If still airborne at 10:50 he escapes. Unclaimed cash gifts expire after
+90 seconds or at 11 PM, whichever comes first. The saved room keeps the
+outcome and aircraft damage. Loose gifts follow the normal transient pickup rules.
+
+The broader chase, crash site, bounty and El Gordo mission below remain design proposals.
 
 **The user's canon:**
 - He flies over the city in December dropping gifts.

@@ -1,6 +1,6 @@
 # Gridlock roadmap health
 
-**December 17, 2026 · TlKGames/gridlock · [original audit at c0e149c](https://github.com/TlKGames/gridlock/tree/c0e149cd4efeef6c593be208032dbe3e909a7614) · Branch review through #725**
+**December 17, 2026 · TlKGames/gridlock · [original audit at c0e149c](https://github.com/TlKGames/gridlock/tree/c0e149cd4efeef6c593be208032dbe3e909a7614) · Branch review through #726**
 
 ## Fireworks over Bayhaven · #721
 
@@ -68,20 +68,20 @@ The [in-game roadmap](../src/client/roadmap.ts) has **nine planned cards** and *
 
 ## Original backlog
 
-Of the 56 cards on the [original roadmap](https://github.com/TlKGames/gridlock/blob/c0e149cd4efeef6c593be208032dbe3e909a7614/src/client/roadmap.ts), **48 meet their original goals and eight still need work**. The original list tracked upcoming work, so these counts measure only that backlog. Each card counts once regardless of size. They cannot tell us the percentage of the whole game built or how many weeks remain.
+Of the 56 cards on the [original roadmap](https://github.com/TlKGames/gridlock/blob/c0e149cd4efeef6c593be208032dbe3e909a7614/src/client/roadmap.ts), **49 meet their original goals and seven still need work**. The original list tracked upcoming work, so these counts measure only that backlog. Each card counts once regardless of size. They cannot tell us the percentage of the whole game built or how many weeks remain.
 
 | Stage | Cards | Evidence required | In-game location |
 |---|---:|---|---|
-| Shipped | 48 | The original player experience works, even if follow-ups remain | What’s New |
+| Shipped | 49 | The original player experience works, even if follow-ups remain | What’s New |
 | Close | 0 | One specific behavior remains to finish or verify | In progress |
 | Partial | 0 | A promised part works, with substantial gameplay still missing | In progress |
 | Foundation | 4 | A relevant asset, setting or related system exists | Planned |
-| Planned | 4 | No dedicated implementation found on main | Planned |
+| Planned | 3 | No dedicated implementation found on main | Planned |
 
 ## What to tackle next
 
 1. **Playtest Weed Grow** with two players. Check the time to the first order, payroll and the balance between runner deliveries and rival interference.
-2. **Check performance in a busy multiplayer room.** The airport separation and ranch staff checks both pass on the default seed. Keep them in the regular suite.
+2. **Check performance in a busy multiplayer room.** Recheck airport ground separation. The Branch 48 audit measured 21 m on both #725 and #726, below the required clearance of more than 40 m.
 3. **Split the largest proposals into playable milestones.** Start hockey with one two-team match.
 
 ## Evidence and limits
@@ -148,7 +148,7 @@ Branch counts below describe each release at the time. Use the live totals above
 |---|---:|---:|---:|---:|---:|---:|
 | Menus | 1 | 0 | 0 | 0 | 0 | 1 |
 | Getting around | 7 | 0 | 0 | 0 | 0 | 7 |
-| Seasons and holidays | 7 | 0 | 0 | 0 | 1 | 8 |
+| Seasons and holidays | 8 | 0 | 0 | 0 | 0 | 8 |
 | The city | 7 | 0 | 0 | 2 | 1 | 10 |
 | Crime and the law | 6 | 0 | 0 | 0 | 0 | 6 |
 | Work and money | 8 | 0 | 0 | 0 | 0 | 8 |
@@ -156,7 +156,7 @@ Branch counts below describe each release at the time. Use the live totals above
 | The people of Bayhaven | 4 | 0 | 0 | 0 | 0 | 4 |
 | Story | 4 | 0 | 0 | 0 | 0 | 4 |
 | Game modes | 0 | 0 | 0 | 2 | 2 | 4 |
-| Total | 48 | 0 | 0 | 4 | 4 | 56 |
+| Total | 49 | 0 | 0 | 4 | 3 | 56 |
 
 ### Menus
 
@@ -181,7 +181,7 @@ Branch counts below describe each release at the time. Use the live totals above
 | Original card | Stage | Evidence through #594 | Remaining work or follow-up |
 |---|---|---|---|
 | Snow plows | Shipped | 461, 477 · Depot crews dispatch, clear blade-width strips, improve grip and return. | Core service covered. Moving snow into visible berms and improving side-street coverage remain refinements. |
-| Nicky Claus over the city | Planned | [Santa design](SANTA.md) and December content exist. No seasonal flight event found. | Schedule the flight, synchronize the chase and let players affect its outcome. |
+| Nicky Claus over the city | Shipped | 726 · One shared December pursuit, gift drops and two outcomes. | [Flight check](../scripts/december-flyover.ts) covers competing shots, late joins, recovery and cleanup. |
 | Fireworks | Shipped | 721 · Two room-clock shows off the north pier with local sound and flash controls. | Rejoin during the finale on Low. |
 | Igloos in the camps | Shipped | 687 · [Winter camps](WINTER-687-AUDIT.md) switch both tent types with snow depth and retain occupancy through thaws and police sweeps. | Check frame times on low-end hardware. |
 | Snowmen in yards | Shipped | 486, 491, 581 · Yards and park lawns share the snow visibility and distance models. | Keep walks, fountains and skating rinks clear as park layouts change. |

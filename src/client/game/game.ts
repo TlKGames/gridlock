@@ -373,6 +373,7 @@ export class Game {
   private builder!: Builder;
   private inventory!: InventoryScreen;
   private gameMinutes = 720;
+  private flyover?: import('../../shared/protocol').FlyoverMark;
   private salvage?: import('../../shared/protocol').SalvageMark;
   private gameDay = 0;
   /** The date's day (shared/calendar.ts: the game day plus the `month` cheat's shift). */
@@ -959,6 +960,11 @@ export class Game {
         this.weather.set(m.wx);
         this.weather.bolt(m.bolt);
         if (m.salvage && m.salvage.label !== this.salvage?.label) this.hud.notify(m.salvage.label, 'info');
+        if (m.flyover && this.flyover?.count !== m.flyover.count) {
+          const n = m.flyover.count;
+          this.hud.notify(`Nicky Claus • ${n} police helicopter${n === 1 ? '' : 's'} in pursuit. Follow the gold star.`, 'info');
+        }
+        this.flyover = m.flyover;
         this.salvage = m.salvage;
         setAwakened(!!m.awakened);
         if (m.sn) this.predict.snow.read(m.sn);
@@ -1841,6 +1847,7 @@ export class Game {
       return { x: p.x, y: p.y, color: '#ff3b30', shape: 'star' as const, kind: 'trouble' as const, label: `${p.name}: a gang is leaning on it` };
     }), ...(this.profile.places ?? []).map(([x, y, kind, name]): Blip => ({ x, y, color: BLIP_KIND.yours.color, shape: 'dot', kind: 'yours',
       glyph: kind === 'firm' ? FIRM_GLYPH : BLIP_KIND.yours.glyph, label: `${name} · yours` }))];
+    if (this.flyover) blips.push({ ...this.flyover, color: '#ffdc55', shape: 'star', label: 'Nicky Claus' });
     if (this.salvage) blips.push({ ...this.salvage, color: '#ff982d', shape: 'star' });
     const it = this.itSpot();
     if (it && this.jobs.it !== this.myId) blips.push({ x: it.x, y: it.y, color: '#ff2a2a', shape: 'star' });

@@ -257,6 +257,8 @@ export const VF = { siren: 1, wreck: 2, burning: 4, brake: 8, lights: 16, driven
 /** `steam`: an overheating engine (a leaking radiator: server systems/overheat.ts). `doors`: a
  *  truck's back doors shot open (server systems/cargoDoors.ts). */
 /** `item`: something for the bag (server game/items): the pickup's weapon field is its ITEMS index. */
+/** Gift pickup rows append release time (server ms) and world x, y, height. */
+export const GIFT_FALL_MS = 3000;
 export const PK = { cash: 0, weapon: 1, health: 2, armor: 3, frenzy: 4, item: 5 } as const;
 
 /** Shot: [0, x0, y0, x1, y1, weapon index, HIT, shooter ped, end height?, start height?, victim?, region?, damage?]: a shot
@@ -480,6 +482,7 @@ export interface SalvageSave {
   x: number; y: number;
   deliveries: number;
 }
+export interface FlyoverMark { x: number; y: number; count: number }
 export interface SalvageMark { x: number; y: number; label: string }
 
 export type S2C =
@@ -523,7 +526,7 @@ export type S2C =
   /** e: changed/new entities; k: ids still in view and unchanged since the last snapshot. gd: the
    *  game day; cd: the calendar day (shared/calendar.ts: gd plus the `month` cheat's shift). sn:
    *  the snow on the streets when it's changed (shared/sim/snow.ts RoadSnow.wire). */
-  | { t: 's'; st: number; hf?: number; ack: number; gt: number; gd?: number; cd?: number; bolt?: [number, number, number, number]; salvage?: SalvageMark; corn?: import('./seasonalFields').FieldPose; balls?: number[]; awakened?: boolean; wx?: [number, number, number]; flood?: import('./world/flood').FloodWire; sn?: number[]; you: YouState; e: number[][]; k: number[]; names?: [number, string][]; fx: number[][];
+  | { t: 's'; st: number; hf?: number; ack: number; gt: number; gd?: number; cd?: number; bolt?: [number, number, number, number]; salvage?: SalvageMark; flyover?: FlyoverMark; corn?: import('./seasonalFields').FieldPose; balls?: number[]; awakened?: boolean; wx?: [number, number, number]; flood?: import('./world/flood').FloodWire; sn?: number[]; you: YouState; e: number[][]; k: number[]; names?: [number, string][]; fx: number[][];
       /** Who sits in a vehicle, when it changes (server systems/occupants.ts): [vehicle, then per seat
        *  ped (0: empty), archetype, resident]. */
       oc?: number[][];

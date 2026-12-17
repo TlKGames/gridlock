@@ -221,6 +221,7 @@ export function damageVehicle(w: World, v: Vehicle, amount: number, attackerId: 
   // Friendly fire off: a car with another player in it can't be shot or blown up under them by a player.
   if (v.voyageDock) return;
   if (protectedVehicle(w, v, attackerId)) return;
+  if (v.flightSlot !== undefined) return w.flyover.damage(w, v, amount, attackerId);
   // Armor fitted at the garage takes part of it (shared/garage.ts armorOf).
   amount *= armorOf(v.spec, v.mods)?.hull ?? 1;
   // The dents show the hit in full; the vehicle loses only part of it in health (RULES.vehicleHpTake).

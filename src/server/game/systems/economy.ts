@@ -7,7 +7,7 @@ import { newBody, emptyControls } from '../../../shared/sim/physics';
 import { parkingFits } from '../ai/parking';
 import type { Registration } from '../vehicleRegistry';
 import { PAINT_SHOP, PROPERTIES, RULES, SERVICES, VEHICLES, WEAPONS, paletteFor, vehicleIndex, weaponIndex } from '../../../shared/packs';
-import { type BuyKind, Mode, PK } from '../../../shared/protocol';
+import { type BuyKind, GIFT_FALL_MS, Mode, PK } from '../../../shared/protocol';
 import { type Atm, atmsOf } from '../../../shared/world/atms';
 import type { Place } from '../../../shared/world/cityTypes';
 import { bankMove } from './banking';
@@ -120,6 +120,7 @@ export class Economy {
       const pos = w.pedPos(p);
       const reach = p.vehicle ? 3 : 1.4;
       for (const pk of w.pickups.values()) {
+        if (pk.gift && (w.time * 1000 < pk.gift.start + GIFT_FALL_MS || (p.vehicle ? w.vehicles.get(p.vehicle)?.body.alt ?? 0 : p.body.alt) > 2)) continue;
         if (pk.type === PK.item || leftWhereDropped(pk, p.id, pos.x, pos.y, reach)) continue; // items: game/items
         if (Math.abs(pk.x - pos.x) > reach || Math.abs(pk.y - pos.y) > reach) continue;
         if (pk.type === PK.cash) shareCash(w, pl, p.vehicle, pk.value);

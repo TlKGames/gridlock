@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 726, date: '2026-12-17', title: 'Nicky Claus over Bayhaven', items: [
+    'Follow the gold star at 8 PM on December nights. Nicky and his reindeer drop wrapped cash gifts along their route. Walk or drive over a parcel after it lands.',
+    'One police helicopter goes after the sleigh. Two more can join the chase. Shoot down the pursuit to help Nicky escape, or bring the sleigh down yourself.',
+    'Everyone in the room shares the same chase, even if they join late. Collect any remaining gifts before 11 PM.',
+  ] },
   { id: 725, date: '2026-12-17', title: 'Horse-drawn sleigh rides', items: [
     'Look in Bayhaven ranch yards after three inches of snow. The red cutter seats two and the green bobsleigh seats six, including the driver.',
     'Press E or F from either side of the bench to board. Steer with the driving controls and hold Shift to gallop. Thin snow slows the runners and bare ground stops them.',

@@ -232,7 +232,7 @@ export function buildSnapshot(w: World, pl: Player, shared?: SnapshotRows): S2C 
     // Ground traffic never needs the aircraft movement lookup.
     // Fixed-wing aircraft are seen from as far as anything's drawn (it comes and goes past that, over the
     // map's edge: systems/airliners.ts), so it never pops in.
-    if (isJet(v.spec) || v.spec.movement === 'plane') {
+    if (v.flightSlot !== undefined || isJet(v.spec) || v.spec.movement === 'plane') {
       if ((body.x - center.x) ** 2 + (body.y - center.y) ** 2 > JET_SIGHT * JET_SIGHT) continue;
     } else {
       const radius2 = body.alt > 3 && flies(v.spec) ? R2 * 1.7 : SIGHT * SIGHT;
@@ -301,7 +301,10 @@ export function buildSnapshot(w: World, pl: Player, shared?: SnapshotRows): S2C 
     if (near(pr.x, pr.y)) e.push([pr.id, EK.Proj, pr.weapon, r2(pr.x), r2(pr.y), a2(pr.angle), a2(pr.z)]);
   }
   for (const pk of w.pickups.values()) {
-    if (near(pk.x, pk.y)) e.push([pk.id, EK.Pickup, pk.type, r2(pk.x), r2(pk.y), pk.weapon]);
+    if (!near(pk.x, pk.y)) continue;
+    const row = [pk.id, EK.Pickup, pk.type, r2(pk.x), r2(pk.y), pk.weapon];
+    if (pk.gift) row.push(pk.gift.start, r2(pk.gift.x), r2(pk.gift.y), r2(pk.gift.z));
+    e.push(row);
   }
   for (const f of w.fires.values()) {
     if (near(f.x, f.y)) e.push([f.id, EK.Fire, r2(f.x), r2(f.y), a2(f.r), r2(f.z ?? 0)]);
@@ -313,7 +316,7 @@ export function buildSnapshot(w: World, pl: Player, shared?: SnapshotRows): S2C 
   w.traceStep?.(pl.pid, 'Build player state');
   const sn = snowWire(w, pl);
   const ch = w.choir?.wire(center);
-  return { t: 's', hf: recordHitFrame(w, pl, e), st: Math.round(w.time * 1000), ack: pl.ack, gt: Math.round(w.gameMinutes * 10) / 10, gd: w.gameDay, cd: w.calendarDay, wx: weatherWire(w), flood:floodWire(w.city), bolt: w.bolt, salvage: salvageMark(w, pl), corn: w.corn.near(center.x, center.y), balls: w.snowballs.nearby(w, center.x, center.y), awakened: w.salvage?.phase === 'awake' || undefined, ...(sn ? { sn } : {}), you: youState(w, pl, me, stalls), e: changed, k: kept, fx, names, ...(oc.length ? { oc } : {}), ...(ch ? { ch } : {}) };
+  return { t: 's', hf: recordHitFrame(w, pl, e), st: Math.round(w.time * 1000), ack: pl.ack, gt: Math.round(w.gameMinutes * 10) / 10, gd: w.gameDay, cd: w.calendarDay, wx: weatherWire(w), flood:floodWire(w.city), bolt: w.bolt, salvage: salvageMark(w, pl), flyover: w.flyover.mark(), corn: w.corn.near(center.x, center.y), balls: w.snowballs.nearby(w, center.x, center.y), awakened: w.salvage?.phase === 'awake' || undefined, ...(sn ? { sn } : {}), you: youState(w, pl, me, stalls), e: changed, k: kept, fx, names, ...(oc.length ? { oc } : {}), ...(ch ? { ch } : {}) };
 }
 
 /** Splits entities into changed (sent in full) and unchanged (sent as ids only). */

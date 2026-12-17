@@ -15,7 +15,7 @@ import { towAxle } from '../../shared/sim/wheelLift';
 import * as THREE from 'three';
 import { GAITS, gaitKey } from '../../shared/packs/gaits';
 import { type CharLook, PEDS, RULES, VEHICLES, WEAPONS } from '../../shared/packs';
-import { EK, FX, PF, PK, REVIVE_SLOT, VF } from '../../shared/protocol';
+import { EK, FX, GIFT_FALL_MS, PF, PK, REVIVE_SLOT, VF } from '../../shared/protocol';
 import { reviveK, reviveTime } from './revivePose';
 import { medGear, ON_GURNEY } from './medGear';
 import { astride, flies, isJet, onRails, onSkis } from '../../shared/sim/kinds';
@@ -847,7 +847,7 @@ export class WorldView {
     const type = e.data[2];
     if (type === PK.frenzy) { this.crate(e, o); return; }
     if (!o) {
-      o = groundItem(type,e.data[5]);
+      o = groundItem(type, e.data[5], e.data[6] !== undefined);
       this.objs.set(e.id, o);
       this.scene.add(o);
     }
@@ -855,6 +855,15 @@ export class WorldView {
     o.position.set(g.x, heightAt(e.x,e.y)+this.stairUnder(e.x,e.y)+.018, g.y);
     o.visible = this.shows(g.f);
     o.rotation.y = e.id*2.4;
+    if (e.data[6] !== undefined) {
+      const t = Math.max(0, Math.min(1, (this.store!.serverNow() - e.data[6]) / GIFT_FALL_MS));
+      o.position.x += (e.data[7] - g.x) * (1 - t);
+      o.position.z += (e.data[8] - g.y) * (1 - t);
+      o.position.y += (e.data[9] - o.position.y) * (1 - t * t);
+      o.rotation.y += (1 - t) * Math.PI * 2;
+      this.fx.glow.put(o.position.x, o.position.z, o.position.y + 0.3, 3, 1, 0, 1, 0.7, 0.2, 0.6);
+      return;
+    }
     const col = type === PK.cash ? [0.3, 1, 0.4] : type === PK.item ? [0.95, 0.9, 0.75] : [1, 0.85, 0.4];
     this.fx.glow.put(e.x, e.y, 0.07, 2.4, 1, 0, col[0], col[1], col[2], 0.35);
   }

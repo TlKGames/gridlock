@@ -4,6 +4,7 @@ import {setTide} from '../../shared/world/coastHeight';
 // World: all runtime state of one room's simulation, plus small shared helpers.
 import { FuelStations } from './systems/fuel';
 import { FX, HIT } from '../../shared/protocol';
+import { Flyover } from './systems/flyover';
 import { Snowballs } from './systems/snowballs';
 import { CornEvent } from './systems/cornEvent';
 import { calendarFor, type CalendarSpec } from '../../shared/calendar';
@@ -45,6 +46,7 @@ export class World {
   readonly fuel: FuelStations;
   readonly registry: VehicleRegistry;
   readonly snowballs = new Snowballs();
+  readonly flyover = new Flyover();
   readonly corn: CornEvent;
   readonly city: City;
   readonly map: CityMap;
