@@ -1078,12 +1078,14 @@ export function leaveParking(w: World, v: Vehicle, dt: number): boolean {
 
 // A slow flatbed needs room for the next swing of both ends. Publish its
 // swept body briefly; traffic outside that sweep can still pass.
-interface TowSweep { until: number; boxes: Obb[]; truck: Vehicle }
+interface TowSweep { until: number; boxes: Obb[]; truck: Vehicle; gate?: boolean }
 const towSweeps = new WeakMap<World, Map<number, TowSweep>>();
-function publishSweep(w: World, truck: Vehicle, boxes: Obb[]) {
+export function publishSweep(w: World, truck: Vehicle, boxes: Obb[], gate = false) {
   let active = towSweeps.get(w);
   if (!active) towSweeps.set(w, active = new Map());
-  active.set(truck.id, {truck, boxes, until: w.time+0.8});
+  const previous = active.get(truck.id);
+  if (previous?.boxes === boxes) previous.until = w.time+0.8;
+  else active.set(truck.id, {truck, boxes, gate, until: w.time+0.8});
 }
 // Share the remaining arc with approaching drivers while the flatbed occupies the junction.
 export function reserveTowCorner(w: World, truck: Vehicle, points: DriveState['pts']) {
@@ -1190,7 +1192,9 @@ function clearanceFromSweep(v: Vehicle, points: DriveState['pts'], sweep: TowSwe
     for (let i = 0; i < steps && travelled < 36; i++) {
       probe.x += dx/steps; probe.y += dy/steps; travelled += length/steps;
       if (overlaps()) {
-        if (leaving && (probe.x-sweep.truck.body.x)*dx+(probe.y-sweep.truck.body.y)*dy > 0) continue;
+        // A car already across the gate must finish passing even if the
+        // first few metres bring it closer to the cab inside the yard.
+        if (leaving && (sweep.gate || (probe.x-sweep.truck.body.x)*dx+(probe.y-sweep.truck.body.y)*dy > 0)) continue;
         const room = Math.max(0, travelled-buffer);
         return Math.min(room, Math.sqrt(8*room));
       } else leaving = false;

@@ -8,12 +8,14 @@ import type { Vehicle } from '../entities';
 import type { World } from '../world';
 import { obbVsCircle } from '../../../shared/world/collision';
 import { parkingFits, vehicleBoxes } from './parking';
+import { publishSweep } from './manoeuvres';
+import type { Obb } from '../../../shared/sim/dynamic';
 import { laneOf } from './route';
 import { holdWrecker } from './wreckerManoeuvre';
 import { offset, type Pose } from './wheelLift';
 
 interface Step extends Pose { trailer: number }
-const exits = new WeakMap<Vehicle,{steps:Step[]; index:number}>();
+const exits = new WeakMap<Vehicle,{steps:Step[]; index:number; sweep:Obb[]}>();
 
 export function beginFreightExit(w: World, cab: Vehicle) {
   const yard = heavyImpound(w.city)!, spec = cab.spec, length = spec.trailer!.length;
@@ -45,14 +47,26 @@ export function beginFreightExit(w: World, cab: Vehicle) {
   const straightSteps = Math.ceil(straight/0.12);
   for (let i=0; i<straightSteps; i++) step(axle.angle,straight/straightSteps);
   for(let i=1;i<=count;i++) step(yaw(i/count),run/(projection*count));
-  const clearance = length + cab.spec.length/2;
-  for (let d=0; d<clearance; d+=0.12) step(yaw(1),0.12);
-  exits.set(cab,{steps,index:0});
+  // Once the axle is in the lane and straight, the entire rig is already
+  // outside. Backing another rig length would push the tail into the junction.
+  step(yaw(1),0.12);
+  // Share the swept footprint with approaching drivers. Pad the samples
+  // between poses. Exact collision checks still run on every movement tick.
+  const sweep: Obb[] = [];
+  for (let i=steps.length-1; i>=0; i-=10) {
+    const pose = steps[i];
+    for (const box of vehicleBoxes(spec,pose,pose.trailer)) {
+      sweep.push({...box, hl:box.hl+0.7, hw:box.hw+0.7});
+    }
+  }
+  exits.set(cab,{steps,index:0,sweep});
+  publishSweep(w,cab,sweep,true);
 }
 
 export function reverseFreightExit(w: World, cab: Vehicle, dt: number): boolean {
   const exit=exits.get(cab);
   if (!exit) return false;
+  publishSweep(w,cab,exit.sweep,true);
   holdWrecker(cab);
   const target=exit.steps[exit.index], current=cab.body;
   const yaw=angleDiff(current.angle,target.angle), hitchYaw=angleDiff(cab.trailer,target.trailer);

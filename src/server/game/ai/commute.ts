@@ -215,7 +215,20 @@ function itinerary(w: World, start: Point, goal: Destination): Waypoint[] {
     const nearEnd = (s: Segment, p: Point) => distance(w.city.nodes[s.a], p) < distance(w.city.nodes[s.b], p) ? s.a : s.b;
     const shared = first.id === goal.street.id ? undefined :
       [first.a, first.b].find(id => id === goal.street.a || id === goal.street.b);
-    const path = shared !== undefined ? [shared] : findRoute(w, nearEnd(first, outside), nearEnd(goal.street, goal.curb));
+    let path: number[] = [];
+    if (shared !== undefined) path = [shared];
+    else if (goal.urgentPickup && goal.lot === -1 && first.id !== goal.street.id) {
+      // A heavy-yard collector may start midway along a long block. The
+      // closest corner can send them away from the yard at both ends.
+      let best = Infinity;
+      for (const from of [first.a, first.b]) for (const to of [goal.street.a, goal.street.b]) {
+        const route = findRoute(w, from, to);
+        if (!route.length) continue;
+        let length = distance(initial, w.city.nodes[from]) + distance(w.city.nodes[to], goal.curb);
+        for (let i = 1; i < route.length; i++) length += distance(w.city.nodes[route[i-1]], w.city.nodes[route[i]]);
+        if (length < best) { best = length; path = route; }
+      }
+    } else path = findRoute(w, nearEnd(first, outside), nearEnd(goal.street, goal.curb));
     if (!path.length) return [];
     for (let i = 0; i < path.length; i++) {
       const n = w.city.nodes[path[i]];

@@ -1,3 +1,6 @@
+import { laneOf } from '../src/server/game/ai/route';
+import { vehicleBoxes } from '../src/server/game/ai/parking';
+import { obbVsObb } from '../src/shared/sim/dynamic';
 import { offset } from '../src/server/game/ai/wheelLift';
 import { unhitch } from '../src/server/game/systems/hitching';
 import assert from 'node:assert/strict';
@@ -292,17 +295,80 @@ updateTowing(restart,dt);
 assert(activeTow(restart,true),'an interrupted rig call resumes after loading');
 console.log('Abandoned rig cleared a four-way stop, with cab, trailer and flatbed load delivered to separate bays.');
 
-const pool = new ResidentPool(w,census,new HouseholdParking(w,census));
-let reunited=false, returned=false;
-for(let i=0; i<30*400; i++) {
-  w.time+=dt; w.rebuildHashes();
-  if(i%15===0) pool.update();
-  updateAi(w,dt); updateNpcPeds(w,dt); updateTowing(w,dt); updateVehicles(w,dt); updateTrailers(w,dt);
-  w.rebuildHashes(); resolveContacts(w);
-  const member=w.peds.get(rig.seats[0])?.resident;
-  reunited ||= member?.household===home.id && cab.freight?.vin===separate;
-  const t = trailerCentre(rig.body,rig.spec,rig.trailer);
-  if (reunited && !rectContains(w.city.lots[yard.lot].rect,t.x,t.y) && w.map.onRoad(t.x,t.y) && w.map.onRoad(rig.body.x,rig.body.y)) {returned=true;break;}
+const delivered = structuredClone(w.registry.save());
+const cabVin = cab.vin;
+const deliveredAt = w.time;
+let originalDriver: number | undefined;
+const pickup = (world: World, traffic: boolean) => {
+  const lot = heavyImpound(world.city)!;
+  const household = world === w ? census : createCensus(world.city,world.seed);
+  const pool = new ResidentPool(world,household,new HouseholdParking(world,household));
+  const record = world.registry.find(cabVin)!;
+  const truck = world.registry.show(record);
+  const road = world.map.nearestSegment(lot.x,lot.y).seg;
+  const lane = laneOf(world,road,1,road.lanes-1);
+  let follower: ReturnType<typeof spawnVehicle> | undefined, passing: typeof follower;
+  let joined = false, waited = false, clear = false;
+  for(let i=0; i<30*400; i++) {
+    world.time+=dt; world.rebuildHashes();
+    if(i%15===0) pool.update();
+    const {x,y}=truck.body;
+    updateAi(world,dt); updateNpcPeds(world,dt); updateTowing(world,dt);
+    updateVehicles(world,dt); updateTrailers(world,dt); world.rebuildHashes(); resolveContacts(world);
+    if (record.freight?.vin !== separate) { assert(!joined); continue; }
+    assert.equal(world.peds.get(truck.seats[0])?.resident?.household,home.id);
+    assert.equal(truck.vin,cabVin);
+    if (!joined) {
+      const resident = world.peds.get(truck.seats[0])!.resident!;
+      originalDriver ??= resident.id;
+      assert.equal(resident.id,originalDriver);
+      assert.equal(truck.departureBay,undefined);
+      assert.equal(record.slot,undefined);
+      assert.equal(record.impoundBay,undefined);
+      assert(!world.registry.find(separate));
+      if (traffic) {
+        const approach = (x: number) => {
+          const car=spawnVehicle(world,vehicleIndex('sedan'),x,lane.sy,0,2,{publicService:true});
+          seatPed(world,spawnPed(world,pedIndex('civilian'),x,lane.sy),car,0);
+          return car;
+        };
+        passing=approach(lot.x-10);
+        follower=approach(lane.sx);
+      }
+      joined=true;
+    } else if (!clear) assert(Math.hypot(truck.body.x-x,truck.body.y-y)<0.25,'continuous yard movement');
+    const driver=world.peds.get(truck.seats[0])!;
+    const boxes=vehicleBoxes(truck.spec,truck.body,truck.trailer);
+
+    if(follower) {
+      const other=world.peds.get(follower.seats[0])!;
+      waited ||= other.ai?.drive?.why==='yield to tow truck' && Math.hypot(follower.body.vx,follower.body.vy)<0.2;
+      for (const v of [follower,passing!]) {
+        const car=vehicleBoxes(v.spec,v.body)[0];
+        assert(!boxes.some(box=>obbVsObb(box,car)));
+      }
+      if (!clear) assert(follower.body.x < boxes[1].x,'following car waits behind the reversing trailer');
+    }
+    if(!clear && driver.ai?.drive &&
+       boxes.every(b=>world.map.onRoad(b.x,b.y) && b.y+Math.abs(Math.sin(b.angle))*b.hl+Math.abs(Math.cos(b.angle))*b.hw < lot.y)) {
+      if (passing) assert(passing.body.x > lot.x+3,'traffic already in the gate clears first');
+      clear=true;
+      console.log(world===w ? 'Live' : traffic ? 'Reload with traffic' : 'Reload', 'rig clear in', (i*dt).toFixed(2), 'seconds');
+    }
+    if(clear && (!follower || (waited && follower.body.x>lot.x+3))) {
+      if (traffic) console.log('Waiting car passed the gate in', (i*dt).toFixed(2), 'seconds from dispatch');
+      return;
+    }
+  }
+  assert.fail(JSON.stringify({joined,clear,waited,body:truck.body}));
+};
+function reloaded() {
+  const world=new World(w.seed);
+  world.time=deliveredAt;
+  world.registry.load(structuredClone(delivered));
+  for(const r of world.registry.registrations()) if(r.impoundBay!==undefined) world.registry.show(r);
+  return world;
 }
-assert(reunited && returned,'household member re-hitches the same trailer and both clear the yard');
-console.log('Household driver reunited the same two VINs and drove the rig out.');
+pickup(w,false);
+pickup(reloaded(),false);
+pickup(reloaded(),true);
