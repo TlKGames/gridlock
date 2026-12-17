@@ -26,7 +26,7 @@ export interface GroundOverview {
 export const groundWet = { value: 0 };
 export const groundSheen = { value: new THREE.Color() };
 
-export function withGroundDetail<M extends THREE.Material>(mat: M, overview?: GroundOverview, immediate = false, ramp = false): M {
+export function withGroundDetail<M extends THREE.Material>(mat: M, overview?: GroundOverview, immediate = false, ramp = false, river?:{y0:number;y1:number}|null): M {
   const start = immediate ? -1 : overview?.time.value ?? 0;
   mat.onBeforeCompile = (sh) => {
     if (overview) {
@@ -37,6 +37,7 @@ export function withGroundDetail<M extends THREE.Material>(mat: M, overview?: Gr
       // A bridge approach is already raised in the atlas. Only blend the new paint there.
       sh.uniforms.uHeightStart = { value: ramp ? -1 : start };
     }
+    if(river)sh.uniforms.uChannel={value:new THREE.Vector2(river.y0,river.y1)};
     sh.uniforms.uWet = groundWet;
     sh.uniforms.uSheen = groundSheen;
     seasonUniforms(sh);
@@ -53,6 +54,7 @@ export function withGroundDetail<M extends THREE.Material>(mat: M, overview?: Gr
       .replace('#include <common>', `#include <common>
         varying vec3 vGroundW;
         ${overview ? 'uniform sampler2D uGroundOverview; uniform vec4 uGroundBounds; uniform float uGroundTime, uGroundStart;' : ''}
+        ${river?'uniform vec2 uChannel;':''}
         uniform float uWet; uniform vec3 uSheen;
         #define SNOW_TRACKS
         ${SEASON_GLSL}
@@ -62,6 +64,7 @@ export function withGroundDetail<M extends THREE.Material>(mat: M, overview?: Gr
           return mix(mix(gdHash(i), gdHash(i + vec2(1, 0)), f.x), mix(gdHash(i + vec2(0, 1)), gdHash(i + vec2(1, 1)), f.x), f.y);
         }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
+        ${river?'if(vGroundW.z>uChannel.x&&vGroundW.z<uChannel.y)discard;':''}
         ${overview ? `
           float local = smoothstep(0.0, 0.35, uGroundTime - uGroundStart)
                         * (1.0 - smoothstep(85.0, 180.0, distance(cameraPosition.xz, vGroundW.xz)));
@@ -122,6 +125,6 @@ export function withGroundDetail<M extends THREE.Material>(mat: M, overview?: Gr
         }
         #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => overview ? 'ground-detail-city-blend' : 'ground-detail-wet-tracks';
+  mat.customProgramCacheKey = () => (overview ? 'ground-detail-city-blend' : 'ground-detail-wet-tracks')+(river?'|cut-channel':'');
   return mat;
 }

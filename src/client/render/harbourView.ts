@@ -84,7 +84,7 @@ function stones(scene: THREE.Scene, city: City): void {
   for (const o of city.obstacles) {
     if (o.kind !== 'harbour' || !o.obb) continue;
     const b = o.obb;
-    batches[k++ % batches.length].add(b.cx, -0.3, b.cy, b.hl * 2.2, o.h + 0.3, b.hw * 2.2, o.color, Math.atan2(-b.uy, b.ux));
+    batches[k++ % batches.length].add(b.cx, -1.65, b.cy, b.hl * 2.2, o.h + 1.65, b.hw * 2.2, o.color, Math.atan2(-b.uy, b.ux));
   }
   for (const b of batches) b.build(scene);
 }

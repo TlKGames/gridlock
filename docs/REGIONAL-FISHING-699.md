@@ -1,4 +1,4 @@
-# Bayhaven playtest · Updates 699–701
+# Bayhaven playtest · Updates 699–703
 
 ## Start with a rod
 
@@ -54,3 +54,11 @@ The server and prediction share a bounded offshore position. At the outer limit 
 Run `npm run typecheck`, `npm run build` and `node scripts/test-all.mjs rod-holders boats map-navigation boat-bridge-view harbour commercial-fishing swimming shore-fishing inventory trade-parts garage-interiors apartment-stashes driving-visuals weather-months`.
 
 The boat test measures time at cruising speed to the chart threshold. It also exercises the east and west bounds in a server room. Confirm actual horizon visibility, multiplayer poses and hardware frame rates in a live playtest.
+
+## Bayhaven coast · 703
+
+Compare the same beach at noon and 6 PM. The sea is about 2.2 feet below the promenade at high tide and 4.3 feet below it at low tide. The waterline moves about 23 feet across the sand between extremes. Cross a berm near the rocks, then try the flatter central approach. Walk into the water until you swim and return the same way.
+
+Check the tide in Reel Deal. Cast from a fixed pier, then a stopped boat. Watch the float, line, hull and exposed pilings as the tide changes. Follow the rock banks under a road bridge and out through either river mouth. The decks stay fixed. Inland waters and backyard pools keep their own levels.
+
+The 12-hour cycle uses the room clock, including in existing saves. This is a simplified tide with no storm surge or inland flooding.

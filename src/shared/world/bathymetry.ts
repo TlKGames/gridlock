@@ -1,3 +1,4 @@
+import {beachBed,seaHeight,MEAN_SEA,tidal,bankBed,APRON,BEACH_GRADE} from './coastHeight';
 import { MAP_W, MAP_H } from './worldSpec';
 import { LEVEL_BAND } from './levels';
 import type { CityMap } from './city';
@@ -48,7 +49,7 @@ export function inlandDepth(kind:Inland['kind'],bank:number,x:number,y:number){
     bank*(kind==='lake'?.57:kind==='pond'?.4:.31))*bed;
 }
 
-// Positive meters below the surface. Decks and beaches stay dry for walkers.
+// Positive meters below the surface. The wet apron and the seabed share the same tide.
 export function depthAt(map:CityMap,x:number,y:number):number{
   const kind=waterAt(map,x,y);
   if(!kind){
@@ -58,9 +59,13 @@ export function depthAt(map:CityMap,x:number,y:number):number{
   const r=map.river;
   if(kind==='ocean'||kind==='river'){
     const s=map.shore;
+    const tide=tidal(map.city)?seaHeight(map.city)-MEAN_SEA:0;
+    const bed=kind==='ocean'?beachBed(map.city,x,y):bankBed(map,x,y);
+    if(bed!==undefined)return Math.max(0,seaHeight(map.city)-bed);
     const coast=Math.max(0,s.lo-x,x-s.hiX,s.lo-y,y-s.hiY);
     const channel=r?Math.max(0,Math.min(y-r.y0,r.y1-y)):0;
-    let edge=Math.hypot(coast,channel);
+    const baseEdge=Math.hypot(coast,channel);
+    let edge=baseEdge;
     for(const {rect:p} of map.city.beaches??[]){
       const d=Math.hypot(Math.max(p.x0-x,x-p.x1,0),Math.max(p.y0-y,y-p.y1,0));
       edge=Math.min(edge,d);
@@ -68,7 +73,12 @@ export function depthAt(map:CityMap,x:number,y:number):number{
     const mix=riverShare(map,x,y,kind);
     const ocean=edge*.146+Math.max(0,edge-12)*.41;
     const river=Math.min(7,edge*.38);
-    return (ocean*(1-mix)+river*mix)*(1+.09*Math.sin(x*.23)*Math.cos(y*.27));
+    const deep=(ocean*(1-mix)+river*mix)*(1+.09*Math.sin(x*.23)*Math.cos(y*.27));
+    if(edge<baseEdge&&edge>=APRON){
+      const blend=clamp((edge-APRON)/6);
+      return edge*BEACH_GRADE*(1-blend)+deep*blend+tide;
+    }
+    return deep+tide*clamp(edge/3);
   }
   const a=inlandAt(map.city.inland,x,y);
   if(a)return inlandDepth(a.kind,bankDistance(a,x,y),x,y);

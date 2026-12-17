@@ -1,3 +1,5 @@
+import {seaHeight,tidal} from '../../shared/world/coastHeight';
+import {shoreWorks} from './shoreWorks';
 // Regional waterways with shared lighting and wave shaders, plus bridge decks over the river.
 import * as THREE from 'three';
 import { SEASON_GLSL, seasonUniforms } from './seasonLook';
@@ -47,11 +49,14 @@ function bridgeMaterial(fade: BridgeFade): THREE.Material {
 export class Water {
   readonly fade: BridgeFade;
   private surface: WaterSurface;
+  private moving:THREE.Mesh[]=[];
+  private beach:Beaches;
 
 
-  constructor(scene: THREE.Scene, map: CityMap) {
+  constructor(scene: THREE.Scene, private map: CityMap) {
     this.fade = new BridgeFade(map.city.bridges);
-    new Beaches(scene, map.city);
+    this.beach=new Beaches(scene,map.city);
+    if(tidal(map.city))shoreWorks(scene,map);
     addBasins(scene,map.city);
     this.surface=new WaterSurface(map);
     const materials=new Map<WaterKind,THREE.MeshStandardMaterial>();
@@ -62,6 +67,9 @@ export class Water {
         if(!a)materials.set(kind,material);
       }
       const m = new THREE.Mesh(geometry, material);
+      if((kind==='ocean'||kind==='river')&&tidal(map.city)){
+        this.moving.push(m);m.position.y=seaHeight(map.city);
+      }
       m.renderOrder = -3;
       m.receiveShadow = true;
       scene.add(m);
@@ -146,7 +154,7 @@ export class Water {
     }), { cast: false, receive: false });
     for (const b of map.city.bridges) {
       const w = b.x1 - b.x0, len = b.y1 - b.y0, cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
-      channel.add(cx, 0.02, cy, w + 0.8, 0.01, len, '#ffffff');
+      channel.add(cx, .02, cy, w + 0.8, 0.01, len, '#ffffff');
       if (!WORLD.modern) { timberBridge(deck, cx, cy, w, len, r); continue; }
       // Split every layer at the same crest, including paint and parapets.
       const span = (x: number, base: number, width: number, h: number, color: string) => {
@@ -168,7 +176,10 @@ export class Water {
       // Piers in the river.
       for (let y = r.y0 + 12; y < r.y1 - 6; y += 22) deck.add(cx, -4, y, w * 0.6, 4 + bridgeRise(b,y), 3, '#6d6b66');
     }
-    for (const mesh of channel.build(scene)) mesh.renderOrder = -1;
+    for (const mesh of channel.build(scene)) {
+      mesh.renderOrder=-1;
+      if(tidal(map.city)){this.moving.push(mesh);mesh.position.y=seaHeight(map.city);}
+    }
     deck.build(scene);
   }
 
@@ -176,6 +187,9 @@ export class Water {
     this.surface.scroll.value.set(dx,dy);
   }
   update(dt:number,rain=0,storm=0):void {
+    const z=seaHeight(this.map.city);
+    for(const mesh of this.moving)mesh.position.y=z;
+    this.beach.level.value=z;
     this.surface.update(dt,rain,storm);
     basinClock.value+=dt;
   }

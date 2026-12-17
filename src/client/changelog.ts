@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 703, date: '2026-12-16', title: 'Bayhaven tides and shorelines', items: [
+    'The sea and river now rise and fall together below town. Check Reel Deal for the tide. High tides arrive at noon and midnight, low tides at 6 AM and 6 PM.',
+    'Walk over raised beach berms or take the lower path down to the surf. Low tide uncovers wet sand. The slope continues underwater as you wade out.',
+    'Look for concrete seawalls, dock pilings, rocky groynes and grass-topped embankments along the river. Boats, wakes and fishing lines follow the water.',
+  ] },
   { id: 702, date: '2026-12-16', title: 'Fishing, tackle and inventory', items: [
     'Watch the rod load and spring forward. Follow the line, spoon and surface ripples. Cast power, drag, line out and fight tension appear in first person.',
     'Open Reel Deal to see pictures of your gear, pick a rod and compare equipped tackle with what you own. The regional guide shows local fish, bait, feeding times and water depth.',

@@ -133,6 +133,7 @@ export const CHECKS = [
   { script: 'jail-restart', covers: ['src/server/fate.ts', 'src/server/characters.ts', 'src/server/game/systems/{jail,players}.ts', 'src/shared/hardcore.ts', 'src/server/game/items/gearSave.ts'] },
   { script: 'commercial-fishing', covers: ['src/shared/commercial.ts','src/server/game/systems/{commercial,moorings,crews}.ts','src/client/hud/commercial.ts','src/server/room.ts'] },
   { script: 'boats', covers: ['src/shared/sim/{boat,offshore}.ts','src/client/hud/bigMap.ts','src/client/render/coastalWater.ts'] },
+  { script: 'tidal-coast', covers: ['src/shared/world/{coastHeight,city,bathymetry,collision}.ts','src/client/render/{beaches,coastalWater,shoreWorks,water,waterSurface}.ts','src/server/game/world.ts'] },
   { script: 'swimming', covers: ['src/shared/world/{waterways,bathymetry,yardLayout}.ts','src/server/game/systems/{players,movement}.ts','src/client/game/predict.ts','src/client/render/{waterPose,worldView,basinWater,waterSurface}.ts'] },
   { script: 'item-models', covers: ['src/shared/{itemModels,tackleModels,modelFootprint,gearGrid}.ts','src/client/render/groundItem.ts','src/universes/**','src/server/game/items/gearSave.ts'] },
   { script: 'rod-holders', covers: ['src/server/game/systems/shoreFishing.ts','src/shared/{fishing,gearGrid}.ts','src/client/render/rodHolders.ts','src/client/hud/reel.ts'] },

@@ -1,3 +1,4 @@
+import {waterLevel} from '../../shared/world/coastHeight';
 import {community} from '../../shared/fishing';
 import {DEFAULT_REGION} from '../../shared/regions';
 import {riverShare} from '../../shared/world/waterways';
@@ -98,7 +99,7 @@ export class Shoal extends Group {
       const kind=waterAt(map,px,pz);
       mesh.visible=!!kind;
       if(!kind)continue;
-      mesh.position.set(px,kind==='ocean'?.127:.068,pz);
+      mesh.position.set(px,waterLevel(map,px,pz)+(kind==='ocean'?.127:.068),pz);
       mesh.rotation.x=.17*Math.cos(a*6);mesh.rotation.y=-a-Math.PI/2+.1*Math.sin(a*9);
       mesh.material.opacity=(kind==='ocean'?.39:.55)+.14*Math.cos(a*3);
       const w=.105*Math.sin(time*(bite?17:9)+i);

@@ -1,3 +1,4 @@
+import {sandHeight,tideAt} from '../src/shared/world/coastHeight';
 // Geometry regressions for street-level views. No browser or GPU required.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -46,8 +47,19 @@ for (const shore of ['n', 'e', 's', 'w'] as Shore[]) {
     return ray.intersectObject(surface).length > 0;
   }
   for (const t of [10.1, 39, 59.9]) {
-    assert.ok(!wet(t, 28), shore + ' sand stays clear up to the wet edge');
-    assert.ok(wet(t, 29.9) && wet(t, 80), shore + ' sea meets the sand');
+    // The ocean extends under the intertidal sand. Compare top surfaces.
+    const exposed=(off:number,minute:number)=>{
+      wet(t,off);
+      const hit=ray.intersectObject(surface)[0];
+      assert.ok(hit,shore+' has continuous water under the tidal strip');
+      return sandHeight(off,30,t-10,50)>hit.point.y+tideAt(minute);
+    };
+    assert.ok(!wet(t,24)&&exposed(26,0),shore+' high tide leaves the upper beach dry');
+    assert.ok(!exposed(28,0)&&exposed(28,360),shore+' high tide covers the lower beach');
+    assert.ok(exposed(32,360)&&!exposed(34,360)&&wet(t,80),shore+' low tide exposes the shelf');
+    wet(t,150);
+    const far=ray.intersectObject(surface)[0];
+    assert.equal(surface.geometry.getAttribute('sandDepth').getX(far.face!.a),30,'no second surf line offshore');
   }
   assert.ok(wet(9.9, 0.1) && wet(60.1, 0.1), shore + ' sea reaches the quay alongside the beach');
 }

@@ -1,3 +1,4 @@
+import {waterLevel,tidal,tideLabel} from '../../../shared/world/coastHeight';
 import { fishBoard, type AnglerProfile } from './fishBoard';
 import { RANKINGS, totals } from '../../../shared/fishingLog';
 import { railDistance, BAITS, buyerAt, castAt, castPath, FISH, fishMarkets, inventoryFor, LINES, LOG_PAGE,
@@ -68,8 +69,8 @@ export class ShoreFishing {
       if(!v && this.w.map.isWater(x,y)){x=a.x;y=a.y;}
       const dx=a.x+Math.cos(a.angle)*a.distance-x,dy=a.y+Math.sin(a.angle)*a.distance-y;
       pose={pid:pl.pid,slot,rod:a.rig.rod,rig:a.rig.rig??0,x,y,
-        angle:Math.atan2(dy,dx),distance:Math.hypot(dx,dy),bite:a.phase==='bite',boat:a.boat,
-        height:v?Math.max(.6,v.spec.height*.45):this.w.statics.groundAt(x,y)};
+        surface:waterLevel(this.w.map,x+dx,y+dy),angle:Math.atan2(dy,dx),distance:Math.hypot(dx,dy),bite:a.phase==='bite',boat:a.boat,
+        height:v?waterLevel(this.w.map,x,y)+Math.max(.6,v.spec.height*.45):this.w.statics.groundAt(x,y)};
     }
     for(const other of this.w.players.values()){
       const b=this.w.peds.get(other.pid)?.body;
@@ -227,7 +228,7 @@ export class ShoreFishing {
     const live=this.active.get(pl);
     const saved=live?.rig??pl.fishing?.setups?.[hand]??pl.fishing?.tackle;
     pl.send({t:'fish',view:{setup,hand,rods,stats:setup?totals(entries):undefined,commercial:!!pl.fleet,market,kind:spot?.kind,river:spot&&riverShare(w.map,spot.x,spot.y,spot.kind),bearing:spot?.angle??0,
-      region:w.settings.region,temp:this.temp(spot?.kind??'ocean'),stock:stock(pl),available:this.available(pl),configured:hand>=0 && saved?.rod===hand,deployed:!!live,
+      tide:tidal(w.city)?tideLabel(w.gameMinutes):undefined,region:w.settings.region,temp:this.temp(spot?.kind??'ocean'),stock:stock(pl),available:this.available(pl),configured:hand>=0 && saved?.rod===hand,deployed:!!live,
       hours:shop&&hour(shop.spec.open)+'–'+hour(shop.spec.rush),note,
       tackle:saved && (hand<0||saved.rod===hand)?saved:{rod:Math.max(0,hand),line:0,bait:0,reel:0,rig:0,depth:3},
       total:entries.length,page,entries:entries.slice(Math.max(0,end-LOG_PAGE),end).reverse(),
@@ -239,7 +240,7 @@ export class ShoreFishing {
     const strike=phase==='fight'||phase==='landed'?{jump:FISH[a.catch.species].run==='jump',length:a.catch.inches*.0254,color:a.catch.species%4}:undefined;
     if(this.w.time>=a.share && phase!=='landed'){
       a.share=this.w.time+.24;
-      const pose={strike,bite:phase==='bite',rig:a.rig.rig,pid:pl.pid,angle,distance,tension,lift:a.lift,wind:a.wind,rod:a.rig.rod};
+      const pose={surface:waterLevel(this.w.map,a.x+Math.cos(angle)*distance,a.y+Math.sin(angle)*distance),strike,bite:phase==='bite',rig:a.rig.rig,pid:pl.pid,angle,distance,tension,lift:a.lift,wind:a.wind,rod:a.rig.rod};
       for(const other of this.w.players.values()){
         if(other===pl)continue;
         const b=this.w.peds.get(other.pid)?.body;

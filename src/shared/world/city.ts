@@ -1,3 +1,4 @@
+import {beachBed,seaHeight,bankBed} from './coastHeight';
 import { UNIVERSE } from '../packs';
 import { DEFAULT_REGION } from '../regions';
 import { addInland, inlandAt } from './waterways';
@@ -5,7 +6,7 @@ import { addGarageBlocks, inCourt } from './garageBlock';
 import { lotLayout, DRIVE_WIDTH } from './parkingLayout';
 // City assembly plus spatial lookups used by physics, AI and rendering.
 import { dockRect, moorings } from './moorings';
-import { groynes, onBeach, placeBeaches } from './beaches';
+import { groynes, placeBeaches } from './beaches';
 import { completeHarbour } from './harbourLots';
 import { stallObstacles } from './fishMarket';
 import { harbourDecks, harbourObstacles, placeHarbours } from './harbour';
@@ -277,13 +278,13 @@ export class CityMap {
 
   isWater(x: number, y: number): boolean {
     if (x >= LEVEL_BAND) return false; // an upper floor: dry
-    if (x < this.shore.lo || x > this.shore.hiX || y < this.shore.lo || y > this.shore.hiY) return this.city.edge === 'sea' && !this.onDock(x, y) && !onBeach(this.city, x, y);
+    if (x < this.shore.lo || x > this.shore.hiX || y < this.shore.lo || y > this.shore.hiY) return this.city.edge === 'sea' && !this.onDock(x, y) && (beachBed(this.city,x,y)??-Infinity)<seaHeight(this.city);
     const a = this.city.authored;
     if (a) return a.water.some((p) => inPoly(p, x, y)) && !this.onBridge(x, y);
     const r = this.river;
     if (r && y > r.y0 && y < r.y1) {
       for (const b of this.city.bridges) if (x >= b.x0 && x <= b.x1) return false;
-      return !this.onDock(x, y);
+      return !this.onDock(x, y)&&(bankBed(this,x,y)??-Infinity)<seaHeight(this.city);
     }
     if(inlandAt(this.city.inland,x,y)) return true;
     for (const p of this.city.ponds) if (x > p.x0 && x < p.x1 && y > p.y0 && y < p.y1) return true;

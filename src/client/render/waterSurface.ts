@@ -1,3 +1,4 @@
+import {seaHeight,MEAN_SEA,BEACH_GRADE} from '../../shared/world/coastHeight';
 import * as THREE from 'three';
 import { Rng } from '../../shared/rng';
 import type { CityMap } from '../../shared/world/city';
@@ -70,11 +71,13 @@ const looks={
 export class WaterSurface {
   private tile=waveTile();
   readonly scroll={value:new THREE.Vector2()};
+  private drift={value:0};
   private clock={value:0};
   private weather={value:new THREE.Vector2()};
   constructor(private map:CityMap){}
   update(dt:number,rain:number,storm:number){
     this.clock.value+=dt;
+    this.drift.value=(MEAN_SEA-seaHeight(this.map.city)) / BEACH_GRADE;
     this.weather.value.set(rain,storm);
   }
   material(kind:WaterKind,a?:Inland){
@@ -85,7 +88,7 @@ export class WaterSurface {
     mat.customProgramCacheKey=()=>['surface',kind,linked,!!field].join('-');
     mat.onBeforeCompile=sh=>{
       Object.assign(sh.uniforms,{
-        seaScroll:this.scroll,waveMap:{value:this.tile},waterTime:this.clock,waterWeather:this.weather,
+        tideShift:this.drift,seaScroll:this.scroll,waveMap:{value:this.tile},waterTime:this.clock,waterWeather:this.weather,
         waterDeep:{value:new THREE.Color(deep)},waterShelf:{value:new THREE.Color(shallow)},
         riverDeep:{value:new THREE.Color(looks.river[0])},riverShelf:{value:new THREE.Color(looks.river[1])},
         coast:{value:new THREE.Vector4(shore.lo,shore.hiX,shore.hiY,0)},
@@ -98,14 +101,14 @@ export class WaterSurface {
         uniform vec2 waterWeather;
         uniform vec4 coast;
         uniform vec2 channel;
-        ${kind==='ocean'?'attribute float sandDepth; varying float waterBeach;':''}
+        ${kind==='ocean'?'attribute float sandDepth; varying float waterBeach; uniform float tideShift;':''}
       `+sh.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
         waterXY=(modelMatrix*vec4(position,1.)).xz;
-        ${kind==='ocean'?'waterBeach=sandDepth;':''}
+        ${kind==='ocean'?'waterBeach=sandDepth>0.?sandDepth+tideShift:0.;':''}
         ${kind==='ocean'||kind==='river'?`
           vec2 edge=min(waterXY-coast.xx,coast.yz-waterXY);
-          float dist=${kind==='ocean'?'max(0.,-min(edge.x,edge.y)-sandDepth)':'max(0.,channel.y-abs(waterXY.y-channel.x))'};
+          float dist=${kind==='ocean'?'max(0.,-min(edge.x,edge.y)-waterBeach)':'max(0.,channel.y-abs(waterXY.y-channel.x))'};
           float envelope=smoothstep(0.,7.,dist)*(1.-smoothstep(65.,108.,dist));
           float swellA=sin(dot(waterXY,vec2(.32,.16))+waterTime*1.36);
           float swellB=sin(dot(waterXY,vec2(-.18,.45))+waterTime*1.72);

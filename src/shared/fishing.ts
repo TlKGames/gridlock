@@ -22,6 +22,7 @@ export interface FishCommand {
 }
 export interface StrikeView {jump:boolean; length:number; color:number}
 export interface HolderPose {
+  surface?:number;
   pid:number; slot:number; rod:number; rig:number; x:number; y:number; height:number;
   angle:number; distance:number; bite:boolean; boat?:number;
 }
@@ -33,11 +34,13 @@ export interface LineState {
   feet:number; energy:number; drag:number; running:boolean; fish?:Catch;
 }
 export interface AnglerPose {
+  surface?:number;
   bite?:boolean; rig?:number; idle?:boolean;
   strike?:StrikeView;
   pid:number; angle:number; distance:number; tension:number; lift:boolean; wind:boolean; rod:number;
 }
 export interface FishView {
+  tide?:string;
   rods?:{uid:number;model:number}[];
   available?:Record<string,number>; configured?:boolean; deployed?:boolean;
   stats?:Record<number,import('./fishingLog').SpeciesStats>;

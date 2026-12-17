@@ -232,6 +232,7 @@ export class CityMeshes {
     if (platform) scene.add(dockMesh(platform));
     for (const o of city.obstacles) {
       if (generated.has(o.rect)) continue;
+      if(o.kind==='rock'&&o.obb&&city.edge==='sea'&&!city.authored)continue; // shoreWorks
       if (o.kind === 'walled' && walled) continue;
       if (o.kind === 'fence' && (fenced || o.fenceKey) && !o.obb) continue;
       if (o.kind === 'pump' || o.kind === 'pole') continue; // gas stations draw their own (gasStations.ts)

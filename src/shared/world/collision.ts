@@ -1,3 +1,4 @@
+import {beachBed,seaHeight,coastLift,bankBed} from './coastHeight';
 // Static collision world: axis-aligned boxes (buildings, containers, fences) and tree trunks,
 // bucketed in a uniform grid. Used by server physics and client-side prediction alike.
 import { CityMap } from './city';
@@ -239,6 +240,10 @@ export class StaticWorld {
       return this.sea && offshore(x,y) <= SEA_MARGIN;
     const { lo, hiX, hiY, river } = this.shore;
     const outside = x < lo || x > hiX || y < lo || y > hiY;
+    if(this.launchMap&&(outside||river&&y>river.y0&&y<river.y1)){
+      const bed=outside?beachBed(this.launchMap.city,x,y):bankBed(this.launchMap,x,y);
+      if(bed!==undefined&&bed>=seaHeight(this.launchMap.city))return false;
+    }
     if (outside || (river && y > river.y0 && y < river.y1))
       return (!outside || this.sea) && !this.docks.some(d => rectContains(d, x, y));
     return !!inlandAt(this.inland,x,y) || this.ponds.some((p) => x > p.x0 && x < p.x1 && y > p.y0 && y < p.y1);
@@ -246,7 +251,7 @@ export class StaticWorld {
 
   /** The ground's height at a point, and its rise per meter heading along (dx, dy). */
   private platformHeight(x: number, y: number): number {
-    return (this.ramp ? rampHeight(this.ramp, x, y) : 0) + (this.dock ? dockHeight(this.dock, x, y) : 0);
+    return (this.launchMap?coastLift(this.launchMap,x,y):0)+(this.ramp ? rampHeight(this.ramp, x, y) : 0) + (this.dock ? dockHeight(this.dock, x, y) : 0);
   }
   groundAt(x: number, y: number): number {
     const map = this.launchMap, river = map?.river;

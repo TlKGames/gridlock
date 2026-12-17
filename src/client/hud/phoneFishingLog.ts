@@ -83,7 +83,7 @@ export class PhoneFishingLog {
         add('Rod setup',(v.hand??-1)<0?'Equip a rod in Bag':RODS[v.hand!].name,()=>this.go('setup'));
         if((v.hand??-1)>=0)rows.at(-1)!.item=RODS[v.hand!].id;
         const local=localFish(v);
-        add('Regional guide',REGIONS[v.region].name+' · '+local.length+' species',()=>this.go('local'));
+        add('Regional guide',REGIONS[v.region].name+' · '+local.length+' species'+(v.tide?' · '+v.tide:''),()=>this.go('local'));
         if(local.length)rows.at(-1)!.fish=FISH.indexOf(local[0]);
         add('Rod holders','Three lines on shore, piers or stopped boats',()=>this.go('holders'));
         add('Catch log',v.total?v.total+' catches · View details':'No catches yet',()=>this.go('log'));

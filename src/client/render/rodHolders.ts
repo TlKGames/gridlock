@@ -51,7 +51,7 @@ class Stand {
     this.flag.position.copy(this.end);
     this.flag.material=p.bite?signal:bands[p.slot];
     this.float.visible=p.rig===0;
-    this.float.position.set(p.distance,.115-this.root.position.y+(p.bite?.14*Math.sin(16*t)-.12:.02*Math.sin(3*t)),0);
+    this.float.position.set(p.distance,(p.surface??0)+.115-this.root.position.y+(p.bite?.14*Math.sin(16*t)-.12:.02*Math.sin(3*t)),0);
     span(this.line,this.end,this.float.position,.01);
   }
 }

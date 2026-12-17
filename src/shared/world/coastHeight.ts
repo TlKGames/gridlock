@@ -1,0 +1,77 @@
+// Heights relative to the promenade. Each city owns its own clock, including
+// when several server rooms share a process. No additional save state.
+import type {City} from './cityTypes';
+import type {CityMap} from './city';
+import {LEVEL_BAND} from './levels';
+
+export const MEAN_SEA=-1, TIDE_RANGE=.32, BEACH_GRADE=.09, APRON=6;
+const levels=new WeakMap<City,number>();
+export const tidal=(city:City)=>city.edge==='sea'&&!city.authored;
+export function tideAt(minutes:number){
+  return MEAN_SEA+TIDE_RANGE*Math.cos(minutes*Math.PI/360);
+}
+export function tideLabel(minutes:number){
+  const phase=minutes%720;
+  return phase<30||phase>=690?'High tide':Math.abs(phase-360)<30?'Low tide':phase<360?'Falling tide':'Rising tide';
+}
+export function setTide(city:City,minutes:number){
+  if(tidal(city))levels.set(city,tideAt(minutes));
+}
+export const seaHeight=(city:City)=>tidal(city)?levels.get(city)??MEAN_SEA:0;
+export function waterLevel(map:CityMap,x:number,y:number){
+  const s=map.shore,r=map.river;
+  return x<s.lo||x>s.hiX||y<s.lo||y>s.hiY||r&&y>r.y0&&y<r.y1?seaHeight(map.city):0;
+}
+
+// Keep the upper beach dry. A fixed intertidal slope continues six meters
+// beyond the old shore, so falling water exposes sand rather than a hole.
+export function sandHeight(out:number,depth:number,along=0,length=0){
+  const d=out-depth;
+  if(d>=-5)return MEAN_SEA-d*BEACH_GRADE;
+  const u=Math.max(0,out/(depth-5));
+  // A broad gap at the middle keeps a gentle route down through the berm.
+  const shoulder=length?Math.min(1,Math.max(0,(Math.abs(along-length/2)-3)/9)):0;
+  const crest=Math.max(0,1-((u-.33)/.33)**2);
+  return (MEAN_SEA+5*BEACH_GRADE)*u*u+shoulder*crest*crest*(.73+.15*Math.cos(along*.34));
+}
+export function beachBed(city:City,x:number,y:number){
+  for(const {rect:r,shore} of city.beaches??[]){
+    const across=shore==='n'||shore==='s';
+    if(across?x<r.x0||x>r.x1:y<r.y0||y>r.y1)continue;
+    const depth=across?r.y1-r.y0:r.x1-r.x0;
+    const out=shore==='n'?r.y1-y:shore==='s'?y-r.y0:shore==='w'?r.x1-x:x-r.x0;
+    if(out>=0&&out<=depth+APRON)return sandHeight(out,depth,across?x-r.x0:y-r.y0,across?r.x1-r.x0:r.y1-r.y0);
+  }
+}
+// One cross-section for the river mesh, feet and hull clearance. The five-meter
+// construction bays stop at bridge abutments and dock landings.
+export const BANK=[[0,0,'#92946c'],[.32,-.22,'#727955'],[.63,-.54,'#868077'],[.98,-.86,'#565949'],[1.25,-1.84,'#373e38']] as const;
+export function armored(map:CityMap,mid:number,y:number){
+  return !map.onDock(mid,y)&&!map.city.bridges.some(r=>mid>r.x0-2&&mid<r.x1+2);
+}
+export function bankBed(map:CityMap,x:number,y:number){
+  const {lo,hiX,river:r}=map.shore;
+  if(!r||x<lo||x>hiX||!tidal(map.city))return;
+  const d=Math.min(y-r.y0,r.y1-y);
+  if(d<0||d>1.25)return;
+  const span=(hiX-lo)/Math.ceil((hiX-lo)/5);
+  const mid=lo+(Math.floor((x-lo)/span)+.5)*span;
+  if(!armored(map,mid,y-r.y0<2?r.y0+.12:r.y1-.12))return;
+  for(let i=1;i<BANK.length;i++){
+    const [a,h]=BANK[i-1],[b,z]=BANK[i];
+    if(d<=b)return h+(z-h)*(d-a)/(b-a);
+  }
+}
+// Walkable decks and bridges keep their original elevation. In open water,
+// depthAt supplies the amount a wader stands below the water surface.
+export function coastLift(map:CityMap,x:number,y:number){
+  const {lo,hiX,hiY,river}=map.shore;
+  if(x>=LEVEL_BAND||!tidal(map.city))return 0;
+  if(x<lo||x>hiX||y<lo||y>hiY){
+    if(map.onDock(x,y))return 0;
+    return beachBed(map.city,x,y)??seaHeight(map.city);
+  }
+  if(river&&y>river.y0&&y<river.y1&&!map.onDock(x,y)&&!map.city.bridges.some(b=>x>=b.x0&&x<=b.x1))
+    return bankBed(map,x,y)??seaHeight(map.city);
+  return 0;
+}

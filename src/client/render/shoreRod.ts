@@ -1,3 +1,4 @@
+import {waterLevel} from '../../shared/world/coastHeight';
 import { DoubleSide, MeshBasicMaterial, RingGeometry,TorusGeometry,CylinderGeometry, Group, Mesh, MeshStandardMaterial,
   SphereGeometry, Vector3, type Camera, type Scene } from 'three';
 import type {CityMap} from '../../shared/world/city';
@@ -162,6 +163,7 @@ export class ShoreRod {
     if(!this.released){this.launch.copy(this.tip);this.released=true;}
     const a=s.angle,d=s.distance;
     target.set(own.x+Math.cos(a)*d,.176+.021*Math.sin(time*5),own.y+Math.sin(a)*d);
+    const surface=map?waterLevel(map,target.x,target.z):0;target.y+=surface;
     if(bite){
       target.y+=.14*Math.sin(now*.016)-.1;
       target.x+=Math.sin(a)*.25*Math.sin(now*.012);
@@ -177,7 +179,7 @@ export class ShoreRod {
     if(flight>=1 && !s.fish){
       const age=flight-1,ring=age<.75?age/.75:(time*1.55)%1;
       this.ring.visible=age<.75||wind||bite;
-      this.ring.position.copy(target);this.ring.position.y=.16;
+      this.ring.position.copy(target);this.ring.position.y=surface+.16;
       this.ring.scale.setScalar(.12+ring*.68);
       this.ring.material.opacity=(1-ring)*.8;
     }

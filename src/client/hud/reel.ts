@@ -33,7 +33,7 @@ export class ReelView {
     const range=this.state?this.state.distance-offset:14;
     return Math.min(1.15,.07+Math.atan2(height,Math.max(.6,range)));
   }
-  get pitch(){return Math.min(.7,.07+Math.atan2(1.55,this.state?.distance??14));}
+  get lineRange(){return this.state?.distance??14;}
   constructor(readonly model:number,private send:(m:FishCommand)=>void,private notice:(s:string)=>void){
     this.rod=new ShoreRod(model);
   }

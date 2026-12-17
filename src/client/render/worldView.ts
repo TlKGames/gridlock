@@ -1,3 +1,4 @@
+import {waterLevel} from '../../shared/world/coastHeight';
 import {Shoal} from './fishingWater';
 import {groundItem} from './groundItem';
 import { RodHolders } from './rodHolders';
@@ -378,7 +379,8 @@ export class WorldView {
     const sink = mv || roof > 0.5 || stairs > 0 || flags & (PF.sit | PF.skate) ? 0 : Math.min(0.25, snowUnder(x, y) * 0.6);
     v.root.position.set(g.x, mv ? floor + mv.z : roof > 0.5 ? roof : floor - sink, g.y);
     const depth=this.swimMap && (flags&PF.player) && !mv && roof<=.3 && !(flags&(PF.sit|PF.stretcher)) ? depthAt(this.swimMap,x,y):0;
-    if(depth>0)v.root.position.y=-Math.min(depth,SWIM_DEPTH);
+    const surface=depth>0&&this.swimMap?waterLevel(this.swimMap,x,y):0;
+    if(depth>0)v.root.position.y=surface-Math.min(depth,SWIM_DEPTH);
     if (flags & PF.stretcher) v.root.position.y += ON_GURNEY; // lying on the gurney (render/medGear.ts)
     // Only your floor is drawn: people on another upper floor would float in mid-air. From above,
     // nobody off the screen's edge (and its margin, for shadows cast onto it) is drawn or posed into
@@ -412,8 +414,8 @@ export class WorldView {
     // A medic's bag, defibrillator and gurney (render/medGear.ts).
     medGear(v, PEDS[d[2]], flags, (v.reviveK ?? -1) >= 0);
     if(depth>=SWIM_DEPTH && !(flags&(PF.dead|PF.down))){
-      swimPose(v,this.time,speed,e.id);
-      if(speed>.3 && Math.random()<dt*13)this.fx.alpha.spawn({x:x-.27*Math.cos(a),y:y-.27*Math.sin(a),z:.08,
+      swimPose(v,this.time,speed,e.id);v.root.position.y+=surface;
+      if(speed>.3 && Math.random()<dt*13)this.fx.alpha.spawn({x:x-.27*Math.cos(a),y:y-.27*Math.sin(a),z:surface+.08,
         size:.18,grow:.52,max:.47,r:.78,g:.93,b:.99,a:.48,drag:1});
     } else if(v.head)v.head.rotation.z=0;
     if((flags&PF.player) && !(flags&(PF.dead|PF.down|PF.sit)) && depth<SWIM_DEPTH){
@@ -666,7 +668,7 @@ export class WorldView {
       v.root.rotation.z = v.rearing + pitch;
     }
     if (spec.movement === 'boat') {
-      floatBoat(v.root, this.fx, spec, this.time + e.id * 1.7, dt, x, y, a, mine ? own!.vx : e.vx, mine ? own!.vy : e.vy, wreck);
+      floatBoat(v.root, this.fx, spec, this.time + e.id * 1.7, dt, x, y, a, mine ? own!.vx : e.vx, mine ? own!.vy : e.vy, wreck,this.swimMap?waterLevel(this.swimMap,x,y):0);
     }
     // From above, a vehicle off the screen's edge (and its margin) isn't drawn or walked for its
     // matrices at all, as with people (perf review); yours always is.

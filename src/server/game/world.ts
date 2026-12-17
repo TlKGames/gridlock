@@ -1,3 +1,4 @@
+import {setTide} from '../../shared/world/coastHeight';
 // World: all runtime state of one room's simulation, plus small shared helpers.
 import { FuelStations } from './systems/fuel';
 import { FX, HIT } from '../../shared/protocol';
@@ -62,7 +63,9 @@ export class World {
   /** A cheat has been used in this game (systems/cheats.ts): for the rest of its life, saved with it,
    *  and shown on the Multiplayer list and the menu's Online page. */
   cheated = false;
-  gameMinutes = 9 * 60;     // in-game clock (starts 09:00)
+  private minutes=9*60;
+  get gameMinutes(){return this.minutes;}
+  set gameMinutes(value:number){this.minutes=value;setTide(this.city,value);}     // in-game clock (starts 09:00)
   /** The sky (systems/weather.ts): fair to begin with. */
   bolt?: [number, number, number, number];
   nextBolt = 0;

@@ -1,3 +1,4 @@
+import {tidal,MEAN_SEA,TIDE_RANGE} from '../../shared/world/coastHeight';
 // Near the camera, detailed ground tiles are built a few milliseconds at a time. A flat city's
 // streets are painted citywide before play; local detail blends over that continuous surface.
 // Hilly and authored maps stream terrain out along the view using farGround.ts.
@@ -81,7 +82,7 @@ export class Ground {
       this.cacheBytes -= textureBytes(tex);
       this.overview = { tex, bounds: new THREE.Vector4(lo, lo, 1 / w, 1 / h), time: { value: 0 } };
       const geometry = this.atlas = new GroundAtlas(lo, hiX, hiY, map);
-      const material = withGroundDetail(new THREE.MeshLambertMaterial({ map: tex }));
+      const material = withGroundDetail(new THREE.MeshLambertMaterial({ map: tex }),undefined,false,false,tidal(map.city)?map.river:null);
       this.land = new THREE.Mesh(geometry, material);
       this.land.position.set(lo + w / 2, -KERB_H, lo + h / 2);
       this.land.renderOrder = 1; // Let closer opaque ground reject covered backdrop pixels.
@@ -92,7 +93,7 @@ export class Ground {
     }
     // Below the lowest wash (world/terrain.ts), or it would show through wherever the land dips.
     const t = map.city.terrain;
-    let low = 0;
+    let low = tidal(map.city)?MEAN_SEA-TIDE_RANGE:0;
     if (t) for (let k = 0; k < t.base.length; k++) low = Math.min(low, t.base[k] - t.gorgeD[k]);
     if (raisedPavements(map)) low = Math.min(low, -KERB_H);
     this.sea.position.y = -0.05 + (low < 0 ? low - 0.5 : 0);
@@ -256,7 +257,7 @@ export class Ground {
     // Upload last so a canceled terrain job has no GPU resources to release.
     const tex = yield* this.texture(i, j, px);
     const mat = hills ? terrainMaterial(tex, strataOf(this.map, (i + 0.5) * CHUNK, (j + 0.5) * CHUNK))
-      : withGroundDetail(new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.5 }), this.overview, immediate, this.atlas?.hasRamp(i, j));
+      : withGroundDetail(new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.5 }), this.overview, immediate, this.atlas?.hasRamp(i, j),tidal(this.map.city)?this.map.river:null);
     // A town with curbs: the road a step down from the land (streetGround.ts), in the chunk's paint.
     const street = hills ? null : streetGround(this.map, i * CHUNK, j * CHUNK, CHUNK);
     const mesh = new THREE.Mesh(hills ?? street ?? this.geo, mat);

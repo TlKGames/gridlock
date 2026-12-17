@@ -253,9 +253,9 @@ export class Effects {
 
   /** White water churned up behind a boat's stern, spreading and fading on the surface; `k` (0..1)
    *  is how fast it's going, `w` the hull's width. */
-  foam(x: number, y: number, k: number, w: number): void {
+  foam(x: number, y: number, k: number, w: number,level=0): void {
     for (let n = 0; n < 2; n++) {
-      this.alpha.spawn({ x: x + rnd(-w, w) * 0.3, y: y + rnd(-w, w) * 0.3, z: 0.06, vx: rnd(-0.6, 0.6), vy: rnd(-0.6, 0.6),
+      this.alpha.spawn({ x: x + rnd(-w, w) * 0.3, y: y + rnd(-w, w) * 0.3, z: level+0.06, vx: rnd(-0.6, 0.6), vy: rnd(-0.6, 0.6),
         size: rnd(0.5, 0.9) * w * 0.5, grow: 1.2 + k, max: rnd(1.4, 2.4), r: 0.88, g: 0.93, b: 0.95, a: 0.35 + 0.3 * k, drag: 1.2 });
     }
   }

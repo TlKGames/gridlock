@@ -107,7 +107,7 @@ export class Anglers {
     const len=[1.95,3.05,1.65][p.rod];
     tip.set(grip.x+Math.cos(pitch)*len,grip.y+Math.sin(pitch)*len,.06);
     span(s.tip,grip,tip,.028);
-    s.float.position.set(p.distance,.09-v.root.position.y,0).lerp(tip,1-u);
+    s.float.position.set(p.distance,(p.surface??0)+.09-v.root.position.y,0).lerp(tip,1-u);
     s.float.position.y+=4*u*(1-u)*(.38+p.distance*.061)+(p.bite?.14*Math.sin(now*16)-.1:0);
     s.lure.visible=!p.idle&&p.rig===2&&!p.strike;
     if(s.lure.visible){

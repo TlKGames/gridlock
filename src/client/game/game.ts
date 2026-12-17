@@ -1,3 +1,4 @@
+import {setTide,waterLevel} from '../../shared/world/coastHeight';
 import { WaterArms } from '../render/waterPose';
 // Client game: owns rendering, input, prediction and HUD for one connected session.
 import { launchProfile } from '../../shared/sim/launch';
@@ -904,6 +905,7 @@ export class Game {
         this.store.ingest(m.st, m.e, m.k, m.names, m.oc);
         this.inspect.refresh();
         this.gameMinutes = m.gt;
+        setTide(this.map.city,m.gt);
         this.fishing.clock(m.gt);
         this.gameDay = m.gd ?? this.gameDay;
         this.calendarDay = m.cd ?? this.gameDay;
@@ -1249,7 +1251,8 @@ export class Game {
     // height; on a train's viaduct, over its corridor at the track's height: world/ways.ts).
     const up = own ? groundOf(own.x, own.y) : null;
     const riding = own?.vid ? VEHICLES[this.you!.vt] : undefined;
-    const upH = own && riding?.movement !== 'boat' ? heightAt(own.x, own.y) : 0;
+    const waterZ=own?waterLevel(this.map,own.x,own.y):0;
+    const upH = !own?0:riding?.movement==='boat'?waterZ:heightAt(own.x,own.y);
     const disp = own && up ? { ...own, x: up.x, y: up.y } : null;
     this.railway.fade?.update(up?.x ?? 0, up?.y ?? 0, upH + (own?.alt ?? 0), up?.f === 0);
     playerFade.update(up?.x ?? 0, up?.y ?? 0, upH + (own?.alt ?? 0), !!own, !!own?.vid, dt);
@@ -1293,10 +1296,13 @@ export class Game {
     const cameraMode=rod?.fishing?'first':this.viewMode;
     const eyes = !sat && own && up && !shot && this.you?.mode !== Mode.Dead
       ? viewSpot(cameraMode, own, up, stood, this.input, walkIn, riding, seat, ceil, this.seatView) : null;
+    if(eyes && depth>0)eyes.floor+=waterZ-upH;
     if(eyes && depth>0)eyes.eye=Math.max(eyes.back===undefined?.34:.78,(eyes.eye??1.65)-Math.min(depth,SWIM_DEPTH));
     if(eyes && depth>=SWIM_DEPTH && eyes.back===undefined)eyes.eye=.36+.033*Math.sin(now*.008);
     if(eyes && rod?.fishing){
-      eyes.angle=rod.heading;eyes.pitch=rod.pitch;eyes.turn=0;
+      eyes.angle=rod.heading;eyes.turn=0;
+      const targetZ=own?waterLevel(this.map,own.x+Math.cos(rod.heading)*rod.lineRange,own.y+Math.sin(rod.heading)*rod.lineRange):0;
+      eyes.pitch=Math.min(.7,rod.railPitch(eyes.floor+(eyes.eye??1.55)-targetZ,0));
       if(boatRod && riding && own){
         eyes.fwd=railDistance(riding,rod.heading-own.angle);
         eyes.eye=1.55+Math.max(.6,riding.height*.45);
