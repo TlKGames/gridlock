@@ -3,6 +3,12 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 753, date: '2026-12-17', title: 'Along the avenues', items: [
+    'New regional towns place homes and businesses along curved streets and trim disconnected stubs. Existing towns keep their street layouts.',
+    'Crosswalks and lane stripes follow the pavement more closely. Snow follows curb edges, and district maps show more of the land between roads.',
+    'Trees lose leaves in patches across their branches and fill out again in spring. Border landscapes blend together at corners.',
+    'Walkers follow avenues and cross in shorter stages. Drivers can recover from circling and steer around oncoming queues.',
+  ] },
   { id: 752, date: '2026-12-17', title: 'Smoother streets', items: [
     'Regional roads now follow continuous curves, with tapered edges and smoother joins onto bridges and interstates.',
     'Stop lines, crosswalks and lane arrows leave room for turning traffic at diagonal intersections. Drivers and walkers follow the new bends.',

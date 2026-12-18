@@ -29,7 +29,7 @@ export interface GroundOverview {
 export const groundWet = { value: 0 };
 export const groundSheen = { value: new THREE.Color() };
 
-export function withGroundDetail<M extends THREE.Material>(mat: M, overview?: GroundOverview, immediate = false, ramp = false, river?:{y0:number;y1:number}|null, map?:CityMap): M {
+export function withGroundDetail<M extends THREE.Material>(mat: M, overview?: GroundOverview, immediate = false, ramp = false, river?:{y0:number;y1:number}|null, map?:CityMap,bedMask=false): M {
   const start = immediate ? -1 : overview?.time.value ?? 0;
   mat.onBeforeCompile = (sh) => {
     if (overview) {
@@ -49,10 +49,12 @@ export function withGroundDetail<M extends THREE.Material>(mat: M, overview?: Gr
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
         varying vec3 vGroundW;
+        ${bedMask?'attribute float roadBed; varying float vRoadBed;':''}
         ${overview ? 'uniform float uGroundTime, uHeightStart;' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         ${overview ? `transformed.y = mix(-${KERB_H.toFixed(3)}, transformed.y, smoothstep(0.0, 0.35, uGroundTime - uHeightStart));` : ''}`)
       .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+        ${bedMask?'vRoadBed=roadBed;':''}
         vGroundW = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
@@ -61,6 +63,7 @@ export function withGroundDetail<M extends THREE.Material>(mat: M, overview?: Gr
         ${river?'uniform vec2 uChannel;':''}
         ${map?bedGLSL:''}
         uniform float uWet; uniform vec3 uSheen;
+        ${bedMask?'varying float vRoadBed;\n#define ROAD_BED':''}
         #define SNOW_TRACKS
         ${SEASON_GLSL}
         float gdHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -131,7 +134,7 @@ export function withGroundDetail<M extends THREE.Material>(mat: M, overview?: Gr
         }
         #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => (overview ? 'ground-detail-city-blend' : 'ground-detail-wet-tracks')+(river?'|cut-channel':'')+(map?'|basin':'');
+  mat.customProgramCacheKey = () => (overview ? 'ground-detail-city-blend' : 'ground-detail-wet-tracks')+(river?'|cut-channel':'')+(map?'|basin':'')+(bedMask?'|road-bed':'');
   if(map)cutValley(mat,map.city);
   return mat;
 }

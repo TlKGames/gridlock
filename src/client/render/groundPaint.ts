@@ -1,3 +1,4 @@
+import { gridJunction } from '../../shared/world/roadSurface';
 import { STREET,ARTERIAL,surfacePaint,paintCorridors } from './roadPaint';
 import { paintCanvas, type PaintCanvas, type PaintContext } from './paintCanvas';
 import { paintCourt } from './courtPaint';
@@ -136,7 +137,7 @@ function* paintArea(map: CityMap, canvas: PaintCanvas, X0: number, Y0: number, w
     rect(x0, y0, x1, y1, roadSurface(s));
   }
   if(city.geography?.valley)surfacePaint(ctx,city,inView,false);
-  for (const n of city.nodes) if(!city.geography?.valley||n.segs.some(k=>city.segs[k].ux===undefined)){
+  for (const n of city.nodes) if(gridJunction(city,n)){
     if (!inView(n.x - n.wv, n.y - n.wh, n.x + n.wv, n.y + n.wh)) continue;
     rect(n.x - n.wv / 2, n.y - n.wh / 2, n.x + n.wv / 2, n.y + n.wh / 2, !WORLD.modern || n.segs.every((si) => city.segs[si].trail) ? TRAIL() : city.geography?.valley&&n.segs.some(k=>city.segs[k].lanes>1)?ASPHALT_ART:ASPHALT);
   }

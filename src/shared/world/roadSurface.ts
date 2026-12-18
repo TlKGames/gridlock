@@ -10,6 +10,10 @@ export type Section={x:number;y:number;nx:number;ny:number;half:number;at:number
 export type Approach={trim:number;through:boolean;half:number;other?:Segment;transition?:Segment;run:number};
 export type Corridor={seg:Segment;rows:Section[];start:Approach;end:Approach;length:number};
 const length=(s:Segment)=>Math.hypot(s.x1-s.x0,s.y1-s.y0);
+// Do not extend the grid's missing arm into a diagonal intersection.
+export function gridJunction(c:City,n:RoadNode){
+  return !c.geography?.valley||n.segs.every(k=>c.segs[k].ux===undefined);
+}
 export function outward(s:Segment,n:RoadNode){
   const dir=s.a===n.id?1:-1;
   return {x:dir*(s.ux??(s.axis==='h'?1:0)),y:dir*(s.uy??(s.axis==='v'?1:0))};
@@ -164,7 +168,7 @@ class Survey {
     for(const n of c.nodes){
       const arms=n.segs.map(id=>this.roads.get(id)).filter((r):r is Corridor=>!!r);
       if(!arms.length||arms.some(r=>(r.seg.a===n.id?r.start:r.end).through))continue;
-      const radius=Math.max(...arms.map(r=>r.seg.width/2));
+      const radius=Math.max(...n.segs.map(k=>c.segs[k].width/2));
       const cap=(r:number)=>patch(Array.from({length:16},(_,i)=>({
         x:n.x+r*Math.cos(i*Math.PI/8),y:n.y+r*Math.sin(i*Math.PI/8)})));
       add(cap(radius));this.walks.push(cap(radius+2));
@@ -176,7 +180,13 @@ class Survey {
       }).sort((a,b)=>a.angle-b.angle);
       for(let i=0;i<rays.length;i++){
         const a=rays[i],b=rays[(i+1)%rays.length];
-        if(a.s.ux===undefined&&b.s.ux===undefined)continue;
+        // At a mixed node even two local arms need their shared corner.
+        if(a.s.ux===undefined&&b.s.ux===undefined&&a.x*b.y-a.y*b.x>.99){
+          const u=a.s.width/2,v=b.s.width/2;
+          const q={x:n.x+a.x*v,y:n.y+a.y*v},r={x:n.x+b.x*u,y:n.y+b.y*u};
+          add(patch([n,q,{x:q.x+r.x-n.x,y:q.y+r.y-n.y},r]));
+          continue;
+        }
         const sin=a.x*b.y-a.y*b.x,cos=a.x*b.x+a.y*b.y;
         if(sin<.25||cos<-.85)continue;
         const u=(b.s.width+a.s.width*cos)/(2*sin),v=(a.s.width+b.s.width*cos)/(2*sin);

@@ -1,3 +1,4 @@
+import { gridJunction } from '../../shared/world/roadSurface';
 import { survey,onPavement } from '../../shared/world/roadSurface';
 import { cutRoads,exposed } from './roadCut';
 import {streetGrades} from '../../shared/world/streetGrades';
@@ -25,6 +26,7 @@ const at = (x: number, y: number, h: number, sx = x, sy = y): V => ({ x, y, h, s
 export function streetGround(map: CityMap, X0: number, Y0: number, size: number): THREE.BufferGeometry | null {
   if (!raisedPavements(map)) return null;
   const X1 = X0 + size, Y1 = Y0 + size, cx = X0 + size / 2, cy = Y0 + size / 2;
+  const surface:number[]=[];
   const pos: number[] = [], nrm: number[] = [], uv: number[] = [];
   const city = map.city, r = map.river;
   const grades=streetGrades(map), {xs:xc,ys:yc}=grades.cuts(X0,Y0,size);
@@ -36,6 +38,7 @@ export function streetGround(map: CityMap, X0: number, Y0: number, size: number)
   // The pieces: the chunk cut at every street's, block's, quay's and bridge's edges.
   const xs = new Set([X0, X1]), ys = new Set([Y0, Y1]);
   const cut = (x0: number, y0: number, x1: number, y1: number) => {
+    if(x1<X0||y1<Y0||x0>X1||y0>Y1)return;
     for (const x of [x0, x1]) if (x > X0 && x < X1) xs.add(x);
     for (const y of [y0, y1]) if (y > Y0 && y < Y1) ys.add(y);
   };
@@ -44,7 +47,7 @@ export function streetGround(map: CityMap, X0: number, Y0: number, size: number)
     const hw = s.width / 2, v = s.axis === 'v';
     cut(Math.min(s.x0, s.x1) - (v ? hw : 0), Math.min(s.y0, s.y1) - (v ? 0 : hw), Math.max(s.x0, s.x1) + (v ? hw : 0), Math.max(s.y0, s.y1) + (v ? 0 : hw));
   }
-  for (const n of city.nodes) if(!city.geography?.valley||n.segs.some(k=>city.segs[k].ux===undefined))cut(n.x - n.wv / 2, n.y - n.wh / 2, n.x + n.wv / 2, n.y + n.wh / 2);
+  for (const n of city.nodes) if(gridJunction(city,n))cut(n.x - n.wv / 2, n.y - n.wh / 2, n.x + n.wv / 2, n.y + n.wh / 2);
   for (const b of city.blocks) cut(b.rect.x0, b.rect.y0, b.rect.x1, b.rect.y1);
   for (const w of map.shore.walks) cut(w.x0, w.y0, w.x1, w.y1);
   for (const b of city.bridges) cut(b.x0, b.y0, b.x1, b.y1);
@@ -115,6 +118,11 @@ export function streetGround(map: CityMap, X0: number, Y0: number, size: number)
     const br = b.rect;
     if (br.x1 < X0 || br.x0 > X1 || br.y1 < Y0 || br.y0 > Y1) continue;
     hint.set(0, 1, 0);
+    if(b.frontage!==undefined){
+      // Detached avenue parcels stop behind the continuous sidewalk.
+      poly([at(br.x0,br.y0,0),at(br.x1,br.y0,0),at(br.x1,br.y1,0),at(br.x0,br.y1,0)]);
+      continue;
+    }
     if (br.x1 - br.x0 > 2 * DROP && br.y1 - br.y0 > 2 * DROP) {
       poly([at(br.x0 + DROP, br.y0 + DROP, 0), at(br.x1 - DROP, br.y0 + DROP, 0), at(br.x1 - DROP, br.y1 - DROP, 0), at(br.x0 + DROP, br.y1 - DROP, 0)]);
     }
@@ -150,6 +158,7 @@ export function streetGround(map: CityMap, X0: number, Y0: number, size: number)
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  if(city.geography?.valley)geo.setAttribute('roadBed',new THREE.Int8BufferAttribute(surface,1));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   return geo;
 
@@ -257,6 +266,10 @@ export function streetGround(map: CityMap, X0: number, Y0: number, size: number)
     if (e1.lengthSq() < 1e-12) return;
     if (e1.dot(hint) < 0) { e1.negate(); [b, c] = [c, b]; }
     e1.normalize();
+    if(city.geography?.valley){
+      const bed=hint.y>0&&Math.max(a.h,b.h,c.h)<=-KERB_H+1e-6?1:-1;
+      surface.push(bed,bed,bed);
+    }
     for (const p of [a, b, c]) {
       const shifted=grades.district?.transform(p.x,p.y);
       pos.push((shifted?.x??p.x) - cx, h(p), (shifted?.y??p.y) - cy);

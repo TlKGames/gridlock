@@ -80,7 +80,12 @@ export function updateSeason(dt: number, yearT: number, cold: number, snow: numb
   const autumn = ss(y, 0.65, 0.78);
   const fresh = ss(y, 0.24, 0.30) * (1 - ss(y, 0.40, 0.48));
   const blossom = ss(y, 0.24, 0.28) * (1 - ss(y, 0.35, 0.42));
-  leafSeason.value.set(1 - k * (1 - full), k * autumn, k * fresh, k * blossom);
+  // Regional warmth shifts the length of the growing season. Deciduous
+  // crowns still finish dropping their leaves, even in a mild winter.
+  const shift=(1-Math.min(1,deciduous))*.035;
+  const foliage=ss(y,.22-shift,.34-shift)*(1-ss(y,.79+shift,.88+shift));
+  const cycle=UNIVERSE.sky.seasons??1;
+  leafSeason.value.set(1-cycle*(1-foliage),k*autumn,k*fresh,k*blossom);
   budSeason.value = k * ss(y, 0.16, 0.21) * (1 - ss(y, 0.30, 0.36));
   // Winter hoarfrost on bare branches & twigs in cold winter months (strongest when snow lies).
   const isColdWinter = ss(cold, 0.68, 0.95) * (1 - full);
@@ -88,7 +93,7 @@ export function updateSeason(dt: number, yearT: number, cold: number, snow: numb
   // Golden-amber fallen leaf carpet on lawns & parks through Oct-Nov (fading as snow covers it).
   const carpet = ss(y, 0.69, 0.78) * (1 - ss(y, 0.91, 0.98));
   autumnCarpet.value = k * carpet * (1 - ss(snowCover.value, 0.08, 0.42));
-  const leaves = leafSeason.value.x > 0.06;
+  const leaves = leafSeason.value.x > 0.001;
   for (const m of deciduousLeaves) m.visible = leaves;
   // Farmland crops (Corn, Wheat, Sunflowers):
   //   Dec-Feb cut corn and plowed soil | Mar-May tiny spring sprouts -> growing green rows
@@ -174,6 +179,9 @@ export const SEASON_GLSL = /* glsl */ `
     float lawn = smoothstep(0.0, 0.3, grass);
     float l = dot(c, vec3(0.3, 0.59, 0.11));
     float road = (1.0 - lawn) * (1.0 - smoothstep(0.26, 0.4, l));
+    #ifdef ROAD_BED
+      road=step(0.5,vRoadBed);
+    #endif
     if (uRsInfo.w > 0.0) return deepSnowGround(c, p, lawn, road);
     #ifdef SNOW_TRACKS
       // Near you the road holds its snow and the traffic wears its own lanes in it.

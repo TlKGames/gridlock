@@ -1,3 +1,4 @@
+import { corridorMarkings } from './roadPaint';
 import { stopDistance,crossing,approach } from '../../shared/world/roadSurface';
 import {reliefOf} from '../../shared/world/districtRelief';
 import { ZONES } from '../../shared/packs';
@@ -210,6 +211,22 @@ export function buildRoadMarkings(scene: THREE.Scene, map: CityMap, overview?: C
       rect(x - w / 2, y - h / 2, w, h, STALL);
     }
   }
+  if(city.geography?.valley)corridorMarkings(city,(points,color)=>{
+    const [a,,b]=points;
+    const key=tileKey((a.x+b.x)/2,(a.y+b.y)/2);
+    let tile=tiles.get(key);
+    if(!tile){tile={positions:[],colors:[],indices:[]};tiles.set(key,tile);}
+    tint.set(color);
+    const i=tile.positions.length/3;
+    if(overview){overview.beginPath();overview.moveTo(a.x,a.y);}
+    for(const p of points){
+      overview?.lineTo(p.x,p.y);
+      tile.positions.push(p.x,groundAt(p.x,p.y)+.005,p.y);
+      tile.colors.push(tint.r,tint.g,tint.b);
+    }
+    if(overview){overview.closePath();overview.fillStyle=color;overview.fill();}
+    tile.indices.push(i,i+1,i+2,i,i+2,i+3);
+  });
   for (const tile of tiles.values()) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(tile.positions, 3));

@@ -1,3 +1,4 @@
+import { survey,station,side,project } from '../../../shared/world/roadSurface';
 // On-foot AI tasks. Each sets the ped's controls/aim/trigger for this tick.
 import { angleDiff, dist } from '../../../shared/math';
 import { RULES, WEAPONS } from '../../../shared/packs';
@@ -77,10 +78,45 @@ function snapToBlock(w: World, p: Ped): boolean {
   return true;
 }
 
+// A walker outside the block grid used to stop permanently after a
+// failed block lookup. Follow the surveyed sidewalk until a block is near.
+const avenueWalk=new WeakMap<Ped,{id:number;dir:number;sign:number}>();
+function followAvenue(w:World,p:Ped,dt:number){
+  const b=p.body,plan=survey(w.city);
+  let leg=avenueWalk.get(p);
+  if(!leg){
+    const near=w.map.nearestSegment(b.x,b.y),road=plan.roads.get(near.seg.id);
+    if(!road)return false;
+    const q=station(road,near.t);
+    leg={id:near.seg.id,dir:p.id%2?1:-1,sign:(b.x-q.x)*q.nx+(b.y-q.y)*q.ny>=0?1:-1};
+    avenueWalk.set(p,leg);
+  }
+  const road=plan.roads.get(leg.id)!;
+  const end=leg.dir>0?road.end:road.start;
+  const t=leg.dir>0?road.length-end.trim:end.trim;
+  const at=project(road,b.x,b.y).t;
+  const aim=leg.dir>0?Math.min(at+4,t):Math.max(at-4,t);
+  const q=station(road,aim),goal=side(q,leg.sign*(q.half+1));
+  if(moveToward(w,p,goal.x,goal.y,p.spec.walkSpeed,dt)<1.5&&aim===t){
+    if(end.other){
+      const node=leg.dir>0?road.seg.b:road.seg.a;
+      const dir=end.other.a===node?1:-1;
+      leg.sign*=dir*leg.dir;leg.dir=dir;leg.id=end.other.id;
+    }else leg.dir*=-1;
+  }
+  return true;
+}
+
 /** Walks the sidewalk ring around a block, sometimes crossing to a neighboring block. */
 export function wander(w: World, p: Ped, dt: number): void {
   const ai = p.ai!;
-  if (ai.block < 0 && !snapToBlock(w, p)) { stop(p); return; }
+  if(ai.block<0){
+    if((avenueWalk.has(p)&&Math.floor(w.time+dt)===Math.floor(w.time))||!snapToBlock(w,p)){
+      if(!w.city.geography?.valley||!followAvenue(w,p,dt))stop(p);
+      return;
+    }
+    avenueWalk.delete(p);
+  }
   const block = w.city.blocks[ai.block];
   if (ai.crossing === 'waiting') {
     const waited = ai.workT;

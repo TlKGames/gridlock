@@ -1,3 +1,4 @@
+import { avenueLots } from './avenueLots';
 import { onPavement,survey,project } from './roadSurface';
 import { roadAt } from './pavement';
 import { plantBanks,linksNear,linkAt,riverDistance,bed,mouths } from './watershed';
@@ -75,7 +76,7 @@ export function generateCity(seed: number, options: { landscape?: Landscape; sub
   if (WORLD.map) return buildAuthoredCity(WORLD.map, seed);
   const rng = new Rng(seed);
   const generation = UNIVERSE.id === 'bayhaven' ? cleanLandscape(options.landscape).generation : undefined;
-  const geography = generation && seed !== 1337 ? cityPlan(seed,generation.region,generation.version>=3?cleanLandscape(options.landscape).river:undefined,generation.version>=4) : undefined;
+  const geography = generation && seed !== 1337 ? cityPlan(seed,generation.region,generation.version>=3?cleanLandscape(options.landscape).river:undefined,generation.version>=4,generation.version>=5) : undefined;
   const omit = new Set(generation?.omit);
   const { layout, nodes, segs, bridges } = streetNetwork(rng,geography,omit);
   // A railway (world/railgen.ts); an elevated one is a way.
@@ -157,6 +158,7 @@ export function generateCity(seed: number, options: { landscape?: Landscape; sub
     ...(sites.length ? { sites } : {}),
     ...(lo.circuits.length ? { circuits: lo.circuits } : {}),
   };
+  if(geography?.frontage)avenueLots(city,lotBuilder);
   // Walk-in ground floors; their places do business at the counter inside.
   const compactKiosks: Interior[] = [];
   city.interiors = interiorsOf(city, compactKiosks);
@@ -244,6 +246,7 @@ export class CityMap {
   /** The river between its banks (null: no river). */
   readonly river: Rect | null;
 
+  private readonly frontage=new Map<number,Block[]>();
   private readonly junctionsByCell = new Map<number, RoadNode[]>();
   private readonly streetsByJunction = new Map<number, Set<number>>();
   readonly shore: ReturnType<typeof waterfront>;
@@ -254,6 +257,15 @@ export class CityMap {
   constructor(readonly city: City) {
     this.nx = city.xs.length - 1;
     this.ny = city.ys.length - 1;
+    for(const b of city.blocks)if(b.frontage!==undefined){
+      const r=b.rect;
+      for(let j=lowerIndex(city.ys,r.y0);j<=lowerIndex(city.ys,r.y1);j++)
+        for(let i=lowerIndex(city.xs,r.x0);i<=lowerIndex(city.xs,r.x1);i++){
+          const key=j*this.nx+i;
+          if(!this.frontage.has(key))this.frontage.set(key,[]);
+          this.frontage.get(key)!.push(b);
+        }
+    }
     this.shore = waterfront(city);
     this.river = this.shore.river;
     const landings=moorings(city).filter(m=>!m.berth);
@@ -280,6 +292,10 @@ export class CityMap {
     if (this.city.authored) return this.areaAt(x, y).zone;
     const c = this.cellAt(x, y);
     if (c < 0) return -1;
+    if(this.frontage.has(c)){
+      const block=this.blockAt(x,y);
+      if(block)return block.zone;
+    }
     const z = this.city.cellZone[c];
     if (z >= 0) return z;
     // River cells: borrow the zone of the cell above.
@@ -295,7 +311,7 @@ export class CityMap {
   /** Use the same whole blocks as the turf overlay, including on merged parcels.
    * Streets without a block keep their local district. */
   turfDistrictAt(x: number, y: number): number {
-    const b = this.city.authored ? this.blockAt(x, y) : this.city.blocks[this.city.cellBlock[this.cellAt(x, y)]];
+    const b = this.city.authored || this.frontage.size ? this.blockAt(x, y) : this.city.blocks[this.city.cellBlock[this.cellAt(x, y)]];
     return b ? turfDistrict(b) : this.districtAt(x, y);
   }
 
@@ -304,10 +320,12 @@ export class CityMap {
     const c = this.cellAt(x, y);
     if (c < 0) return null;
     const bi = this.city.cellBlock[c];
-    if (bi < 0) return null;
-    const b = this.city.blocks[bi];
-    const r = b.rect;
-    return x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1 ? b : null;
+    if (bi >= 0) {
+      const b = this.city.blocks[bi], r = b.rect;
+      if (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1) return b;
+    }
+    // An avenue parcel can extend into a neighbouring cell's setback.
+    return this.frontage.get(c)?.find(b=>rectContains(b.rect,x,y))??null;
   }
 
   isWater(x: number, y: number): boolean {

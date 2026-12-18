@@ -13,10 +13,23 @@ import type { World } from '../src/server/game/world';
 const times:number[]=[];
 let seams=0,stops=0,mixed=0,bridges=0,exits=0;
 const regions=['plains','pacific','mountains','gulf'] as const;
-for(const version of [3,4] as const)for(const seed of version===3?[0,1,7]:[0,1,2,3,4,5,6,7,8,9,10,11]){
+for(const version of [3,4,5] as const)for(const seed of version===3?[0,1,7]:[0,1,2,3,4,5,6,7,8,9,10,11]){
   const generation={...generationFor(seed,{},regions[seed%4])!,version};
   const city=generateCity(seed,{suburbanLayout:2,landscape:{...defaultLandscape(),generation}});
   const plan=survey(city),world=new StaticWorld(city),map=new CityMap(city);
+  if(version===5){
+    const lots=city.blocks.filter(b=>b.frontage!==undefined);
+    assert(lots.length>0);
+    for(const b of lots){
+      const r=b.rect,x=(r.x0+r.x1)/2,y=(r.y0+r.y1)/2;
+      for(const px of [r.x0+.01,x,r.x1-.01])for(const py of [r.y0+.01,y,r.y1-.01]){
+        assert.equal(map.blockAt(px,py),b);
+        assert(!map.onRoad(px,py)&&!map.isWater(px,py));
+      }
+      assert(plan.roads.has(b.frontage!)&&city.lots[b.lots[0]].building);
+    }
+    assert(!city.nodes.some(n=>n.segs.length===1&&plan.roads.has(n.segs[0])));
+  }
   const meshes=new Map<number,T.Mesh>(),ray=new T.Raycaster();
   const material=new T.MeshBasicMaterial({side:T.DoubleSide});
   if(version===3)for(const id of seed===0?[2,289]:seed===1?[451]:[637]){
@@ -77,6 +90,7 @@ for(const version of [3,4] as const)for(const seed of version===3?[0,1,7]:[0,1,2
         }
         ray.set(new T.Vector3(x,10,y),new T.Vector3(0,-1,0));
         const hits=ray.intersectObject(meshes.get(key)!),z=world.flightFloor(x,y);
+        assert(hits.some(h=>h.object instanceof T.Mesh&&h.object.geometry.getAttribute('roadBed').getX(h.face!.a)===1),'snow mask '+label);
         assert(onPavement(city,x,y)&&hits.length&&hits.every(k=>Math.abs(k.point.y-z)<.02),'ground mismatch '+label);
       }
     }

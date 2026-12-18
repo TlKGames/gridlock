@@ -250,6 +250,7 @@ export function plantBanks(c:City){
       const r=c.railway;
       if(r&&Math.abs((r.axis==='h'?q.y:q.x)-r.pos)<18)continue;
       if(linkAt(c,q.x,q.y,6)||riverDistance(c,q.x,q.y)>-7)continue;
+      if(c.geography?.frontage&&c.blocks.some(b=>b.frontage!==undefined&&q.x>b.rect.x0-3&&q.x<b.rect.x1+3&&q.y>b.rect.y0-3&&q.y<b.rect.y1+3))continue;
       while(last<c.trees.length&&distance(c.trees[last],q)>55)last++;
       if(c.trees.slice(last).some(t=>distance(t,q)<6))continue;
       c.trees.push({...q,r:rng.range(1.6,3.1)});

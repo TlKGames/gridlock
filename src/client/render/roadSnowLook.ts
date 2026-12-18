@@ -27,7 +27,7 @@ export const ROAD_SNOW_GLSL = /* glsl */ `
   // packed (a plow's been along), in its driving lanes, the curb berm's height here (m), where
   // along and across the street p is (m), the berm's slope in the sun (1 as lit as flat ground),
   // and in a blade's cut.
-  struct RsHere { float on; float depth; float packed; float lane; float berm; float along; float across; float sun; float cut; };
+  struct RsHere { float on; float depth; float compacted; float lane; float berm; float along; float across; float sun; float cut; };
   RsHere roadSnowAt(vec2 p) {
     RsHere r = RsHere(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0);
     if (uRsInfo.w <= 0.0) return r;
@@ -47,8 +47,10 @@ export const ROAD_SNOW_GLSL = /* glsl */ `
     int joins = int(g1.w);
     float junction = ((along < -0.01 && (joins & 1) == 0) ||
                       (along > g1.z + 0.01 && (joins & 2) == 0)) ? 1.0 : 0.0;
-    r.along = dot(p, g0.zw); r.across = across; r.packed = s.g;
-    r.on = max(junction, 1.0 - smoothstep(g1.x - 0.05, g1.x + 0.05, across));
+    r.along = dot(p, g0.zw); r.across = across; r.compacted = s.g;
+    float endDist=max(0.0,max(-along,along-g1.z));
+    float edgeDist=mix(across,length(vec2(across,endDist)),junction);
+    r.on = 1.0 - smoothstep(g1.x - 0.05, g1.x + 0.05, edgeDist);
     r.lane = max(junction, 1.0 - smoothstep(g1.y - 0.5, g1.y + 0.3, across));
     float inches = s.r * 6.0;
     // In a cut (a plow's strip, shared/sim/snow.ts): its own snow, packed.
@@ -61,13 +63,13 @@ export const ROAD_SNOW_GLSL = /* glsl */ `
         int m = int(k < 16 ? q.x : q.y), b = k < 16 ? k : k - 16;
         if (((m >> b) & 1) == 1 && along >= q.z && along <= q.w) {
           vec4 h = texelFetch(uRsCuts, ivec2(cx, st.y), 0);
-          inches = h.x; r.packed = h.y; r.cut = 1.0;
+          inches = h.x; r.compacted = h.y; r.cut = 1.0;
           break;
         }
       }
     }
     // A packed segment may round down to zero before its flag clears.
-    if (inches <= 0.0) r.packed = 0.0;
+    if (inches <= 0.0) r.compacted = 0.0;
     r.depth = inches * mix(1.0, 0.75, r.lane);
     // The berm: what the street held (loose, it's pushed aside as it builds), the snow around it
     // drifting in, and what the plows threw there; a rounded ridge along the curb line.
@@ -102,6 +104,11 @@ export const ROAD_SNOW_GLSL = /* glsl */ `
   // lawn and road as snowGround reckons them.
   vec3 deepSnowGround(vec3 c, vec2 p, float lawn, float road) {
     RsHere r = roadSnowAt(p);
+    #ifdef ROAD_BED
+      // A nearest-segment texel chooses the snow state, never the kerb.
+      r.on=road;
+      r.lane*=road;
+    #endif
     float gIn = uRsInfo.z * 36.0;
     float deep = smoothstep(1.0, 12.0, gIn);
     // Off the street: patchy, then buried (dark paving the last of it, until it's deep).
@@ -128,8 +135,8 @@ export const ROAD_SNOW_GLSL = /* glsl */ `
       // (A blade's fresh cut down to the last half inch: the road shows through its streaks.)
       float cover = mix(0.78, 0.4 + 0.38 * smoothstep(0.3, 2.0, r.depth), r.cut);
       vec3 skin = mix(c, SNOW * vec3(0.66, 0.68, 0.72) * (0.88 + 0.16 * streak), cover);
-      col = mix(col, mix(loose, skin, r.packed), r.on);
-      lying = mix(lying, max(fresh, r.packed * 0.8), r.on);
+      col = mix(col, mix(loose, skin, r.compacted), r.on);
+      lying = mix(lying, max(fresh, r.compacted * 0.8), r.on);
     }
     #ifdef SNOW_TRACKS
       col = snowTracked(col, c, p, lying, trackWeight(p));

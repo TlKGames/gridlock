@@ -87,4 +87,34 @@ export function avenues(L:RoadLayout,nodes:RoadNode[],segs:Segment[]){
     join(a,b);used.push(a);
     parent[root(b.id)]=root(a.id);
   }
+  if(L.geography?.frontage)trimSpurs(nodes,segs);
+}
+
+// Remove dangling survey lines before assigning persistent IDs. Keep local
+// frontage streets and crossings, even when they are the only access to a lot.
+function trimSpurs(nodes:RoadNode[],segs:Segment[]){
+  const ends=nodes.filter(n=>n.segs.length===1),removed=new Set<number>();
+  for(const n of ends){
+    if(n.segs.length!==1)continue;
+    const s=segs[n.segs[0]];
+    if(s.ux===undefined||s.bridge)continue;
+    removed.add(s.id);
+    const next=nodes[s.a===n.id?s.b:s.a];
+    next.segs=next.segs.filter(id=>id!==s.id);
+    n.segs=[];
+    if(next.segs.length===1)ends.push(next);
+    if(next.segs.length<3)delete next.stopAxis;
+  }
+  const remap=new Map<number,number>();
+  let k=0;
+  for(const n of nodes)if(n.segs.length){
+    remap.set(n.id,k);n.id=k;nodes[k++]=n;n.segs=[];
+  }
+  nodes.length=k;k=0;
+  for(const s of segs)if(!removed.has(s.id)){
+    s.a=remap.get(s.a)!;s.b=remap.get(s.b)!;
+    nodes[s.a].segs.push(k);nodes[s.b].segs.push(k);
+    s.id=k;segs[k++]=s;
+  }
+  segs.length=k;
 }

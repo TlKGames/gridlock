@@ -39,13 +39,15 @@ function countryside(root:THREE.Group,city:City,e:Exit,sign:number){
       const at=under?center(e,d)+(i===left+1?-1:1)*highwaySection(e,d).half:
         station(e,d,i<=left,i<=left?i:i-left-1-extra);
       const {neighbour,mix}=corner(city,e,at,d);
+      const world=point(e.side,at,d);
       const color=new THREE.Color(palette[e.kind]).lerp(new THREE.Color(palette[neighbour.kind]),mix);
       const z=under?Math.min(0,highwaySection(e,d).z-.025):borderVertex(city,e,at,d);
-      if(e.kind==='prairie'){
-        const patch=.5+.25*Math.sin(at*.035+d*.022)+.25*Math.cos(d*.056-at*.01);
-        color.lerp(new THREE.Color(0x648244),.55*patch+.32*Math.max(0,1-(d-start)/80));
+      const prairie=(e.kind==='prairie'?1-mix:0)+(neighbour.kind==='prairie'?mix:0);
+      if(prairie){
+        const patch=.5+.25*Math.sin(world.x*.035+world.y*.022)+.25*Math.cos(world.y*.056-world.x*.01);
+        color.lerp(new THREE.Color(0x648244),prairie*(.55*patch+.32*Math.max(0,1-(d-start)/80)));
       }
-      color.multiplyScalar(.92+.105*Math.cos(at*.071+d*.05)+z*.009);
+      color.multiplyScalar(.92+.105*Math.cos(world.x*.071+world.y*.05)+z*.009);
       if(i<count&&d<horizon)quad(idx,p.length/3,count+1);
       p.push(sign*(at-e.at),z,d);
       rgb.push(color.r,color.g,color.b);
@@ -129,7 +131,9 @@ export function frontier(scene:THREE.Scene,city:City){
       h:dry?rng.range(.6,3):open?rng.range(.25,1.15):rng.range(6,forest?22:12),
       color:rng.pick(dry?[0x966447,0x815335]:open?[0x778244,0x9a934a,0x576d38,0x828a46]:[0x183c2a,0x315332,0x486340])
     });
-    const geometry=()=>dry||open?new THREE.DodecahedronGeometry(1):new THREE.ConeGeometry(1,1,6);
+    const geometry=()=>dry||open?new THREE.DodecahedronGeometry(1):new THREE.LatheGeometry(
+      [[.10,-.48],[.08,-.24],[1,-.26],[.52,-.03],[.8,-.07],[.34,.18],[.56,.13],[0,.58]]
+        .map(([x,y])=>new THREE.Vector2(x,y)),6);
     const place=(x:number,d:number,t:ReturnType<typeof plant>,moving=false)=>{
       const z=moving?0:borderHeight(city,exit,exit.at+x*sign,d);
       const here=point(exit.side,exit.at+x*sign,d);
@@ -142,9 +146,14 @@ export function frontier(scene:THREE.Scene,city:City){
     const span=spanOf(exit);
     batch(root,geometry(),forest?6700:1800,()=>{
       const d=rng.range(startOf(city)+5,860);
-      let at=rng.range(8-d,span+d-8);
+      const at=rng.range(8-d,span+d-8);
       const lane=center(exit,d),clear=d>=228?28:17;
-      if(Math.abs(at-lane)<clear)at=lane+(at<lane?-clear:clear);
+      const {mix,neighbour}=corner(city,exit,at,d);
+      // Feather the tree line across the same strip as the terrain.
+      const bare=neighbour.kind==='prairie'||neighbour.kind==='desert'||neighbour.kind==='ocean';
+      if(Math.abs(at-lane)<clear||(!dry&&!open&&bare&&rng.next()<2*mix)){
+        dummy.scale.setScalar(0);return 0;
+      }
       return place((at-exit.at)*sign,d,plant());
     });
     if(open){

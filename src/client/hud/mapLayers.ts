@@ -1,3 +1,5 @@
+import { course,offset } from '../../shared/world/watershed';
+import { survey } from '../../shared/world/roadSurface';
 import type { CityMap } from '../../shared/world/city';
 import { MAP_H, MAP_W } from '../../shared/world/cityTypes';
 import { groundAt } from '../../shared/world/terrain';
@@ -20,6 +22,39 @@ export class MapLayers {
   private key=document.createElement('div');
   private readout=document.createElement('div');
   private elevation?:HTMLCanvasElement;
+  private zoning?:HTMLCanvasElement;
+  // Cache unplatted district land as well as occupied blocks. Cut the
+  // road network and river back out so zooming never hides a junction.
+  private districts(){
+    if(this.zoning)return this.zoning;
+    const cv=document.createElement('canvas');
+    cv.width=MAP_W;cv.height=MAP_H;
+    const g=cv.getContext('2d')!,{city,nx,ny}=this.map;
+    for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
+      const k=j*nx+i,z=city.cellZone[k];
+      if(city.cellBlock[k]>=0||z<0)continue;
+      const x=city.xs[i].pos,y=city.ys[j].pos;
+      g.fillStyle=zones[z]??ZONES[z].mapColor;
+      g.fillRect(x,y,city.xs[i+1].pos-x+.4,city.ys[j+1].pos-y+.4);
+    }
+    g.globalCompositeOperation='destination-out';
+    for(const s of city.segs)if(s.ux===undefined){
+      const h=s.axis==='h'?0:s.width/2,v=s.axis==='v'?0:s.width/2;
+      g.fillRect(s.x0-h,s.y0-v,s.x1-s.x0+2*h,s.y1-s.y0+2*v);
+    }
+    for(const patch of survey(city).walks){
+      g.beginPath();for(const p of patch.points)g.lineTo(p.x,p.y);g.fill();
+    }
+    const line=course(city);
+    g.beginPath();
+    for(const p of line){const q=offset(p,p.radius+3);g.lineTo(q.x,q.y);}
+    for(const p of [...line].reverse()){const q=offset(p,-p.radius-3);g.lineTo(q.x,q.y);}
+    g.fill();
+    for(const b of city.blocks)if(b.frontage!==undefined){
+      const r=b.rect;g.fillRect(r.x0,r.y0,r.x1-r.x0,r.y1-r.y0);
+    }
+    return this.zoning=cv;
+  }
   private row=0;
   private total=0;
   private buttons:HTMLButtonElement[]=[];
@@ -52,6 +87,7 @@ export class MapLayers {
     };
     if(this.mode==='Zoning'){
       const used=new Set(this.map.city.blocks.map(b=>b.zone));
+      if(this.map.city.geography?.valley)for(const z of this.map.city.cellZone)if(z>=0)used.add(z);
       used.forEach(i=>swatch(zones[i]??ZONES[i].mapColor,ZONES[i].name));
     }else if(this.mode==='Elevation'){
       ['Below 0','0–3','3–6','6–10','10–20','20–40','40+ ft'].forEach((s,i)=>swatch(heights[i],s));
@@ -113,12 +149,16 @@ export class MapLayers {
         this.request();
       }
       const data=this.values();
+      if(zoning&&this.map.city.geography?.valley)ctx.drawImage(this.districts(),ox,oy,MAP_W*zoom,MAP_H*zoom);
       if(zoning || data)for(const b of this.map.city.blocks){
         const r=b.rect;
         ctx.fillStyle=zoning?zones[b.zone]??ZONES[b.zone].mapColor:counts[bin(data![b.id],people)];
         ctx.fillRect(ox+r.x0*zoom,oy+r.y0*zoom,(r.x1-r.x0)*zoom,(r.y1-r.y0)*zoom);
       }
-      if(zoning)label=block?ZONES[block.zone].name:'Move over a block';
+      if(zoning){
+        const zone=block?.zone??this.map.zoneAt(x,y);
+        label=this.map.isWater(x,y)?'Water':ZONES[zone]?.name??'Outside town';
+      }
       else if(!data)label='Loading census…';
       else label=(block?data[block.id]:'—')+(this.mode==='Jobs'?' primary jobs':' residents')+' on block · '+this.total.toLocaleString()+' citywide';
     }

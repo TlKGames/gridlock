@@ -1,4 +1,4 @@
-import { survey,station,side as offsetSide } from '../../../shared/world/roadSurface';
+import { survey,station,project,side as offsetSide } from '../../../shared/world/roadSurface';
 import { restrictedCurb } from '../../../shared/world/driveway';
 import { impoundAt } from '../../../shared/world/impound';
 import { lotLayout } from '../../../shared/world/parkingLayout';
@@ -217,7 +217,17 @@ function itinerary(w: World, start: Point, goal: Destination): Waypoint[] {
     if (distance(last, point) > 0.2) steps.push({ ...point, cross });
     last = point;
   };
-  if (first.id !== goal.street.id || (first.ux!==undefined ? Math.abs((initial.x-goal.curb.x)*first.uy!-(initial.y-goal.curb.y)*first.ux)>.1 : first.axis === 'h' ? initial.y !== goal.curb.y : initial.x !== goal.curb.x)) {
+  const same=first.id===goal.street.id;
+  const road=same&&first.ux!==undefined?survey(w.city).roads.get(first.id):undefined;
+  const dest=road?project(road,goal.curb.x,goal.curb.y).t:0;
+  const signed=(at:number,p:Point)=>{
+    const row=station(road!,at);
+    return (p.x-row.x)*row.nx+(p.y-row.y)*row.ny;
+  };
+  if(road&&signed(t,initial)*signed(dest,goal.curb)>0){
+    const rows=t<dest?road.rows:[...road.rows].reverse();
+    for(const row of rows)if((row.at-t)*(row.at-dest)<0)append(sidewalk(w,first,row.at,last));
+  }else if(!same||road||(first.axis==='h'?initial.y!==goal.curb.y:initial.x!==goal.curb.x)){
     const nearEnd = (s: Segment, p: Point) => distance(w.city.nodes[s.a], p) < distance(w.city.nodes[s.b], p) ? s.a : s.b;
     const shared = first.id === goal.street.id ? undefined :
       [first.a, first.b].find(id => id === goal.street.a || id === goal.street.b);
@@ -245,7 +255,27 @@ function itinerary(w: World, start: Point, goal: Destination): Waypoint[] {
         const lo=Math.min(road.length*.45,road.start.trim+(road.start.through?0:1.2));
         const hi=road.length-Math.min(road.length*.45,road.end.trim+(road.end.through?0:1.2));
         const edge=sidewalk(w,street,forward?lo:hi,i+1===path.length?goal.curb:last);
-        append(edge,distance(edge,last)>13 && n.segs.length>2);
+        // Walk to the near end of a crossing first. Testing the whole
+        // approach as one crossing counted distant cars as blockers.
+        const at=forward?lo:hi;
+        const close=sidewalk(w,street,at,last);
+        if(n.segs.length>2&&distance(last,close)>13){
+          const incoming=i>0?segBetween(w,path[i-1],n.id):first;
+          if(incoming&&incoming.id!==street.id){
+            const approach=survey(w.city).roads.get(incoming.id);
+            const start=n.id===incoming.a;
+            const len=approach?.length??Math.hypot(incoming.x1-incoming.x0,incoming.y1-incoming.y0);
+            const trim=approach?(start?approach.start:approach.end).trim+1.2:
+              (incoming.axis==='h'?n.wv:n.wh)/2+1.4;
+            const t=Math.min(len*.45,trim);
+            const near=sidewalk(w,incoming,start?t:len-t,last);
+            if(distance(near,close)<distance(last,close))append(near);
+            const far=sidewalk(w,incoming,start?t:len-t,close);
+            if(distance(last,far)>5&&distance(far,close)<distance(last,close))append(far,true);
+          }
+        }
+        append(close,distance(close,last)>10&&n.segs.length>2);
+        append(edge,distance(edge,last)>5);
         if(i+1<path.length){
           const rows=forward?road.rows:[...road.rows].reverse();
           for(const row of rows)if(row.at>lo&&row.at<hi)append(sidewalk(w,street,row.at,last));

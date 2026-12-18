@@ -49,7 +49,7 @@ export function paintCorridors(ctx:PaintContext,c:City,visible:Visible){
       for(const sign of [-1,1]){
         for(const delta of [-.85,.85])stripe(()=>sign*(1.8+delta),'rgba(0,0,0,.06)',.55);
         stripe(p=>sign*(p.half-.14),'rgba(0,0,0,.16)',.26);
-        stripe(p=>sign*(p.half-.4),WHITE,.16);
+
         // Drain slots sit between the edge stripe and curb, away from crossings.
         for(let t=a+8+(s.id%19);t<b-3;t+=34){
           ctx.beginPath();
@@ -60,42 +60,7 @@ export function paintCorridors(ctx:PaintContext,c:City,visible:Visible){
           }
           ctx.strokeStyle='#22252a';ctx.lineWidth=.07;ctx.stroke();
         }
-        stripe(p=>{
-          const inset=start.transition?.lanes===1?p.at/start.run:end.transition?.lanes===1?(length-p.at)/end.run:1;
-          return sign*.2*Math.min(1,inset);
-        },YELLOW,.15);
       }
-    }
-    // A fading outer lane merges into the continuous inner lane.
-    for(const joint of [start,end]){
-      if(joint.transition?.lanes!==2)continue;
-      for(let t=1;t<joint.run*.59;t+=5){
-        const p=station(r,joint===start?t:length-t),q=station(r,joint===start?t+2:length-t-2);
-        for(const sign of [-1,1]){
-          const a=side(p,sign*3.6),b=side(q,sign*3.6);
-          ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
-          ctx.strokeStyle=WHITE;ctx.lineWidth=.15;ctx.stroke();
-        }
-      }
-    }
-    if(t1-t0<1)continue;
-    for(const first of [true,false]){
-      const node=c.nodes[first?s.a:s.b];
-      const base=first?start.trim:end.trim;
-      if(crossing(s,node,base)){
-        const at=first?base+.2:length-base-.2,dir=first?1:-1;
-        ctx.beginPath();
-        for(let u=-s.width/2+.8;u<s.width/2-.5;u+=1.2){
-          const a=side(station(r,at),u),b=side(station(r,at+dir*2.4),u);
-          ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
-        }
-        ctx.strokeStyle='#d1cfc9';ctx.lineWidth=.6;ctx.stroke();
-      }
-      if(!hasStopSign(node,s.axis)&&!node.lights)continue;
-      const t=first?t0+.2:t1-.2,p=station(r,t),sign=first?-1:1;
-      const a=side(p,sign*.3),b=side(p,sign*3.6);
-      ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
-      ctx.strokeStyle=WHITE;ctx.lineWidth=.4;ctx.stroke();
     }
   }
   // Lane arrows use the same heading threshold as the traffic planner.
@@ -132,4 +97,53 @@ export function paintCorridors(ctx:PaintContext,c:City,visible:Visible){
     }
   }
   ctx.restore();
+}
+
+type Quad=(points:{x:number;y:number}[],color:string)=>void;
+// Stroke the actual cross sections. Both ends of a bend use exactly the
+// same vertices, regardless of the ground texture resolution or zoom.
+export function corridorMarkings(c:City,quad:Quad){
+  for(const r of survey(c).roads.values()){
+    const {seg:s,start,end,length}=r;
+    const lo=start.trim+crossing(s,c.nodes[s.a],start.trim);
+    const hi=length-end.trim-crossing(s,c.nodes[s.b],end.trim);
+    if(hi<=lo)continue;
+    function band(a:number,b:number,offset:(p:Section)=>number,width:number,color:string){
+      if(b<=a)return;
+      let p=station(r,a);
+      const emit=(q:Section)=>{
+        const u=offset(p),v=offset(q);
+        quad([side(p,u-width/2),side(p,u+width/2),side(q,v+width/2),side(q,v-width/2)],color);
+        p=q;
+      };
+      for(const q of r.rows)if(q.at>a&&q.at<b)emit(q);
+      emit(station(r,b));
+    }
+    for(const [a,b] of s.bridge?[[lo,ABUTMENT],[length-ABUTMENT,hi]]:[[lo,hi]]){
+      for(const sign of [-1,1]){
+        band(a,b,p=>sign*(p.half-.4),.16,WHITE);
+        band(a,b,p=>{
+          const f=start.transition?.lanes===1?p.at/start.run:end.transition?.lanes===1?(length-p.at)/end.run:1;
+          return sign*.2*Math.min(1,f);
+        },.15,YELLOW);
+      }
+    }
+    for(const first of [true,false]){
+      const joint=first?start:end,node=c.nodes[first?s.a:s.b];
+      if(joint.transition?.lanes===2){
+        for(let t=1;t<joint.run*.59;t+=5)for(const sign of [-1,1]){
+          const a=first?t:length-t-2;
+          band(a,a+2,()=>sign*3.6,.15,WHITE);
+        }
+      }
+      if(crossing(s,node,joint.trim)){
+        const a=first?joint.trim+.2:length-joint.trim-2.6;
+        for(let u=-s.width/2+.8;u<s.width/2-.5;u+=1.2)band(a,a+2.4,()=>u,.6,'#d1cfc9');
+      }
+      if(hasStopSign(node,s.axis)||node.lights){
+        const a=first?lo:hi-.4;
+        band(a,a+.4,()=>first?-1.95:1.95,3.3,WHITE);
+      }
+    }
+  }
 }

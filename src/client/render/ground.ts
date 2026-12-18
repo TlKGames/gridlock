@@ -258,10 +258,9 @@ export class Ground {
     const hills = yield* terrainGeo(i * CHUNK, j * CHUNK, CHUNK);
     // Upload last so a canceled terrain job has no GPU resources to release.
     const tex = yield* this.texture(i, j, px);
-    const mat = hills ? terrainMaterial(tex, strataOf(this.map, (i + 0.5) * CHUNK, (j + 0.5) * CHUNK))
-      : withGroundDetail(new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.5 }), this.overview, immediate, this.atlas?.hasRamp(i, j),tidal(this.map.city)?this.map.river:null,this.map.city.landscape?this.map:undefined);
-    // A town with curbs: the road a step down from the land (streetGround.ts), in the chunk's paint.
     const street = hills ? null : streetGround(this.map, i * CHUNK, j * CHUNK, CHUNK);
+    const mat = hills ? terrainMaterial(tex, strataOf(this.map, (i + 0.5) * CHUNK, (j + 0.5) * CHUNK))
+      : withGroundDetail(new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.5 }), this.overview, immediate, this.atlas?.hasRamp(i, j),tidal(this.map.city)?this.map.river:null,this.map.city.landscape?this.map:undefined,!!street?.hasAttribute("roadBed"));
     const mesh = new THREE.Mesh(hills ?? street ?? this.geo, mat);
     mesh.castShadow = !!hills;
     mesh.position.set((i + 0.5) * CHUNK, 0, (j + 0.5) * CHUNK);

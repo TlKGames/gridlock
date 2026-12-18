@@ -1,3 +1,4 @@
+import { survey,station } from '../../../shared/world/roadSurface';
 import { driveways, insideApron, type Apron } from '../../../shared/world/driveway';
 import { WORLD } from '../../../shared/world/worldSpec';
 import { Heap } from '../../../shared/heap';
@@ -2052,7 +2053,11 @@ export function yieldToTurn(w: World, v: Vehicle, d: DriveState): boolean {
 }
 
 function wrongSide(w: World, car: Vehicle): boolean {
-  const b = car.body, { seg } = w.map.nearestSegment(b.x, b.y);
+  const b = car.body, { seg,t } = w.map.nearestSegment(b.x, b.y);
+  if(seg.ux!==undefined){
+    const q=station(survey(w.city).roads.get(seg.id)!,t);
+    return ((b.x-q.x)*q.nx+(b.y-q.y)*q.ny)*(Math.cos(b.angle)*q.ny-Math.sin(b.angle)*q.nx)<0;
+  }
   return seg.axis === 'v' ? (b.x - seg.x0) * Math.sin(b.angle) > 0 : (b.y - seg.y0) * Math.cos(b.angle) < 0;
 }
 
@@ -2109,7 +2114,13 @@ export function resolveStandoff(w: World, v: Vehicle, dt: number): boolean {
       const other = car === pair.a ? pair.b : pair.a;
       // A driver can have already turned toward the kerb. Aim down the
       // street instead of projecting that heading across the opposite verge.
-      const angle = Math.round(car.body.angle / (Math.PI / 2)) * (Math.PI / 2);
+      let angle = Math.round(car.body.angle / (Math.PI / 2)) * (Math.PI / 2);
+      const {seg,t}=w.map.nearestSegment(car.body.x,car.body.y);
+      if(seg.ux!==undefined){
+        const q=station(survey(w.city).roads.get(seg.id)!,t);
+        angle=Math.atan2(-q.nx,q.ny);
+        if(Math.cos(angle-car.body.angle)<0)angle+=Math.PI;
+      }
       const hx = Math.cos(angle), hy = Math.sin(angle);
       const lateral = (other.spec.width + car.spec.width) / 2 + 0.75;
       const ahead = (other.spec.length + car.spec.length) / 2 + 2;
@@ -2189,6 +2200,21 @@ export function resolveStandoff(w: World, v: Vehicle, dt: number): boolean {
     return true;
   }
   if (pair.backing) { pair.backing = false; pair.best = Infinity; }
+  // Once there is space behind, steer onto the passing line. Replanning
+  // a parking manoeuvre here can turn the driver back towards the queue.
+  const b=v.body, goal=pair.plan;
+  const along=(goal.x-b.x)*goal.hx+(goal.y-b.y)*goal.hy;
+  const across=(goal.y-b.y)*goal.hx-(goal.x-b.x)*goal.hy;
+  const yaw=angleDiff(b.angle,Math.atan2(goal.hy,goal.hx));
+  if(along>0&&Math.abs(yaw)<1.2&&!goal.plan.length&&goal.left<=0){
+    const move={speed:3,steer:clamp(2.2*(yaw+Math.atan2(across,3.3))-.24*b.av,-1,1)};
+    if(rollout(w,v,b,move,6,goal,surroundings(w,v))){
+      v.ctl.throttle=throttle(b,move.speed);
+      v.ctl.steer=move.steer;
+      v.ctl.handbrake=false;
+      return true;
+    }
+  }
   if (run(w, v, pair.plan, dt, 'bounded')) return true;
   releasePair(pair);
   return false;

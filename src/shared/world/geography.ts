@@ -9,7 +9,7 @@ import { Rng } from '../rng';
 const roots = ['Alder','Birch','Cedar','Copper','Elm','Falcon','Glen','Granite','Hawk','Lake','Maple','Mill','Oak','Pine','Red','Silver','Spring','Stone','West','Willow'];
 const endings = ['bay','brook','burg','dale','field','ford','haven','mont','port','ton','view','wick','wood'];
 const quarters = ['Heights','Grove','Hill','Park','Point','Ridge','Crossing','Square','Vale','Gardens','Row','Terrace'];
-export function cityPlan(seed:number,region?:Region,river?:number,formed=false) {
+export function cityPlan(seed:number,region?:Region,river?:number,formed=false,frontage=false) {
   const edges=region?terrain(seed,region):undefined;
   const layout=new Rng(seed^0x5a29ef);
   const coast=edges?.findIndex(k=>k==='ocean');
@@ -43,7 +43,7 @@ export function cityPlan(seed:number,region?:Region,river?:number,formed=false) 
       y:d.zone==='harbour'?.96:Math.min(.94,Math.max(.06,a.y+(region?layout.range(-.125,.125):rng.range(-.045,.045)))),
       weight:(d.weight??1)*rng.range(.8,1.23)};
   });
-  return { formed, valley:river===undefined?undefined:watershed(seed,river), name, districts, extent, density, pattern, riverAt, riverWidth, railAt,
+  return { formed, frontage, valley:river===undefined?undefined:watershed(seed,river), name, districts, extent, density, pattern, riverAt, riverWidth, railAt,
     core:region?layout.range(.24,1.22):core, edges, coast, quay, layoutSeed:region?seed:undefined,
     arterialEvery:rng.int(3,5), highwayX:rng.range(.30,.71), highwayY:rng.range(.27,.42),
     beaches:rng.int(3,8), lakes:rng.int(2,5), islands:rng.int(2,5) };

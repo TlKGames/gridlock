@@ -1,3 +1,4 @@
+import { survey,station } from '../../../shared/world/roadSurface';
 // Finding spawn spots: sidewalks for peds, lanes for traffic, roads for responders.
 import { alleySides } from '../../../shared/world/alleys';
 import { LANE_W, type Block, type Dir } from '../../../shared/world/cityTypes';
@@ -68,10 +69,13 @@ export function laneSpawn(w: World, cx: number, cy: number, minD: number, maxD: 
     // Traffic seldom comes out of a back alley (world/alleys.ts).
     if (off > 60 || (seg.alley && w.rng.chance(0.85))) continue;
     const len=Math.hypot(seg.x1-seg.x0,seg.y1-seg.y0);
-    const ux=seg.ux??(seg.axis==='h'?1:0),uy=seg.uy??(seg.axis==='v'?1:0);
-    const tt = Math.max(14, Math.min(len - 14, t));
+    const road=seg.ux!==undefined&&w.city.geography?.valley?survey(w.city).roads.get(seg.id):undefined;
+    const lo=Math.max(14,(road?.start.trim??0)+7),hi=len-Math.max(14,(road?.end.trim??0)+7);
+    if(road&&hi<lo)continue;
+    const tt=Math.max(lo,Math.min(hi,t)),row=road?station(road,tt):undefined;
+    const ux=row?row.ny:seg.ux??(seg.axis==='h'?1:0),uy=row?-row.nx:seg.uy??(seg.axis==='v'?1:0);
     let dir: 1 | -1 = w.rng.chance(0.5) ? 1 : -1;
-    const bx=seg.x0+ux*tt,by=seg.y0+uy*tt;
+    const bx=row?.x??seg.x0+ux*tt,by=row?.y??seg.y0+uy*tt;
     if (toward) dir = ((toward.x-bx)*ux+(toward.y-by)*uy) >= 0 ? 1 : -1;
     const lane = seg.lanes > 1 && w.rng.chance(0.5) ? 1 : 0;
     const hx=dir*ux,hy=dir*uy;

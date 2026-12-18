@@ -124,6 +124,32 @@ export function withTwigs(wood: THREE.BufferGeometry, leaves: THREE.BufferGeomet
     cards.push(card([ctr.x - cx, y0, ctr.z - cz], [ctr.x + cx, y0, ctr.z + cz],
                     [ctr.x + cx, y1, ctr.z + cz], [ctr.x - cx, y1, ctr.z - cz], [0.5, 0.5, 1, 1]));
   }
+  // The crown can sit well below the tallest forks. Anchor smaller
+  // sprays at the exposed wood tips so winter trees have a broken
+  // outline instead of four identical fans around a bare central spike.
+  const pos=wood.getAttribute('position'),outer=wood.getAttribute('aOut');
+  const tips:THREE.Vector3[]=[];
+  const tip=new THREE.Vector3();
+  for(let k=0;k<9;k++){
+    const a=k*Math.PI/4;
+    const dir=k===8?new THREE.Vector3(0,1,0):new THREE.Vector3(Math.cos(a),.55,Math.sin(a)).normalize();
+    let best=-Infinity,index=-1;
+    for(let i=0;i<pos.count;i++){
+      if(!outer.getX(i)||pos.getY(i)<y0)continue;
+      const score=tip.fromBufferAttribute(pos,i).dot(dir);
+      if(score>best){best=score;index=i;}
+    }
+    if(index<0)continue;
+    tip.fromBufferAttribute(pos,index);
+    if(tips.some(t=>t.distanceTo(tip)<r*.38))continue;
+    tips.push(tip.clone());
+    const width=Math.max(.24,r*.37),height=width*1.22;
+    const along=tip.clone().sub(new THREE.Vector3(ctr.x,y0,ctr.z)).normalize();
+    const right=new THREE.Vector3(Math.sin(a+.35),0,-Math.cos(a+.35));
+    const corner=(x:number,y:number)=>tip.clone().addScaledVector(right,x*width)
+      .addScaledVector(along,y*height).toArray();
+    cards.push(card(corner(-1,-.32),corner(1,-.32),corner(1,.68),corner(-1,.68),[.5,.5,1,1]));
+  }
   // Two horizontal lacy fans for top-down winter readability & snowy crown sparkle.
   for (const [y, s, a] of [[ctr.y + h.y * 0.34, 0.84, 0.5], [ctr.y - h.y * 0.12, 0.98, 0]]) {
     const c = Math.cos(a) * s, sn = Math.sin(a) * s;
@@ -134,14 +160,17 @@ export function withTwigs(wood: THREE.BufferGeometry, leaves: THREE.BufferGeomet
 }
 
 // Keep twigs completely out of sight during spring/summer/peak-fall leaf-on; reveal in late Nov & winter.
-const HIDE = `if (vMapUv.y > 0.48 && uLeafSeason.x > 0.65) discard;
-  if (vOut > 0.2 && uLeafSeason.x > 0.50 + 0.25 * vTwigSeed) discard;`;
+const HIDE = `if (vMapUv.y > 0.48) {
+    float tips=0.5+0.25*sin(vTwigRestW.x*3.4+vTwigSeed*19.0)+0.25*cos(vTwigRestW.z*4.1+vTwigRestW.y*2.5);
+    if (uLeafSeason.x > 0.20+0.58*tips) discard;
+  }
+  if (vOut > 0.2 && uLeafSeason.x > 0.8 - 0.32 * vOut + 0.12 * vTwigSeed) discard;`;
 // Early spring swelling chartreuse buds on bare twigs (March) + silvery winter hoarfrost/rime-ice!
 const TWIG_LOOK = `if (vMapUv.y > 0.48) {
     float n = snNoise(vSnowW.xz * 2.1 + vec2(0.73, -0.59) * vSnowW.y * 2.1);
     if (uWinterFrost > 0.01) {
       // Silvery luminous hoarfrost & rime coating the delicate outer winter twigs (winter park ref!).
-      float rime = clamp(uWinterFrost * (0.62 + 0.52 * n), 0.0, 0.92);
+      float rime = clamp(uWinterFrost * (0.30 + 0.50 * n), 0.0, 0.68);
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.76, 0.81, 0.88), rime);
     }
     if (uBuds > 0.01) {
@@ -191,7 +220,7 @@ export function twigWood<M extends THREE.MeshLambertMaterial>(mat: M): M {
       'uniform vec4 uLeafSeason;\nuniform float uBuds;\nuniform float uWinterFrost;',
     );
   };
-  mat.customProgramCacheKey = () => `${prevKey()}|twigs2`;
+  mat.customProgramCacheKey = () => `${prevKey()}|twigs3`;
   return mat;
 }
 
@@ -199,6 +228,6 @@ export function twigWood<M extends THREE.MeshLambertMaterial>(mat: M): M {
 export function twigDepth(): THREE.MeshDepthMaterial {
   const mat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: twigAtlas(), alphaTest: 0.42, side: THREE.DoubleSide });
   mat.onBeforeCompile = (sh) => seasoned(sh, `#include <alphatest_fragment>\n${HIDE}`);
-  mat.customProgramCacheKey = () => 'twig-depth2';
+  mat.customProgramCacheKey = () => 'twig-depth3';
   return mat;
 }

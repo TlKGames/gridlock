@@ -1,4 +1,4 @@
-import { outward,survey,side } from '../../../shared/world/roadSurface';
+import { outward,survey,side,station } from '../../../shared/world/roadSurface';
 import {closedRoad,head as floodHead} from '../../../shared/world/flood';
 import { courtAt } from '../../../shared/world/garageBlock';
 import { manoeuvre } from './wreckerManoeuvre';
@@ -146,7 +146,7 @@ function extend(w: World, d: DriveState, goal?: Destination, avoidExit?: number)
     // Prefer a legal exit leading toward the destination. Only plan when extending the lane path.
     const frontage = goal ? goal.parkingStreet ?? goal.street : w.map.nearestSegment(d.patrolTarget!.x,d.patrolTarget!.y).seg;
     const point = goal?.pullOver ?? d.patrolTarget!;
-    const positive = frontage.axis === 'h' ? point.y > frontage.y0 : point.x < frontage.x0;
+    const positive = frontage.ux!==undefined?(point.y-frontage.y0)*frontage.ux-(point.x-frontage.x0)*frontage.uy!>0:frontage.axis === 'h' ? point.y > frontage.y0 : point.x < frontage.x0;
     const target = w.city.nodes[positive ? frontage.a : frontage.b];
     const desired = nextRoad(w, d, node.id, target.id) ?? frontage.id;
     // Heading somewhere in particular (a valet, a service car): the turn it needs from either lane,
@@ -581,11 +581,69 @@ function avoidHeadOn(w: World, v: Vehicle, dt: number, turn?: DriveState): boole
     return true;
   }
   const offset = clamp(side - (b.y * hx - b.x * hy), -2, 2);
-  const point = {x: b.x + 6 * hx - offset * hy, y: b.y + 6 * hy + offset * hx};
+  let point = {x: b.x + 6 * hx - offset * hy, y: b.y + 6 * hy + offset * hx};
+  // A dodge begun on a bend can point back across a stopped car's rear
+  // quarter. Keep the entire passing line clear until our tail is past.
+  if(Math.hypot(dx,dy)<clearDistance+4&&Math.hypot(other.body.vx,other.body.vy)<.6){
+    const ux=-Math.cos(other.body.angle),uy=-Math.sin(other.body.angle);
+    const gap=(v.spec.width+other.spec.width)/2+.85;
+    const lateral=dx*uy-dy*ux;
+    if(ux*ax+uy*ay>.8&&lateral>0&&lateral<gap+1){
+      const shift=clamp(gap-lateral,0,1.6);
+      point={x:b.x+6*ux-shift*uy,y:b.y+6*uy+shift*ux};
+    }
+  }
   const edge = v.spec.width / 2 + 0.2;
   const onRoad = [-edge, edge].every(k => w.map.onRoad(point.x - k * hy, point.y + k * hx));
   const hazards = clearance(w, v, false, true, [point]);
   steerTo(v, point.x, point.y, onRoad ? Math.min(5, hazards.cap) : 0, false, dt);
+  return true;
+}
+
+// A sliding car can cover metres every tick without making progress.
+// Track net rotation over a short interval, then acquire a reachable
+// point ahead on the nearest lane instead of chasing the missed waypoint.
+const loops=new WeakMap<Vehicle,{angle:number;turn:number;time:number;x:number;y:number;until:number}>();
+function recoverLoop(w:World,v:Vehicle,d:DriveState,dt:number){
+  if(!w.city.geography?.valley||v.recoveryDriver||v.trailer||v.spec.movement!=='wheels')return false;
+  const b=v.body;
+  let m=loops.get(v);
+  if(!m){
+    loops.set(v,{angle:b.angle,turn:0,time:w.time,x:b.x,y:b.y,until:0});
+    return false;
+  }
+  if(m.until&&w.time>=m.until){
+    loops.delete(v);Object.assign(d,newDrive(w,v));return false;
+  }
+  if(!m.until){
+    m.turn+=angleDiff(m.angle,b.angle);m.angle=b.angle;
+    if(Math.abs(m.turn)<Math.PI*1.55||Math.hypot(b.x-m.x,b.y-m.y)>18){
+      if(w.time-m.time>9||Math.hypot(b.x-m.x,b.y-m.y)>18){
+        m.time=w.time;m.x=b.x;m.y=b.y;m.turn=0;
+      }
+      return false;
+    }
+    m.until=w.time+5;
+  }
+  const near=w.map.nearestSegment(b.x,b.y),s=near.seg;
+  const road=s.ux!==undefined?survey(w.city).roads.get(s.id):undefined;
+  const len=Math.hypot(s.x1-s.x0,s.y1-s.y0);
+  const ux=s.ux??(s.axis==='h'?1:0),uy=s.uy??(s.axis==='v'?1:0);
+  const dir=ux*Math.cos(b.angle)+uy*Math.sin(b.angle)>=0?1:-1;
+  const t=clamp(near.t+dir*14,Math.min(5,len*.3),Math.max(len-5,len*.7));
+  const q=road?station(road,t):{x:s.x0+ux*t,y:s.y0+uy*t,nx:-uy,ny:ux};
+  const x=q.x+q.nx*dir*1.8,y=q.y+q.ny*dir*1.8;
+  const err=Math.abs(angleDiff(b.angle,Math.atan2(y-b.y,x-b.x)));
+  if(near.d<=s.width/2&&err<.55){
+    Object.assign(d,newDrive(w,v));loops.delete(v);return false;
+  }
+  const cap=clearance(w,v,false,true).cap;
+  if(w.statics.raycast(b.x,b.y,x,y,1)||w.map.isWater(x,y)){
+    Object.assign(d,newDrive(w,v));loops.delete(v);return false;
+  }
+  if(err>2.2&&Math.abs(forwardSpeed(b))<1&&!d.reverseT)d.reverseT=1.3;
+  if(!unstick(w,v,d,Math.min(4,cap),dt))steerTo(v,x,y,Math.min(cap,err>1?2.6:5),false,dt,true);
+  d.why='rejoining lane';
   return true;
 }
 
@@ -672,7 +730,7 @@ function advanceLane(w: World, v: Vehicle, p: Ped, d: DriveState, P: ReturnType<
   const amber = 4 * brakeFactor;
   const stop = d.pts[0];
   const stopDistance = Math.hypot(stop.x - P.x, stop.y - P.y);
-  const lineDistance = stop.axis === 'h' ? Math.abs(stop.x - P.x) : Math.abs(stop.y - P.y);
+  const lineDistance = stop.hx!==undefined&&stop.hy!==undefined?Math.abs((stop.x-P.x)*stop.hx+(stop.y-P.y)*stop.hy):stop.axis === 'h' ? Math.abs(stop.x - P.x) : Math.abs(stop.y - P.y);
   const atSign = !panic && stop.stop !== undefined && signHold(w, v, w.city.nodes[stop.stop], stop.axis!, lineDistance);
   const signalHold = stop.stop !== undefined && (stopDistance > 12 ||
     (!panic && mustStop(w.city.nodes[stop.stop], stop.axis!, w.time, stopDistance, vf, amber)));
@@ -864,6 +922,7 @@ export function cruise(w: World, v: Vehicle, p: Ped, dt: number, panic = false, 
   goal = parkingGoal(w, v, goal);
   if (goal?.publicLot && !panic && enterLot(w, v, goal, dt)) return;
   if (!ai.drive) ai.drive = newDrive(w, v);
+  if(!panic&&!v.parkingTarget&&recoverLoop(w,v,ai.drive,dt))return;
   const d = ai.drive;
   d.patrolTarget = v.serviceGoal;
   const feeder = v.feeder && feederRoute(w.city);
@@ -1321,14 +1380,14 @@ function planDriveRoute(w: World, v: Vehicle, d: DriveState, tx: number, ty: num
   const tow = !!v.recoveryDriver, street = opts.frontage;
   d.routeT = 2;
   const from = w.map.nearestNode(b.x, b.y);
-  const destinationSide = street?.axis === 'h' ? T.y - street.y0 : street ? street.x0 - T.x : 0;
+  const destinationSide = street?.ux!==undefined?street.ux*(T.y-street.y0)-street.uy!*(T.x-street.x0):street?.axis === 'h' ? T.y - street.y0 : street ? street.x0 - T.x : 0;
   const yardEntry = tow && street ? (destinationSide > 0 ? street.a : street.b) : undefined;
   const to = yardEntry === undefined ? w.map.nearestNode(tx, ty) : w.city.nodes[yardEntry];
   let origin = from;
   let approachRoad: Segment | undefined;
   if (tow && w.map.onRoad(P.x, P.y)) {
     const {seg} = w.map.nearestSegment(P.x, P.y);
-    const along = seg.axis === 'h' ? Math.cos(b.angle) : Math.sin(b.angle);
+    const along = seg.ux!==undefined?seg.ux*Math.cos(b.angle)+seg.uy!*Math.sin(b.angle):seg.axis === 'h' ? Math.cos(b.angle) : Math.sin(b.angle);
     const ahead = w.city.nodes[along > 0 ? seg.b : seg.a];
     // Finish the current block before changing direction. Nearest-node
     // routing can otherwise order a U-turn halfway down a clear street.
@@ -1338,8 +1397,8 @@ function planDriveRoute(w: World, v: Vehicle, d: DriveState, tx: number, ty: num
     // The nearest junction as the crow flies can be on the next street over, across a block: start
     // from an end of the street we're on (the one ahead), never through the buildings.
     const { seg } = w.map.nearestSegment(P.x, P.y);
-    if (from.id !== seg.a && from.id !== seg.b) {
-      const along = seg.axis === 'h' ? Math.cos(b.angle) : Math.sin(b.angle);
+    if (seg.ux!==undefined || (from.id !== seg.a && from.id !== seg.b)) {
+      const along = seg.ux!==undefined?seg.ux*Math.cos(b.angle)+seg.uy!*Math.sin(b.angle):seg.axis === 'h' ? Math.cos(b.angle) : Math.sin(b.angle);
       const ahead = w.city.nodes[along >= 0 ? seg.b : seg.a];
       if (ahead.id !== opts.avoidNode) origin = ahead;
     }
@@ -1633,6 +1692,7 @@ function streetRoute(w: World, v: Vehicle, d: DriveState, tx: number, ty: number
   const P = groundOf(b.x, b.y), T = groundOf(tx, ty);
   const dist = Math.hypot(T.x - P.x, T.y - P.y);
   if (flies(v.spec)) return flyTo(w, v, T.x, T.y, opts.stopAt, dt);
+  if(!opts.ram&&dist>opts.stopAt+3&&recoverLoop(w,v,d,dt))return dist;
   const obstructed = d.why === 'tow path obstructed' || (opts.returning && d.why === 'tow waiting for clearance');
   const obstruction = obstructed && d.blocker ? w.vehicles.get(d.blocker) : undefined;
   const blockedOnRoad = !!obstruction && Math.hypot(obstruction.body.vx, obstruction.body.vy) < 0.5;
@@ -1881,14 +1941,16 @@ function streetRoute(w: World, v: Vehicle, d: DriveState, tx: number, ty: number
       const lane = laneOf(w, incoming, incoming.b === cur.id ? 1 : -1, 0);
       // Track the lane of the approach, even when the *next* block turns.
       const along = Math.min(10, (cur.x - P.x) * lane.hx + (cur.y - P.y) * lane.hy);
-      gx = lane.hx ? P.x + along * lane.hx : lane.ex;
-      gy = lane.hy ? P.y + along * lane.hy : lane.ey;
+      const forward=(lane.ex-P.x)*lane.hx+(lane.ey-P.y)*lane.hy;
+      const back=Math.max(0,forward-along);
+      gx=lane.ex-back*lane.hx;
+      gy=lane.ey-back*lane.hy;
     } else if (incoming && !nxt && tow && Math.abs(incoming.axis === 'h' ? T.y-P.y : T.x-P.x) < LANE_W &&
         (T.x-P.x)*Math.cos(b.angle) + (T.y-P.y)*Math.sin(b.angle) > 0) {
       gx = T.x; gy = T.y;
     } else if (seg && nxt) {
-      const hx = Math.sign(nxt.x - cur.x), hy = Math.sign(nxt.y - cur.y);
-      gx += -hy * 1.8; gy += hx * 1.8;
+      const u=outward(seg,cur);
+      gx-=u.y*1.8;gy+=u.x*1.8;
     }
   }
   const turnAhead = Math.abs(angleDiff(b.angle, Math.atan2(gy - P.y, gx - P.x))) > 0.5;

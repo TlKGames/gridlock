@@ -1,19 +1,20 @@
 // Before leaving the curb, check the signal and the short-term sweep of nearby vehicles.
-import { rectContains, type Rect } from '../../../shared/math';
-import { rayAabb } from '../../../shared/world/shapes';
 import { lightState } from '../../../shared/world/traffic';
 import type { Ped, Vehicle } from '../entities';
 import type { World } from '../world';
 import { occupiesRoad } from './junctions';
 
-// Expand the crossing by the vehicle footprint at the heading of this leg.
-function overlaps(crossing: Rect, v: Vehicle, ax: number, ay: number, dx: number, dy: number, heading: number): boolean {
-  const c = Math.abs(Math.cos(heading)), s = Math.abs(Math.sin(heading));
-  const px = (c * v.spec.length + s * v.spec.width) / 2 + 0.45;
-  const py = (s * v.spec.length + c * v.spec.width) / 2 + 0.45;
-  const box = { x0: crossing.x0 - px, x1: crossing.x1 + px,
-    y0: crossing.y0 - py, y1: crossing.y1 + py, h: 0 };
-  return rectContains(box, ax, ay) || !!rayAabb(ax, ay, dx, dy, box);
+// Separating axes of the swept vehicle rectangle and the finite
+// pedestrian path. An empty corner of a diagonal path's bounding box
+// must not hold an entire queue on the kerb.
+function overlaps(path:{x:number;y:number;tx:number;ty:number},v:Vehicle,ax:number,ay:number,dx:number,dy:number,heading:number){
+  const c=Math.cos(heading),s=Math.sin(heading);
+  const px=path.tx-path.x,py=path.ty-path.y;
+  const rx=ax+dx*.5-path.x-px*.5,ry=ay+dy*.5-path.y-py*.5;
+  const separates=(x:number,y:number)=>Math.abs(rx*x+ry*y)>
+    .5*(Math.abs(c*x+s*y)*v.spec.length+Math.abs(c*y-s*x)*v.spec.width+
+        Math.abs(dx*x+dy*y)+Math.abs(px*x+py*y))+.45*Math.hypot(x,y);
+  return !separates(c,s)&&!separates(-s,c)&&!separates(-py,px)&&!separates(-dy,dx);
 }
 
 export function safeToCross(w: World, p: Ped, tx: number, ty: number): boolean {
@@ -23,7 +24,7 @@ export function safeToCross(w: World, p: Ped, tx: number, ty: number): boolean {
   const axis = Math.abs(tx - x) > Math.abs(ty - y) ? 'h' : 'v';
   if (lightState(node, axis, w.time) !== 2) return false;
 
-  const crossing = { x0: Math.min(x, tx), x1: Math.max(x, tx), y0: Math.min(y, ty), y1: Math.max(y, ty) };
+  const crossing = { x,y,tx,ty,x0: Math.min(x, tx), x1: Math.max(x, tx), y0: Math.min(y, ty), y1: Math.max(y, ty) };
   const horizon = 2.5;
   let clear = true;
   w.vehiclesNear(mx, my, 100, (v) => {

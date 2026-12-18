@@ -148,7 +148,8 @@ export function corner(c:City,e:Exit,at:number,d:number){
   const span=spanOf(e), first=at<span/2;
   const neighbour=c.exits![horizontal(e.side)?(first?3:1):(first?0:2)];
   const gap=Math.min(at,span-at)+d;
-  return {neighbour,gap,mix:.5*smooth(1-gap/155)};
+  const width=225+36*Math.sin(d*.031+c.seed%37)+20*Math.cos(d*.07);
+  return {neighbour,gap,mix:.5*smooth(1-gap/width)};
 }
 // A low, scalloped shelf instead of a vertical diagonal cut into the sea.
 function shoreDrop(c:City,e:Exit,at:number,d:number){
@@ -191,7 +192,9 @@ export function borderVertex(c:City,e:Exit,at:number,d:number){
   const {x,y}=point(e.side,at,d),seed=c.seed%811;
   const relief=rise[e.kind]*(1-mix)+rise[neighbour.kind]*mix;
   // Soften short ripples on open grazing land.
-  const wave=e.kind==='prairie' ? .48+.24*Math.sin(x*.016+seed)+.2*Math.cos(y*.021-seed)+.07*Math.cos((x+y)*.039) : .5+.23*Math.sin(x*.023+seed)+.19*Math.cos(y*.031-seed)+.08*Math.cos((x+y)*.089);
+  const grass=.48+.24*Math.sin(x*.016+seed)+.2*Math.cos(y*.021-seed)+.07*Math.cos((x+y)*.039);
+  const rough=.5+.23*Math.sin(x*.023+seed)+.19*Math.cos(y*.031-seed)+.08*Math.cos((x+y)*.089);
+  const wave=(e.kind==='prairie'?grass:rough)*(1-mix)+(neighbour.kind==='prairie'?grass:rough)*mix;
   const coast=neighbour.kind==='ocean'?smooth(gap/80):1;
   const bank=c.geography?.valley?smooth((-riverDistance(c,x,y)-7)/46):1;
   return bank*relief*wave*coast*smooth((d-startOf(c))/120)*smooth((lateral-24)/94)-(c.geography?.edges?shoreDrop(c,e,at,d):0);

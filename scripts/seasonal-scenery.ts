@@ -6,7 +6,7 @@ import { generateCity } from '../src/shared/world/city';
 import { parkClear } from '../src/shared/world/parkLayout';
 import { holidayDecorations } from '../src/client/render/holidayLights';
 import { buildFarmCrops } from '../src/client/render/farmCrops';
-import { farmCropMats, stubbleHeight, updateSeason } from '../src/client/render/seasonLook';
+import { leafSeason, farmCropMats, stubbleHeight, updateSeason } from '../src/client/render/seasonLook';
 
 for (const seed of [RULES.citySeed, 7319, 4269]) {
   const city = generateCity(seed);
@@ -47,3 +47,20 @@ season(0.28);
 assert.ok(farmCropMats.every(m => m.mat.visible && m.mat.map === m.growing));
 assert.equal(stubbleHeight.value, 0);
 console.log('Corn stubble persists through New Year, recedes under snow and gives way to spring growth.');
+
+for(const climate of [.2,.8,1]){
+  let prior=1;
+  for(let day=260;day<=365;day++){
+    updateSeason(1,day/365,1,1,0,6,0,climate);
+    const density=leafSeason.value.x;
+    assert(density<=prior&&prior-density<.05,'gradual autumn leaf loss');
+    if(day>=336)assert.equal(density,0,'no residual winter crown');
+    prior=density;
+  }
+  for(let day=0;day<=140;day++){
+    updateSeason(1,day/365,0,0,0,0,0,climate);
+    assert(leafSeason.value.x>=prior&&leafSeason.value.x-prior<.05,'gradual spring growth');
+    prior=leafSeason.value.x;
+  }
+  assert.equal(prior,1);
+}

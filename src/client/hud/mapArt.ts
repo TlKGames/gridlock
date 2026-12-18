@@ -1,4 +1,4 @@
-import { survey } from '../../shared/world/roadSurface';
+import { survey,gridJunction } from '../../shared/world/roadSurface';
 import { course,offset } from '../../shared/world/watershed';
 import {reliefOf} from '../../shared/world/districtRelief';
 // The city map image shared by the radar and the big map: dark land, streets drawn as streets,
@@ -51,6 +51,15 @@ export function bakeCityMap(map: CityMap, scale: number): HTMLCanvasElement {
   ctx.fillRect(lo, lo, hiX - lo, hiY - lo);
   // A hand-made map draws its own (mapArtAuthored.ts): roads and buildings at any angle.
   if (city.authored) { drawAuthoredMap(ctx, map); ctx.restore(); return c; }
+  if(city.geography?.valley){
+    for(let j=0;j<map.ny;j++)for(let i=0;i<map.nx;i++){
+      const k=j*map.nx+i;
+      if(city.cellBlock[k]>=0)continue;
+      const x=city.xs[i].pos,y=city.ys[j].pos;
+      ctx.fillStyle=mix(ZONES[city.cellZone[k]].mapColor,MAP_COLORS.land,.54);
+      ctx.fillRect(x,y,city.xs[i+1].pos-x+.25,city.ys[j+1].pos-y+.25);
+    }
+  }
   if(map.river){
     const r=map.river;
     ctx.fillStyle=WATER.river.color;
@@ -138,7 +147,20 @@ export function bakeCityMap(map: CityMap, scale: number): HTMLCanvasElement {
     ctx.fillStyle=WATER.river.color;ctx.fill();ctx.restore();
   }
   // Streets on top of the land between blocks, wider and brighter for arterials.
-  for (const s of city.segs) {
+  if(city.geography?.valley){
+    ctx.fillStyle=MAP_COLORS.road;ctx.beginPath();
+    for(const q of survey(city).patches){
+      ctx.moveTo(q.points[0].x,q.points[0].y);
+      for(let i=1;i<q.points.length;i++)ctx.lineTo(q.points[i].x,q.points[i].y);
+      ctx.closePath();
+    }
+    ctx.fill();
+    for(const n of city.nodes)if(gridJunction(city,n))ctx.fillRect(n.x-n.wv/2,n.y-n.wh/2,n.wv,n.wh);
+  }
+  // The major road owns the junction colour, independent of generation order.
+  const priority=(s:CityMap['city']['segs'][number])=>s.highway?3:s.lanes;
+  for (const s of [...city.segs].sort((a,b)=>priority(a)-priority(b))) {
+    if(city.geography?.valley&&s.ux!==undefined)continue;
     ctx.fillStyle = s.highway ? '#9d7542' : s.lanes > 1 ? MAP_COLORS.arterial : MAP_COLORS.road;
     if(s.ux!==undefined){
       ctx.save();ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=s.width;ctx.lineCap='round';

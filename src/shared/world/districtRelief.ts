@@ -146,6 +146,9 @@ export class DistrictRelief {
       index(this.ridges,{x0:r.x0+8,y0:r.y0+8,x1:r.x1-8,y1:r.y1-8,
         height:span*.26*strength*strength,block:c.lots[farm.lot].block},r);
     }
+    // Regional curves come from the surveyed network. Warping a straight
+    // block between fixed corners made its pavement oscillate under cars.
+    if(c.geography?.valley){fields.set(c,this);return;}
     const regional=!!c.geography?.edges;
     for(const s of c.segs){
       if(s.ux!==undefined||s.alley||s.trail||s.parking)continue;

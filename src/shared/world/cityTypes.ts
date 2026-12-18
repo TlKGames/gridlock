@@ -141,6 +141,7 @@ export interface Lot {
 }
 
 export interface Block {
+  frontage?: number; // avenue segment serving a parcel outside the grid
   court?: import('./garageBlock').GarageBlock;
   id: number;
   rect: Rect;           // curb outline (sidewalk outer edge)

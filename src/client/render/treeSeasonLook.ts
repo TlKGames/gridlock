@@ -28,7 +28,7 @@ export const WIND_SWAY_GLSL = /* glsl */ `
   }`;
 
 /** GLSL vertex block: computes exact per-tree seeds in the vertex shader (never hashed from an
- *  interpolated fragment varying!), rest-pose local position, smooth seasonal crown scale, and sway. */
+ *  interpolated fragment varying!), rest-pose local position, seasonal leaf density, and sway. */
 function leafVertex(profile: LeafProfile, evergreen: boolean): string {
   const lateHold = profile === 3 ? '0.16' : profile === 4 ? '0.10' : '0.0';
   return /* glsl */ `
@@ -44,11 +44,9 @@ function leafVertex(profile: LeafProfile, evergreen: boolean): string {
       vLocalN = normalize(normal);
       vLeafP = position;
       ${evergreen ? '' : `
-      float fullT = clamp(uLeafSeason.x + ${lateHold} * smoothstep(0.02, 0.45, uLeafSeason.x) + (s1 - 0.5) * 0.14, 0.0, 1.0);
-      vFull = fullT;
-      float crownScale = mix(0.28, 1.0, smoothstep(0.04, 0.72, fullT));
-      vec3 crownPivot = vec3(0.0, 2.25, 0.0);
-      transformed = crownPivot + (transformed - crownPivot) * crownScale;
+      float fullT=clamp(uLeafSeason.x,0.0,1.0);
+      float spread=4.0*fullT*(1.0-fullT);
+      vFull=clamp(fullT+spread*(${lateHold}*uLeafSeason.y+(s1-0.5)*0.20),0.0,1.0);
       `}
       vec4 rw = vec4(transformed, 1.0);
       #ifdef USE_INSTANCING
@@ -60,7 +58,16 @@ function leafVertex(profile: LeafProfile, evergreen: boolean): string {
     }`;
 }
 
-/** Custom depth material for deciduous canopies matching their seasonal scale & wind sway. */
+// Keep the full branch silhouette. Thin clusters in object space, with
+// exactly the same holes in the colour and depth passes, even in wind.
+const leafCover = `
+  if (vFull < 0.999) {
+    vec3 pCover=vLeafP*4.7+vTreeSeeds.xyx*19.0;
+    float cluster=dot(sin(pCover+cos(pCover.yzx*1.73)),vec3(.19,.18,.13));
+    if (vFull <= .5+cluster) discard;
+  }`;
+
+/** Depth material for deciduous canopies matching seasonal cover and wind. */
 export function speciesLeafDepth(profile: LeafProfile): THREE.MeshDepthMaterial {
   const mat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   mat.onBeforeCompile = (sh) => {
@@ -70,10 +77,10 @@ export function speciesLeafDepth(profile: LeafProfile): THREE.MeshDepthMaterial 
       .replace('#include <common>', `#include <common>\nuniform vec4 uLeafSeason;\n${WIND_SWAY_GLSL}\nvarying vec2 vTreeSeeds;\nvarying float vFull;\nvarying float vLocalH;\nvarying vec3 vLocalN;\nvarying vec3 vLeafP;\nvarying vec3 vRestW;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${leafVertex(profile, false)}`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying float vFull;`)
-      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\nif (vFull < 0.08) discard;`);
+      .replace('#include <common>', `#include <common>\nvarying float vFull; varying vec3 vLeafP; varying vec2 vTreeSeeds;`)
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${leafCover}`);
   };
-  mat.customProgramCacheKey = () => `species-leaf-depth-${profile}v2`;
+  mat.customProgramCacheKey = () => `species-leaf-depth-${profile}v3`;
   return mat;
 }
 
@@ -95,7 +102,7 @@ export function withSpeciesLeaves<M extends THREE.Material>(mat: M, profile: Lea
       .replace('#include <common>', `#include <common>\nvarying vec2 vTreeSeeds;\nvarying float vFull;\nvarying float vLocalH;\nvarying vec3 vLocalN;\nvarying vec3 vLeafP;\nuniform vec4 uLeafSeason;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         {
-          if (vFull < 0.08) discard;
+          ${leafCover}
           float seed = vTreeSeeds.x;
           float seed2 = vTreeSeeds.y;
           // Rest-pose local coords + vertex-computed tree seed: 100% rock-solid, zero shimmer!
@@ -147,7 +154,7 @@ export function withSpeciesLeaves<M extends THREE.Material>(mat: M, profile: Lea
         outgoingLight += diffuseColor.rgb * vec3(0.14, 0.17, 0.18) * under;
         #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => `${prevKey()}|sleaf${profile}v2`;
+  mat.customProgramCacheKey = () => `${prevKey()}|sleaf${profile}v3`;
   return mat;
 }
 
