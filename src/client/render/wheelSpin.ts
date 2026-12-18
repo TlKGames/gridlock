@@ -6,7 +6,53 @@
 // its own `roll`; they share one compiled program.
 import * as THREE from 'three';
 
-/** A vertex's wheel: the hub nearest it along the side (wheels on one axle turn about one line). */
+/** A tire must rotate as a rigid unit. On close tandem axles a few tread
+ * vertices are nearer the neighboring hub. Weld coincident seams for the
+ * assignment only, then let each connected component vote for its axle. */
+function resolveTandems(geo: THREE.BufferGeometry, out: Float32Array): void {
+  const pos = geo.attributes.position, indices = geo.index;
+  const count = indices?.count ?? pos.count;
+  const vertex = (i: number) => indices ? indices.getX(i) : i;
+  const differs = (a: number, b: number) => out[a*2] !== out[b*2] || out[a*2+1] !== out[b*2+1];
+  let mixed = false;
+  for (let i = 0; i < count; i += 3) {
+    if (differs(vertex(i), vertex(i+1)) || differs(vertex(i), vertex(i+2))) { mixed = true; break; }
+  }
+  if (!mixed) return;
+
+  const parent = new Int32Array(pos.count);
+  const seen = new Map<string, number>();
+  function root(i: number): number {
+    while (parent[i] !== i) i = parent[i] = parent[parent[i]];
+    return i;
+  }
+  for (let i = 0; i < pos.count; i++) {
+    const key = [pos.getX(i), pos.getY(i), pos.getZ(i)].join(',');
+    parent[i] = seen.get(key) ?? i;
+    seen.set(key, parent[i]);
+  }
+  for (let i = 0; i < count; i += 3) {
+    const a = root(vertex(i));
+    parent[root(vertex(i+1))] = a;
+    parent[root(vertex(i+2))] = a;
+  }
+  const votes = new Map<number, Map<string, number>>();
+  const winners = new Map<number, { x: number; y: number; count: number }>();
+  for (let i = 0; i < pos.count; i++) {
+    const id = root(i), x = out[i*2], y = out[i*2+1], key = x + ',' + y;
+    const tally = votes.get(id) ?? new Map<string, number>();
+    votes.set(id, tally);
+    const n = (tally.get(key) ?? 0) + 1;
+    tally.set(key, n);
+    if (n > (winners.get(id)?.count ?? 0)) winners.set(id, { x, y, count: n });
+  }
+  for (let i = 0; i < pos.count; i++) {
+    const hub = winners.get(root(i))!;
+    out[i*2] = hub.x;
+    out[i*2+1] = hub.y;
+  }
+}
+
 export function hubbed(geo: THREE.BufferGeometry, hubs: number[]): THREE.BufferGeometry {
   const pos = geo.attributes.position, out = new Float32Array(pos.count * 2);
   for (let i = 0; i < pos.count; i++) {
@@ -19,6 +65,7 @@ export function hubbed(geo: THREE.BufferGeometry, hubs: number[]): THREE.BufferG
     out[i * 2] = hubs[best];
     out[i * 2 + 1] = hubs[best + 1];
   }
+  resolveTandems(geo, out);
   geo.setAttribute('hub', new THREE.BufferAttribute(out, 2));
   return geo;
 }

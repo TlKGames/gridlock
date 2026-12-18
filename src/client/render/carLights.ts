@@ -43,6 +43,7 @@ const lampsOf = (model: Part[], tag: Part['tag'], L: number, W: number, H: numbe
   model.filter((p) => p.tag === tag).map((p) => ({ x: ((p.x[0] + p.x[1]) / 2) * L, y: ((p.y[0] + p.y[1]) / 2) * W, z: p.z[1] * H }));
 
 const cache = new Map<number, Lamps>();
+const rearPoint = new THREE.Vector3();
 function lamps(type: number): Lamps {
   let l = cache.get(type);
   if (l) return l;
@@ -79,7 +80,7 @@ function working(lampList: Lamp[], level: number, left: number, right: number): 
  *  reverse cues work independently of the running lights. `alt` is its height in the scene, `above` its height
  *  over the hillside under it (world/terrain.ts), where the beams fall. */
 export function putCarLights(beams: ParticleLayer, glow: ParticleLayer, spec: VehicleSpec, type: number,
-  x: number, y: number, a: number, alt: number, above: number, trailer: number, flags: number, night: number, dents: number[], streaks?: WetStreaks): void {
+  x: number, y: number, a: number, alt: number, above: number, trailer: number, flags: number, night: number, dents: number[], streaks?: WetStreaks, pivot?: THREE.Object3D | null): void {
   if (flags & VF.wreck || !(flags & (VF.lights | VF.brake | VF.reverse))) return;
   const lit = !!(flags & VF.lights);
   // Lights come on at dusk, faint against the last of the daylight, full strength once it's dark.
@@ -112,11 +113,17 @@ export function putCarLights(beams: ParticleLayer, glow: ParticleLayer, spec: Ve
     if (lit && l.head.length && dents[0] < 3) streaks.front(x, y, a, spec.length, k);
     if (rear.length) streaks.rear(rx, ry, ra, spec.trailer?.length ?? spec.length, red, reverse ? signal : 0);
   }
+  // The hitch inherits cab motion, but the rear lamps follow the trailer's own slope.
+  if (pivot && rear.length) pivot.updateWorldMatrix(true, false);
   let back = Infinity;
   for (const t of rear) {
-    const tx = rx + rc * t.x - rs * t.y, ty = ry + rs * t.x + rc * t.y;
-    if (red) glow.put(tx, ty, alt + t.z + 0.05, brake ? 1.5 : 0.9, 1, 0, 1, 0.08, 0.04, red);
-    if (reverse) glow.put(tx - rc * 0.1, ty - rs * 0.1, alt + t.z, 0.9, 1, 0, 1, 1, 0.95, 0.7 * signal);
+    let tx = rx + rc * t.x - rs * t.y, ty = ry + rs * t.x + rc * t.y, tz = alt + t.z;
+    if (pivot && spec.trailer) {
+      rearPoint.set(t.x - spec.trailer.length / 2, t.z, t.y).applyMatrix4(pivot.matrixWorld);
+      tx = rearPoint.x; ty = rearPoint.z; tz = rearPoint.y;
+    }
+    if (red) glow.put(tx, ty, tz + 0.05, brake ? 1.5 : 0.9, 1, 0, 1, 0.08, 0.04, red);
+    if (reverse) glow.put(tx - rc * 0.1, ty - rs * 0.1, tz, 0.9, 1, 0, 1, 1, 0.95, 0.7 * signal);
     back = Math.min(back, t.x);
   }
   if (rear.length && ground) {

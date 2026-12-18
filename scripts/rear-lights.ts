@@ -94,6 +94,18 @@ for (const [type, spec] of VEHICLES.entries()) {
   const powered = roadRigs.includes(spec.id);
   const tails = spec.trailer.model.filter(p => p.tag === 'taillight');
   assert.equal(tails.length, powered ? 2 : 0, spec.id);
+  if (powered) {
+    const pivot = new THREE.Group(), rows: number[][] = [];
+    pivot.position.set(-hitchOffset(spec), 12, 0);
+    pivot.rotation.z = 0.12;
+    const layer = { put: (...v: number[]) => rows.push(v) } as unknown as ParticleLayer;
+    putCarLights(layer, layer, spec, type, 0, 0, 0, 12, 0, 0, brake, 0, [0,0,0,0], undefined, pivot);
+    for (const [i, part] of tails.entries()) {
+      const x = ((part.x[0] + part.x[1]) / 2 - 0.5) * spec.trailer.length;
+      const z = part.z[1] * spec.trailer.height;
+      assert(Math.abs(rows[i][2] - (12 + x * Math.sin(.12) + z * Math.cos(.12) + .05)) < 1e-5);
+    }
+  }
   for (const flags of [brake, reverse, brake | reverse]) {
     const glow: number[][] = [];
     const layer = { put: (...v: number[]) => glow.push(v) } as unknown as ParticleLayer;

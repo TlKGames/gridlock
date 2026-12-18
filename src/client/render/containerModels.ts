@@ -4,6 +4,7 @@
 // turned door-end either way. cityMeshes.ts draws plain boxes when the model isn't there.
 import * as THREE from 'three';
 import type { Obstacle } from '../../shared/world/cityTypes';
+import { groundAt } from '../../shared/world/terrain';
 import { byTile, lambert } from './instancing';
 import type { Model } from './models';
 
@@ -81,8 +82,9 @@ export function modelContainers(scene: THREE.Scene, containers: Obstacle[], mode
     let count = 0;
     for (const o of stacks) {
       const r = o.rect;
-      bounds.expandByPoint(point.set(r.x0, 0, r.y0));
-      bounds.expandByPoint(point.set(r.x1, o.h, r.y1));
+      const z = groundAt((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2);
+      bounds.expandByPoint(point.set(r.x0, z, r.y0));
+      bounds.expandByPoint(point.set(r.x1, z + o.h, r.y1));
       count += tiersOf(o);
     }
     const lod = new THREE.LOD();
@@ -94,12 +96,12 @@ export function modelContainers(scene: THREE.Scene, containers: Obstacle[], mode
       const len = o.obb ? o.obb.hl * 2 : Math.max(r.x1 - r.x0, r.y1 - r.y0);
       const wid = o.obb ? o.obb.hw * 2 : Math.min(r.x1 - r.x0, r.y1 - r.y0);
       const base = o.obb ? Math.atan2(-o.obb.uy, o.obb.ux) : r.x1 - r.x0 >= r.y1 - r.y0 ? 0 : Math.PI / 2;
-      const tiers = tiersOf(o), height = o.h / tiers;
+      const tiers = tiersOf(o), height = o.h / tiers, floor = groundAt(cx, cz);
       pose.scale.set(len / L, height / H, wid / W);
       for (let t = 0; t < tiers; t++) {
         const h = hash(cx + t * 3.1, cz);
         const color = shade(t === 0 ? o.color : COLORS[Math.floor(h * COLORS.length)], 0.86 + 0.2 * hash(cz, cx + t));
-        pose.position.set(cx - lod.position.x, t * height - lod.position.y, cz - lod.position.z);
+        pose.position.set(cx - lod.position.x, floor + t * height - lod.position.y, cz - lod.position.z);
         pose.rotation.y = base + (hash(cx, cz + t * 7.7) < 0.5 ? 0 : Math.PI);
         pose.updateMatrix();
         far.setMatrixAt(index, pose.matrix);

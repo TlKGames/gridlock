@@ -129,7 +129,7 @@ export class MountainGrades {
         if(pool)foundation(id,pool,COPING);
       }
     }
-    for(const o of c.obstacles)if(o.kind==='fountain'){
+    for(const o of c.obstacles)if(o.kind==='fountain'||o.kind==='container'){
       const id=parents.length;
       parents.push(id);
       foundation(id,o.rect,.4);

@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 765, date: '2026-12-18', title: 'Hillside yards and trailer wheels', items: [
+    'Shipping containers stand on level pads. Mission crates, pickups, streetlights and graffiti follow the ground and walls on hills.',
+    'Trailers follow the slope under their own wheels. Army Truck and semi tires keep their shape as they turn.',
+  ] },
   { id: 764, date: '2026-12-18', title: 'Safer inventory transfers', items: [
     'Gifts, trades and pickups check the three-bag limit before changing hands. Older overpacked saves keep their contents so you can unpack them.',
     'Dropping items over water leaves them in your inventory. Dropped guns keep their round count, and packed guns count toward ownership.',

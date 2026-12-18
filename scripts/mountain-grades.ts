@@ -19,7 +19,7 @@ for(const seed of [0,22,42]){
   const peak=field.z.reduce((a,b)=>Math.max(a,b),0);
   assert(peak>50);
   for(const p of city.geography!.valley!.channel)assert.equal(height(p.x,p.y),0);
-  for(const {rect:r} of city.buildings){
+  for(const {rect:r} of [...city.buildings,...city.obstacles.filter(o=>o.kind==='container')]){
     const z=height((r.x0+r.x1)/2,(r.y0+r.y1)/2);
     for(const x of [r.x0,r.x1])for(const y of [r.y0,r.y1]){
       close(height(x,y),z);

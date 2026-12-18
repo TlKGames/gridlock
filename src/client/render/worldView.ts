@@ -45,6 +45,7 @@ import { animateWork, plowSpray } from './workParts';
 import { snowOffRoad, snowUnder, surfaceUnder } from './roadSnowMap';
 import { roll } from './wheelSpin';
 import { JumpShadow } from './practiceRamp';
+import { trailerRide } from './trailerRide';
 import { newRide, type Ride, rideOver } from './vehicleRide';
 import { decodeDamage } from './vehicleDamage';
 import { NpcPicker } from './npcPicker';
@@ -197,7 +198,7 @@ export class WorldView {
   /** The roof's height under a point on the street map (collision.ts floorAt), for people up there. */
   roofUnder: (x: number, y: number) => number = () => 0;
 
-  constructor(private scene: THREE.Scene, private fx: Effects, private lamps: { x: number; y: number; off?: boolean }[], private shells: THREE.InstancedMesh[], private railFade?: RailFade, private bridgeFade?: BridgeFade, private swimMap?: import('../../shared/world/city').CityMap) {
+  constructor(private scene: THREE.Scene, private fx: Effects, private lamps: { x: number; y: number; h?: number; off?: boolean }[], private shells: THREE.InstancedMesh[], private railFade?: RailFade, private bridgeFade?: BridgeFade, private swimMap?: import('../../shared/world/city').CityMap) {
     this.hpBars = new HealthBars(scene);
     this.rovers = new RoverViews(scene);
     this.lampLight = new LampLight(scene, lamps);
@@ -752,7 +753,11 @@ export class WorldView {
     // Trailer swing relative to the cab: your own rig's is predicted with the cab; others' come
     // from the server, interpolated.
     const trailerAngle = mine && own!.trailer !== undefined ? own!.trailer : a + (e.trailer - e.angle);
-    if (v.trailer) v.trailer.rotation.y = -(trailerAngle - a);
+    if (v.trailer) {
+      if (spec.trailer && !spec.runners && !lifted && (mine ? own!.alt : e.alt) <= 0)
+        trailerRide(v.root, v.trailer, spec, trailerAngle, sink);
+      else v.trailer.rotation.set(0, -(trailerAngle - a), 0);
+    }
     const spinning = (flags & VF.driven) || above > 0.3;
     for (const r of v.rotors) r.rotation.y += dt * (spinning ? 32 : 0);
     for (const r of v.tailRotors) r.rotation.z += dt * (spinning ? 40 : 0);
@@ -793,7 +798,7 @@ export class WorldView {
       const lamp = rearLenses(lampMaterial(v, m, lit), disabled ? 0 : signal, side);
       m.material = cutaway?.material(lamp) ?? lamp;
     }
-    putCarLights(this.fx.beams, this.fx.glow, spec, type, x, y, a, alt, above, trailerAngle, flags, night, dents, this.streaks);
+    putCarLights(this.fx.beams, this.fx.glow, spec, type, x, y, a, alt, above, trailerAngle, flags, night, dents, this.streaks, v.trailer);
     if (lit && above < 0.5 && dents[0] < 3) {
       this.headlights.offer(x, y, alt, a, spec.length / 2, 0.25 + 0.75 * night);
     }
@@ -878,7 +883,7 @@ export class WorldView {
       return;
     }
     const col = type === PK.cash ? [0.3, 1, 0.4] : type === PK.item ? [0.95, 0.9, 0.75] : [1, 0.85, 0.4];
-    this.fx.glow.put(e.x, e.y, 0.07, 2.4, 1, 0, col[0], col[1], col[2], 0.35);
+    if (o.visible) this.fx.glow.put(g.x, g.y, o.position.y + 0.052, 2.4, 1, 0, col[0], col[1], col[2], 0.35);
   }
 
   /** Kill-frenzy crate: red and black, slowly turning, with a pulsing red glow. */
@@ -896,27 +901,29 @@ export class WorldView {
       this.objs.set(e.id, o);
       this.scene.add(o);
     }
-    o.position.set(e.x, 0.15 + Math.sin(this.time * 2.5) * 0.15, e.y);
+    const floor = heightAt(e.x, e.y);
+    o.position.set(e.x, floor + 0.15 + Math.sin(this.time * 2.5) * 0.15, e.y);
     o.rotation.y = this.time * 0.8;
     const pulse = 0.35 + 0.25 * Math.sin(this.time * 5);
-    this.fx.glow.put(e.x, e.y, 0.08, 5, 1, 0, 1, 0.1, 0.05, pulse);
+    this.fx.glow.put(e.x, e.y, floor + 0.08, 5, 1, 0, 1, 0.1, 0.05, pulse);
   }
 
   private fireEnt(e: ViewEntity, night: number): void {
     const r = e.data[4];
     if (Math.random() < 0.9) this.fx.fire(e.x, e.y, r, e.data[5] ?? 0);
     if (Math.random() < 0.5) this.fx.fire(e.x, e.y, r, e.data[5] ?? 0);
-    this.fx.glow.put(e.x, e.y, (e.data[5] ?? 0) + 0.09, r * 4, 1, 0, 1, 0.45, 0.1, 0.25 + night * 0.3);
+    this.fx.glow.put(e.x, e.y, groundAt(e.x, e.y) + (e.data[5] ?? 0) + 0.09, r * 4, 1, 0, 1, 0.45, 0.1, 0.25 + night * 0.3);
   }
 
   private lampGlows(night: number, v: { x0: number; y0: number; x1: number; y1: number }): void {
     const eyes = atEyeLevel();
     for (const l of this.lamps) {
       if (l.off || l.x < v.x0 || l.x > v.x1 || l.y < v.y0 || l.y > v.y1) continue;
-      this.fx.glow.put(l.x, l.y, 0.06, 18, 1, 0, 1, 0.78, 0.45, 0.28 * night);
-      this.streaks.light(l.x, l.y, 6.55, 1, 0.74, 0.4, 0.75 * night);
+      const floor = heightAt(l.x, l.y), head = l.h ?? floor + 6.55;
+      this.fx.glow.put(l.x, l.y, floor + 0.06, 18, 1, 0, 1, 0.78, 0.45, 0.28 * night);
+      this.streaks.light(l.x, l.y, head, 1, 0.74, 0.4, 0.75 * night);
       // The head seen from above; at eye level it's lit itself, with a halo (lampLight.ts).
-      if (!eyes) this.fx.glow.put(l.x, l.y, 6.6, 1.2, 1, 0, 1, 0.9, 0.7, 0.9 * night);
+      if (!eyes) this.fx.glow.put(l.x, l.y, head + 0.05, 1.2, 1, 0, 1, 0.9, 0.7, 0.9 * night);
     }
   }
 }

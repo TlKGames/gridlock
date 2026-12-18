@@ -212,7 +212,7 @@ export class CityMeshes {
       const deco = decorate(b, lot, ms, rng, out, doors.get(bi), this.trim, owner, roofs,escapeByOwner.get(bi));
       // Gang turf: the model's paintable spots, for the graffiti layer.
       const gang = lot ? turfGang(city, turfDistrict(city.blocks[lot.block])) : null;
-      if (gang) for (const s of graffitiSpots(b, lot, ms, deco)) this.graffitiSpots.push({ ...s, gang });
+      if (gang) for (const s of graffitiSpots(b, lot, ms, deco)) this.graffitiSpots.push({ ...s, y: s.y + elevation, gang });
     }
     for (const batch of Object.values(out)) {batch.owner = -1;batch.elevation=0;}
     addFireEscapes(city, out.box);
