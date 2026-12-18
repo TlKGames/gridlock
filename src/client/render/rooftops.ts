@@ -1,3 +1,4 @@
+import { type FireEscape } from '../../shared/world/fireEscapes';
 // Flat roofs in a modern town, as the overhead camera sees them most: parapets with a coping cap,
 // stair housings (overhanging slab, a door, a lamp, a vent), AC units with fans and ducts back to the
 // housing, paver walkways from the door to the plant, water tanks with hoops and a lid, skylights,
@@ -57,13 +58,17 @@ export function doorHousing(d: RoofDoor, m: Mass, out: DetailBatches, housings: 
 
 /** Every mass's roof: returns the stair and elevator housings (graffiti spots). `exit`: the building's
  *  roof door, whose housing stands where its stairs come up instead of a made-up one. */
-export function rooftops(b: Building, masses: Mass[], rng: Rng, { near: out, far }: TrimLevels, housings: Housing[], exit?: RoofDoor): void {
-  for (const m of masses) parapet(m, out, far);
+export function rooftops(b: Building, masses: Mass[], rng: Rng, { near: out, far }: TrimLevels, housings: Housing[], exit?: RoofDoor, ladder?:FireEscape): void {
+  for (const m of masses) parapet(m, out, far,ladder);
   const top = masses.reduce((a, c) => (c.h > a.h ? c : a));
   const exitOn = exit ? doorMass(exit, masses) : undefined;
   for (const m of masses) {
     const plan = new RoofPlanner(m.r, rng);
     const real = m === exitOn ? exit : undefined;
+    if(real&&ladder){
+      const {x,y}=ladder.top;
+      plan.reserve({x0:x-.8,x1:x+.8,y0:y-.8,y1:y+.8});
+    }
     // Nothing on the roof in the housing's way or in front of its door.
     if (real) plan.reserve({ x0: Math.min(real.house.x0, real.step.x - 0.8), y0: Math.min(real.house.y0, real.step.y - 0.8), x1: Math.max(real.house.x1, real.step.x + 0.8), y1: Math.max(real.house.y1, real.step.y + 0.8) });
     if (m.kind === KIND.metal) {
@@ -77,8 +82,8 @@ export function rooftops(b: Building, masses: Mass[], rng: Rng, { near: out, far
     let door: { x: number; z: number } | null = null;
     const tower = m === top && b.kind === 'tower';
     if (real) door = doorHousing(real, m, out, housings, far);
-    else if (tower || rng.chance(0.6)) {
-      const [hw, hd, hh] = tower ? [5, 6, 3.5] : [3, 4, 2.6];
+    else if (tower) {
+      const [hw, hd, hh] = [5, 6, 3.5];
       const sw = plan.place(hw, hd);
       if (sw) { door = housing(sw, y, hh, m, out, far); housings.push({ r: sw, y, h: hh }); }
     }
@@ -87,7 +92,7 @@ export function rooftops(b: Building, masses: Mass[], rng: Rng, { near: out, far
       else if (rng.chance(0.5)) mast(cx(m.r) + rng.range(-3, 3), y, cy(m.r) + rng.range(-3, 3), rng, out, far);
     }
     const plant: { x: number; z: number }[] = [];
-    if (b.windows < 0.9 && rng.chance(0.35)) {
+    if (y >= 12 && area >= 180 && b.windows < 0.9 && rng.chance(0.35)) {
       const t = plan.place(3.4, 3.4);
       if (t) { waterTank(cx(t), y, cy(t), out, far); plant.push({ x: cx(t), z: cy(t) }); }
     }
@@ -117,14 +122,24 @@ export function rooftops(b: Building, masses: Mass[], rng: Rng, { near: out, far
   }
 }
 
-function parapet(m: Mass, out: DetailBatches, far: DetailBatches): void {
+function parapet(m: Mass, out: DetailBatches, far: DetailBatches,ladder?:FireEscape): void {
   const r = m.r, t = 0.35, h = m.kind === KIND.metal ? 0.5 : 1.0;
   const c = shade(m.wall, 0.92), cap = shade(m.wall, 1.18);
   for (const [x, z, w, d] of [[cx(r), r.y0 + t / 2, W(r), t], [cx(r), r.y1 - t / 2, W(r), t], [r.x0 + t / 2, cy(r), t, D(r) - 2 * t], [r.x1 - t / 2, cy(r), t, D(r) - 2 * t]]) {
-    out.box.add(x, m.h, z, w, h, d, c);
-    far.box.add(x, m.h, z, w, h + 0.07, d, c);
-    // Coping: a lighter cap a touch wider than the wall.
-    out.flat.add(x, m.h + h, z, w + (w > d ? 0.08 : 0.12), 0.07, d + (d > w ? 0.08 : 0.12), cap);
+    const run=(x:number,z:number,w:number,d:number)=>{
+      out.box.add(x, m.h, z, w, h, d, c);
+      far.box.add(x, m.h, z, w, h + 0.07, d, c);
+      // Coping: a lighter cap a touch wider than the wall.
+      out.flat.add(x, m.h + h, z, w + (w > d ? 0.08 : 0.12), 0.07, d + (d > w ? 0.08 : 0.12), cap);
+    };
+    // A break in both levels of detail at the actual dismount.
+    const alongX=w>d;
+    if(ladder&&m.h===ladder.h&&Math.abs(alongX?ladder.at.y-z:ladder.at.x-x)<t){
+      const center=alongX?x:z,half=(alongX?w:d)/2,at=alongX?ladder.at.x:ladder.at.y;
+      for(const [a,b] of [[center-half,Math.min(center+half,at-.55)],[Math.max(center-half,at+.55),center+half]]){
+        if(b-a>.01)run(alongX?(a+b)/2:x,alongX?z:(a+b)/2,alongX?b-a:w,alongX?d:b-a);
+      }
+    }else run(x,z,w,d);
   }
 }
 

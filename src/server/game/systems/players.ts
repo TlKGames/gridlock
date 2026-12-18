@@ -1,3 +1,4 @@
+import { MOVE } from '../../../shared/sim/parkour';
 import { swimming } from '../../../shared/sim/diving';
 import { weighBoat } from './boatLoad';
 import { launchSkiff,tieUp } from './marinas';
@@ -131,6 +132,13 @@ function applyInput(w: World, pl: Player, p: Ped, inp: InputMsg, dt: number): vo
 }
 function applyPlayerInput(w: World, pl: Player, p: Ped, inp: InputMsg, dt: number): void {
   if (p.dead) return;
+  if(p.move?.k===MOVE.ladder){
+    p.trigger=p.aimHeld=pl.actHeld=false;
+    p.ctl.mx=p.ctl.my=0;
+    footMove(w,p,false,0,0,p.move.edge,dt);
+    tickWeapon(p,dt);
+    return;
+  }
   const [, mx, my, throttle, steer, aim, buttons, wish, pitch] = inp;
   const btn = pl.hockey && pl.hockey.phase !== 'queue'
     ? buttons & ~(BTN.fire | BTN.aim | BTN.steady | BTN.reload | BTN.snowball)

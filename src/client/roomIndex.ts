@@ -16,7 +16,7 @@ export function roomsNear(all: readonly Interior[], x: number, y: number): reado
     grid = new Map<number, number[]>();
     for (let k = 0; k < all.length; k++) {
       const { room: r, place: p, generic } = all[k];
-      const pad = generic ? 0 : NEAR;
+      const pad = 19; // Includes closed storefronts visible through windows.
       const reach = generic ? Math.max(DOOR_EYE_PLAIN, DOOR_TOP_PLAIN) : DOOR_EYE;
       // Include the doorway even if it lies outside the footprint.
       const x0 = cell(Math.min(r.x0 - pad, p.x - reach)), x1 = cell(Math.max(r.x1 + pad, p.x + reach));

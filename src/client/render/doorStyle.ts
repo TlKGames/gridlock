@@ -25,7 +25,7 @@ const mat = (color: string, glass = false): THREE.Material => {
 };
 const ALU = '#9aa0a6', STEEL = '#6f767d', BAR = '#c9ccd0', BRASS = '#b0904a';
 const HOMES = new Set<Interior['layout']>(['home', 'flats', 'apartments']);
-const PUBLIC = new Set<Interior['layout']>(['shop', 'kiosk', 'showroom', 'diner', 'bank', 'tower', 'hospital', 'precinct', 'office', 'casino']);
+const PUBLIC = new Set<Interior['layout']>(['shop', 'kiosk', 'showroom', 'diner', 'bank', 'tower', 'hospital', 'precinct', 'office', 'casino','newsroom','vet','post_office','city_hall','law_office','bail_bonds','terminal','seafood']);
 
 /** The look of a door in room `i`. */
 export function lookOf(d: Door, i: Interior): DoorLook {

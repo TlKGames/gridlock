@@ -119,6 +119,8 @@ check(!!ladder && !!roofDoor, 'the building has a fire escape and a roof door');
 if (ladder && roofDoor) {
   put(ladder.foot.x, ladder.foot.y);
   walk(-ladder.out.x, -ladder.out.y, 6);
+  check(!!me().move,'ladder traversal underway');
+  for(let step=0;me().move&&step<1200;step++)walk(0,0,1);
   check(Math.abs(me().body.alt - ladder.h) < 0.5, `up the ladder onto the roof (alt ${me().body.alt.toFixed(1)} of ${ladder.h.toFixed(1)})`);
   const p = me();
   p.body.x = roofDoor.step.x; p.body.y = roofDoor.step.y;
@@ -127,6 +129,8 @@ if (ladder && roofDoor) {
   check(!st.watch!.radioAt, 'the lookout never saw you come in over the roof');
   p.body.x = ladder.top.x; p.body.y = ladder.top.y; p.body.alt = ladder.h;
   walk(ladder.out.x, ladder.out.y, 6);
+  check(!!me().move,'ladder traversal underway');
+  for(let step=0;me().move&&step<1200;step++)walk(0,0,1);
   const down = me().body.alt < 0.5 && floorOf(me().body.x) === 0 && Math.hypot(me().body.x - ladder.foot.x, me().body.y - ladder.foot.y) < 3;
   check(down, 'down the ladder to the street');
   if (!down) console.log('   me', me().body.x.toFixed(1), me().body.y.toFixed(1), 'alt', me().body.alt.toFixed(2), 'top', ladder.top.x.toFixed(1), ladder.top.y.toFixed(1), 'h', ladder.h, 'dead', me().dead, 'vehicle', me().vehicle);

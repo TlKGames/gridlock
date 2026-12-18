@@ -1,3 +1,4 @@
+import { RUNG as RUNG_GAP } from '../../shared/sim/parkour';
 import {reliefOf} from '../../shared/world/districtRelief';
 // The fire escapes' ladders (world/fireEscapes.ts), drawn where the server has them: two iron
 // stiles bolted off the wall from the sidewalk to above the parapet, rungs between, and the stiles
@@ -8,7 +9,7 @@ import type { Batch } from './instancing';
 
 /** Iron; the stiles' spacing, size and stand-off from the wall; the rungs' spacing and size; how far
  *  the stiles stand above the roof (m). */
-const IRON = '#2e3134', HALF = 0.24, STILE = 0.06, OFF = 0.16, RUNG_GAP = 0.35, RUNG = 0.035, ABOVE = 1.05;
+const IRON = '#2e3134', HALF = 0.24, STILE = 0.06, OFF = 0.16, RUNG = 0.035, ABOVE = 1.05;
 
 /** Adds every fire escape's ladder to the batch, each belonging to its building (the cutaway). */
 export function addFireEscapes(city: City, box: Batch): void {
@@ -26,7 +27,7 @@ export function addFireEscapes(city: City, box: Batch): void {
       box.add(x - l.out.x * (OFF + 0.3) / 2, l.h + ABOVE - STILE, y - l.out.y * (OFF + 0.3) / 2, sx(STILE, OFF + 0.3), STILE, sz(STILE, OFF + 0.3), IRON);
       box.add(x - l.out.x * (OFF + 0.3), l.h, y - l.out.y * (OFF + 0.3), STILE, ABOVE, STILE, IRON);
     }
-    for (let z = RUNG_GAP; z < l.h + ABOVE - 0.2; z += RUNG_GAP) box.add(cx, z, cy, sx(HALF * 2, RUNG), RUNG, sz(HALF * 2, RUNG), IRON);
+    for (let z = RUNG_GAP; z < l.h; z += RUNG_GAP) box.add(cx, z, cy, sx(HALF * 2, RUNG), RUNG, sz(HALF * 2, RUNG), IRON);
     // Brackets holding it off the wall, every few meters.
     for (let z = 1.5; z < l.h; z += 4) {
       for (const s of [-1, 1]) {

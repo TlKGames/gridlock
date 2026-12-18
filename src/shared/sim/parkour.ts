@@ -1,3 +1,4 @@
+import { floorOf, LEVEL_BAND } from '../world/levels';
 // Moves on foot the jump button makes (server systems/players.ts; the client predicts its own the
 // same way, game/predict.ts): a jump; climbing a wall, fence or crate up to about head height, over
 // it or up onto it; vaulting a waist-high rail or wall at a run, a hand on top; sliding across a car's
@@ -10,7 +11,7 @@ import type { Obb } from './dynamic';
 import { type Body, type Controls, emptyControls, PED_RADIUS, stepFoot } from './physics';
 import { ROOF_MIN } from './roofWalk';
 
-export const MOVE = { jump: 1, climb: 2, vault: 3, slide: 4, drop: 5, dodge: 6 } as const;
+export const MOVE = { jump: 1, climb: 2, vault: 3, slide: 4, drop: 5, dodge: 6, ladder: 7 } as const;
 /** A dodge (jump pressed guarding with a melee weapon: docs/MELEE.md): this long (s), this fast
  *  (m/s), this high off the ground (m); blows pass through you for the first `clear` s of it. */
 export const DODGE = { dur: 0.32, speed: 6.5, top: 0.08, clear: 0.22 } as const;
@@ -50,11 +51,31 @@ const RUN = 7, WALK = 3;
 const HOOD = 1.7, PARKED = 3;
 const R = PED_RADIUS;
 
+export const RUNG = .35;
+// Ladders carry the fixed climbing line in vx/vy and the facing in edge.
+// Loft coordinates stay in the starting floor's simulation strip until
+// dismount. Never sweep across the thousands of metres between strips.
+export function ladderMove(b:Body,rail:{x:number;y:number},end:{x:number;y:number},z0:number,z1:number,angle:number):Move {
+  return {k:MOVE.ladder,t:0,dur:1.05+Math.abs(z1-z0)/1.55,
+    x0:b.x,y0:b.y,z0,x1:end.x,y1:end.y,z1,top:Math.max(z0,z1),vx:rail.x,vy:rail.y,edge:angle};
+}
+
 /** Where the move puts you at time t: (x, y) and height. A jump's (x, y) is stepped (stepMove). */
 export function movePoint(m: Move, t: number, out = { x: 0, y: 0, z: 0 }): { x: number; y: number; z: number } {
   const u = Math.max(0, Math.min(1, t / m.dur)), s = (a: number, b: number) => { const k = Math.max(0, Math.min(1, (u - a) / (b - a))); return k * k * (3 - 2 * k); };
   let along = u, z: number;
   switch (m.k) {
+    case MOVE.ladder: {
+      const up=m.z1>m.z0;
+      const mount=up?.4:.65,off=up?.65:.4;
+      const a=s(0,mount/m.dur),b=s(1-off/m.dur,1);
+      const f=Math.min(1,Math.max(0,(t-mount)/(m.dur-mount-off)));
+      const landing=m.x1+(floorOf(m.x0)-floorOf(m.x1))*LEVEL_BAND;
+      out.x=m.x0+(m.vx-m.x0)*a+(landing-m.vx)*b;
+      out.y=m.y0+(m.vy-m.y0)*a+(m.y1-m.vy)*b;
+      out.z=m.z0+(m.z1-m.z0)*f+.21*Math.sin(Math.PI*(up?b:a));
+      return out;
+    }
     case MOVE.jump: case MOVE.dodge: z = m.z0 + m.top * Math.sin(Math.PI * u); break;
     case MOVE.climb: {
       // Hands on the top and pulled up to it, then over: a leg swung across, and down the far side or
@@ -93,6 +114,13 @@ export function stepMove(b: Body, m: Move, dt: number, world: StaticWorld, key =
   const px = b.x, py = b.y;
   b.x = pt.x; b.y = pt.y;
   b.vx = (b.x - px) / dt; b.vy = (b.y - py) / dt;
+  if(m.k===MOVE.ladder){
+    b.angle=m.edge;
+    if(m.t<m.dur)return false;
+    b.x=m.x1;b.y=m.y1;b.vx=b.vy=0;
+    b.alt=floorOf(m.x0)===floorOf(m.x1)?m.z1:0;
+    return true;
+  }
   if (m.t < m.dur) return false;
   b.x = m.x1; b.y = m.y1; b.alt = m.z1 > ROOF_MIN ? m.z1 : 0;
   b.vx = m.vx; b.vy = m.vy;

@@ -44,14 +44,24 @@ function reaches(r: R, from: Pt, targets: Pt[]): boolean[] {
 }
 
 const { ride } = await import('../src/server/game/systems/lifts');
+const {footMove}=await import('../src/server/game/systems/parkour');
 const barns = city.interiors.filter(i => i.layout === 'barn');
 check(barns.length > 0, 'barn lofts exist');
 for (const barn of barns) {
   const k = city.interiors.indexOf(barn);
   if (!barn.lift || barn.floors.length !== 1) throw Error('Missing ladder or loft in barn ' + k);
   me.body.x = barn.lift.x; me.body.y = barn.lift.y;
-  check(ride(w, pl, k, 1) === null && floorOf(me.body.x) === 1 &&
-    ride(w, pl, k, 0) === null && floorOf(me.body.x) === 0, 'climb and descend barn ladder ' + k);
+  const traverse=(to:number)=>{
+    const from=floorOf(me.body.x);
+    if(ride(w,pl,k,to)!==null||!me.move)return false;
+    let ticks=0;
+    while(me.move&&ticks++<180){
+      if(floorOf(me.body.x)!==from)return false;
+      footMove(w,me,false,0,0,0,1/30);
+    }
+    return ticks>30&&!me.move&&floorOf(me.body.x)===to;
+  };
+  check(traverse(1)&&traverse(0), 'climb and descend barn ladder ' + k);
 }
 const tall = city.interiors.filter(i => i.floors.length > 0 && i.layout !== 'barn');
 const kind = (i: Interior) => `${i.generic ? '' : 'place:'}${i.layout}`;

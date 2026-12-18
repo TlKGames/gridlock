@@ -1,3 +1,4 @@
+import { type FireEscape } from '../../shared/world/fireEscapes';
 // Visual detail for buildings: massing (podiums, setbacks, split heights), parapets, rooftop
 // equipment, pitched house roofs, storefront awnings. Footprints never exceed the collision box.
 import { type Roofs } from './rainCover';
@@ -45,7 +46,7 @@ export interface Housing { r: Rect; y: number; h: number }
 export interface Decorated { housings: Housing[]; awning: number }
 
 /** Adds the building's detail; returns its rooftop housings and the awning's side (Dir, or -1). */
-export function decorate(b: Building, lot: Lot | undefined, masses: Mass[], rng: Rng, out: DetailBatches, exit: RoofDoor | undefined, trim: BuildingTrim, owner: number, roofs?: Roofs): Decorated {
+export function decorate(b: Building, lot: Lot | undefined, masses: Mass[], rng: Rng, out: DetailBatches, exit: RoofDoor | undefined, trim: BuildingTrim, owner: number, roofs?: Roofs, ladder?:FireEscape): Decorated {
   const housings: Housing[] = [];
   if (b.kind === 'house') {
     house(b, masses[0], rng, out);
@@ -61,7 +62,7 @@ export function decorate(b: Building, lot: Lot | undefined, masses: Mass[], rng:
   }
   // Parapets and everything on the roofs (render/rooftops.ts), the roof door's housing among them.
   const levels = trim.forBuilding(b.rect, out, owner, b.lot);
-  rooftops(b, masses, rng, levels, housings, exit);
+  rooftops(b, masses, rng, levels, housings, exit,ladder);
   downpipes(b, masses, out);
   if (lot && lot.front >= 0 && !b.sign && b.kind === 'block' && b.h < 26 && rng.chance(0.5) && !shopSign(lot)) {
     awnings(b.rect, lot.front, rng, levels, roofs);

@@ -181,7 +181,7 @@ function buildRoom(place: Place, property: boolean, building: number, lot: Lot, 
   const front = F.inward + Math.PI; // facing the street
   if (generic) {
     const spots = furnish(layout as GenericLayout, {
-      W: F.W, doorA, rearA, ia0, ia1, iD, inward: F.inward, front,
+      planned:lot.building!.planned, W: F.W, doorA, rearA, ia0, ia1, iD, inward: F.inward, front,
       wall: (s0, s1, e0, e1, wh) => wall(s0, s1, e0, e1, wh ?? WALL_H), prop,
       at: (a, d, face) => ({ ...F.point(a, d), angle: face }),
     });

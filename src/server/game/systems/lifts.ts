@@ -1,3 +1,5 @@
+import { FX } from '../../../shared/protocol';
+import { ladderMove,moveWire } from '../../../shared/sim/parkour';
 // Elevators and stairwells between a tower's or apartment building's floors (world/levels.ts,
 // world/floors.ts, world/stairs.ts). A player stands at the elevator and picks a floor, or walks the
 // stairs a floor at a time; AI chasing someone on another floor of the same building walks to the
@@ -7,7 +9,7 @@ import { flies } from '../../../shared/sim/kinds';
 import { ROOF_MIN } from '../../../shared/sim/roofWalk';
 import type { City } from '../../../shared/world/cityTypes';
 import type { Interior } from '../../../shared/world/interiors';
-import { floorOf, groundOf, isWayStrip } from '../../../shared/world/levels';
+import { FLOOR_H, LEVEL_BAND, floorOf, groundOf, isWayStrip } from '../../../shared/world/levels';
 import { type FireEscape, fireEscapes } from '../../../shared/world/fireEscapes';
 import { type RoofDoor, roofDoors } from '../../../shared/world/roofDoors';
 import { StairIndex, stairwellOn } from '../../../shared/world/stairs';
@@ -51,6 +53,12 @@ export function ride(w: World, pl: Player, k: number, to: number): string | null
   const here = liftOn(i, floorOf(p.body.x)), there = liftOn(i, to);
   if (!here || !there) return 'No such floor.';
   if (dist(p.body.x, p.body.y, here.x, here.y) > 2.5) return 'Stand at the elevator.';
+  if(p.move||p.down>0)return 'Not now.';
+  if(i.layout==='barn'&&floorOf(p.body.x)!==to){
+    const f=floorOf(p.body.x),rail=i.lift!;
+    beginLadder(w,p,{x:rail.x+f*LEVEL_BAND,y:rail.y},there,f*FLOOR_H,to*FLOOR_H,rail.angle);
+    return null;
+  }
   moveTo(p, there);
   return null;
 }
@@ -103,7 +111,7 @@ const roofNag = new WeakMap<Player, number>();
  *  (with no door up there, into a helicopter waiting on it). Between floors the stairs are walked
  *  (world/stairs.ts crossLanding, in the foot step). On a roof, in through its door. */
 export function climbStairs(w: World, pl: Player, p: Ped): void {
-  if (p.dead || p.vehicle) return;
+  if (p.dead || p.vehicle || p.move || p.down>0 || p.sitAt) return;
   if (climbLadder(w, p)) return;
   if (p.body.alt > ROOF_MIN) { inAtRoofDoor(w, p); return; }
   const hit = w.stairs.at(p.body.x, p.body.y);
@@ -123,6 +131,14 @@ export function ladders(w: World): FireEscape[] {
   return all;
 }
 
+function beginLadder(w:World,p:Ped,rail:{x:number;y:number},end:{x:number;y:number},z0:number,z1:number,angle:number){
+  p.move=ladderMove(p.body,rail,end,z0,z1,angle);
+  p.body.angle=p.aim=angle;
+  p.body.vx=p.body.vy=0;
+  p.jumpT=p.move.dur;
+  w.emit(FX.Move,p.id,...moveWire(p.move));
+}
+
 /** Someone walking into a fire escape's foot climbs it to the roof; walking off the roof's edge at
  *  its top, down it to the street. Whether they went. */
 function climbLadder(w: World, p: Ped): boolean {
@@ -132,12 +148,11 @@ function climbLadder(w: World, p: Ped): boolean {
     const push = p.ctl.mx * l.out.x + p.ctl.my * l.out.y;
     if (onRoof) {
       if (Math.abs(p.body.alt - l.h) > 1 || push < 0.5 || dist(p.body.x, p.body.y, l.top.x, l.top.y) > LADDER_R) continue;
-      moveTo(p, l.foot);
     } else {
       if (push > -0.5 || dist(p.body.x, p.body.y, l.foot.x, l.foot.y) > LADDER_R) continue;
-      moveTo(p, l.top, l.h);
     }
-    p.body.angle = p.aim = Math.atan2(-l.out.y * (onRoof ? -1 : 1), -l.out.x * (onRoof ? -1 : 1));
+    beginLadder(w,p,{x:l.at.x+.57*l.out.x,y:l.at.y+.57*l.out.y},onRoof?l.foot:l.top,
+      onRoof?l.h:0,onRoof?0:l.h,Math.atan2(-l.out.y,-l.out.x));
     return true;
   }
   return false;

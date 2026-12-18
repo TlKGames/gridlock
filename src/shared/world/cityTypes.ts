@@ -97,6 +97,9 @@ export interface Building {
   gen?: string;
   front?: Dir;
   use?: GenUse;
+  /** Land use for an unassigned regional block, shared by housing and floor plans. */
+  planned?: boolean;
+  occupancy?: 'office'|'flats'|'workshop';
   /** Turned to any angle (a hand-made map): the exact box; `rect` then bounds it. */
   obb?: Obb2;
 }

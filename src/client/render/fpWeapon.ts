@@ -290,7 +290,12 @@ export class FpWeapon {
       // Up high reaching for it, then pressing down as you come up over it: kept in sight throughout.
       const n = s!.move!, top = THREE.MathUtils.clamp(-0.02 + (n.m.top - n.z - EYE + 0.3) * 0.35, -0.22, 0.04);
       const hand = (x: number) => new THREE.Vector3(x * (1 + 0.4 * (1 - on)), THREE.MathUtils.lerp(-0.5, top, on), -0.4 - 0.06 * on);
-      rig.grab(hand(-0.15), n.m.k === MOVE.climb ? hand(0.15) : null);
+      if(n.m.k===MOVE.ladder){
+        const lift=.15*Math.cos(n.z*Math.PI/.35)*on;
+        const left=hand(-.17),right=hand(.17);
+        left.y+=lift;right.y-=lift;
+        rig.grab(left,right);
+      }else rig.grab(hand(-0.15), n.m.k === MOVE.climb ? hand(0.15) : null);
       show = false;
     }
     // The muzzle flash: a blink, turned each time.

@@ -44,7 +44,26 @@ const MODERN: Partial<Record<Interior['layout'], Kit>> = {
   diner: { signature: [JUKEBOX], along: [PLANT] },
   club: { signature: [SPEAKER, SPEAKER], along: [SPEAKER, PLANT] },
   warehouse: { signature: [PALLET, PALLET, PALLET], along: [PALLET, DRUM, DRUM] },
-  bank: { along: [PLANT] },
+  bank: { signature:[CABINET,CABINET],along:[PLANT,WATER] },
+  hospital:{signature:[CABINET,CABINET],along:[WATER,PLANT]},
+  vet:{signature:[CABINET,COOLER],along:[WATER,CABINET]},
+  post_office:{signature:[MAILBOXES,MAILBOXES],along:[PRINTER,CABINET]},
+  newsroom:{signature:[TV,TV],along:[PRINTER,CABINET,WATER]},
+  race_office:{signature:[TV],along:[CABINET,PRINTER]},
+  courthouse:{signature:[SHELF,SHELF],along:[CABINET,WATER]},
+  city_hall:{signature:[CABINET,CABINET],along:[PRINTER,WATER,PLANT]},
+  law_office:{signature:[SHELF,SHELF],along:[CABINET,PRINTER]},
+  bail_bonds:{signature:[CABINET],along:[PRINTER,WATER]},
+  seafood:{signature:[ICE,COOLER],along:[ICE]},
+  plant:{signature:[DRUM,DRUM],along:[PALLET,CHEST]},
+  orphanage:{signature:[SHELF],along:[TV,PLANT]},
+  mess:{signature:[COOLER,COOLER],along:[WATER]},
+  arcade:{signature:[SPEAKER,SPEAKER],along:[JUKEBOX]},
+  barroom:{signature:[JUKEBOX],along:[SPEAKER,TV]},
+  saloon:{signature:[SHELF],along:[BARREL]},
+  stripclub:{signature:[SPEAKER,SPEAKER],along:[PLANT]},
+  stripclub_vip:{signature:[SPEAKER,SPEAKER],along:[PLANT]},
+  stripclub_dive:{signature:[JUKEBOX],along:[SPEAKER]},
   precinct: { signature: [CABINET, CABINET, CABINET, CABINET], along: [WATER, CABINET, PLANT] },
   tower: { along: [PLANT] },
   apartments: { signature: [MAILBOXES], along: [PLANT] },
@@ -78,7 +97,7 @@ const around = (x: number, y: number, m: number): Rect => ({ x0: x - m, y0: y - 
 
 /** Dresses the room; returns what it stood against the walls (where it stands, how tall), so what
  *  hangs on them (render/wallDecor.ts) keeps clear. */
-export function dressRoom(i: Interior, add: Add): { r: Rect; h: number }[] {
+export function dressRoom(i: Interior, add: Add, windows:Rect[]=[]): { r: Rect; h: number }[] {
   const goods = goodsOf(i.layout, i);
   const kit = WORLD.modern ? (goods && BY_GOODS[goods]) || MODERN[i.layout] : OLD;
   const stood: { r: Rect; h: number }[] = [];
@@ -87,6 +106,7 @@ export function dressRoom(i: Interior, add: Add): { r: Rect; h: number }[] {
   const cx = (room.x0 + room.x1) / 2, cy = (room.y0 + room.y1) / 2;
   // Keep clear: furniture, the door, wherever someone stands, the vault, the stairs and elevator.
   const keep: Rect[] = i.props.map((q) => grow(q.rect, 0.75));
+  keep.push(...windows.map(r=>grow(r,.25)));
   keep.push(around(i.place.x, i.place.y, 2.4));
   for (const s of [i.counter, i.clerk, i.desk, i.bench, i.lift, ...i.guards.map((g) => g.spot), ...(i.wings ?? [])]) if (s) keep.push(around(s.x, s.y, 0.9));
   if (i.vault) keep.push(grow(i.vault.room, 0.3));

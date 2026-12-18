@@ -1,3 +1,4 @@
+import { fireEscapes } from '../../shared/world/fireEscapes';
 import { rainIndex } from './rainCover';
 import {reliefOf} from '../../shared/world/districtRelief';
 import { DISTRICTS } from '../../shared/packs';
@@ -170,6 +171,7 @@ export class CityMeshes {
     const open = new Set(city.interiors.map((i) => i.building));
     // Roof doors over real stairwells (world/roofDoors.ts): their housings go where the server's are.
     const doors = new Map(roofDoors(city).map((d) => [d.bi, d]));
+    const escapeByOwner=new Map(fireEscapes(city).map(l=>[l.bi,l]));
     const homes = new HouseModels(this.homeEaves);
     for (let bi = 0; bi < city.buildings.length; bi++) {
       yield;
@@ -204,7 +206,7 @@ export class CityMeshes {
         continue;
       }
       for (const batch of Object.values(out)) { batch.owner = owner; batch.lot = b.lot; }
-      const deco = decorate(b, lot, ms, rng, out, doors.get(bi), this.trim, owner, roofs);
+      const deco = decorate(b, lot, ms, rng, out, doors.get(bi), this.trim, owner, roofs,escapeByOwner.get(bi));
       // Gang turf: the model's paintable spots, for the graffiti layer.
       const gang = lot ? turfGang(city, turfDistrict(city.blocks[lot.block])) : null;
       if (gang) for (const s of graffitiSpots(b, lot, ms, deco)) this.graffitiSpots.push({ ...s, gang });
@@ -331,6 +333,7 @@ export class CityMeshes {
         door[i * 4] = ms.door;
         rear[i] = ms.rear ?? 0;
       });
+      geo.setAttribute('aRoomH',new THREE.InstancedBufferAttribute(new Float32Array(n),1));
       geo.setAttribute('aPad',new THREE.InstancedBufferAttribute(pads,1));
       geo.setAttribute('aRear', new THREE.InstancedBufferAttribute(rear, 1));
       geo.setAttribute('aDoor', new THREE.InstancedBufferAttribute(door, 4));

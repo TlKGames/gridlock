@@ -1,3 +1,5 @@
+import {footMove} from '../src/server/game/systems/parkour';
+import {MOVE,movePoint} from '../src/shared/sim/parkour';
 // Bayhaven ceiling inventory and the two fire escapes from the Phase 5 camera audit.
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
@@ -66,9 +68,24 @@ assert.deepEqual(firstTwo.map(l => l.bi), [677, 2068]);
 for (const l of firstTwo) {
   const i = city.interiors[l.k], { x, y } = l.top;
   assert(x > i.room.x0 && x < i.room.x1 && y > i.room.y0 && y < i.room.y1);
+  const ascendOrDescend=()=>{
+    climbStairs(w, player, ped);
+    assert(ped.move && ped.move.k===MOVE.ladder);
+    const m=ped.move;
+    assert.equal(ped.body.alt,m.z0);
+    for(let tick=0;tick<=Math.ceil(m.dur*30)&&ped.move;tick++){
+      footMove(w,ped,false,0,0,0,1/30);
+      if(ped.move){
+        const pt=movePoint(m,m.t);
+        assert(Math.abs(ped.body.x-pt.x)<.001&&Math.abs(ped.body.y-pt.y)<.001);
+        if(Math.abs(m.t-m.dur/2)<.03)assert(pt.z>0&&pt.z<l.h);
+      }
+    }
+    assert(!ped.move);
+  };
   Object.assign(ped.body, l.foot, { alt: 0 });
   Object.assign(ped.ctl, { mx: -l.out.x, my: -l.out.y });
-  climbStairs(w, player, ped);
+  ascendOrDescend();
   assert.equal(ped.body.alt, l.h);
   assert.equal(ped.body.x, x);
   assert.equal(ped.body.y, y);
@@ -91,7 +108,7 @@ for (const l of firstTwo) {
     assert(!plane.visible);
   }
   Object.assign(ped.ctl, { mx: l.out.x, my: l.out.y });
-  climbStairs(w, player, ped);
+  ascendOrDescend();
   assert.equal(ped.body.alt, 0);
   assert.equal(ped.body.x, l.foot.x);
   assert(onRoomFloor({ vid: 0, alt: ped.body.alt }));

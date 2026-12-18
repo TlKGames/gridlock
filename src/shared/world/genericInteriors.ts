@@ -11,6 +11,7 @@ export const GENERIC = new Set<string>(['home', 'flats', 'office', 'workshop', '
 
 /** What the shell hands the furnisher: the room's inside faces, the door, and how to place things. */
 export interface Kit {
+  planned?:boolean;
   W: number; rearA?: number; doorA: number; ia0: number; ia1: number; iD: number;
   /** A partition (room height, or `wh`). */
   wall(a0: number, a1: number, d0: number, d1: number, wh?: number): void;
@@ -87,7 +88,16 @@ export function furnish(layout: GenericLayout, k: Kit): { counter: Spot; clerk: 
     const kitchenLeft = through < mid;
     if (wide >= 8.5) along(mid, split + T / 2, k.iD, (split + k.iD) / 2);
     const [k0, k1] = wide >= 8.5 ? (kitchenLeft ? [k.ia0, mid - T] : [mid + T, k.ia1]) : [k.ia0, k.ia1];
-    prop('counter', k.rearA === undefined ? k0 + 0.05 : k.rearA + 1.1, k1 - 0.05, k.iD - 0.65, k.iD, 0.95);
+    if(k.planned && k.rearA===undefined && k1-k0>3.3){
+      // A continuous kitchen run with the prep surface between appliances.
+      prop('fridge',k0+.04,k0+.83,k.iD-.74,k.iD,1.94);
+      prop('counter',k0+.83,k1-.87,k.iD-.65,k.iD,.94);
+      prop('stove',k1-.87,k1-.04,k.iD-.65,k.iD,.94);
+      if(wide<8.5&&k.iD-split>4.3){
+        const a=through<mid?k.ia1-1.61:k.ia0+.1;
+        prop('bed',a,a+1.5,split+.45,split+2.5,.55);
+      }
+    }else prop('counter', k.rearA === undefined ? k0 + 0.05 : k.rearA + 1.1, k1 - 0.05, k.iD - 0.65, k.iD, 0.95);
     if (wide >= 8.5) {
       const [b0, b1] = kitchenLeft ? [mid + T, k.ia1] : [k.ia0, mid - T];
       const c = (b0 + b1) / 2;
@@ -100,14 +110,25 @@ export function furnish(layout: GenericLayout, k: Kit): { counter: Spot; clerk: 
   }
 
   if (layout === 'flats') {
-    const lobby = Math.min(5, k.iD - 1);
-    // Mailboxes on the wall away from the door; the stairs up in the far corner.
+    const lobby = k.planned?Math.max(2.8,Math.min(5,k.iD-6.85)):Math.min(5,k.iD-1);
+    // Mailboxes on the wall away from the door.
     const boxes = doorLeft ? [k.ia1 - 0.35, k.ia1] : [k.ia0, k.ia0 + 0.35];
     prop('shelf', boxes[0], boxes[1], 1.2, 2.8, 1.5);
-    const stairs = doorLeft ? [k.ia1 - 2.4, k.ia1 - 0.2] : [k.ia0 + 0.2, k.ia0 + 2.4];
-    prop('stairs', stairs[0], stairs[1], lobby - 2.4, lobby - 0.2, 0.05);
+    // Only the actual circulation core may draw stairs. A decorative
+    // flight in this lobby led to a solid ceiling on single-floor plans.
     const corridor = lobby + 1.8;
-    if (k.iD - corridor < 5 || wide < 8) return { counter: inside, clerk: inside };
+    if (k.iD - corridor < 5 || wide < 8) {
+      // Narrow lots get a studio beyond the entry instead of an empty lobby.
+      if(k.planned&&k.iD>=6.8&&wide>=5.3){
+        const door=Math.max(k.ia0+1,Math.min(k.ia1-1,k.doorA));
+        across(lobby,[door]);
+        const bed=door<mid?k.ia1-1.65:k.ia0+.15;
+        const kitchen=door<mid?k.ia0+.05:k.ia1-2.25;
+        prop('bed',bed,bed+1.5,k.iD-2.15,k.iD-.1,.55);
+        prop('counter',kitchen,kitchen+2.2,k.iD-.65,k.iD-.05,.95);
+      }
+      return { counter: inside, clerk: inside };
+    }
     across(lobby, [Math.max(k.ia0 + 1, Math.min(k.ia1 - 1, k.doorA))]);
     const doors = [(k.ia0 + mid) / 2, (mid + k.ia1) / 2];
     across(corridor, doors);
@@ -145,6 +166,7 @@ export function furnish(layout: GenericLayout, k: Kit): { counter: Spot; clerk: 
       for (let a = k.ia0 + 0.6; a + 1.4 <= k.ia1 - 0.4; a += 2.6) {
         if (Math.abs(a + 0.7 - k.doorA) < 1.8) continue;
         prop('desk', a, a + 1.4, d, d + 0.7, 0.75);
+        if(k.planned)prop('seat',a+.46,a+.94,d+.78,d+1.23,.45);
       }
     }
     return { counter: inside, clerk: inside };
@@ -175,7 +197,12 @@ export function furnish(layout: GenericLayout, k: Kit): { counter: Spot; clerk: 
   if (k.iD - 5.1 > 2) {
     for (let a = k.ia0 + 3.0; a + 1.0 <= k.ia1 - 1.8; a += 3.4) {
       if (Math.abs(a + 0.5 - k.doorA) < 2) continue;
-      prop('rack', a, a + 1.0, 3.5, k.iD - 1.6, 2.4);
+      if(k.planned&&k.iD>=12){
+        // A transverse picking aisle links both sides to the loading lane.
+        const center=(3.5+k.iD-1.6)/2;
+        prop('rack',a,a+1,3.5,center-1,2.4);
+        prop('rack',a,a+1,center+1,k.iD-1.6,2.4);
+      }else prop('rack', a, a + 1.0, 3.5, k.iD - 1.6, 2.4);
     }
   }
   return { counter: inside, clerk: inside };

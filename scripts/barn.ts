@@ -1,3 +1,4 @@
+import {footMove} from '../src/server/game/systems/parkour';
 // Headless checks of the walk-in ranch barn (world/barnLayout.ts): an interior on the ranch's grounds,
 // its aisle open at the end and walled down the sides, the stalls shut, the tack room's door out to
 // the yard and its doorway onto the aisle, the tack counter inside, the ladder up to the hay loft
@@ -49,11 +50,20 @@ if (g && i) {
   // Staff at work inside: the second hand, the stable hand and the vet.
   check([1, 2, 3].every((n) => inside(g.work![n])), 'ranch hands, the stable hand and the vet work inside');
   // Up the ladder to the loft and back.
+  const climb=(floor:number)=>{
+    if(ride(w,pl,k,floor)!==null||!me.move)return false;
+    const start=floorOf(me.body.x);
+    for(let n=0;n<150&&me.move;n++){
+      if(floorOf(me.body.x)!==start)return false;
+      footMove(w,me,false,0,0,0,1/30);
+    }
+    return !me.move;
+  };
   me.body.x = i.lift!.x; me.body.y = i.lift!.y;
-  check(ride(w, pl, k, 1) === null && floorOf(me.body.x) === 1, 'up the ladder into the hay loft');
+  check(climb(1) && floorOf(me.body.x) === 1, 'up the ladder into the hay loft');
   const loft = i.floors[0];
   check(Math.abs(me.body.x - loft.lift.x) < 0.01 && !w.statics.raycast(me.body.x, me.body.y, me.body.x + along.x * 4, me.body.y + along.y * 4, 1.0), 'standing in the loft, room to walk');
-  check(ride(w, pl, k, 0) === null && floorOf(me.body.x) === 0 && inside(me.body), 'and back down');
+  check(climb(0) && floorOf(me.body.x) === 0 && inside(me.body), 'and back down');
   // A horse bought at the tack counter.
   pl.cash = 100000;
   me.body.x = place.counter!.x; me.body.y = place.counter!.y;

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { DoorLeaves } from '../src/client/render/doorLeaves';
 import { watchEyeLevel } from '../src/client/render/eyeLevel';
-import { ownInstance, setHidden, streetOpening } from '../src/client/render/hideable';
+import { ownInstance, setHidden, streetOpening, streetRoom } from '../src/client/render/hideable';
 import { DoorWorld } from '../src/shared/world/doorState';
 import { massesFor } from '../src/shared/world/massing';
 
@@ -44,6 +44,13 @@ masses.forEach(({ m, bi, front }, i) => {
     .setPosition((r.x1 + r.x0) / 2, m.base, (r.y1 + r.y0) / 2);
   ownInstance(bi, mesh, i, matrix);
 });
+const heights = new THREE.InstancedBufferAttribute(new Float32Array(masses.length), 1);
+geo.setAttribute('aRoomH', heights);
+const courtRoom = city.interiors[split.k];
+for (const height of [courtRoom.wallH, 0]) {
+  streetRoom(courtRoom.building, height);
+  masses.forEach(({ bi }, j) => assert.equal(heights.getX(j), bi === courtRoom.building ? Math.fround(height) : 0));
+}
 const preview = new Set<number>();
 const leaves = new DoorLeaves(new THREE.Scene(), city, observer.doors, { play() {} }, {
   preview(k, on) { if (on) preview.add(k); else preview.delete(k); },
@@ -116,3 +123,40 @@ assert.equal(masses.filter((_, i) => entries.getZ(i) > 0).length, 2);
 assert(streetOpening(court, split, false));
 check(false);
 console.log('PASS paired door states, threshold, retreat, re-entry, interior exit, cutaway, range and adjacent shells');
+
+// The rural blue boxes in the first avenue towns had no height. Test both
+// saved and newly planned streets and look through every ground-floor pane.
+import { generateCity } from '../src/shared/world/city';
+import { defaultLandscape, generationFor } from '../src/shared/landscape';
+import { hasStreetShell, streetWindows } from '../src/client/render/streetWindows';
+import type { Rect } from '../src/shared/math';
+for (const version of [5, 6] as const) {
+  const generation = { ...generationFor(0, {}, 'southwest')!, version };
+  const town = generateCity(0, { landscape: { ...defaultLandscape(), generation } });
+  let windows = 0;
+  for (const i of town.interiors) {
+    if (!hasStreetShell(town, i)) continue;
+    const b = town.buildings[i.building];
+    assert(massesFor(b, town.seed, i.building).every(m => m.h >= i.wallH), i.layout);
+    const group = new THREE.Group();
+    const boxes: { r: Rect; y: number; h: number }[] = [];
+    const add = (r: Rect, y: number, h: number) => boxes.push({ r, y, h });
+    const { holes } = streetWindows(town, i, group, add, add, '#ffffff');
+    const panes = group.children[0];
+    assert(panes instanceof THREE.InstancedMesh && panes.count === holes.length, i.layout);
+    assert(panes.material.transparent && !panes.material.depthWrite);
+    holes.forEach((p, index) => {
+      const matrix = new THREE.Matrix4();
+      panes.getMatrixAt(index, matrix);
+      const e = matrix.elements;
+      const x = e[12] - .23 * e[0], z = e[14] - .23 * e[10], y = e[13] + .5 * e[5];
+      assert(x > p.x0 && x < p.x1 && z > p.y0 && z < p.y1);
+      assert(!boxes.some(o => o.r.x0 < x && x < o.r.x1 && o.r.y0 < z && z < o.r.y1 &&
+        o.y < y && y < o.y + o.h), i.layout);
+    });
+    windows += holes.length;
+    panes.dispose();
+  }
+  assert(windows > 10000);
+  console.log('Street windows', version, windows);
+}

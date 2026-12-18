@@ -22,11 +22,11 @@ export function buildingMaterial(): { mat: THREE.MeshLambertMaterial; uniforms: 
     // Interpolating the per-building seed can change the window hash within a single pane.
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
-        attribute vec3 aWall; attribute vec3 aRoof; attribute vec4 aWin; attribute vec4 aWallBases; attribute vec4 aDoor; attribute float aRear; attribute float aPad;
+        attribute vec3 aWall; attribute vec3 aRoof; attribute vec4 aWin; attribute vec4 aWallBases; attribute vec4 aDoor; attribute float aRear; attribute float aPad; attribute float aRoomH; flat varying float vRoomH;
         varying vec3 vWall; varying vec3 vRoof; flat varying vec3 vWin; varying vec3 vGW; varying vec3 vGN;
         varying float vAcross; flat varying vec4 vFace; flat varying vec4 vEntry; flat varying float vSeed;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vWall = aWall; vRoof = aRoof; vEntry = aDoor; vSeed = aWin.y;
+        vRoomH = aRoomH; vWall = aWall; vRoof = aRoof; vEntry = aDoor; vSeed = aWin.y;
         bool side = abs(normal.x) > 0.5;
         int face = side ? (normal.x > 0.0 ? 1 : 3) : (normal.z > 0.0 ? 2 : 0);
         vWin = vec3(aWin.x, aWin.y + float(face) * 13.0, aWin.z);
@@ -42,7 +42,7 @@ export function buildingMaterial(): { mat: THREE.MeshLambertMaterial; uniforms: 
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         ${SEASON_GLSL}
-        uniform float uNight;
+        uniform float uNight; flat varying float vRoomH;
         varying vec3 vWall; varying vec3 vRoof; flat varying vec3 vWin; varying vec3 vGW; varying vec3 vGN;
         varying float vAcross; flat varying vec4 vFace; flat varying vec4 vEntry; flat varying float vSeed;
         float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -59,6 +59,9 @@ export function buildingMaterial(): { mat: THREE.MeshLambertMaterial; uniforms: 
           // How fine a wall's texture can be here before it shimmers (derivatives outside any branch).
           float aaU = 1.0 - smoothstep(0.012, 0.035, fwidth(abs(vGN.x) > 0.5 ? vGW.z : vGW.x));
           float aaV = 1.0 - smoothstep(0.012, 0.035, fwidth(vGW.y));
+          // The furnished ground floor now supplies the actual envelope.
+          // Keep all floors above, even on overlapping tower masses.
+          if (!roof && vRoomH > 0.0 && vGW.y < vRoomH) discard;
           float vDoor = vEntry.x;
           // Only the live door's own front face, between its hinges and below its lintel.
           if ((vFace.w > 0.5 || vEntry.z < 0.0) && vGW.y < vEntry.w && abs(vAcross - vEntry.y) < abs(vEntry.z)) discard;

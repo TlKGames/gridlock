@@ -36,7 +36,11 @@ export const liftFor = (b: Building, plates: Plate[]): boolean => b.kind !== 'ho
 
 /** Builds interior i's floors on `plates` round the stairwell `stairs`. */
 export function buildFloors(i: Interior, b: Building, plates: Plate[], stairs: StairPlan, lift: boolean, F: Frame): void {
-  const plan: FloorsPlan = { plates, uses: usesFor(i.layout, b.kind, plates.length), stairs, lift, cap: b.kind === 'house' };
+  // Public counters below, staff or records upstairs. Don't turn the
+  // upper floors of a courthouse, precinct or clinic into apartments.
+  const administrative=b.planned&&['bank','precinct','courthouse','city_hall','law_office',
+    'bail_bonds','newsroom','post_office','race_office','vet','showroom','casino'].includes(i.layout);
+  const plan: FloorsPlan = { plates, uses: usesFor(administrative?'office':i.layout, b.kind, plates.length), stairs, lift, cap: b.kind === 'house' };
   i.floors = upperFloors(plan, F.rect, F.point, F.inward + Math.PI, F.inward);
 }
 

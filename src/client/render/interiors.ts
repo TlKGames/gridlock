@@ -1,3 +1,4 @@
+import { streetWindows,hasStreetShell } from './streetWindows';
 import {reliefOf} from '../../shared/world/districtRelief';
 // Ground-floor cutaways. The interior perimeter shares the exterior footprint:
 // the street can also see a room through its open entrance.
@@ -21,7 +22,7 @@ import { lowerOf, surfaceOf, tintOf, wallMaterial } from './wallSurface';
 import { FLOOR_H, groundOf } from '../../shared/world/levels';
 import { INTERIOR_PLANS } from '../../shared/packs';
 import { WORLD } from '../../shared/world/worldSpec';
-import { setHidden } from './hideable';
+import { setHidden,streetRoom } from './hideable';
 import { setCut } from './groundsCutaway';
 import { Batch, lambert, UNIT } from './instancing';
 import type { ParticleLayer } from './particles';
@@ -217,19 +218,21 @@ export class Interiors {
       if (q.x1 > q.x0 && q.y1 > q.y0) to(q, y, h, c);
     };
     const cap = shaded(wallOf(i), CAP_SHADE);
+    const {done,holes}=streetWindows(this.city,i,group,into(paint),add,tintOf(upper,wallOf(i)));
     for (const w of i.walls) {
       // A terminal's glass onto the apron: a sill, the pane, mullions.
+      if(done.has(w)){inFp(w.rect,i.wallH,.04,cap);continue;}
       if (w.glass) glazedWall(w.rect, i.wallH, (r, y, h, c) => inFp(r, y, h, c, into(paint)), group, tintOf(upper, wallOf(i)));
       else inFp(w.rect, 0, i.wallH, tintOf(upper, wallOf(i)), into(paint));
       inFp(w.rect, i.wallH, 0.04, cap);
     }
     wallFinish(i, wallOf(i), inFp, (r, y, h, c) => inFp(r, y, h, c, into(lower)));
-    const stood = dressRoom(i, add);
+    const stood = dressRoom(i, add,holes);
     // The ceiling and its lights, what hangs on the walls and the wall over each doorway (in the walls'
     // surface): shown only from your eyes (from above the doorways must stay open).
     const heads = new Batch(this.unit, wallMaterial(upper), INDOORS), over = new THREE.Group();
     const head = (r: Interior['room'], y: number, h: number) => inFp(r, y, h, tintOf(upper, wallOf(i)), into(heads));
-    for (const o of [roomCeiling(i), wallDecor(i, k, stood, wallOf(i), head), over]) if (o) { o.visible = this.eyes; group.add(o); this.ceilings.push(o); }
+    for (const o of [roomCeiling(i), wallDecor(i, k, [...stood,...holes.map(r=>({r,h:i.wallH}))], wallOf(i), head), over]) if (o) { o.visible = this.eyes; group.add(o); this.ceilings.push(o); }
     heads.build(over);
     // Game tables (world/tables.ts) wear green baize; a plan may color any piece its own way.
     // A dance floor is dark glass under its light show (render/clubLights.ts).
@@ -250,10 +253,38 @@ export class Interiors {
 
   // An observer can see through several doors without entering any of those rooms.
   // Leave the active room, building cutaway, floor and interactions alone.
+  // Only nearby eye-level facades need the furnished room. This lease
+  // is independent of an open door, interaction focus or overhead cutaway.
+  private street=new Set<number>();
+  private lastStreet?:{x:number;y:number;enabled:boolean};
+  private updateStreet(x:number,y:number,enabled:boolean){
+    const last=this.lastStreet;
+    if(last&&last.enabled===enabled&&(!enabled||Math.hypot(x-last.x,y-last.y)<1))return;
+    this.lastStreet={x,y,enabled};
+    const candidates:{k:number;d:number}[]=[];
+    const all=this.city.interiors;
+    if(enabled)for(const k of roomsNear(all,x,y)){
+      const i=all[k],r=i.room;
+      const d=Math.hypot(Math.max(0,x-r.x1,r.x0-x),Math.max(0,y-r.y1,r.y0-y));
+      if(d<18&&hasStreetShell(this.city,i))candidates.push({k,d:d-(this.street.has(k)?2:0)});
+    }
+    candidates.sort((a,b)=>a.d-b.d);
+    const next=new Set(candidates.slice(0,3).map(c=>c.k));
+    for(const k of this.street)if(!next.has(k)){
+      streetRoom(all[k].building,0);
+      if(k!==this.open&&!this.previews.has(k))shown(this.rooms.get(k)!,false);
+    }
+    for(const k of next)if(!this.street.has(k)){
+      const i=all[k];
+      shown(this.rooms.get(k)??this.build(i,k),true);
+      streetRoom(i.building,i.wallH);
+    }
+    this.street=next;
+  }
   private previews = new Set<number>();
   preview(k: number, on: boolean): void {
     if (on) this.previews.add(k); else this.previews.delete(k);
-    if (k !== this.open) shown(this.rooms.get(k) ?? this.build(this.city.interiors[k], k), on);
+    if (k !== this.open) shown(this.rooms.get(k) ?? this.build(this.city.interiors[k], k), on||this.street.has(k));
   }
 
   /** Whether you're at or in a walk-in room: a place opens as you come near; a plain building only
@@ -292,6 +323,7 @@ export class Interiors {
   /** Opens the walk-in place you're at or in (on foot); closes it again when you leave. (x, y) is
    *  where you are over the map and `f` your floor: upstairs, that floor is drawn at its height. */
   update(x: number, y: number, onFoot: boolean, f = 0): void {
+    this.updateStreet(x,y,this.eyes&&f===0);
     this.shade.update(x, y, f, onFoot);
     this.signs.update(x, y, f, onFoot);
     let want = -1, inside: Interior | undefined;
@@ -306,7 +338,7 @@ export class Interiors {
     this.within = !!inside && (f > 0 || inset(inside, x, y) > (was ? IN_KEEP : IN_CUT));
     this.f = f;
     if (want !== this.open) {
-      if (this.open >= 0) shown(this.rooms.get(this.open)!, this.previews.has(this.open));
+      if (this.open >= 0) shown(this.rooms.get(this.open)!, this.previews.has(this.open)||this.street.has(this.open));
       this.tables?.show(this.open, false);
       if (want >= 0) shown(this.rooms.get(want) ?? this.build(inside!, want), true);
       this.tables?.show(want, true);
@@ -374,6 +406,7 @@ export class Interiors {
   private eyeLevel(on: boolean): void {
     if (on === this.eyes) return;
     this.eyes = on;
+    if(!on)this.updateStreet(0,0,false);
     for (const c of this.ceilings) c.visible = on;
     this.cutaway();
   }

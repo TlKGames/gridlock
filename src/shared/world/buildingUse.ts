@@ -30,6 +30,7 @@ export function plainLayout(seed: number, lot: Lot, b: Building): GenericLayout 
     if (form === 'shack') return 'seafood';
     return 'workshop';
   }
+  if(b.occupancy)return b.occupancy;
   if (b.kind === 'house') return 'home';
   if (b.kind === 'warehouse' || b.kind === 'hangar') return 'workshop';
   if (b.kind === 'tower') return 'office';

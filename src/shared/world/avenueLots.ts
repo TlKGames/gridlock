@@ -15,7 +15,7 @@ function cell(lines:City['xs'],v:number){
 // Use the same axis-aligned building footprints as interiors and collision.
 // Step their setbacks along the normal of the surveyed avenue. Reject lots
 // crossing a walk, bank, neighbouring lot, railway or reserved campus.
-export function avenueLots(c:City,lb:LotBuilder){
+export function avenueLots(c:City,lb:LotBuilder,byUse:boolean){
   const plan=survey(c),rng=lb.rng,nx=c.xs.length-1;
   const roads=c.segs.filter(s=>s.ux===undefined).map(s=>{
     const h=s.width/2+2;
@@ -54,13 +54,28 @@ export function avenueLots(c:City,lb:LotBuilder){
           return true;
         }))continue;
         const block:Block={id:c.blocks.length,rect,zone,district:c.cellDistrict[k],lots:[],frontage:r.seg.id};
+        // Wild zones carry a zero-height placeholder, not a construction
+        // palette. Leave wilderness clear and cluster farm buildings sparsely.
+        const farm=z.id==='farmland';
+        const roll=(Math.imul(r.seg.id+1,31)+i+(sign>0?2:0)+c.seed)>>>0;
+        if(byUse&&z.lot.height[1]<=0&&(!farm||roll%3!==0))continue;
         c.blocks.push(block);
-        const house=z.id==='suburbs'||z.id==='barrio';
+        const rural=byUse&&(farm||z.id==='countryside');
+        const shed=rural&&roll%2===0;
+        const house=z.id==='suburbs'||z.id==='barrio'||(rural&&!shed);
         const lot=lb.addLot(block,insetRect(rect,3),house?'yard':'building',front);
-        const height=rng.range(z.lot.height[0],z.lot.height[1]);
-        const kind=house?'house':z.warehouses||z.layout==='docks'?'warehouse':height>21?'tower':'block';
-        const footprint=insetRect(lot.rect,house?2.5:1.6);
-        c.buildings.push(lb.addBuilding(lot,footprint,height,z,kind));
+        // Keep v5 RNG draws, footprints, uses and indices for saved towns.
+        const draw=rng.range(z.lot.height[0],z.lot.height[1]);
+        const height=shed?5.8:house&&byUse?Math.max(4.65,draw||5.1):draw||3.8;
+        const kind=house?'house':shed||z.warehouses||z.layout==='docks'?'warehouse':height>21?'tower':'block';
+        const footprint=insetRect(lot.rect,house?(byUse?2.25:2.5):1.6);
+        const building=lb.addBuilding(lot,footprint,height,z,kind);
+        if(z.lot.height[1]<=0||rural){
+          building.wall=shed?'#994d36':['#d6c6a9','#cadae0','#c2b296','#e0d8c9'][roll%4];
+          building.roof=shed?'#65696b':'#55483f';
+          building.windows=shed?.16:.4;
+        }
+        c.buildings.push(building);
       }
     }
   }

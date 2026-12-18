@@ -9,7 +9,7 @@ import {cityPlan} from './geography';
 import {cleanLandscape,type Landscape} from '../landscape';
 import {DistrictRelief,reliefOf} from './districtRelief';
 import {beachBed,seaHeight,bankBed} from './coastHeight';
-import { SERVICES, UNIVERSE } from '../packs';
+import { SERVICES, UNIVERSE, ZONES } from '../packs';
 import { DEFAULT_REGION } from '../regions';
 import { addInland, inlandAt } from './waterways';
 import { addGarageBlocks, inCourt } from './garageBlock';
@@ -158,7 +158,19 @@ export function generateCity(seed: number, options: { landscape?: Landscape; sub
     ...(sites.length ? { sites } : {}),
     ...(lo.circuits.length ? { circuits: lo.circuits } : {}),
   };
-  if(geography?.frontage)avenueLots(city,lotBuilder);
+  if(geography?.frontage)avenueLots(city,lotBuilder,generation?.version===6);
+  if(generation?.version===6)for(const b of buildings){
+    b.planned=true;
+    const lot=city.lots[b.lot];
+    if(b.kind!=='block'||b.use||b.gen||lot.building!==b||lot.service!==undefined||
+       lot.property!==undefined||lot.premises!==undefined||lot.airport!==undefined)continue;
+    switch(ZONES[lot.zone].id){
+      case 'suburbs': case 'barrio': case 'projects': case 'residential':
+      case 'trailers': case 'countryside': b.occupancy='flats';break;
+      case 'commercial': case 'downtown': b.occupancy='office';break;
+      case 'industrial': case 'docks': case 'harbour': b.occupancy='workshop';break;
+    }
+  }
   // Walk-in ground floors; their places do business at the counter inside.
   const compactKiosks: Interior[] = [];
   city.interiors = interiorsOf(city, compactKiosks);

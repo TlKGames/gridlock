@@ -1,3 +1,4 @@
+import { floorOf,FLOOR_H } from '../../shared/world/levels';
 // Moves on foot under way (shared/sim/parkour.ts): jumps, climbs, vaults, hood slides, drops off
 // things. Other people's come in FX.Move and are timed from when it arrives, held back by the
 // interpolation delay so they line up with where the snapshots draw them; your own comes from your
@@ -56,6 +57,10 @@ class Moves {
       if (t > m.dur + LAND) { this.others.delete(pid); return null; }
     }
     movePoint(m, Math.min(Math.max(t, 0), m.dur), pt);
+    if(m.k===MOVE.ladder){
+      if(t>=m.dur&&floorOf(m.x0)!==floorOf(m.x1))return null;
+      pt.z-=floorOf(m.x0)*FLOOR_H;
+    }
     return { m, t, u: t / m.dur, z: pt.z, heading: headingOf(m) };
   }
 
@@ -66,6 +71,7 @@ class Moves {
 /** The way a move goes: from where it starts to where it ends, or a jump's way (null: on the spot). */
 function headingOf(m: Move): number | null {
   const dx = m.x1 - m.x0, dy = m.y1 - m.y0;
+  if(m.k===MOVE.ladder)return m.edge;
   if (m.k === MOVE.dodge) return null; // a dodge keeps facing the fight
   if (m.k !== MOVE.jump && dx * dx + dy * dy > 0.04) return Math.atan2(dy, dx);
   if (m.vx * m.vx + m.vy * m.vy > 0.25) return Math.atan2(m.vy, m.vx);
@@ -78,6 +84,7 @@ export function eyeDip(n: MoveNow): { drop: number; pitch: number } {
   const { u } = n, k = n.m.k;
   const bump = (a: number, b: number) => (u <= a || u >= b ? 0 : Math.sin(Math.PI * (u - a) / (b - a)));
   if (k === MOVE.jump || k === MOVE.drop) return { drop: 0.12 * bump(-0.1, 0.15) + 0.32 * bump(0.85, 1 + LAND / n.m.dur), pitch: 0.12 * bump(0.85, 1 + LAND / n.m.dur) };
+  if(k===MOVE.ladder)return {drop:.025*Math.sin(n.z*2*Math.PI/.35),pitch:0};
   if (k === MOVE.climb) return { drop: 0.25 * bump(0.5, 0.95), pitch: 0.35 * bump(0.35, 0.9) };
   if (k === MOVE.dodge) return { drop: 0.14 * bump(0, 1), pitch: 0 };
   return { drop: 0.15 * bump(0.6, 1 + LAND / n.m.dur), pitch: 0.2 * bump(0.1, 0.7) };

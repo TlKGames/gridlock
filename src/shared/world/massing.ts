@@ -42,9 +42,9 @@ export function massesFor(b: Building, seed: number, bi: number): Mass[] {
     } else out.push({ ...base, r: shaft, base: 0, h: b.h });
     return out;
   }
-  if (b.kind === 'block' && rng.chance(0.45) && Math.max(W(r), D(r)) > 16) {
+  if (b.kind === 'block' && b.h >= 4 && rng.chance(0.45) && Math.max(W(r), D(r)) > 16) {
     const t = rng.range(0.38, 0.62);
-    const lower = b.h * rng.range(0.55, 0.85);
+    const lower = Math.max(2.95,b.h * rng.range(0.55, 0.85));
     if (W(r) >= D(r)) {
       const cx = r.x0 + W(r) * t;
       return [{ ...base, r: { ...r, x1: cx }, base: 0, h: b.h }, { ...base, r: { ...r, x0: cx }, base: 0, h: lower }];

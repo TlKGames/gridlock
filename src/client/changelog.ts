@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 754, date: '2026-12-17', title: 'Through the windows', items: [
+    'Look through street-level windows into furnished rooms as you walk or drive past. Shops have display windows, homes have smaller panes and workshops have high windows.',
+    'New regional towns match more floor plans to their neighborhoods, with studios, furnished kitchens, office workstations and warehouse aisles. Rural buildings in older towns have their roofs back.',
+    'Climb fire escapes and barn ladders rung by rung, with hand and foot movements and space to step onto the roof.',
+  ] },
   { id: 753, date: '2026-12-17', title: 'Along the avenues', items: [
     'New regional towns place homes and businesses along curved streets and trim disconnected stubs. Existing towns keep their street layouts.',
     'Crosswalks and lane stripes follow the pavement more closely. Snow follows curb edges, and district maps show more of the land between roads.',

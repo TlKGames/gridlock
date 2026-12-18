@@ -26,6 +26,15 @@ export function setHidden(owner: number, hide: boolean): void {
   }
 }
 
+export function streetRoom(owner:number,height:number):void{
+  for(const {mesh,i} of byOwner.get(owner)??[]){
+    const attr=mesh.geometry.getAttribute('aRoomH');
+    if(!attr||attr.getX(i)===height)continue;
+    attr.setX(i,height);
+    attr.needsUpdate=true;
+  }
+}
+
 /** Cut each street face overlapping the door, including split facades. Use the saved matrix
  *  even while the local player's cutaway has collapsed the instance. */
 export function streetOpening(owner: number, d: Door, on: boolean): boolean {
@@ -41,7 +50,7 @@ export function streetOpening(owner: number, d: Door, on: boolean): boolean {
     const width = side ? a[10] : a[0], depth = side ? a[0] : a[10];
     const edge = (side ? a[12] : a[14]) + (front === 1 || front === 2 ? depth : -depth) / 2;
     const along = (side ? d.y - a[14] : d.x - a[12]) + width / 2;
-    if (a[13] > 0.01 || Math.abs(edge - (side ? d.x : d.y)) > d.thick / 2 + 0.01 ||
+    if (a[13] - (mesh.geometry.getAttribute('aPad')?.getX(i)??0) > 0.01 || Math.abs(edge - (side ? d.x : d.y)) > d.thick / 2 + 0.01 ||
         along + d.half <= 0 || along - d.half >= width) continue;
     entry.setXYZW(i, entry.getX(i), along, on ? d.half : 0, d.h);
     entry.needsUpdate = true;

@@ -21,7 +21,7 @@ const SCREEN = '#16181b', STEEL = '#b8bdc2', PAPER = '#f4f3ee';
 const overlaps = (a: Rect, b: Rect) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const KITCHEN = new Set<Interior['layout']>(['home', 'flats']);
-const OFFICE = new Set<Interior['layout']>(['office', 'tower', 'precinct', 'showroom', 'hospital']);
+const OFFICE = new Set<Interior['layout']>(['office', 'tower', 'precinct', 'showroom', 'hospital','vet','post_office','courthouse','city_hall','bail_bonds','newsroom','law_office','race_office']);
 
 export function dressTop(layout: Interior['layout'], room: Rect, p: Prop, props: Prop[], rng: Rng, add: Add, i?: Interior, goods?: ShelfGoods): void {
   if (goods === 'guns' && p.kind === 'counter' && i) return gunCounter(room, p, rng, add, i);

@@ -7,7 +7,7 @@
 // both legs through to one side; a hood slide turns side-on onto a hip, a hand flat on the hood; a drop
 // steps off, arms out, and lands. Whatever's in hand is put away for the climb, vault and slide.
 import * as THREE from 'three';
-import { MOVE } from '../../shared/sim/parkour';
+import { MOVE,RUNG } from '../../shared/sim/parkour';
 import { LAND, type MoveNow } from '../game/moves';
 import { POLE_L, POLE_R, reach, SHOULDER_L, SHOULDER_R } from './armIk';
 import type { PedView } from './pedMesh';
@@ -26,13 +26,21 @@ const target = new THREE.Vector3();
  *  fast they're going (m/s). */
 export function movePose(v: PedView, n: MoveNow, scale: number, speed: number): void {
   const k = n.m.k;
-  const hands = k === MOVE.climb || k === MOVE.vault || k === MOVE.slide;
+  const hands = k === MOVE.ladder || k === MOVE.climb || k === MOVE.vault || k === MOVE.slide;
   if (hands && v.gun.visible) { v.gun.visible = false; stowed.add(v); }
   // The landing, past the move's end: u from 1 to this.
   const end = 1 + LAND / n.m.dur;
   if (k === MOVE.jump) jumping(v, n.u, end, speed > 5);
   else if (k === MOVE.dodge) dodging(v, n.u, end);
   else if (k === MOVE.drop) dropping(v, n.u, end);
+  else if(k===MOVE.ladder){
+    const hold=handsOn(n),phase=Math.PI*n.z/RUNG;
+    const step=Math.cos(phase)*hold;
+    legs(v,.69*hold-.48*step,-.9*hold+.72*step,.69*hold+.48*step,-.9*hold-.72*step);
+    arms(v,1.45*hold+.65*step,1.45*hold-.65*step,.95*hold-.48*step,.95*hold+.48*step);
+    v.body.rotation.z-=.12*hold;
+    v.body.position.y-=.055*hold;
+  }
   else if (k === MOVE.climb) climbing(v, n, scale);
   else if (k === MOVE.vault) vaulting(v, n, scale, end);
   else sliding(v, n, scale, end);
@@ -42,6 +50,7 @@ export function movePose(v: PedView, n: MoveNow, scale: number, speed: number): 
  *  for a vault or a hood slide (none for a jump or a drop). First person shows them too (fpWeapon.ts). */
 export function handsOn(n: MoveNow): number {
   const u = n.u, k = n.m.k;
+  if(k===MOVE.ladder)return Math.min(ease(n.t/.35),ease((n.m.dur-n.t)/.35));
   if (k === MOVE.climb) return n.m.z1 >= n.m.top - 0.05 ? span(u, 0, 0.12, 0.82, 0.95) : span(u, 0, 0.12, 0.7, 0.82);
   if (k === MOVE.vault) return span(u, 0.05, 0.25, 0.6, 0.8);
   if (k === MOVE.slide) return span(u, 0.05, 0.25, 0.7, 0.92);
