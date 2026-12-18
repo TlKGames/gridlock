@@ -130,7 +130,7 @@ export class Economy {
         } else if (pk.type === PK.weapon) {
           if (p.vehicle) continue;
           const spec = WEAPONS[pk.weapon];
-          if (giveWeapon(p, pk.weapon, Math.max(pk.value, spec.clip), !!pk.bought) < 0) {
+          if (giveWeapon(p, pk.weapon, pk.exactAmmo ? pk.value : Math.max(pk.value, spec.clip), !!pk.bought) < 0) {
             // No slot for it and no room in your grids: it stays where it lies.
             if (w.time >= (noRoomT.get(pl) ?? 0)) { noRoomT.set(pl, w.time + 6); w.notify('warn', `No room for the ${spec.name}.`, pl); }
             continue;

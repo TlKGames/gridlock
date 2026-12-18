@@ -50,12 +50,16 @@ export function dropThings(w: World, x: number, y: number, things: readonly Thin
     ? [t, ...t.h.parts.map((i) => ({ u: 0, i, n: 1, ...(t.h.bought ? { bought: true as const } : {}) }))] : [t]));
   all.forEach((t, k) => {
     const a = k * 2.4, r = k ? 0.5 + 0.15 * k : 0;
-    const px = x + Math.cos(a) * r, py = y + Math.sin(a) * r;
-    if (w.map.isWater(px, py)) return;
+    let px = x + Math.cos(a) * r, py = y + Math.sin(a) * r;
+    // Keep loose attachments on the dry drop point if their scatter lands in water.
+    if (w.map.isWater(px, py)) {
+      if (!k || w.map.isWater(x, y)) return;
+      px = x; py = y;
+    }
     const id = w.id();
     // What was bought stays bought, whoever picks it up (as a thing handed over does: items/trade.ts).
     const bought = isBought(t) ? { bought: true as const } : {};
-    if (isGun(t)) w.pickups.set(id, { id, kind: 'pickup', type: PK.weapon, x: px, y: py, value: Math.max(1, t.h.ammo + t.h.clip), weapon: t.h.w, life, ...bought });
+    if (isGun(t)) w.pickups.set(id, { id, kind: 'pickup', type: PK.weapon, x: px, y: py, value: t.h.ammo + t.h.clip, exactAmmo: true, weapon: t.h.w, life, ...bought });
     else {
       const inside = t.grids?.some((g) => g.at.length) ? { inside: t.grids.map(saveGrid) } : {};
       w.pickups.set(id, { id, kind: 'pickup', type: PK.item, x: px, y: py, value: t.n, weapon: t.i, life, ...(t.catchId ? {catchId:t.catchId,catchLb:t.catchLb} : {}), ...(t.vin ? { vin: t.vin } : {}), ...bought, ...inside });

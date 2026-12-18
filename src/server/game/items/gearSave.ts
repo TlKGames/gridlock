@@ -1,15 +1,15 @@
 // Gear saved and loaded (a character's, a stash's), and the view the client is sent. A save from a
 // browser is made safe: known things only, sane counts, keys with real VINs, each thing where it
 // fits (else put wherever it fits, else gone).
-import { clear,turned,type Cells,EQUIP_SLOTS, type EquipSlot, MAX_STACK } from '../../../shared/gearGrid';
+import { clear,turned,type Cells,EQUIP_SLOTS, type EquipSlot, MAX_BAG_DEPTH, MAX_STACK } from '../../../shared/gearGrid';
 import type { GearGrid, GearItem } from '../../../shared/gearView';
 import { ITEMS, itemIndex, type SavedGear, type SavedPlaced, type SavedThing, VEHICLES, WEAPONS, weaponIndex } from '../../../shared/packs';
 import { gunStats, slotFor, withPart } from '../../../shared/weaponParts';
-import { cellsOf,rectsOf,emptyGrids, fitsSlot, type Gear, type Grid, isGun, newGear, newGrid, newU, placeAt, placeIn, type Thing } from './gear';
+import { carried, mayLieIn, cellsOf,rectsOf,emptyGrids, fitsSlot, type Gear, type Grid, isGun, newGear, newGrid, newU, placeAt, placeIn, type Thing } from './gear';
 
 const VIN = /^[a-f0-9-]{36}$/;
 // A full three-tier carry grid can exceed the former 300-item budget.
-const MAX_THINGS = 900;
+export const MAX_THINGS = 900;
 
 export function saveThing(t: Thing): SavedThing {
   if (isGun(t)) {
@@ -57,7 +57,9 @@ export function loadThing(raw: unknown, budget: { left: number }, depth=0): Thin
   const n = fish || spec.key || spec.container ? 1 : Math.max(1, Math.min(MAX_STACK, Math.floor(Number(s.n ?? 1)) || 1));
   const t: Thing = { u: newU(), i, n, ...(catchId ? {catchId,catchLb} : {}), ...(spec.key && vin ? { vin } : {}), ...bought };
   if (spec.container) {
-    if(depth>=3)return null;
+    // Old automatic transfers could add an extra bag with each handoff.
+    // Read those contents before repairing the layout, with bounded recursion.
+    if (depth >= 8) return null;
     t.grids = emptyGrids(i);
     const saved = Array.isArray(s.in) ? s.in : [];
     t.grids?.forEach((g, k) => loadInto(g, saved[k], budget,[],depth+1));
@@ -106,6 +108,21 @@ export function loadGear(raw: unknown): Gear {
     const grid=gear.pockets[k] ?? gear.pockets[0];
     if (grid) loadInto(grid,rows,budget,gear.pockets);
   }
+  // Rehome overflow only after all original cells have been claimed. When
+  // every legal destination is full, leave it accessible in its old cell so
+  // the player can unpack it. No new placement may deepen that path.
+  const roots = carried(gear);
+  function recover(g: Grid, level: number) {
+    for (const p of [...g.at]) {
+      const t = p.t;
+      if (isGun(t) || !t.grids) continue;
+      for (const child of t.grids) recover(child, level + 1);
+      if (level >= MAX_BAG_DEPTH && placeIn(roots.filter(dest => !mayLieIn(gear, null, t, dest)), t)) {
+        g.at.splice(g.at.indexOf(p), 1);
+      }
+    }
+  }
+  for (const g of roots) recover(g, gear.pockets.includes(g) ? 0 : 1);
   return gear;
 }
 

@@ -2,7 +2,7 @@
 // a stash's) where things lie, each taking its cells. Items stack in a cell; a gun is one thing with
 // its ammo in it. What was paid for is `bought` (a gun's on its HeldWeapon): it stays with you when you
 // die. The guns' side, and the weapons a ped can use, are gearGuns.ts.
-import { type Cells, clear, EQUIP_SLOTS, type EquipSlot, gunCells, itemCells, MAX_STACK, type Rect, slotTakes, spotFor, turned } from '../../../shared/gearGrid';
+import { type Cells, clear, EQUIP_SLOTS, type EquipSlot, gunCells, itemCells, MAX_BAG_DEPTH, MAX_STACK, type Rect, slotTakes, spotFor, turned } from '../../../shared/gearGrid';
 import { ITEMS, RULES, WEAPONS } from '../../../shared/packs';
 import type { HeldWeapon } from '../entities';
 
@@ -74,6 +74,49 @@ export function detach(gear: Gear, at: Spot): void {
   else at.grid.at.splice(at.k, 1);
 }
 
+function contains(t:Thing,g:Grid):boolean {
+  return !isGun(t) && !!t.grids?.some(child=>child===g || child.at.some(p=>contains(p.t,g)));
+}
+// Three containers per path, including a worn pack. Count the whole subtree when moving a loaded bag.
+export function bagHeight(t:Thing):number {
+  if(isGun(t)||!t.grids)return 0;
+  let max=0;
+  for(const grid of t.grids)for(const p of grid.at)max=Math.max(max,bagHeight(p.t));
+  return max+1;
+}
+function depth(grids:Grid[],target:Grid,n:number):number {
+  for(const g of grids){
+    if(g===target)return n;
+    for(const {t} of g.at)if(!isGun(t)&&t.grids){
+      const d=depth(t.grids,target,n+1);
+      if(d>=0)return d;
+    }
+  }
+  return -1;
+}
+export function mayLieIn(gear: Gear, stash: Grid | null, t: Thing, g: Grid): string | null {
+  if(isGun(t)||!t.grids)return null;
+  if (contains(t,g)) return "It won't go inside itself.";
+  const pockets=depth(gear.pockets,g,0);
+  const level=g===stash ? 0 : pockets>=0?pockets:depth(carried(gear),g,1);
+  if(level<0 || level+bagHeight(t)>MAX_BAG_DEPTH)return 'Up to three bags deep.';
+
+  return null;
+}
+
+/** Do not silently merge or strip guns from a packed bag during a handoff. */
+export function duplicateWeapon(gear: Gear, incoming: Thing): boolean {
+  if (!isGun(incoming) && !incoming.grids) return false;
+  const owned = new Set<number>();
+  for (const {t} of accessible(gear)) if (isGun(t)) owned.add(t.h.w);
+  if (isGun(incoming)) return owned.has(incoming.h.w);
+  if (incoming.grids) for (const {t} of contents(incoming.grids)) if (isGun(t)) {
+    if (owned.has(t.h.w)) return true;
+    owned.add(t.h.w);
+  }
+  return false;
+}
+
 /** Puts a thing in the first space it fits among `grids`. */
 export function placeIn(grids: readonly Grid[], t: Thing): boolean {
   for (const g of grids) {
@@ -103,9 +146,12 @@ export function stowItem(grids: readonly Grid[], i: number, n: number, opts: { c
   const paid = bought ? { bought: true as const } : {};
   if (spec.container) {
     const t: ItemThing = { u: newU(), i, n: 1, grids: opts.inside ?? emptyGrids(i), ...paid };
+    if (bagHeight(t) > MAX_BAG_DEPTH || (opts.gear && opts.inside && duplicateWeapon(opts.gear, t))) return 0;
     const wear = spec.container.wear;
     if (opts.gear && !opts.gear.slots[wear]) { opts.gear.slots[wear] = t; return 1; }
-    return placeIn(grids, t) ? 1 : 0;
+    const gear = opts.gear;
+    const targets = gear && opts.inside ? grids.filter(g => !mayLieIn(gear, null, t, g)) : grids;
+    return placeIn(targets, t) ? 1 : 0;
   }
   let left = n;
   if (!opts.catchId && !opts.vin && !spec.key) {

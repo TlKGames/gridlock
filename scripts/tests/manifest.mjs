@@ -97,6 +97,7 @@ export const CHECKS = [
   { script: 'room-geometry', covers: INDOORS },
   { script: 'asset-settlement', covers: ['src/server/{reset,deleteGame,handovers,persist,holdings}.ts', 'src/server/game/items/{gear,gearSave,stashes,trunks}.ts'] },
   { script: 'trade-parts', covers: ['src/server/game/items/{inventory,trade,gear,gearGuns,gearSave}.ts'] },
+  { script: 'inventory-transfers', covers: ['src/server/game/items/**','src/server/game/systems/economy.ts','src/client/hud/inventory/place.ts'] },
   { script: 'insurance-claims', covers: ['src/server/characters.ts', 'src/server/game/systems/{insurance,carDelivery}.ts', 'src/shared/cover.ts', 'src/client/hud/phoneCover.ts', 'src/client/lobby/{characterStore,characterPersistence}.ts'] },
   { script: 'character-alias', engine: false, covers: ['src/client/front/builder/builder.ts', 'src/server/game/story/story.ts', 'content/story/act1/1.6.json'] },
   { script: 'vehicle-cabins', engine: false, covers: ['art/{car,cabin,cabin_seats,parts,monster,build}.py', 'art/specs/{cabins,vehicles}.json', 'src/client/{models/vehicles.glb,game/carEye.ts,render/seated.ts}'] },

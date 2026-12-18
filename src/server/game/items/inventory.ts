@@ -7,10 +7,11 @@ import { ITEMS, RULES, vehicleIndex } from '../../../shared/packs';
 import { type BuyKind, type C2S, type GearView, Mode, PK, type S2C } from '../../../shared/protocol';
 import type { Ped, Pickup, Player } from '../entities';
 import type { World } from '../world';
-import { carried, gearWeight, newGrid, stowItem, takeOff } from './gear';
+import { bagHeight, find, carried, gearWeight, newGrid, stowItem, takeOff } from './gear';
 import { arm, armedFromGear } from './gearGuns';
 import { equip, moveThing, quick, split } from './gearMove';
-import { loadInto, viewGrid, viewSlots } from './gearSave';
+import { MAX_BAG_DEPTH } from '../../../shared/gearGrid';
+import { MAX_THINGS, loadInto, viewGrid, viewSlots } from './gearSave';
 import { atShopBench, fitPart, unfitPart } from './gunsmith';
 import { useItem } from './itemUse';
 import { lostOnBust, lostOnDeath } from './losses';
@@ -98,6 +99,9 @@ export class Inventory {
     switch (m.op) {
       case 'use': said = useItem(w, pl, p, u); break;
       case 'drop': {
+        if (w.map.isWater(p.body.x, p.body.y)) { said = 'Move onto dry ground to drop items.'; break; }
+        const source = find(pl.gear, u);
+        if (source && bagHeight(source.t) > MAX_BAG_DEPTH) { said = 'Unpack the nested bags first.'; break; }
         const t = takeOff(pl.gear, u, n);
         if (t) for (const id of dropThings(w, p.body.x, p.body.y, [t])) w.pickups.get(id)!.droppedBy = p.id;
         break;
@@ -216,7 +220,8 @@ export class Inventory {
   /** A dropped rig's or backpack's grids, with what was in them. */
   private unpack(pk: Pickup) {
     const grids = ITEMS[pk.weapon].container!.grids.map((c) => newGrid(c));
-    grids.forEach((g, k) => loadInto(g, pk.inside?.[k], { left: 300 }));
+    const budget = { left: MAX_THINGS };
+    grids.forEach((g, k) => loadInto(g, pk.inside?.[k], budget));
     return grids;
   }
 

@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 764, date: '2026-12-18', title: 'Safer inventory transfers', items: [
+    'Gifts, trades and pickups check the three-bag limit before changing hands. Older overpacked saves keep their contents so you can unpack them.',
+    'Dropping items over water leaves them in your inventory. Dropped guns keep their round count, and packed guns count toward ownership.',
+  ] },
   { id: 763, date: '2026-12-18', title: 'Clear streets and interstate travel', items: [
     'Station stairs and passenger exits stay clear of traffic lanes. Elevated lines try additional stops when the usual sites are blocked.',
     'You can step out on the interstate and rejoin your vehicle after arriving in another town. Theft reports and resprays travel with the car.',

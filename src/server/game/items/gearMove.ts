@@ -1,9 +1,9 @@
 // Moving things about an inventory (docs/INVENTORY.md): to a cell or a slot, onto a stack of the
 // same thing, into its slot (double-click), across to the stash you're at and back (Ctrl-click), a
 // stack split in two. Each returns what went wrong, or null.
-import { EQUIP_SLOTS, type EquipSlot, MAX_STACK, turned, clear } from '../../../shared/gearGrid';
+import { MAX_BAG_DEPTH, EQUIP_SLOTS, type EquipSlot, MAX_STACK, turned, clear } from '../../../shared/gearGrid';
 import type { GearDest } from '../../../shared/gearView';
-import { carried, cellsOf, detach, find, fitsSlot, type Gear, type Grid, isGun, nameOf, newU, placeAt, placeIn, rectsOf, type Spot, stacks, type Thing } from './gear';
+import { bagHeight, duplicateWeapon, mayLieIn, carried, cellsOf, detach, find, fitsSlot, type Gear, type Grid, isGun, nameOf, newU, placeAt, placeIn, rectsOf, type Spot, stacks, type Thing } from './gear';
 
 /** The grids of a box: the pockets, what you wear, the stash. */
 export function gridsOf(gear: Gear, stash: Grid | null, box: string): Grid[] {
@@ -18,36 +18,6 @@ export function gridsOf(gear: Gear, stash: Grid | null, box: string): Grid[] {
   return t && !isGun(t) ? t.grids ?? [] : [];
 }
 
-function contains(t:Thing,g:Grid):boolean {
-  return !isGun(t) && !!t.grids?.some(child=>child===g || child.at.some(p=>contains(p.t,g)));
-}
-// Three containers per path, including a worn pack. Count the whole subtree when moving a loaded bag.
-function height(t:Thing):number {
-  if(isGun(t)||!t.grids)return 0;
-  let max=0;
-  for(const grid of t.grids)for(const p of grid.at)max=Math.max(max,height(p.t));
-  return max+1;
-}
-function depth(grids:Grid[],target:Grid,n:number):number {
-  for(const g of grids){
-    if(g===target)return n;
-    for(const {t} of g.at)if(!isGun(t)&&t.grids){
-      const d=depth(t.grids,target,n+1);
-      if(d>=0)return d;
-    }
-  }
-  return -1;
-}
-function mayLieIn(gear: Gear, stash: Grid | null, t: Thing, g: Grid): string | null {
-  if(isGun(t)||!t.grids||g===stash)return null;
-  if (contains(t,g)) return "It won't go inside itself.";
-  const pockets=depth(gear.pockets,g,0);
-  const level=pockets>=0?pockets:depth(carried(gear),g,1);
-  if(level+height(t)>3)return 'Up to three bags deep.';
-
-  return null;
-}
-
 function store(gear:Gear,t:Thing){
   return placeIn(carried(gear).filter(g=>!mayLieIn(gear,null,t,g)),t);
 }
@@ -56,6 +26,7 @@ export function moveThing(gear: Gear, stash: Grid | null, u: number, dest: GearD
   const f = find(gear, u, stash ?? undefined);
   if (!f) return null;
   const t = f.t;
+  if ('grid' in f.at && f.at.grid === stash && !('box' in dest && dest.box === 'stash') && duplicateWeapon(gear, t)) return 'You already have that weapon.';
   if ('onto' in dest) {
     const g = find(gear, dest.onto, stash ?? undefined);
     if (!g || g.t === t || isGun(t) || isGun(g.t) || !stacks(g.t, t.i, !!t.bought, t.vin)) return null;
@@ -65,6 +36,7 @@ export function moveThing(gear: Gear, stash: Grid | null, u: number, dest: GearD
     return null;
   }
   if ('slot' in dest) {
+    if (bagHeight(t) > MAX_BAG_DEPTH) return 'Unpack the nested bags first.';
     if (!fitsSlot(dest.slot, t)) return 'That doesn\'t go there.';
     const there = gear.slots[dest.slot];
     if (there === t) return null;
@@ -97,6 +69,8 @@ export function equip(gear: Gear, stash: Grid | null, u: number): string | null 
     gear.slots[f.at.slot] = t;
     return 'No room for it.';
   }
+  if (bagHeight(t) > MAX_BAG_DEPTH) return 'Unpack the nested bags first.';
+  if (f.at.grid === stash && duplicateWeapon(gear, t)) return 'You already have that weapon.';
   const fits = EQUIP_SLOTS.filter((s) => fitsSlot(s, t));
   if (!fits.length) return null;
   const empty = fits.includes('hand')?'hand':fits.find((s) => !gear.slots[s]);
@@ -119,13 +93,17 @@ export function quick(gear: Gear, stash: Grid | null, u: number): string | null 
   if (!f) return null;
   const t = f.t;
   if ('grid' in f.at && f.at.grid === stash) {
+    if (bagHeight(t) > MAX_BAG_DEPTH) return 'Unpack the nested bags first.';
+    if (duplicateWeapon(gear, t)) return 'You already have that weapon.';
+    const original = stash.at[f.at.k];
     const slot = EQUIP_SLOTS.find((s) => !gear.slots[s] && fitsSlot(s, t));
     detach(gear, f.at);
     if (slot) { gear.slots[slot] = t; return null; }
     if (store(gear,t)) return null;
-    placeIn([stash], t);
+    stash.at.splice(f.at.k, 0, original);
     return 'No room on you.';
   }
+  if (bagHeight(t) > MAX_BAG_DEPTH) return 'Unpack the nested bags first.';
   const back = 'grid' in f.at ? f.at.grid.at[f.at.k] : null;
   detach(gear, f.at);
   if (placeIn([stash], t)) return null;

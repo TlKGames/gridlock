@@ -4,13 +4,16 @@ The default carry grid is 5×4. The loader repacks the four legacy pockets into 
 Drag a loose container into a larger grid and use its labeled section below the backpack.
 Loaded bags can be packed, worn and removed intact. A bag cannot go inside itself or a descendant.
 A path can contain up to three bags, including the worn pack. Moving a bag moves its contents, and the weight includes each item once.
+Gifts, sales and pickups require room for the entire pack within that limit.
+Older overpacked saves move excess bags to free space when possible. If there is no room, unpack the inner bags before moving the outer pack.
+Drops require dry ground. A dropped gun keeps its remaining round count, even when empty.
 
 - **Main hand** accepts a fishing rod. Drag one there or double-click it. Configure the equipped rod in Reel Deal on the phone. Double-click it again to put it away.
 - **Guns live in the grid.** Every gun is a grid item with a size (pistol 2×1, rifle 5×2). Only guns in
   an equip slot can be used: **Primary**, **Secondary** (long guns), **Holster** (pistols), **Melee**,
   **Throwable**. Number keys 1-5 pick those slots; Z / X cycle them; fists are always there. Ammo stays
   loaded in each gun (no ammo boxes). One of each kind of gun: picking up or buying another adds its
-  ammo to the one you have.
+  ammo to the one you have, including one inside a loose bag. A transfer of a whole bag containing a duplicate gun is refused so its contents stay together.
 - **Capacity is space, not weight.** Pockets are a small fixed grid (RULES.pockets). A **rig** and a
   **backpack** are wearable items (packs ItemSpec.container) with grids of their own, bought or found.
   Weight is still shown, but it no longer limits anything.

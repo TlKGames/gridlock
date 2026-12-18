@@ -355,6 +355,8 @@ export interface Pickup {
   bought?: true;
   /** Dropped on purpose by this ped: not theirs to pick up again till they've stepped off it. */
   droppedBy?: number;
+  /** A real inventory gun carries its actual rounds, even after the dropper steps away. */
+  exactAmmo?: true;
   /** A rig or backpack dropped with things in it: its grids' contents (game/items/gearSave.ts). */
   inside?: import('../../shared/packs').SavedPlaced[][];
 }

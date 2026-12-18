@@ -1,8 +1,8 @@
 // Where a held thing would go (by the mouse or the pad's cursor): a slot, cells in a grid, or onto a
 // stack of the same thing; and the move made at once on the view the screen shows (the server's next
 // view puts it right if it disagrees).
-import { clear, type EquipSlot, slotTakes, turned } from '../../../shared/gearGrid';
-import type { GearDest, GearItem, GearView } from '../../../shared/gearView';
+import { MAX_BAG_DEPTH, clear, type EquipSlot, slotTakes, turned } from '../../../shared/gearGrid';
+import type { GearGrid, GearDest, GearItem, GearView } from '../../../shared/gearView';
 import { itemIndex, weaponIndex } from '../../../shared/packs';
 import { findIn, gridsOf, rectsIn, specOf, stacksOnto } from './view';
 
@@ -18,10 +18,27 @@ export function takes(slot: EquipSlot, t: GearItem): boolean {
   return slotTakes(slot, t.gun ? { gun: weaponIndex(t.id) } : { item: itemIndex(t.id) });
 }
 
+// The outer bag counts as one whether worn or loose. Include every
+// descendant when previewing a move into another container.
+function bagHeight(grids: GearGrid[]): number {
+  let height = 1;
+  for (const g of grids) for (const [,,,item] of g.at) {
+    if (item.inside) height = Math.max(height, 1 + bagHeight(item.inside));
+  }
+  return height;
+}
+
+function boxDepth(v: GearView, box: string): number {
+  if (box === 'pockets' || box === 'stash') return 0;
+  if (!box.startsWith('bag:')) return 1;
+  const from = findIn(v, Number(box.slice(4)));
+  return from && 'box' in from ? 1 + boxDepth(v, from.box) : 1;
+}
+
 export function spotFor(v: GearView, held: Held, at: Target): Spot {
   if ('slot' in at) {
     const there = v.slots[at.slot];
-    return { dest: { slot: at.slot }, ok: takes(at.slot, held.t) && (!there || there.u === held.u) };
+    return { dest: { slot: at.slot }, ok: (!held.t.inside || bagHeight(held.t.inside) <= MAX_BAG_DEPTH) && takes(at.slot, held.t) && (!there || there.u === held.u) };
   }
   const g = gridsOf(v, at.box)[at.g];
   if (!g) return { dest: null, ok: false };
@@ -35,7 +52,8 @@ export function spotFor(v: GearView, held: Held, at: Target): Spot {
   const own = from && 'slot' in from && from.slot === at.box; // a worn rig or backpack into itself
   const contains=(grids:typeof v.pockets):boolean=>grids.some(child=>child===g || child.at.some(([,,,item])=>item.inside && contains(item.inside)));
   const children=from && 'slot' in from ? gridsOf(v,from.slot) : held.t.inside;
-  const ok = !own && !(children && contains(children)) && clear(g.w, g.h, rectsIn(g, held.u), at.x, at.y, w, h);
+  const fitsDepth = !children?.length || boxDepth(v, at.box) + bagHeight(children) <= MAX_BAG_DEPTH;
+  const ok = fitsDepth && !own && !(children && contains(children)) && clear(g.w, g.h, rectsIn(g, held.u), at.x, at.y, w, h);
   return { dest: { box: at.box as 'pockets', g: at.g, x: at.x, y: at.y, r: held.r ? 1 : 0 }, ok, rect };
 }
 

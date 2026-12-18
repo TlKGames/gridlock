@@ -4,7 +4,7 @@
 import { GUN_SLOTS } from '../../../shared/gearGrid';
 import { UNARMED, WEAPONS } from '../../../shared/packs';
 import type { HeldWeapon, Ped } from '../entities';
-import { carried, everything, fitsSlot, type Gear, type GunThing, isGun, newU, placeIn, removeWhere, stowItem, type Thing } from './gear';
+import { carried, accessible, fitsSlot, type Gear, type GunThing, isGun, newU, placeIn, removeWhere, stowItem, type Thing } from './gear';
 
 /** The weapon lists made from gear, so a list replaced elsewhere is noticed and made again. */
 const made = new WeakMap<Ped, HeldWeapon[]>();
@@ -15,7 +15,7 @@ export function readyThrowable(h: HeldWeapon): void {
   if (h.clip === 0 && h.ammo > 0 && WEAPONS[h.w].kind === 'thrown') { h.ammo--; h.clip++; }
 }
 
-export const gunsIn = (gear: Gear): GunThing[] => [...everything(gear)].flatMap(({ t }) => (isGun(t) ? [t] : []));
+export const gunsIn = (gear: Gear): GunThing[] => [...accessible(gear)].flatMap(({ t }) => (isGun(t) ? [t] : []));
 
 /** The ped's usable weapons, from the slots: what was in hand stays in hand if it's still there. */
 export function arm(gear: Gear, p: Ped): void {
