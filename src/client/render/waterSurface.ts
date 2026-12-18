@@ -1,3 +1,4 @@
+import { oceanOutlets } from '../../shared/world/watershed';
 import { bedField,bedGLSL } from './bedField';
 import {TIDE_RANGE,bankLine,seaHeight,MEAN_SEA,BEACH_GRADE} from '../../shared/world/coastHeight';
 import * as THREE from 'three';
@@ -86,14 +87,19 @@ export class WaterSurface {
   material(kind:WaterKind,a?:Inland){
     const valley=kind==='river'&&!!this.map.city.geography?.valley;
     const {river,shore}=this.map,linked=!!river && this.map.city.edge==='sea' && (kind==='river'||kind==='ocean');
-    const [deep,shallow,amplitude,speed,foam]=looks[linked?'ocean':kind];
+    const openings=kind==='river'||kind==='ocean'?oceanOutlets(this.map.city):[];
+    const [deep,shallow,amplitude,speed,foam]=looks[linked||openings.length?'ocean':kind];
     const mat=new THREE.MeshStandardMaterial({color:deep,roughness:.25});
     const showBed=!!this.map.city.landscape;
     mat.transparent=showBed;
     const field=a&&shoreField(a);
-    mat.customProgramCacheKey=()=>['surface',kind,valley,linked,!!field,showBed].join('-');
+    mat.customProgramCacheKey=()=>['surface',kind,valley,linked,openings.length,!!field,showBed].join('-');
     mat.onBeforeCompile=sh=>{
       if(showBed)Object.assign(sh.uniforms,bedField(this.map));
+      if(openings.length)Object.assign(sh.uniforms,{
+        outlets:{value:openings.map(o=>new THREE.Vector4(o.x,o.y,o.inX,o.inY))},
+        outletRadius:{value:new Float32Array(openings.map(o=>o.radius))},
+      });
       Object.assign(sh.uniforms,{
         bankLine:this.bank,tideShift:this.drift,seaScroll:this.scroll,waveMap:{value:this.tile},waterTime:this.clock,waterWeather:this.weather,
         waterDeep:{value:new THREE.Color(deep)},waterShelf:{value:new THREE.Color(shallow)},
@@ -140,6 +146,9 @@ export class WaterSurface {
         ${valley?'#define VALLEY':''}
         ${showBed?'#define BED_WINDOW\n'+bedGLSL:''}
         ${linked?'#define MOUTH':''}
+        ${openings.length?`#define OUTLETS ${openings.length}
+          uniform vec4 outlets[OUTLETS];
+          uniform float outletRadius[OUTLETS];`:''}
         ${field?'#define BANK_FIELD':''}
         #ifdef BODY_ocean
           varying float waterBeach;
@@ -194,6 +203,31 @@ const surfaceGLSL=`
   #elif defined(BODY_river)
     shoreDist=max(0.,min(p.y-channel.x+channel.y-vBanks.x,channel.x+channel.y-p.y-vBanks.y));
     flowDir=normalize(vec2(1.,vBanks.z));
+  #endif
+  #ifdef OUTLETS
+    // Match riverShare in the terminal cross-section's local coordinates.
+    // A coastal sheet also covers the last part of the river. Give it the
+    // same plume inside the banks, avoiding a blue strip through the mouth.
+    for(int i=0;i<OUTLETS;i++){
+      vec4 o=outlets[i];
+      vec2 rel=p-o.xy;
+      float along=dot(rel,o.zw);
+      float crossBank=dot(rel,vec2(-o.w,o.z));
+      if(along<=-mouthShape.x||along>=mouthShape.y||abs(crossBank)>=mouthShape.y)continue;
+      float sea=max(0.,-along);
+      float side=max(0.,abs(crossBank-sea*${MOUTH.deflection})-outletRadius[i]);
+      float plume=1.-smoothstep(0.,1.+sea*mouthShape.z,side);
+      #ifdef VALLEY
+        plume=1.;
+      #endif
+      float share=smoothstep(-mouthShape.x,mouthShape.y,along);
+      float ebb=clamp(tideShift*${BEACH_GRADE/TIDE_RANGE},-1.,1.);
+      fresh=plume*(share+.38*ebb*share*(1.-share));
+      #ifdef BODY_ocean
+        flowDir=-o.zw;
+      #endif
+    }
+    tuning=mix(profile,vec3(.12,.75,.32),fresh);
   #endif
   #ifdef BANK_FIELD
     vec2 bank=texture2D(shoreMap,(p-bounds.xy)/bounds.zw).rg;

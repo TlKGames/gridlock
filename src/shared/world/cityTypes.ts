@@ -141,6 +141,8 @@ export interface Lot {
    *  `premises` what it was laid out for (its zone's ZoneSpec.premises index). */
   harbour?: 'quay' | 'back';
   premises?: number;
+  /** A compact fish market retrofitted into an ordinary commercial frontage. */
+  marketInfill?: true;
   /** An airport's lot (world/airportLots.ts): what it was laid out for. No shop or home takes it. */
   airport?: 'airfield' | 'terminal' | 'tower' | 'hangar' | 'cargo' | 'landside';
   /** A terminal's gates: one door onto the apron for each stand (world/terminalLayout.ts). */

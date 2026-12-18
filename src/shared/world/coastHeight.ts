@@ -65,10 +65,10 @@ export function bankLine(z:number){
   }
   return BANK[BANK.length-1][0];
 }
-export function armored(map:CityMap,mid:number,y:number){
-  return !map.onDock(mid,y)&&!map.city.bridges.some(r=>mid>r.x0-2&&mid<r.x1+2);
+export function armored(map:CityMap,mid:number,y:number,level?:number){
+  return !map.onDock(mid,y,level)&&!map.city.bridges.some(r=>mid>r.x0-2&&mid<r.x1+2);
 }
-export function bankBed(map:CityMap,x:number,y:number){
+export function bankBed(map:CityMap,x:number,y:number,level?:number){
   const {lo,hiX,river:r}=map.shore;
   if(!r||x<lo||x>hiX||!tidal(map.city))return;
   if(map.city.islands){
@@ -80,7 +80,7 @@ export function bankBed(map:CityMap,x:number,y:number){
   if(d<0||d>1.25)return;
   const span=(hiX-lo)/Math.ceil((hiX-lo)/5);
   const mid=lo+(Math.floor((x-lo)/span)+.5)*span;
-  if(!armored(map,mid,north?r.y0+.12:r.y1-.12))return;
+  if(!armored(map,mid,north?r.y0+.12:r.y1-.12,level))return;
   for(let i=1;i<BANK.length;i++){
     const [a,h]=BANK[i-1],[b,z]=BANK[i];
     if(d<=b)return h+(z-h)*(d-a)/(b-a);

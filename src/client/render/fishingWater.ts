@@ -1,9 +1,9 @@
 import {Rng} from '../../shared/rng';
 import {FISH} from '../../shared/fishSpecies';
-import {LAND_SIGHT,offshore} from '../../shared/sim/offshore';
+import {openOcean} from '../../shared/sim/offshore';
 import {depthAt} from '../../shared/world/bathymetry';
 import {FishModel,fishGeometry,flatFish} from './fishModels';
-import {waterLevel} from '../../shared/world/coastHeight';
+import {MEAN_SEA,tidal,waterLevel} from '../../shared/world/coastHeight';
 import {community} from '../../shared/fishing';
 import {DEFAULT_REGION} from '../../shared/regions';
 import {affinity,readSite} from '../../shared/fishHabitat';
@@ -50,13 +50,16 @@ const CELL=7;
 function habitat(map:CityMap,gx:number,gy:number){
   const rng=new Rng(map.city.seed^Math.imul(gx,73856093)^Math.imul(gy,19349663));
   if(rng.chance(.38))return;
+  // Seed homes, routes and species at a fixed waterline. Only the per-frame
+  // visibility and swim height below should follow the current tide.
+  const level=tidal(map.city)?MEAN_SEA:undefined;
   const region=map.city.region??DEFAULT_REGION;
   for(let attempt=0;attempt<3;attempt++){
     const x=(gx+rng.next())*CELL,z=(gy+rng.next())*CELL;
-    const kind=waterAt(map,x,z);
-    if(!kind||map.marinaHeight(x,z)!==undefined||depthAt(map,x,z)<.65)continue;
-    const site=readSite(map,region,kind,x,z);
-    const deep=kind==='ocean'&&offshore(x,z)>=LAND_SIGHT;
+    const kind=waterAt(map,x,z,level);
+    if(!kind||map.marinaHeight(x,z,level)!==undefined||depthAt(map,x,z,level)<.65)continue;
+    const site=readSite(map,region,kind,x,z,level);
+    const deep=openOcean(kind,x,z);
     const choices=community(region,kind,site.river,deep).map(({f,weight})=>{
       const match=Math.min(1,site.depth/(f.depth*.3048));
       return {f,w:weight*affinity(f.id,site)*f.rate*match*(f.rare?.35:1)};
@@ -78,8 +81,8 @@ function habitat(map:CityMap,gx:number,gy:number){
     let valid=true;
     for(let k=0;k<12;k++){
       const {px,pz}=path(k*Math.PI/6,length*.5);
-      if(waterAt(map,px,pz)!==kind||map.marinaHeight(px,pz)!==undefined||
-         depthAt(map,px,pz)<clearance*2||deep!==(kind==='ocean'&&offshore(px,pz)>=LAND_SIGHT)){
+      if(waterAt(map,px,pz,level)!==kind||map.marinaHeight(px,pz,level)!==undefined||
+         depthAt(map,px,pz,level)<clearance*2||deep!==openOcean(kind,px,pz)){
         valid=false;break;
       }
     }

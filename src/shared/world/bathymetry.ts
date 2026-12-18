@@ -1,4 +1,4 @@
-import { riverDistance,bed as valleyBed } from './watershed';
+import { riverDistance,bed as valleyBed,oceanOutlets,upstream,acrossMouth } from './watershed';
 import { floodDepth } from './flood';
 import { rectContains } from '../math';
 import { out,GRADE } from './marinas';
@@ -67,12 +67,12 @@ export function inlandDepth(kind:Inland['kind'],bank:number,x:number,y:number){
 
 // World height, independent of the tide and of walkable structures overhead.
 // The same profile drives fishing soundings, wading and the near-field mesh.
-export function seaFloor(map:CityMap,x:number,y:number,kind:'river'|'ocean'){
+export function seaFloor(map:CityMap,x:number,y:number,kind:'river'|'ocean',level?:number){
   const d=riverDistance(map.city,x,y);
   if(d> -5)return valleyBed(d);
   const r=map.river,s=map.shore;
   for(const m of map.marinas)if(rectContains(m.ramp,x,y))return -out(m,x,y)*GRADE;
-  const bed=kind==='ocean'?beachBed(map.city,x,y):bankBed(map,x,y);
+  const bed=kind==='ocean'?beachBed(map.city,x,y):bankBed(map,x,y,level);
   if(bed!==undefined)return bed;
   const coast=Math.max(0,s.lo-x,x-s.hiX,s.lo-y,y-s.hiY);
   const c=r&&kind==='river'?channelOf(map):undefined;
@@ -104,7 +104,7 @@ export function seaFloor(map:CityMap,x:number,y:number,kind:'river'|'ocean'){
   if(c&&r){
     const nearNorth=y<(r.y0+r.y1)/2;
     const mid=s.lo+(Math.floor((x-s.lo)/c.step)+.5)*c.step;
-    if(armored(map,mid,nearNorth?r.y0+.12:r.y1-.12)){
+    if(armored(map,mid,nearNorth?r.y0+.12:r.y1-.12,level)){
       const beyond=Math.min(y-r.y0-1.25*north,r.y1-y-1.25*south);
       depth=.84+(depth-.84)*ease(beyond/5);
     }
@@ -124,17 +124,27 @@ export function seaFloor(map:CityMap,x:number,y:number,kind:'river'|'ocean'){
     const blend=ease((edge-APRON)/6);
     depth=edge*BEACH_GRADE*(1-blend)+depth*blend;
   }
+  // Continue the last actual river cross-section below the plume. Fade
+  // it into the ocean shelf over 40 m, keeping the navigable center deep.
+  if(map.city.geography?.valley && coast>0)for(const o of oceanOutlets(map.city)){
+    const out=-upstream(o,x,y);
+    if(out<0||out>=40)continue;
+    const bank=o.radius-Math.abs(acrossMouth(o,x,y));
+    if(bank<=-5)continue;
+    const blend=(1-ease(out/40))*ease((bank+5)/4);
+    return valleyBed(bank)*blend+(MEAN_SEA-depth)*(1-blend);
+  }
   return MEAN_SEA-depth;
 }
 
-export function depthAt(map:CityMap,x:number,y:number):number{
-  const kind=waterAt(map,x,y);
+export function depthAt(map:CityMap,x:number,y:number,level?:number):number{
+  const kind=waterAt(map,x,y,level);
   if(!kind){
     const p=poolAt(map,x,y);
     return p?poolDepth(p,x):floodDepth(map,x,y);
   }
   if(kind==='ocean'||kind==='river'){
-    if(tidal(map.city))return Math.max(0,seaHeight(map.city)-seaFloor(map,x,y,kind));
+    if(tidal(map.city))return Math.max(0,(level??seaHeight(map.city))-seaFloor(map,x,y,kind,level));
     const s=map.shore,r=map.river;
     const edge=Math.max(0,s.lo-x,x-s.hiX,s.lo-y,y-s.hiY);
     return (kind==='river'&&r?Math.min(7,.38*Math.min(y-r.y0,r.y1-y)):

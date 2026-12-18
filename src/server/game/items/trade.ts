@@ -6,7 +6,7 @@ import { ITEMS, WEAPONS } from '../../../shared/packs';
 import { type ItemOffer, Mode } from '../../../shared/protocol';
 import type { Ped, Player } from '../entities';
 import type { World } from '../world';
-import { find, type Gear, isBought, isGun, nameOf, type Thing, takeOff } from './gear';
+import { contents, find, type Gear, isBought, isGun, nameOf, type Thing, takeOff } from './gear';
 import { arm, stowThing } from './gearGuns';
 
 const setBought = (t: Thing, b: boolean) => {
@@ -40,6 +40,13 @@ export function nearPlayers(w: World, pl: Player): Player[] {
     const q = o !== pl && standing(w, o);
     return q && Math.hypot(q.body.x - p.body.x, q.body.y - p.body.y) < REACH;
   });
+}
+
+function taggedFish(t: Thing): boolean {
+  if (isGun(t)) return false;
+  if (t.catchId) return true;
+  if (t.grids) for (const {t: item} of contents(t.grids)) if (!isGun(item) && item.catchId) return true;
+  return false;
 }
 
 const label = (t: Thing, n: number) => `${nameOf(t)}${n > 1 ? ' ×' + n : ''}`;
@@ -107,7 +114,8 @@ export class Trades {
     const f = find(pl.gear, u);
     if (!f || !Number.isInteger(price) || price < 0 || price > 10_000_000) return 'Nothing there.';
     const t = f.t, k = isGun(t) ? 1 : Math.min(n, t.n);
-    const what = isGun(t) ? { id: WEAPONS[t.h.w].id, n: 1, gun: true as const } : { id: ITEMS[t.i].id, n: k };
+    const what: ItemOffer['item'] = isGun(t) ? { id: WEAPONS[t.h.w].id, n: 1, gun: true as const } : { id: ITEMS[t.i].id, n: k };
+    if (taggedFish(t)) what.taggedFish = true;
     this.offers.set(o.id, { id: randomUUID(), from: pl.id, u, n: k, price, until: this.w.time + OFFER_SECONDS, what });
     this.w.notify('info', `${pl.name} offers you ${label(t, k)} for $${price.toLocaleString('en-US')}: press I`, o);
     this.changed(o);
@@ -128,6 +136,7 @@ export class Trades {
     if (typeof this.partner(pl, seller.id) === 'string') return 'They need to be right here.';
     const f = find(seller.gear, o.u);
     if (!f || (!isGun(f.t) && f.t.n < o.n)) return 'They don\'t have it any more.';
+    if (taggedFish(f.t) !== !!o.what.taggedFish) return 'The contents changed. Ask for a new offer.';
     if (pl.cash + pl.bank < o.price) return 'Not enough money.';
     const name = label(f.t, o.n);
     const bought = o.price > 0 || isBought(f.t), expected = isGun(f.t) ? 1 : o.n;

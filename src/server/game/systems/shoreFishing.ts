@@ -5,7 +5,7 @@ import { fishBoard, type AnglerProfile } from './fishBoard';
 import { RANKINGS, totals } from '../../../shared/fishingLog';
 import { railDistance, BAITS, buyerAt, castAt, castPath, FISH, fishMarkets, inventoryFor, LINES, LOG_PAGE,
   REELS, RODS, community, temperature, type Catch, type FishCommand, type FishView, type LineState, type Tackle } from '../../../shared/fishing';
-import { LAND_SIGHT, offshore } from '../../../shared/sim/offshore';
+import { openOcean } from '../../../shared/sim/offshore';
 import { LEVEL_BAND } from '../../../shared/world/levels';
 import { depthAt } from '../../../shared/world/bathymetry';
 import { dateOf } from '../../../shared/calendar';
@@ -233,7 +233,7 @@ export class ShoreFishing {
     }
     const live=this.active.get(pl);
     const reading=spot&&readWater(w.map,w.settings.region,spot.kind,spot.x,spot.y,this.temp(spot.kind),w.gameMinutes);
-    if(reading && water && b && offshore(b.x,b.y)>=LAND_SIGHT)reading.deep=true;
+    if(reading && b && openOcean(water,b.x,b.y))reading.deep=true;
     const saved=live?.rig??pl.fishing?.setups?.[hand]??pl.fishing?.tackle;
     pl.send({t:'fish',view:{setup,hand,rods,stats:setup?totals(entries):undefined,commercial:!!pl.fleet,market,kind:spot?.kind,reading,river:reading?.river,bearing:spot?.angle??0,
       tide:tidal(w.city)?tideLabel(w.gameMinutes):undefined,region:w.settings.region,temp:reading?.temp??this.temp('ocean'),stock:stock(pl),available:this.available(pl),configured:hand>=0 && saved?.rod===hand,deployed:!!live,
@@ -272,7 +272,7 @@ export class ShoreFishing {
     if(!free(pl))return this.reply(pl,'Free an inventory cell for your catch.');
     const angle=msg.aim!;
     const boat=this.boat(pl);
-    const deep=!!boat && offshore(b.x,b.y)>=LAND_SIGHT;
+    const deep=!!boat && openOcean(waterAt(w.map,b.x,b.y),b.x,b.y);
     if(deep && !community(w.settings.region,'ocean',0,true).length)
       return this.reply(pl,'Freshwater region. Return toward mainland for lake fish.');
     if(deep && (t.rod!==1 || t.reel!==1 || LINES[t.line].test<50))

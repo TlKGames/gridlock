@@ -117,6 +117,27 @@ function index(w:Watershed,rows:Station[]){
   indices.set(w,cells);
   return cells;
 }
+// The last surveyed cross-section is open on a sea edge. Other endpoints
+// continue upstream through the countryside. Keep the exact tangent, including
+// diagonal approaches, for both the fishing simulation and the surface shader.
+export type Outlet = Point & {inX:number;inY:number;radius:number};
+const openings=new WeakMap<City,Outlet[]>();
+export function oceanOutlets(c:City):readonly Outlet[]{
+  let rows=openings.get(c);
+  if(rows)return rows;
+  rows=[];
+  const v=c.geography?.valley;
+  if(v && c.edge==='sea')for(const end of [false,true]){
+    if(c.geography?.edges?.[end?v.to:v.from]!=='ocean')continue;
+    const p=v.channel[end?v.channel.length-1:0],sign=end?-1:1;
+    rows.push({x:p.x,y:p.y,inX:sign*p.ny,inY:-sign*p.nx,radius:p.radius});
+  }
+  openings.set(c,rows);
+  return rows;
+}
+export const upstream=(o:Outlet,x:number,y:number)=>(x-o.x)*o.inX+(y-o.y)*o.inY;
+export const acrossMouth=(o:Outlet,x:number,y:number)=>(y-o.y)*o.inX-(x-o.x)*o.inY;
+
 // Signed metres inside the nominal bank, positive towards the thalweg.
 export function riverDistance(c:City,x:number,y:number){
   const w=c.geography?.valley;
@@ -130,6 +151,11 @@ export function riverDistance(c:City,x:number,y:number){
     const t=Math.max(0,Math.min(1,((x-p.x)*dx+(y-p.y)*dy)/(dx*dx+dy*dy)));
     const d=(x-p.x-t*dx)**2+(y-p.y-t*dy)**2;
     if(d<best){best=d;radius=p.radius+t*(q.radius-p.radius);}
+  }
+  // A clamped segment normally has a semicircular end cap. Beyond the
+  // outlet the ocean supplies the floor and water, never a closing bank.
+  if(x<64||y<64||x>W-64||y>H-64)for(const o of oceanOutlets(c)){
+    if(Math.abs(x-o.x)<80&&Math.abs(y-o.y)<80&&upstream(o,x,y)<-1e-6)return -Infinity;
   }
   return radius-Math.sqrt(best);
 }

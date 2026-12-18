@@ -2,6 +2,7 @@
 // stable. At the horizon the sea scrolls under the hull instead of storing miles.
 import { MAP_H, MAP_W } from '../world/worldSpec';
 import type { VehicleSpec } from '../packs';
+import type { WaterKind } from '../world/waterways';
 import type { Body } from './physics';
 
 export const OFFSHORE_LIMIT = 410;
@@ -10,6 +11,11 @@ export const LAND_SIGHT = 200;
 export function offshore(x:number,y:number) {
   const dx=x<0?x:Math.max(0,x-MAP_W), dy=y<0?y:Math.max(0,y-MAP_H);
   return Math.hypot(dx,dy);
+}
+
+// Generated rivers can continue through a land exit beyond the tile.
+export function openOcean(kind:WaterKind|undefined,x:number,y:number) {
+  return kind==='ocean' && offshore(x,y)>=LAND_SIGHT;
 }
 
 // Beyond sight of land normalize full cruising speed to a 15 second

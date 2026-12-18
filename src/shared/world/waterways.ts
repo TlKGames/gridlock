@@ -1,4 +1,4 @@
-import { riverDistance } from './watershed';
+import { riverDistance, oceanOutlets, upstream, acrossMouth } from './watershed';
 import { MEAN_SEA, seaHeight, TIDE_RANGE } from './coastHeight';
 import type { City } from './cityTypes';
 import type { CityMap } from './city';
@@ -18,8 +18,8 @@ export interface Inland extends Rect {kind:'lake'|'pond'|'creek';outline:Pt[]}
 export function inlandAt(waters:Inland[]|undefined,x:number,y:number) {
   if(waters) for(const a of waters) if(x>=a.x0 && x<=a.x1 && y>=a.y0 && y<=a.y1 && inPoly(a.outline,x,y)) return a;
 }
-export function waterAt(map:CityMap,x:number,y:number):WaterKind|undefined {
-  if(!map.isWater(x,y)) return;
+export function waterAt(map:CityMap,x:number,y:number,level?:number):WaterKind|undefined {
+  if(!map.isWater(x,y,level)) return;
   if(riverDistance(map.city,x,y)> -5)return 'river';
   const a=inlandAt(map.city.inland,x,y);
   if(a)return a.kind;
@@ -68,21 +68,37 @@ export function addInland(city:City) {
   city.trees=city.trees.filter(t=>!inlandAt(waters,t.x,t.y));
 }
 
-// Both ends of Bayhaven's river open directly to the coast. Measure along the
-// channel, then fan out beyond the banks. Never diffuse across nearby dry land.
+// Both the old straight river and seeded outlets use the same tidal plume.
+// Shape and tide modulation also drive waterSurface.ts.
 export const MOUTH={upstream:110,offshore:85,spread:.58,deflection:.21};
-export function riverShare(map:CityMap,x:number,y:number,kind:WaterKind,level=seaHeight(map.city)){
-  const r=map.river;
-  if(!r || map.city.edge!=='sea'||(kind!=='river'&&kind!=='ocean'))return kind==='river'?1:0;
-  const d=Math.min(x-map.shore.lo,map.shore.hiX-x);
-  if(d>0 && kind!=='river')return 0;
-  // The ebb pushes the freshwater plume offshore. Opposite mouths turn
-  // in opposite directions while the center stays pinned at the opening.
+const smooth=(t:number)=>t<=0?0:t>=1?1:t*t*(3-2*t);
+function plume(d:number,side:number,level:number){
   const ebb=Math.max(-1,Math.min(1,(MEAN_SEA-level)/TIDE_RANGE));
-  const turn=(x<map.shore.lo?1:-1)*Math.max(0,-d)*MOUTH.deflection;
-  const side=Math.max(0,Math.abs(y-(r.y0+r.y1)/2-turn)-(r.y1-r.y0)/2);
-  const smooth=(t:number)=>t<=0?0:t>=1?1:t*t*(3-2*t);
   const share=smooth((d+MOUTH.offshore)/(MOUTH.upstream+MOUTH.offshore));
   return (share+.38*ebb*share*(1-share))*
     (1-smooth(side/(1+Math.max(0,-d)*MOUTH.spread)));
+}
+export function riverShare(map:CityMap,x:number,y:number,kind:WaterKind,level=seaHeight(map.city)){
+  const r=map.river;
+  if(map.city.edge!=='sea'||(kind!=='river'&&kind!=='ocean'))return kind==='river'?1:0;
+  if(!r){
+    for(const o of oceanOutlets(map.city)){
+      const d=upstream(o,x,y);
+      if(d<=-MOUTH.offshore||d>=MOUTH.upstream)continue;
+      const across=acrossMouth(o,x,y);
+      // Use the river's real footprint inland, even where the bank curves.
+      if(kind==='river'){
+        if(Math.abs(across)<MOUTH.upstream)return plume(d,0,level);
+      }else if(d<=0){
+        const side=Math.max(0,Math.abs(across+d*MOUTH.deflection)-o.radius);
+        if(side<1-d*MOUTH.spread)return plume(d,side,level);
+      }
+    }
+    return kind==='river'?1:0;
+  }
+  const d=Math.min(x-map.shore.lo,map.shore.hiX-x);
+  if(d>0 && kind!=='river')return 0;
+  const turn=(x<map.shore.lo?1:-1)*Math.max(0,-d)*MOUTH.deflection;
+  const side=Math.max(0,Math.abs(y-(r.y0+r.y1)/2-turn)-(r.y1-r.y0)/2);
+  return plume(d,side,level);
 }

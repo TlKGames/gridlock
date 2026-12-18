@@ -4,14 +4,16 @@
 // the quay row's along the quay and the back row's behind, across the harbor's blocks; lots left
 // over are small plain premises. Each building is built to its form: a market hall or a shed fills
 // its lot, a shopfront or loft stands at the sidewalk, a shack sits small behind its tables.
-import { type Rect, rectH, rectW } from '../math';
+import { type Rect, rectH, rectW, rectContains, rectsOverlap } from '../math';
 import type { PremisesSpec, ZoneSpec } from '../packs/types';
 import type { Rng } from '../rng';
 import { PROPERTIES, ZONES } from '../packs';
 import { plainLayout } from './buildingUse';
+import type { CityMap } from './city';
+import { stallObstacles } from './fishMarket';
 import { buildInterior } from './interiors';
 import { frontPoints, type PlaceBuilder } from './placegen';
-import { type City, type Block, type Building, Dir, LAND0, LAND_X1, LAND_Y1, type Lot } from './cityTypes';
+import { type City, type Block, type Building, Dir, DIR_VEC, LAND0, LAND_X1, LAND_Y1, type Lot } from './cityTypes';
 
 /** What the lot builder lends the harbor's layout. */
 export interface LotHost {
@@ -223,6 +225,81 @@ export function completeHarbour(host: LotHost, city: City, places: PlaceBuilder)
         if (old >= 0) city.interiors[old] = inside;
         else city.interiors.push(inside);
       }
+    }
+  }
+}
+
+// When a regional plan has no usable quay, lease ordinary commercial frontage
+// beside the water. Run after all saved indices and terrain have been assigned.
+// Never replace a home, named business, studio, airport or service, or move a wall.
+export function completeFishingServices(map: CityMap, places: PlaceBuilder) {
+  const c = map.city;
+  const zone = ZONES.findIndex(z => z.id === 'harbour');
+  const specs = ZONES[zone]?.premises;
+  const pi = PROPERTIES.findIndex(p => p.id === 'bait_tackle');
+  if (!specs || pi < 0) return;
+  const tackle = specs.findIndex(p => p.id === 'bait_tackle');
+  const hall = specs.findIndex(p => p.id === 'fish_market');
+  if (tackle < 0 || hall < 0 || !specs[hall].market) return;
+  const needShop = !c.properties.some(p => p.spec === pi && p.counter);
+  const needHall = !c.lots.some(l => l.zone === zone && l.premises === hall && l.building && l.front >= 0);
+  if (!needShop && !needHall) return;
+
+  const rooms = new Map(c.interiors.map((i, n) => [i.building, n]));
+  const candidates = c.buildings.flatMap((b, bi) => {
+    const lot = c.lots[b.lot], ri = rooms.get(bi);
+    if (!lot || lot.building !== b || lot.front < 0 || lot.alley || lot.use !== 'building' ||
+        b.obb || b.gen || b.use || lot.name || lot.service !== undefined || lot.property !== undefined ||
+        lot.premises !== undefined || lot.studio !== undefined || lot.campus !== undefined ||
+        lot.airport !== undefined || lot.reserve !== undefined || ri === undefined) return [];
+    const layout = plainLayout(c.seed, lot, b);
+    if (layout !== 'office' && layout !== 'workshop') return [];
+    const span = lot.front % 2 ? rectH(b.rect) : rectW(b.rect);
+    if (span < 9) return [];
+    const {door} = frontPoints(lot);
+    if (map.isWater(door.x, door.y) || c.obstacles.some(o => rectContains(o.rect, door.x, door.y, .5))) return [];
+    let distance = Infinity;
+    for (const p of c.geography?.valley?.channel ?? []) {
+      distance = Math.min(distance, Math.hypot(p.x - door.x, p.y - door.y) - p.radius);
+    }
+    for (const p of c.inland ?? []) distance = Math.min(distance, Math.hypot(
+      Math.max(0, p.x0 - door.x, door.x - p.x1), Math.max(0, p.y0 - door.y, door.y - p.y1)));
+    return [{lot, bi, ri, door, span, distance}];
+  });
+  candidates.sort((a, b) => a.distance - b.distance || a.bi - b.bi);
+  if (needShop) {
+    for (const {lot, bi, ri} of candidates) {
+      const old = c.interiors[ri];
+      const room = buildInterior(old.place, true, bi, lot, 'shop', c.seed);
+      if (!room || old.floors.length !== room.floors.length) continue;
+      lot.zone = zone;
+      lot.premises = tackle;
+      places.addProperty(lot, pi);
+      const shop = c.properties[lot.propertyId!];
+      shop.counter = {x: room.counter.x, y: room.counter.y};
+      if (room.desk) shop.desk = {x: room.desk.x, y: room.desk.y};
+      room.place = shop;
+      c.interiors[ri] = room;
+      break;
+    }
+  }
+  if (needHall) {
+    for (const {lot, door, span} of candidates) {
+      if (lot.property !== undefined) continue;
+      const [dx, dy] = DIR_VEC[lot.front];
+      const x = door.x + 1.1 * dx, y = door.y + 1.1 * dy;
+      const ex = dx ? 2 : span / 2, ey = dy ? 2 : span / 2;
+      const apron = {x0:x-ex, x1:x+ex, y0:y-ey, y1:y+ey};
+      if (c.obstacles.some(o => rectsOverlap(o.rect, apron)) ||
+          c.trees.some(p => rectContains(apron, p.x, p.y, 1)) ||
+          c.fixtures.some(p => rectContains(apron, p.x, p.y, 2)) ||
+          map.isWater(x, y) || map.onRoad(x, y)) continue;
+      lot.zone = zone;
+      lot.premises = hall;
+      lot.marketInfill = true;
+      lot.name = specs[hall].name;
+      c.obstacles.push(...stallObstacles(c));
+      break;
     }
   }
 }

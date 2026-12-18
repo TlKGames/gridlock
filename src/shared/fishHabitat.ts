@@ -40,23 +40,23 @@ export function habitatProfile(id:string){
 
 // Sample the same half-meter lattice used by Submerged. A rising tide
 // changes the sounding and current, never the placement of rooted plants.
-export function readSite(map:CityMap,region:Region,kind:WaterKind,x:number,y:number){
-  const tideOffset=(seaHeight(map.city)-surge(map.city)-MEAN_SEA)/TIDE_RANGE;
+export function readSite(map:CityMap,region:Region,kind:WaterKind,x:number,y:number,level?:number){
+  const tideOffset=((level??(seaHeight(map.city)-surge(map.city)))-MEAN_SEA)/TIDE_RANGE;
   const tide=Math.sqrt(Math.max(0,1-tideOffset*tideOffset));
-  const river=riverShare(map,x,y,kind), coastal=kind==='river'||kind==='ocean';
-  const depth=depthAt(map,x,y),seed=map.city.seed;
+  const river=riverShare(map,x,y,kind,level), coastal=kind==='river'||kind==='ocean';
+  const depth=depthAt(map,x,y,level),seed=map.city.seed;
   const u=Math.round(x*2)/2,v=Math.round(y*2)/2;
   let grass=0,rock=0,relief=0;
   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
     const a=u+i*.5,b=v+j*.5;
-    if(waterAt(map,a,b)!==kind || (coastal && (map.marinaHeight(a,b)!==undefined||!map.isWater(a,b))))continue;
-    const h=coastal?MEAN_SEA-seaFloor(map,a,b,kind):depthAt(map,a,b);
+    if(waterAt(map,a,b,level)!==kind || (coastal && (map.marinaHeight(a,b,level)!==undefined||!map.isWater(a,b,level))))continue;
+    const h=coastal?MEAN_SEA-seaFloor(map,a,b,kind,level):depthAt(map,a,b,level);
     if(h<.31||h>4.3)continue;
     if(vegetation(kind,h,a,b,seed,region))grass++;
     else if(h>(coastal?.68:.32)&&bedNoise(seed+83,a,b)>.93)rock++;
   }
   for(const [dx,dy] of [[2,0],[-2,0],[0,2],[0,-2]]){
-    if(waterAt(map,x+dx,y+dy)===kind)relief=Math.max(relief,Math.abs(depth-depthAt(map,x+dx,y+dy)));
+    if(waterAt(map,x+dx,y+dy,level)===kind)relief=Math.max(relief,Math.abs(depth-depthAt(map,x+dx,y+dy,level)));
   }
   const mix=coastal?4*river*(1-river):0;
   const seam=mix>.45 || (kind==='river'||kind==='creek')&&relief>.38;

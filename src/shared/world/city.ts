@@ -17,7 +17,7 @@ import { lotLayout, DRIVE_WIDTH } from './parkingLayout';
 // City assembly plus spatial lookups used by physics, AI and rendering.
 import { dockRect, moorings } from './moorings';
 import { groynes, placeBeaches } from './beaches';
-import { completeHarbour } from './harbourLots';
+import { completeHarbour, completeFishingServices } from './harbourLots';
 import { stallObstacles } from './fishMarket';
 import { harbourDecks, harbourObstacles, placeHarbours } from './harbour';
 import { waterfront } from './waterfront';
@@ -260,6 +260,7 @@ export function generateCity(seed: number, options: { landscape?: Landscape; sub
   }
   // Fit the deck after all saved indices (including camps and moorings) are fixed.
   if (generation && generation.version < 8 && geography?.valley) city.northDeck = northDeck(city);
+  if (geography) completeFishingServices(map, places);
   return city;
 }
 
@@ -364,19 +365,19 @@ export class CityMap {
     return this.frontage.get(c)?.find(b=>rectContains(b.rect,x,y))??null;
   }
 
-  isWater(x: number, y: number): boolean {
+  isWater(x: number, y: number, level?: number): boolean {
     const d=riverDistance(this.city,x,y);
-    if(d> -5)return bed(d)<seaHeight(this.city)&&!linkAt(this.city,x,y,2)?.bridge;
+    if(d> -5)return bed(d)<(level??seaHeight(this.city))&&!linkAt(this.city,x,y,2)?.bridge;
     if(onLand(this.city,x,y))return false;
     if (x >= LEVEL_BAND) return false; // an upper floor: dry
-    if (x < this.shore.lo || x > this.shore.hiX || y < this.shore.lo || y > this.shore.hiY) return this.city.edge === 'sea' && !this.onDock(x, y) && (beachBed(this.city,x,y)??-Infinity)<seaHeight(this.city);
+    if (x < this.shore.lo || x > this.shore.hiX || y < this.shore.lo || y > this.shore.hiY) return this.city.edge === 'sea' && !this.onDock(x, y, level) && (beachBed(this.city,x,y)??-Infinity)<(level??seaHeight(this.city));
     const a = this.city.authored;
     if (a) return a.water.some((p) => inPoly(p, x, y)) && !this.onBridge(x, y);
     const r = this.river;
     if (r && y > r.y0 && y < r.y1) {
       const px=reliefOf(this.city)?.transform(x,y,true)?.x??x;
       for (const b of this.city.bridges) if (px >= b.x0 && px <= b.x1) return false;
-      return !this.onDock(x, y)&&(bankBed(this,x,y)??-Infinity)<seaHeight(this.city);
+      return !this.onDock(x, y, level)&&(bankBed(this,x,y,level)??-Infinity)<(level??seaHeight(this.city));
     }
     if(inlandAt(this.city.inland,x,y)) return true;
     for (const p of this.city.ponds) if (x > p.x0 && x < p.x1 && y > p.y0 && y < p.y1) return true;
@@ -384,17 +385,17 @@ export class CityMap {
     return !!this.city.terrain && groundOf(this.city.terrain, x, y).water;
   }
 
-  marinaHeight(x:number,y:number){
+  marinaHeight(x:number,y:number,level?:number){
     for(const m of this.marinas){
       if(!rectContains(m.bounds,x,y))continue;
-      const z=deckHeight(m,x,y,seaHeight(this.city));
+      const z=deckHeight(m,x,y,(level??seaHeight(this.city)));
       if(z!==undefined)return z;
     }
   }
 
-  onDock(x: number, y: number): boolean {
-    const height=this.marinaHeight(x,y);
-    return height!==undefined?height>=seaHeight(this.city):
+  onDock(x: number, y: number, level?: number): boolean {
+    const height=this.marinaHeight(x,y,level);
+    return height!==undefined?height>=(level??seaHeight(this.city)):
       this.docks.some(d => rectContains(d, x, y)) || this.decks.some(d => rectContains(d, x, y));
   }
 

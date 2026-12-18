@@ -111,6 +111,11 @@ export function drawSide(col: HTMLElement, v: GearView, icon: Icon, acts: SideAc
     const card = document.createElement('div');
     card.className = 'inv-card';
     card.innerHTML = `<div><b>${esc(o.name)}</b> offers you ${esc(s.name)}${o.item.n > 1 ? ' ×' + o.item.n : ''} for <b>$${o.price.toLocaleString('en-US')}</b></div><div class="btns"><button type="button" class="primary">Accept</button><button type="button">Decline</button></div>`;
+    if (o.item.taggedFish) {
+      const warning = document.createElement('div');
+      warning.textContent = 'Only the original angler can sell tagged fish at the fish market.';
+      card.lastElementChild!.before(warning);
+    }
     const [yes, no] = card.querySelectorAll('button');
     yes.onclick = () => acts.answer(o.id, true);
     no.onclick = () => acts.answer(o.id, false);

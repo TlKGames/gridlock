@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 767, date: '2026-12-18', title: 'Fishing towns and open river mouths', items: [
+    'Towns short on harbor space can use existing storefronts for Bait & Tackle and fish buyers. Trade offers flag tagged fish that only the original angler can sell at market.',
+    'Boats can cross from generated rivers into the sea at low and high tide. Watch the fresh water mix with salt water as the tide turns.',
+    'Rivers beyond town keep their freshwater fishing rules. Fish schools now follow the same routes regardless of the tide when you arrived.',
+  ] },
   { id: 766, date: '2026-12-18', title: 'Traffic, towing and feeder buses', items: [
     'Drivers can back up to untangle a blocked merge and pass stopped traffic near the curb. Tow trucks follow angled streets and can back into tight pickups.',
     'Feeder buses can use a longer loop when a short circuit will not fit. If your bus stays stopped for 15 seconds between stops, use Action to step onto a clear curb.',

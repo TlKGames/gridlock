@@ -25,7 +25,8 @@ import { BTN, type BuyKind, type ChoirSong, EK, type GearView, HEDGE_STEPS, type
 import type { CityMap } from '../../shared/world/city';
 import { BorderPrompt } from './border';
 import { edge,limit,bearing } from '../../shared/world/frontier';
-import { LAND_SIGHT, OFFSHORE_LIMIT, offshore, seaCourse } from '../../shared/sim/offshore';
+import { waterAt } from '../../shared/world/waterways';
+import { LAND_SIGHT, OFFSHORE_LIMIT, offshore, openOcean, seaCourse } from '../../shared/sim/offshore';
 import { REGIONS, DEFAULT_REGION } from '../../shared/regions';
 import { setDaysPerMonth } from '../../shared/calendar';
 import { formatGameDayTime, formatHudDateTime } from '../../shared/gameTime';
@@ -1563,7 +1564,8 @@ export class Game {
       ? own : null, dt, Math.max(this.weather.sky.cloud, this.weather.sky.fog));
     this.stage.applyWeather(this.weather.sky, this.weather.flash, this.dust);
     if(own && riding && this.map.city.edge==='sea' && (riding.movement==='boat'||this.map.city.exits && own.x<MAP_W+490)){
-      const d=offshore(own.x,own.y);
+      const distance=offshore(own.x,own.y);
+      const d=distance && riding.movement==='boat' && waterAt(this.map,own.x,own.y)!=='ocean'?0:distance;
       // Sea haze brings the skyline and the radar into range together.
       const fog=this.stage.scene.fog;
       if(fog && 'near' in fog && d>0){
@@ -1873,7 +1875,7 @@ export class Game {
     }
     const border=own.vid?edge(this.map.city,own.x,own.y):undefined;
     const course=own.vid && VEHICLES[you.vt]?.movement==='boat' && this.map.city.edge==='sea'
-      ? seaCourse(own.x,own.y) : border && border.d>0 ?
+      ? (openOcean(waterAt(this.map,own.x,own.y),own.x,own.y)?seaCourse(own.x,own.y):'') : border && border.d>0 ?
         (border.road?'Interstate':border.exit.kind)+' · '+border.exit.side+
         (border.exit.kind==='mountains' && VEHICLES[you.vt]?.movement==='plane' && own.alt<72 ?
           ' · Climb above 237 ft to cross' : own.vx*Math.cos(bearing(border.exit.side))+own.vy*Math.sin(bearing(border.exit.side)) < -1

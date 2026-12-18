@@ -20,10 +20,14 @@ export interface Market { front: Front; spec: MarketSpec; stalls: Spot[]; keeper
 export function markets(city: City): Market[] {
   const out: Market[] = [];
   for (const f of premisesFronts(city)) {
-    const spec = f.spec.market;
-    if (!spec) continue;
-    const m: Market = { front: f, spec, stalls: [], keepers: [], buyers: [], vans: [] };
+    const market = f.spec.market;
+    if (!market) continue;
+    // Smaller inland fronts get paired stalls on either side of the door.
+    // No delivery vans should be dispatched to a distant, unrelated quay.
     const span = f.hi - f.lo, back = f.out + Math.PI;
+    const spec = !f.lot.marketInfill ? market : {...market,
+      stalls: Math.min(market.stalls, Math.max(2, 2 * Math.floor((span - 3) / 6))), vanCount: 0};
+    const m: Market = { front: f, spec, stalls: [], keepers: [], buyers: [], vans: [] };
     for (let k = 0; k < spec.stalls; k++) {
       const a = f.lo + span * (k + 0.5) / spec.stalls;
       m.stalls.push(at(f, a, STALL.o, f.out));
@@ -41,7 +45,7 @@ export function markets(city: City): Market[] {
     });
     // Slide the whole line clear of the mole and boatyard instead of dropping end vans.
     const half = (spec.vanCount - 1) * VAN_EVERY / 2;
-    if (h && h.b - HARD_L - h.a - MOLE_W >= 2 * half + 8) {
+    if (spec.vanCount && h && h.b - HARD_L - h.a - MOLE_W >= 2 * half + 8) {
       const centre = Math.max(h.a + MOLE_W + 4 + half, Math.min(mid, h.b - HARD_L - 4 - half));
       const along = h.shore === 'n' || h.shore === 's' ? 0 : Math.PI / 2;
       for (let k = 0; k < spec.vanCount; k++) {

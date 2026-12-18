@@ -177,6 +177,11 @@ b.room.stop();
 if(typeof peer==='string') throw Error(peer);
 Object.assign(b.w.peds.get(peer.pid)!.body,newBody(b.market.x,b.market.y));
 const tag=(pl:typeof b.pl)=>[...everything(pl.gear)].find(({t})=>!isGun(t)&&t.catchId===id)!.t.u;
+// A buyer must see the original-angler restriction before paying.
+b.room.onMessage(b.pl,{t:'item',op:'offer',price:5,u:tag(b.pl),n:1,to:peer.id});
+const offer=b.room.items.trades.offerTo(peer);
+assert(offer?.item.taggedFish);
+b.room.onMessage(peer,{t:'item',op:'decline',offerId:offer.id});
 b.room.onMessage(b.pl,{t:'item',op:'give',u:tag(b.pl),n:1,to:peer.id});
 const otherCash=peer.cash;
 b.room.onMessage(peer,{t:'fish',op:'sell',id});

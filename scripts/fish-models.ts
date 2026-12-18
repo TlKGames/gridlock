@@ -4,7 +4,7 @@ import {Vector3} from 'three';
 import {FISH,community} from '../src/shared/fishing';
 import {CityMap,generateCity} from '../src/shared/world/city';
 import {waterAt,riverShare} from '../src/shared/world/waterways';
-import {waterLevel} from '../src/shared/world/coastHeight';
+import {waterLevel,setTide,seaHeight,tideAt} from '../src/shared/world/coastHeight';
 import {depthAt} from '../src/shared/world/bathymetry';
 import {LAND_SIGHT,offshore} from '../src/shared/sim/offshore';
 import {FishModel,fishPortrait,flatFish,HookedFish,catchSpecies} from '../src/client/render/fishModels';
@@ -68,6 +68,23 @@ for(const region of ['gulf','mountains','pacific','northeast','atlantic'] as con
 }
 assert.equal(waters.size,6);
 assert.equal(seen.size,FISH.length);
+// Arriving before the tide turns must give the same fish as a fresh visit.
+let sites=0,occupied=0;
+for(const {rect:r} of city.beaches??[]){
+  for(let x=r.x0+6;x<r.x1;x+=30)for(let z=r.y0+6;z<r.y1;z+=5){
+    setTide(city,0);
+    inspect(x,z);
+    setTide(city,360);
+    const retained=inspect(x,z,240);
+    school.nearby(map,eye.set(-400,2,-400),240);
+    assert.deepEqual(inspect(x,z,240),retained,'tide history at '+x+', '+z);
+    assert.equal(seaHeight(city),tideAt(360));
+    if(retained.length)occupied++;
+    sites++;
+    school.nearby(map,eye.set(-400,2,-400),240);
+  }
+}
+assert(sites>0&&occupied>0);
 school.dispose();
 assert.equal(school.children.length,0);
-console.log({portraits:pictures.size,samples,waters,observed:seen.size});
+console.log({portraits:pictures.size,samples,waters,observed:seen.size,sites,occupied});
