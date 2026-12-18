@@ -1,3 +1,4 @@
+import { terrainCuts } from './terrainCuts';
 import { corridorMarkings } from './roadPaint';
 import { stopDistance,crossing,approach } from '../../shared/world/roadSurface';
 import {reliefOf} from '../../shared/world/districtRelief';
@@ -27,12 +28,35 @@ export function buildRoadMarkings(scene: THREE.Scene, map: CityMap, overview?: C
   const field=reliefOf(map.city);
   const tiles = new Map<number, { positions: number[]; colors: number[]; indices: number[] }>();
   const tint = new THREE.Color();
+  type Point = {x:number;y:number};
+  const mix=(p:Point,q:Point,t:number)=>({x:p.x+t*(q.x-p.x),y:p.y+t*(q.y-p.y)});
+  function polygon(points:Point[],color:string){
+    const [a,,b]=points;
+    const key=tileKey((a.x+b.x)/2,(a.y+b.y)/2);
+    let tile=tiles.get(key);
+    if(!tile){tile={positions:[],colors:[],indices:[]};tiles.set(key,tile);}
+    tint.set(color);
+    const emit=(poly:Point[])=>{
+      const i=tile.positions.length/3;
+      for(const p of poly){
+        const q=field?.transform(p.x,p.y)??p;
+        tile.positions.push(q.x,groundAt(q.x,q.y)+.005,q.y);
+        tile.colors.push(tint.r,tint.g,tint.b);
+      }
+      for(let j=2;j<poly.length;j++)tile.indices.push(i,i+j-1,i+j);
+    };
+    if(field?.mountains)terrainCuts(points,mix,emit);else emit(points);
+  }
   const rect = (x: number, y: number, w: number, h: number, color: string): void => {
     // Mipmaps average even a subpixel stripe into the distant pavement at grazing angles.
     // Use the same rectangles as the full-size paint, before any splits to follow a ramp.
     if (overview) {
       overview.fillStyle = color;
       overview.fillRect(x, y, w, h);
+    }
+    if(field?.mountains){
+      polygon([{x,y},{x,y:y+h},{x:x+w,y:y+h},{x:x+w,y}],color);
+      return;
     }
     // Over ground that isn't level (a bridge's ramp), in short pieces that follow it.
     const z = (px: number, py: number) => groundAt(px, py);
@@ -212,20 +236,13 @@ export function buildRoadMarkings(scene: THREE.Scene, map: CityMap, overview?: C
     }
   }
   if(city.geography?.valley)corridorMarkings(city,(points,color)=>{
-    const [a,,b]=points;
-    const key=tileKey((a.x+b.x)/2,(a.y+b.y)/2);
-    let tile=tiles.get(key);
-    if(!tile){tile={positions:[],colors:[],indices:[]};tiles.set(key,tile);}
-    tint.set(color);
-    const i=tile.positions.length/3;
-    if(overview){overview.beginPath();overview.moveTo(a.x,a.y);}
-    for(const p of points){
-      overview?.lineTo(p.x,p.y);
-      tile.positions.push(p.x,groundAt(p.x,p.y)+.005,p.y);
-      tile.colors.push(tint.r,tint.g,tint.b);
+    if(overview){
+      overview.beginPath();
+      overview.moveTo(points[0].x,points[0].y);
+      for(const p of points)overview.lineTo(p.x,p.y);
+      overview.closePath();overview.fillStyle=color;overview.fill();
     }
-    if(overview){overview.closePath();overview.fillStyle=color;overview.fill();}
-    tile.indices.push(i,i+1,i+2,i,i+2,i+3);
+    polygon(points,color);
   });
   for (const tile of tiles.values()) {
     const geo = new THREE.BufferGeometry();

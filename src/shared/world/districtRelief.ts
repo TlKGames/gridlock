@@ -1,3 +1,4 @@
+import { MountainGrades, GRID } from './mountainGrades';
 import { ZONES } from '../packs';
 import {SIDEWALK_W} from './cityTypes';
 import type {CityMap} from './city';
@@ -67,6 +68,7 @@ interface Pad extends Rect {height:number;block:number}
 const fields=new WeakMap<City,DistrictRelief>();
 export const reliefOf=(city:City)=>fields.get(city);
 export class DistrictRelief {
+  readonly mountains?:MountainGrades;
   readonly pads:Pad[]=[];
   readonly bends=new Map<number,Bend>();
   private ridges=new Map<number,Pad[]>();
@@ -74,7 +76,14 @@ export class DistrictRelief {
   private roads=new Map<number,Bend[]>();
   constructor(map:CityMap){
     const c=map.city;
-    const strength=(c.landscape?.elevation??65)/100;
+    let strength=(c.landscape?.elevation??65)/100;
+    if(strength && (c.geography?.valley || strength>.75)){
+      this.mountains=new MountainGrades(map, strength**2 * (c.region==='mountains'?1.15:1));
+      if(c.geography?.valley){fields.set(c,this);return;}
+      // Retain the original horizontal bends of classic towns, but do
+      // not add their old block-to-block crossfall on top of the grade.
+      strength=0;
+    }
     const home=new Set<number>(),buildable=new Set<number>();
     // Expand continuous residential areas. Exclude special sites and the
     // railway, preserving headroom and fixed service entrances.
@@ -185,6 +194,7 @@ export class DistrictRelief {
       if(x>=(MAX_FLOORS+1)*LEVEL_BAND)return 0;
       x%=LEVEL_BAND;
     }
+    if(this.mountains)return this.mountains.height(x,y);
     const cell=key(x,y);
     const ridges=this.ridges.get(cell);
     if(ridges)for(const p of ridges){
@@ -211,6 +221,15 @@ export class DistrictRelief {
     }
   }
   cuts(x:number,y:number,size:number,xs:Set<number>,ys:Set<number>){
+    if(this.mountains){
+      // Flat tiles (water, airports, etc.) keep their original two triangles.
+      for(let j=y;j<=y+size;j+=GRID)for(let i=x;i<=x+size;i+=GRID){
+        if(!this.mountains.height(i,j)&&!this.roads.has(key(x,y)))continue;
+        for(let d=GRID;d<size;d+=GRID){xs.add(x+d);ys.add(y+d);}
+        return;
+      }
+      return;
+    }
     for(const p of this.ridges.get(key(x,y))??[]){
       for(let a=p.x0;a<p.x1;a+=2)xs.add(a);
       for(let a=p.y0;a<p.y1;a+=2)ys.add(a);

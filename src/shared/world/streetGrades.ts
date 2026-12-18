@@ -21,6 +21,7 @@ export class StreetGrades {
   constructor(map:CityMap){
     const c=map.city;
     this.district=reliefOf(c);
+    if(this.district?.mountains)return;
     if(c.landscape?.elevation===0||UNIVERSE.id!=='bayhaven'||c.authored||c.terrain||!c.nodes)return;
     for(const n of c.nodes){
       const {x,y}=n;

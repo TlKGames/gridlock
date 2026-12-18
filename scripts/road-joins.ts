@@ -88,7 +88,7 @@ for(const version of [3,4,5] as const)for(const seed of version===3?[0,1,7]:[0,1
           obj.position.set(ix+32,0,iy+32);obj.updateMatrixWorld();
           meshes.set(key,obj);
         }
-        ray.set(new T.Vector3(x,10,y),new T.Vector3(0,-1,0));
+        ray.set(new T.Vector3(x,world.flightFloor(x,y)+10,y),new T.Vector3(0,-1,0));
         const hits=ray.intersectObject(meshes.get(key)!),z=world.flightFloor(x,y);
         assert(hits.some(h=>h.object instanceof T.Mesh&&h.object.geometry.getAttribute('roadBed').getX(h.face!.a)===1),'snow mask '+label);
         assert(onPavement(city,x,y)&&hits.length&&hits.every(k=>Math.abs(k.point.y-z)<.02),'ground mismatch '+label);

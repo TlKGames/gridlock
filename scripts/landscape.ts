@@ -19,7 +19,7 @@ for(const [i,elevation] of LEVELS.entries()){
   assert.equal(spread>1,!!landscape.river);
   const beach=beachContour(city.beaches![0]);
   assert.equal(Math.abs(beach.reach(beach.length*.25)-beach.depth)>1,!!landscape.coast);
-  assert.equal(g.sites.length>0,elevation>0);
+  assert.equal(g.sites.length>0 || !!field.mountains,elevation>0);
   for(const b of city.buildings){
     const r=b.rect,z=field.height(r.x0,r.y0);
     for(const x of [r.x0,r.x1])for(const y of [r.y0,r.y1]){

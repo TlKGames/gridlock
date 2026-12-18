@@ -36,20 +36,20 @@ export class FenceView {
       if (f.id.startsWith('yard/')) {
         const [x, y] = at(.5);
         // Three timber rails and capped posts fall as a unit, just like a chain-link bay.
-        for (const z of [.15, .48, .81]) boxes.add(x, z, y, dx, .27, dy, o.color);
+        for (const z of [.15, .48, .81]) boxes.add(x, groundAt(x,y)+z, y, dx, .27, dy, o.color);
         for (const t of [.06, .94]) {
           const [px, py] = at(t);
-          boxes.add(px, 0, py, .19, f.h, .19, '#694a35');
+          boxes.add(px, groundAt(px,py), py, .19, f.h, .19, '#694a35');
         }
       } else if (chain) {
         for (const t of [.25, .75]) kit.add('chain_bay', ...at(t), angle, len / 6, f.h / 2.75);
         for (const t of [.01, .99]) kit.add('chain_post', ...at(t), angle, 1, f.h / 2.75);
       } else {
         const [x, y] = at(.5);
-        boxes.add(x, 0, y, dx, f.h, dy, o.color);
+        boxes.add(x, groundAt(x,y), y, dx, f.h, dy, o.color);
         for (const t of [.01, .99]) {
           const [px, py] = at(t);
-          boxes.add(px, 0, py, .14, f.h + .12, .14, '#51606a');
+          boxes.add(px, groundAt(px,py), py, .14, f.h + .12, .14, '#51606a');
         }
       }
     }
@@ -116,8 +116,9 @@ export class FenceView {
     const turn = new THREE.Matrix4();
     if (f.alongX) turn.makeRotationX(a);
     else turn.makeRotationZ(-a);
-    turn.multiply(new THREE.Matrix4().makeTranslation(-x, 0, -y));
-    turn.premultiply(new THREE.Matrix4().makeTranslation(x, .1 * t, y));
+    const base=groundAt(x,y);
+    turn.multiply(new THREE.Matrix4().makeTranslation(-x, -base, -y));
+    turn.premultiply(new THREE.Matrix4().makeTranslation(x, base + .1 * t, y));
     const m = new THREE.Matrix4();
     for (const { mesh, index, original } of this.parts.get(f.id) ?? []) {
       mesh.setMatrixAt(index, f.down ? m.multiplyMatrices(turn, original) : original);

@@ -536,7 +536,7 @@ export class StaticWorld {
     this.withDoors = doors;
     const hit = this.raycastFlat(x0, y0, x1, y1, z, raisedGap);
     this.withDoors = false;
-    const g = terrainHit(this.terrain, x0, y0, x1, y1, z, hit ? hit.t : 1);
+    const g = terrainHit(this.terrain, x0, y0, x1, y1, z, hit ? hit.t : 1, this.grades?.district?.mountains);
     if (g === null) return hit;
     const len = Math.hypot(x1 - x0, y1 - y0) || 1;
     return { t: g, nx: -(x1 - x0) / len, ny: -(y1 - y0) / len };

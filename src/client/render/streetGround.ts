@@ -1,3 +1,5 @@
+import { terrainCuts } from './terrainCuts';
+import { GRID } from '../../shared/world/mountainGrades';
 import { gridJunction } from '../../shared/world/roadSurface';
 import { survey,onPavement } from '../../shared/world/roadSurface';
 import { cutRoads,exposed } from './roadCut';
@@ -30,6 +32,7 @@ export function streetGround(map: CityMap, X0: number, Y0: number, size: number)
   const pos: number[] = [], nrm: number[] = [], uv: number[] = [];
   const city = map.city, r = map.river;
   const grades=streetGrades(map), {xs:xc,ys:yc}=grades.cuts(X0,Y0,size);
+  const mountain=grades.district?.mountains;
   const cuts:[keyof Pick<V,'x'|'y'>,number][]=[];
   for(const x of xc)cuts.push(['x',x]);
   for(const y of yc)cuts.push(['y',y]);
@@ -201,12 +204,16 @@ export function streetGround(map: CityMap, X0: number, Y0: number, size: number)
       vs = out;
       if (vs.length < 3) return;
     }
-    if(cuts.length)split(vs,0);
+    if(mountain && cuts.length)terrainCuts(vs,interpolate,emit);
+    else if(cuts.length)split(vs,0);
     else emit(vs);
   }
 
   // Keep paint coordinates and curb heights on both halves. A long road
   // polygon can otherwise span a whole crest without a vertex on it.
+  function interpolate(p:V,q:V,t:number){
+    return at(p.x+t*(q.x-p.x),p.y+t*(q.y-p.y),p.h+t*(q.h-p.h),p.sx+t*(q.sx-p.sx),p.sy+t*(q.sy-p.sy));
+  }
   function split(vs:V[],start:number):void {
     for(let j=start;j<cuts.length;j++){
       const [k,lim]=cuts[j];
@@ -218,7 +225,7 @@ export function streetGround(map: CityMap, X0: number, Y0: number, size: number)
         if(p[k]>=lim)b.push(p);
         if((p[k]-lim)*(q[k]-lim)<0){
           const t=(lim-p[k])/(q[k]-p[k]);
-          const m=at(p.x+t*(q.x-p.x),p.y+t*(q.y-p.y),p.h+t*(q.h-p.h),p.sx+t*(q.sx-p.sx),p.sy+t*(q.sy-p.sy));
+          const m=interpolate(p,q,t);
           a.push(m);b.push(m);
         }
       }
@@ -229,7 +236,7 @@ export function streetGround(map: CityMap, X0: number, Y0: number, size: number)
   function emit(vs:V[]){
     // Miter the sloping sidewalk corners along their ridge. A fan across
     // the other diagonal would cut through it at two of the four corners.
-    if(cuts.length&&vs.length===4&&hint.y>0){
+    if(!mountain&&cuts.length&&vs.length===4&&hint.y>0){
       const gap=(i:number)=>{
         const a=vs[i],b=vs[i+2];
         return Math.abs(grades.survey((a.x+b.x)/2,(a.y+b.y)/2)-
@@ -263,7 +270,8 @@ export function streetGround(map: CityMap, X0: number, Y0: number, size: number)
     e1.set(b.x - a.x, h(b) - h(a), b.y - a.y);
     e2.set(c.x - a.x, h(c) - h(a), c.y - a.y);
     e1.cross(e2);
-    if (e1.lengthSq() < 1e-12) return;
+    // Diagonals close to a junction can leave a valid sub-millimetre sliver.
+    if (e1.lengthSq() < 1e-20) return;
     if (e1.dot(hint) < 0) { e1.negate(); [b, c] = [c, b]; }
     e1.normalize();
     if(city.geography?.valley){
@@ -273,7 +281,13 @@ export function streetGround(map: CityMap, X0: number, Y0: number, size: number)
     for (const p of [a, b, c]) {
       const shifted=grades.district?.transform(p.x,p.y);
       pos.push((shifted?.x??p.x) - cx, h(p), (shifted?.y??p.y) - cy);
-      nrm.push(e1.x, e1.y, e1.z);
+      if(mountain && hint.y>0 && a.h===b.h && b.h===c.h){
+        // Smooth light across chunk seams. Leave curb faces and ramps crisp.
+        const dx=mountain.height(p.x-GRID,p.y)-mountain.height(p.x+GRID,p.y);
+        const dz=mountain.height(p.x,p.y-GRID)-mountain.height(p.x,p.y+GRID);
+        const k=1/Math.sqrt(dx*dx+dz*dz+4*GRID*GRID);
+        nrm.push(dx*k,2*GRID*k,dz*k);
+      }else nrm.push(e1.x, e1.y, e1.z);
       // The paint sample, kept on this chunk's texture.
       uv.push(Math.min(1, Math.max(0, (p.sx - X0) / size)), 1 - Math.min(1, Math.max(0, (p.sy - Y0) / size)));
     }

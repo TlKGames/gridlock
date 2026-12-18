@@ -1,3 +1,4 @@
+import { GRID } from '../../shared/world/mountainGrades';
 import {streetGrades} from '../../shared/world/streetGrades';
 // The continuous street painting, clipped at the quay and split on exactly the local terrain grid.
 // A loaded tile takes over its two triangles. Both textures still blend on that tile's one surface.
@@ -33,7 +34,7 @@ export class GroundAtlas extends THREE.PlaneGeometry {
       normal.setXYZ(v, 0, 1, 0);
       uv.setXY(v, (x - lo) / (hiX - lo), (hiY - z) / (hiY - lo));
     }
-    if (map && (map.river || streetGrades(map).sites.length)) this.addRamps(map, lo, hiX, hiY);
+    if (map && (map.river || streetGrades(map).sites.length || streetGrades(map).district?.mountains)) this.addRamps(map, lo, hiX, hiY);
     this.index!.setUsage(THREE.DynamicDrawUsage);
   }
 
@@ -61,6 +62,10 @@ export class GroundAtlas extends THREE.PlaneGeometry {
     // Replace the flat pair of triangles, including in depressions. Retain
     // the original six index slots so tile streaming can switch both ways.
     const grades=streetGrades(map);
+    const mountain=grades.district?.mountains;
+    // Share vertices across the whole lattice, including tile boundaries.
+    // Only indices are switched off when a detailed tile streams in.
+    const vertices=mountain?new Int32Array(mountain.z.length):undefined;
     if(grades.sites.length||grades.district)for(let j=0;j<this.rows;j++)for(let i=0;i<this.columns;i++){
       const x=(i+this.i0)*CHUNK,y=(j+this.j0)*CHUNK;
       const {xs,ys}=grades.cuts(x,y,CHUNK);
@@ -68,6 +73,24 @@ export class GroundAtlas extends THREE.PlaneGeometry {
       const key=j*this.columns+i, pieces=this.ramps.get(key)??[];
       this.graded.add(key);this.ramps.set(key,pieces);
       indices.fill(0,key*6,key*6+6);
+      if(mountain && vertices){
+        const first=(y/GRID)*mountain.cols+x/GRID;
+        for(let v=0;v<=CHUNK/GRID;v++)for(let u=0;u<=CHUNK/GRID;u++){
+          const k=first+v*mountain.cols+u;
+          if(!vertices[k]){
+            const px=Math.max(lo,Math.min(hiX,x+u*GRID)),py=Math.max(lo,Math.min(hiY,y+v*GRID));
+            vertices[k]=pos.length/3;
+            const q=grades.district?.transform(px,py);
+            pos.push((q?.x??px)-(lo+hiX)/2,mountain.z[k],(q?.y??py)-(lo+hiY)/2);
+            uv.push((px-lo)/(hiX-lo),(hiY-py)/(hiY-lo));
+          }
+          if(!v||!u)continue;
+          const a=vertices[k-mountain.cols-1],b=vertices[k-mountain.cols],d=vertices[k-1];
+          pieces.push(indices.length);
+          indices.push(a,d,b,d,vertices[k],b);
+        }
+        continue;
+      }
       xs.unshift(Math.max(lo,x));xs.push(Math.min(hiX,x+CHUNK));
       ys.unshift(Math.max(lo,y));ys.push(Math.min(hiY,y+CHUNK));
       for(let v=1;v<ys.length;v++)for(let u=1;u<xs.length;u++){

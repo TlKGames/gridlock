@@ -144,6 +144,7 @@ export const CHECKS = [
   { script: 'boats', covers: ['src/shared/sim/{boat,offshore}.ts','src/client/hud/bigMap.ts','src/client/render/coastalWater.ts'] },
   { script: 'district-relief', covers: ['src/shared/world/districtRelief.ts','src/client/{hud/mapLayers,game/route}.ts','src/server/game/mapStats.ts'] },
   { script: 'street-grades', covers: ['src/shared/world/{alignment,streetGrades,pavement,collision}.ts','src/client/render/{streetGround,groundAtlas,streetDrainage,cityScene}.ts'] },
+  { script: 'mountain-grades', covers: ['src/shared/world/mountainGrades.ts','src/client/render/{terrainCuts,groundAtlas,streetGround,groundDetail,roadMarkings}.ts'] },
   { script: 'town-worker', weight: 5, covers: ['src/server/{roomWorker,workerRoom,crossing}.ts'] },
   { script: 'town-travel', weight: 8, covers: ['src/server/crossing.ts','src/shared/world/frontier.ts','src/client/{game/border,render/frontier}.ts'] },
   { script: 'road-joins', weight: 5, covers: ['src/shared/world/roadSurface.ts','src/client/render/{roadCut,roadPaint,streetGround,roadMarkings}.ts'] },

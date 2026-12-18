@@ -170,17 +170,19 @@ const LOOK = 2, ENDS = 1.5, CLEAR = 0.15;
  * Where the ground first rises over the line from (x0, y0) to (x1, y1), each end z above its own
  * ground (a fraction along it, before `until`), or null if nothing in between stands in the way.
  */
-export function terrainHit(t: Terrain | undefined, x0: number, y0: number, x1: number, y1: number, z: number, until = 1): number | null {
-  if (!t) return null;
+export function terrainHit(t: Terrain | undefined, x0: number, y0: number, x1: number, y1: number, z: number, until = 1,
+    hills?: {height(x:number,y:number):number}): number | null {
+  if (!t && !hills) return null;
   const len = Math.hypot(x1 - x0, y1 - y0);
   if (len <= ENDS * 2) return null;
-  const z0 = groundZ(t, x0, y0) + z, z1 = groundZ(t, x1, y1) + z;
+  const surface=(x:number,y:number)=>hills?hills.height(x,y):groundZ(t,x,y);
+  const z0 = surface(x0,y0) + z, z1 = surface(x1,y1) + z;
   const n = Math.ceil(len / LOOK), lo = ENDS / len, hi = Math.min(until, 1 - ENDS / len);
   for (let k = 1; k < n; k++) {
     const f = k / n;
     if (f < lo) continue;
     if (f > hi) break;
-    if (groundZ(t, x0 + (x1 - x0) * f, y0 + (y1 - y0) * f) > z0 + (z1 - z0) * f + CLEAR) return f;
+    if (surface(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f) > z0 + (z1 - z0) * f + CLEAR) return f;
   }
   return null;
 }

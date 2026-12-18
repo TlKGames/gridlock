@@ -1,3 +1,4 @@
+import { groundAt } from '../../shared/world/terrain';
 // The industrial kit (street audit B2; art/industrial.py) laid out on the city. On every shed's street
 // front: a steel hood over each of the roller shutters the building shader paints (one every 9 m,
 // render/buildingStreetFloor.ts), its guide channels and push-button box, an LED wall pack over it
@@ -65,6 +66,7 @@ export class Kit {
   /** Model `id` at ground point (x, y), raised `z`, its +X out along world angle `angle`; `along`
    *  stretches it along the wall (its Blender Y), `up` heightwise. */
   add(id: string, x: number, y: number, angle: number, along = 1, up = 1, z = 0): void {
+    z += groundAt(x,y);
     for (const p of this.parts(id) ?? []) { p.batch.owner = this.owner; p.batch.add(x, z, y, 1, up, along, p.color, -angle); }
   }
 

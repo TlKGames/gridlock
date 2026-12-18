@@ -142,8 +142,9 @@ export class Storefronts {
     // Door center on the wall (place.x/y sits just outside the door).
     const wx = place.x - dx * 0.9, wy = place.y - dy * 0.9;
     const doorW = garage ? Math.min(6, facadeLen * 0.5) : 2.2, doorH = garage ? 3.4 : 2.6;
+    const base = groundAt((b.x0+b.x1)/2,(b.y0+b.y1)/2);
     const frame = (tint: string, x: number, y: number, z: number, sx: number, sy: number, sz: number) =>
-      this.frames.add(lot.id, tint, x, y, z, sx, sy, sz);
+      this.frames.add(lot.id, tint, x, base+y, z, sx, sy, sz);
     if (place.counter) {
       // Walk-in: an open doorway, two posts and a lintel round the 1.6 m gap in the wall (world/interiors.ts).
       for (const s of [-1, 1]) {
@@ -154,7 +155,7 @@ export class Storefronts {
     } else {
       // Doorway: frame + glowing opening (a roller door for drive-in services).
       frame(color, wx + dx * 0.12, 0, wy + dy * 0.12, along ? doorW + 0.5 : 0.25, doorH + 0.3, along ? 0.25 : doorW + 0.5);
-      this.openings.add(lot.id, garage ? '#2b2a27' : '#ffd9a0', wx + dx * 0.26, 0, wy + dy * 0.26, along ? doorW : 0.06, doorH, along ? 0.06 : doorW);
+      this.openings.add(lot.id, garage ? '#2b2a27' : '#ffd9a0', wx + dx * 0.26, base, wy + dy * 0.26, along ? doorW : 0.06, doorH, along ? 0.06 : doorW);
     }
     if (garage && WORLD.modern) {
       for (let k = 0; k < 6; k++) frame('#8f9296', wx + dx * 0.3, 0.4 + k * 0.5, wy + dy * 0.3, along ? doorW : 0.04, 0.06, along ? 0.04 : doorW);
@@ -188,20 +189,20 @@ export class Storefronts {
     if (!garage) this.glows.push({ x: wx + dx * 2.4, y: wy + dy * 2.4, r: 1, g: 0.8, b: 0.5, size: 5 });
     if (awned) {
       const curb = this.city.blocks[lot.block]?.rect ?? lot.rect;
-      this.awnings.add({ b, curb, dx, dy, door: along ? wx : wy, doorH, text, color, seed: lot.id });
+      this.awnings.add({ b, curb, dx, dy, door: along ? wx : wy, doorH: base+doorH, text, color, seed: lot.id });
       return;
     }
     // It hangs over the sidewalk, so it opens up over the player (playerFade.ts).
     const sign = playerFade.wrap(new THREE.MeshBasicMaterial({ map: signTexture(text, color, readableInk(color)) }));
     const board = new THREE.Mesh(flatGeo, sign);
-    board.position.set(sx, doorH + 1.4, sy);
+    board.position.set(sx, base + doorH + 1.4, sy);
     board.scale.set(w, 1, h);
     if (!along) board.rotation.y = dx > 0 ? Math.PI / 2 : -Math.PI / 2;
     markBuilding(board, lot.id);
     this.scene.add(board);
     this.flat.push(board);
-    this.backings.add(lot.id, '#2a2c30', sx, doorH + 1.25, sy, along ? w + 0.2 : h + 0.2, 0.14, along ? h + 0.2 : w + 0.2);
-    this.standing(text, color, along, dx, dy, along ? mid : fcx, along ? fcy : mid, facadeLen, doorH, along ? wx : wy, doorW, b);
+    this.backings.add(lot.id, '#2a2c30', sx, base + doorH + 1.25, sy, along ? w + 0.2 : h + 0.2, 0.14, along ? h + 0.2 : w + 0.2);
+    this.standing(text, color, along, dx, dy, along ? mid : fcx, along ? fcy : mid, facadeLen, base + doorH, along ? wx : wy, doorW, b);
   }
 
   /** The signs you read standing in the street (seen out of your own eyes; from above the flat
@@ -281,7 +282,7 @@ export class Storefronts {
     if (night < 0.05) return;
     for (const g of this.glows) {
       if (g.x < v.x0 || g.x > v.x1 || g.y < v.y0 || g.y > v.y1) continue;
-      layer.put(g.x, g.y, 0.07, g.size, 1, 0, g.r, g.g, g.b, 0.35 * night);
+      layer.put(g.x, g.y, groundAt(g.x,g.y) + 0.07, g.size, 1, 0, g.r, g.g, g.b, 0.35 * night);
     }
   }
 }

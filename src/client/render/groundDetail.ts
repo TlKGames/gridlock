@@ -48,18 +48,19 @@ export function withGroundDetail<M extends THREE.Material>(mat: M, overview?: Gr
     trackUniforms(sh);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
-        varying vec3 vGroundW; varying float vCurb;
+        varying vec3 vGroundW; varying float vCurb, vBank;
         ${bedMask?'attribute float roadBed; varying float vRoadBed;':''}
         ${overview ? 'uniform float uGroundTime, uHeightStart;' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         ${overview ? `transformed.y = mix(-${KERB_H.toFixed(3)}, transformed.y, smoothstep(0.0, 0.35, uGroundTime - uHeightStart));` : ''}`)
       .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
         ${bedMask?'vRoadBed=roadBed;':''}
+        vBank = 1. - abs(normal.y);
         vCurb = 1.0 - smoothstep(0.05,0.5,abs(normal.y));
         vGroundW = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec3 vGroundW; varying float vCurb;
+        varying vec3 vGroundW; varying float vCurb, vBank;
         ${overview ? 'uniform sampler2D uGroundOverview; uniform vec4 uGroundBounds; uniform float uGroundTime, uGroundStart;' : ''}
         ${river?'uniform vec2 uChannel;':''}
         ${map?bedGLSL:''}
@@ -122,6 +123,16 @@ export function withGroundDetail<M extends THREE.Material>(mat: M, overview?: Gr
             }
             diffuseColor.rgb = mix(c, detail, fade);
           }
+        }
+        // Soil on cut slopes gives way to weathered rock. Both sides of
+        // the streaming boundary use the same world-space strata.
+        if (vBank > .032 && vCurb < .1) {
+          float grain = gdNoise(vGroundW.xz*.34);
+          float stone = smoothstep(.06,.245,vBank+.045*(grain-.5));
+          float layer = gdNoise(vec2(vGroundW.y*.84+grain*.52,dot(vGroundW.xz,vec2(.08,.11))));
+          vec3 cut = mix(vec3(.235,.182,.116),vec3(.195,.188,.166),stone);
+          cut *= .75+.31*layer+.18*grain;
+          diffuseColor.rgb = mix(diffuseColor.rgb, cut, .87*smoothstep(.032,.185,vBank));
         }
         // Snow lying: lawns first, the road last (seasonLook.ts).
         diffuseColor.rgb = snowGround(diffuseColor.rgb, vGroundW.xz, gdGrass);`)

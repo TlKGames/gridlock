@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 760, date: '2026-12-18', title: 'Mountain roads', items: [
+    'Mountainous towns have higher ridges and longer climbs. Roads cut across hillsides with graded bends, rounded shoulders and exposed rock on steep slopes.',
+    'Road markings follow the pavement over crests. Storefronts, fences and industrial fixtures rise with their lots.',
+  ] },
   { id: 759, date: '2026-12-18', title: 'Windows along the street', items: [
     'Distant windows show shaded rooms instead of bright rectangles. As you walk past trailers and storefronts, the view blends into the furnished interior and the frames keep their color.',
   ] },
