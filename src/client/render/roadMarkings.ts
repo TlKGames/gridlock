@@ -1,3 +1,4 @@
+import { stopDistance,crossing,approach } from '../../shared/world/roadSurface';
 import {reliefOf} from '../../shared/world/districtRelief';
 import { ZONES } from '../../shared/packs';
 import { paintedCurbs } from '../../shared/world/driveway';
@@ -69,8 +70,10 @@ export function buildRoadMarkings(scene: THREE.Scene, map: CityMap, overview?: C
     // No paint down a trail or a back alley (world/alleys.ts).
     if (s.trail || s.alley) continue;
     const a = city.nodes[s.a], b = city.nodes[s.b], horizontal = s.axis === 'h';
-    const start = horizontal ? s.x0 + a.wv / 2 + 0.5 : s.y0 + a.wh / 2 + 0.5;
-    const end = horizontal ? s.x1 - b.wv / 2 - 0.5 : s.y1 - b.wh / 2 - 0.5;
+    const back=(n:typeof a)=>Math.max((horizontal?n.wv:n.wh)/2+.5,stopDistance(city,s,n)??0);
+    const start=(horizontal?s.x0:s.y0)+back(a);
+    const end=(horizontal?s.x1:s.y1)-back(b);
+    if(end<=start)continue;
     // Coordinates along/across the road. Bridge decks provide their own raised paint.
     const strip = (from: number, to: number, side: number, width: number, color: string) => {
       if (to <= from) return;
@@ -94,10 +97,10 @@ export function buildRoadMarkings(scene: THREE.Scene, map: CityMap, overview?: C
       }
     }
     // A graph node can split one continuous road even when there is no side street.
-    const through = (node: typeof a) => node.segs.length === 2 && !node.lights &&
+    const through = (node: typeof a) => stopDistance(city,s,node)===0 || node.segs.length === 2 && !node.lights &&
       !hasStopSign(node, s.axis) && node.segs.every(id => {
         const other = city.segs[id];
-        return other.axis === s.axis && !other.alley && !other.trail && other.lanes === s.lanes;
+        return other.ux===undefined && other.axis === s.axis && !other.alley && !other.trail && other.lanes === s.lanes;
       });
     const paintStart = through(a) ? (horizontal ? a.x : a.y) : start;
     const paintEnd = through(b) ? (horizontal ? b.x : b.y) : end;
@@ -143,9 +146,11 @@ export function buildRoadMarkings(scene: THREE.Scene, map: CityMap, overview?: C
     if (a.lights || hasStopSign(a, s.axis)) strip(near, near + barWidth, horizontal ? -0.2 - lanes : 0.2, lanes, WHITE);
     if (b.lights || hasStopSign(b, s.axis)) strip(far - barWidth, far, horizontal ? 0.2 : -0.2 - lanes, lanes, WHITE);
     for (const n of [a, b]) {
-      if (!n.lights) continue;
+      const mixed=stopDistance(city,s,n)!==undefined;
+      const base=mixed?Math.max(approach(city,s,n).trim,(horizontal?n.wv:n.wh)/2+.5):0;
+      if (mixed?!crossing(s,n,base):!n.lights) continue;
       const direction = n === a ? 1 : -1;
-      const edge = (horizontal ? n.wv : n.wh) / 2 + 0.3;
+      const edge = mixed?base+.2:(horizontal ? n.wv : n.wh) / 2 + 0.3;
       const at = (horizontal ? n.x : n.y) + direction * edge - (direction < 0 ? 2.4 : 0);
       for (let off = -s.width / 2 + 0.6; off < s.width / 2 - 0.6; off += 1.2) {
         strip(at, at + 2.4, off, 0.6, CROSSWALK);

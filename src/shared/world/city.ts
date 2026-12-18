@@ -1,3 +1,4 @@
+import { onPavement,survey,project } from './roadSurface';
 import { roadAt } from './pavement';
 import { plantBanks,linksNear,linkAt,riverDistance,bed,mouths } from './watershed';
 import {marinaSites,deckHeight,type Marina} from './marinas';
@@ -74,7 +75,7 @@ export function generateCity(seed: number, options: { landscape?: Landscape; sub
   if (WORLD.map) return buildAuthoredCity(WORLD.map, seed);
   const rng = new Rng(seed);
   const generation = UNIVERSE.id === 'bayhaven' ? cleanLandscape(options.landscape).generation : undefined;
-  const geography = generation && seed !== 1337 ? cityPlan(seed,generation.region,generation.version===3?cleanLandscape(options.landscape).river:undefined) : undefined;
+  const geography = generation && seed !== 1337 ? cityPlan(seed,generation.region,generation.version>=3?cleanLandscape(options.landscape).river:undefined,generation.version>=4) : undefined;
   const omit = new Set(generation?.omit);
   const { layout, nodes, segs, bridges } = streetNetwork(rng,geography,omit);
   // A railway (world/railgen.ts); an elevated one is a way.
@@ -345,7 +346,7 @@ export class CityMap {
 
   /** True when (x,y) lies on a road surface (not sidewalk/lot). */
   onRoad(x: number, y: number): boolean {
-    if(edge(this.city,x,y)?.road||linkAt(this.city,x,y))return true;
+    if(edge(this.city,x,y)?.road||onPavement(this.city,x,y))return true;
     if(this.city.geography?.valley && this.city.cellBlock[this.cellAt(x,y)]===-1)return roadAt(this,x,y);
     // A hand-made map: on one of its roads (world/authored.ts).
     if (this.city.authored) return this.roadUnder(x, y, false) !== null;
@@ -408,6 +409,11 @@ export class CityMap {
     for (const si of links?[...near,...links.map(s=>s.id)]:near) {
       const s = this.city.segs[si];
       if (s.ux !== undefined) {
+        if(this.city.geography?.valley){
+          const {d2,t}=project(survey(this.city).roads.get(si)!,x,y);
+          if(d2<bd){bd=d2;best=s;bt=t;}
+          continue;
+        }
         // A road at an angle (a hand-made map): project onto it.
         const len = segLength(s), t = Math.max(0, Math.min(len, (x - s.x0) * s.ux + (y - s.y0) * s.uy!));
         const d = (s.x0 + s.ux * t - x) ** 2 + (s.y0 + s.uy! * t - y) ** 2;

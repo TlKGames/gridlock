@@ -1,7 +1,8 @@
+import { KERB_H } from './roadSurface';
 import { linkAt,riverDistance,bed,deckHeight as roadDeck } from './watershed';
 import { surge, floodLevel } from './flood';
 import {channelOf,beachContour} from './shoreContours';
-import {onLand,edge,center,borderHeight} from './frontier';
+import {onLand,edge,center,borderHeight,highwaySection,shoreStart} from './frontier';
 import {islandHeight} from './riverIslands';
 import {reliefOf} from './districtRelief';
 // Heights relative to the promenade. Each city owns its own clock, including
@@ -91,8 +92,10 @@ export function coastLift(map:CityMap,x:number,y:number){
   const {lo,hiX,hiY,river}=map.shore;
   if(x>=LEVEL_BAND||!tidal(map.city))return 0;
   if(map.city.geography?.valley){
+    const exit=edge(map.city,x,y);
+    if(exit?.road&&exit.d>=shoreStart())return highwaySection(exit.exit,exit.d).z;
     const road=linkAt(map.city,x,y,2);
-    if(road)return roadDeck(road,(x-road.x0)*road.ux!+(y-road.y0)*road.uy!);
+    if(road)return road.bridge?roadDeck(road,(x-road.x0)*road.ux!+(y-road.y0)*road.uy!)+KERB_H:0;
     const d=riverDistance(map.city,x,y);
     if(d> -5)return bed(d);
   }

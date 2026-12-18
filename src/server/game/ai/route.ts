@@ -1,3 +1,4 @@
+import { stopDistance } from '../../../shared/world/roadSurface';
 import {closedRoad} from '../../../shared/world/flood';
 // A* over the road node graph, plus lane geometry helpers.
 import { LANE_W, type RoadNode, type Segment } from '../../../shared/world/cityTypes';
@@ -16,8 +17,10 @@ export function laneOf(w: World, seg: Segment, dir: 1 | -1, lane: number): LaneP
   const hx=dir*(seg.ux??(seg.axis==='h'?1:0)), hy=dir*(seg.uy??(seg.axis==='v'?1:0));
   const rx = -hy, ry = hx;
   const off = (Math.min(lane, seg.lanes - 1) + 0.5) * LANE_W;
-  const halfFrom = (seg.axis === 'h' ? from.wv : from.wh) / 2 + 1;
-  const halfTo = (seg.axis === 'h' ? to.wv : to.wh) / 2 + (to.lights ? 3.6 : 1.5);
+  const limit=Math.hypot(seg.x1-seg.x0,seg.y1-seg.y0)*.47;
+  const entry=stopDistance(w.city,seg,from),exit=stopDistance(w.city,seg,to);
+  const halfFrom = entry!==undefined?Math.min(limit,entry):(seg.axis === 'h' ? from.wv : from.wh) / 2 + 1;
+  const halfTo = exit!==undefined?Math.min(limit,exit+(to.segs.length>2?1:0)):(seg.axis === 'h' ? to.wv : to.wh) / 2 + (to.lights ? 3.6 : 1.5);
   return {
     sx: from.x + hx * halfFrom + rx * off, sy: from.y + hy * halfFrom + ry * off,
     ex: to.x - hx * halfTo + rx * off, ey: to.y - hy * halfTo + ry * off,

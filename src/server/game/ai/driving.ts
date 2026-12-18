@@ -1,3 +1,4 @@
+import { outward,survey,side } from '../../../shared/world/roadSurface';
 import {closedRoad,head as floodHead} from '../../../shared/world/flood';
 import { courtAt } from '../../../shared/world/garageBlock';
 import { manoeuvre } from './wreckerManoeuvre';
@@ -121,10 +122,14 @@ function extend(w: World, d: DriveState, goal?: Destination, avoidExit?: number)
   // Straight on is likeliest.
   // Choose a turn that can be made from this lane. If the road ends, use
   // the available exit instead of inventing a turn across a through lane.
+  const straight=(id:number)=>{
+    const u=outward(w.city.segs[id],node);
+    return u.x*cur.hx+u.y*cur.hy>.87;
+  };
   if (seg.lanes > 1) {
     const legal = options.filter(id => {
       const next = w.city.segs[id];
-      if (next.axis === seg.axis) return true;
+      if (straight(id)) return true;
       const outgoing = laneOf(w, next, next.a === node.id ? 1 : -1, 0);
       const right = cur.hx * outgoing.hy - cur.hy * outgoing.hx > 0;
       return right ? d.lane === seg.lanes - 1 : d.lane === 0;
@@ -133,7 +138,7 @@ function extend(w: World, d: DriveState, goal?: Destination, avoidExit?: number)
   }
   if (options.length > 1 && avoidExit !== undefined) options = options.filter(id => id !== avoidExit);
   // Straight on likeliest; seldom down a back alley (world/alleys.ts).
-  const weights = options.map((s) => (w.city.segs[s].alley ? 0.06 : w.city.segs[s].axis === seg.axis ? 2.2 : 1));
+  const weights = options.map((s) => (w.city.segs[s].alley ? 0.06 : straight(s) ? 2.2 : 1));
   let r = w.rng.next() * weights.reduce((a, b) => a + b, 0);
   let pick = options[0];
   for (let k = 0; k < options.length; k++) { r -= weights[k]; if (r <= 0) { pick = options[k]; break; } }
@@ -174,10 +179,31 @@ function extend(w: World, d: DriveState, goal?: Destination, avoidExit?: number)
   let cx: number, cy: number;
   if (next.id === seg.id) { cx = node.x + cur.hx * 4; cy = node.y + cur.hy * 4; }
   else { cx = (cur.ex + L.sx) / 2; cy = (cur.ey + L.sy) / 2; }
-  const turn = seg.axis !== next.axis || next.id === seg.id;
+  // Tangents intersect at the control point of the offset turning path.
+  if((seg.ux!==undefined||next.ux!==undefined)&&Math.abs(cross)>.01){
+    const dx=L.sx-cur.ex,dy=L.sy-cur.ey;
+    const a=(dx*L.hy-dy*L.hx)/cross,b=(cur.hx*dy-cur.hy*dx)/cross;
+    if(a>0&&b>0&&Math.max(a,b)<Math.hypot(dx,dy)*1.5){
+      cx=cur.ex+a*cur.hx;cy=cur.ey+a*cur.hy;
+    }
+  }
+  const turn = !straight(next.id);
   // Sample a quarter ellipse tangent to both lane centers. The approach
   // and exit can have different radii where the streets have different widths.
-  for (const t of [1 / 3, 2 / 3]) {
+  const link=seg.ux!==undefined?seg:next;
+  const road=w.city.geography?.valley&&link.ux!==undefined?survey(w.city).roads.get(link.id):undefined;
+  const joint=road&&(link.a===node.id?road.start:road.end);
+  if(road&&joint?.transition){
+    const dir=link===seg?d.dir:ndir;
+    const rows=dir===1?road.rows:[...road.rows].reverse();
+    const lane=link===seg?nlane:d.lane;
+    for(const row of rows){
+      const t=(link.a===node.id?row.at:road.length-row.at)/joint.run;
+      if(t<=0||t>=1)continue;
+      const blend=1-t*t*(3-2*t);
+      d.pts.push(side(row,dir*(.5+lane*blend)*LANE_W));
+    }
+  }else for (const t of [1 / 3, 2 / 3]) {
     if (seg.axis !== next.axis && seg.ux===undefined && next.ux===undefined) {
       d.pts.push(cornerPoint(cur, L, t));
       continue;

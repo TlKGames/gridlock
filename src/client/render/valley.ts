@@ -1,3 +1,6 @@
+import { withSnow } from './seasonLook';
+import { STREET,WHITE,YELLOW } from './roadPaint';
+import { KERB_H,ABUTMENT,survey } from '../../shared/world/roadSurface';
 import * as THREE from 'three';
 import type { CityMap } from '../../shared/world/city';
 import { course,offset,bed,deckHeight,type Point } from '../../shared/world/watershed';
@@ -28,7 +31,7 @@ class Ribbon {
   add(scene:THREE.Scene,fade?:BridgeFade){
     if(!this.faces.length)return;
     const m=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
-    const mesh=new THREE.Mesh(this.geometry(),fade?fade.material(m):m);
+    const mesh=new THREE.Mesh(this.geometry(),fade?fade.material(withSnow(m)):m);
     mesh.receiveShadow=true;
     scene.add(mesh);
   }
@@ -56,13 +59,16 @@ export function drawValley(scene:THREE.Scene,map:CityMap,fade:BridgeFade){
     if(i)water.row(25);
   }
   banks.add(scene);
-  const streets=new Ribbon(),bridges=new Ribbon();
-  const asphalt=new THREE.Color(0x48494a),walk=new THREE.Color(0xaaa598);
-  const white=new THREE.Color(0xe3dfc8),yellow=new THREE.Color(0xe4b443);
-  for(const s of city.segs){
-    if(s.ux===undefined)continue;
-    const x=s.ux,y=s.uy!,h=s.width/2,len=Math.hypot(s.x1-s.x0,s.y1-s.y0);
-    const mesh=s.bridge?bridges:streets;
+  // Only the elevated span needs a separate mesh. Both landings meet
+  // the same recessed, textured street surface as every other approach.
+  const bridges=new Ribbon();
+  const asphalt=new THREE.Color(STREET),walk=new THREE.Color(0xaaa598);
+  const white=new THREE.Color(WHITE),yellow=new THREE.Color(YELLOW);
+  for(const r of survey(city).roads.values()){
+    const s=r.seg;
+    if(!s.bridge)continue;
+    const x=s.ux!,y=s.uy!,h=s.width/2,len=r.length;
+    const mesh=bridges;
     const at=(t:number,u:number)=>({x:s.x0+x*t-y*u,y:s.y0+y*t+x*u});
     function strip(a:number,b:number,u:number,v:number,z:number,color:THREE.Color,top=z){
       if(b<=a)return;
@@ -74,25 +80,21 @@ export function drawValley(scene:THREE.Scene,map:CityMap,fade:BridgeFade){
         if(i)mesh.row(2);
       }
     }
-    strip(-2,len+2,-h-2,h+2,-.018,walk);
-    strip(-2,len+2,-h,h,0,asphalt);
-    const start=city.nodes[s.a].segs.length>2?7:0,end=city.nodes[s.b].segs.length>2?len-7:len;
-    if(s.bridge)strip(0,len,h+2,-h-2,-.53,walk);
+    const a=ABUTMENT,b=len-a;
+    strip(a,b,-h,h,0,asphalt);
+    strip(a,b,h+2,-h-2,-.53,walk);
     for(const sign of [-1,1]){
-      const edge=sign*(h-.4),middle=sign*.16;
-      strip(start,end,edge-.07,edge+.07,.012,white);
-      strip(start,end,middle-.065,middle+.065,.012,yellow);
-      if(!s.bridge)continue;
-      const side=sign*(h+2);
-      strip(0,len,side,side,-.53,walk,-.018);
-      strip(10,len-10,side-sign*.3,side-sign*.3,-.018,walk,.79);
-      strip(10,len-10,side,side,-.018,walk,.79);
-      strip(10,len-10,side-sign*.3,side,.79,white);
+      const edge=sign*(h-.4),middle=sign*.2;
+      strip(a,b,edge-.08,edge+.08,.009,white);
+      strip(a,b,middle-.075,middle+.075,.009,yellow);
+      const curb=sign*h,outer=sign*(h+2);
+      strip(a,b,curb,curb,0,walk,KERB_H);
+      strip(a,b,Math.min(curb,outer),Math.max(curb,outer),KERB_H,walk);
+      strip(a,b,outer,outer,-.53,walk,.79);
+      strip(a,b,outer-sign*.3,outer-sign*.3,KERB_H,walk,.79);
+      strip(a,b,outer-sign*.3,outer,.79,white);
     }
-    if(start)strip(start,start+.36,-h+.4,-.25,.016,white);
-    if(end<len)strip(end-.36,end,.25,h-.4,.016,white);
   }
-  streets.add(scene);
   bridges.add(scene,fade);
   const g=water.geometry();
   g.setAttribute('banks',new THREE.Float32BufferAttribute(flow,3));

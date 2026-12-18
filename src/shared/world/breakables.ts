@@ -1,3 +1,4 @@
+import { stopDistance } from './roadSurface';
 import {reliefOf} from './districtRelief';
 // Street furniture vehicles can knock over (packs/streetProps.ts): where the city puts it, a grid to
 // find it near a point, and what a vehicle does when it meets one. Worked out from the city alone, so
@@ -80,7 +81,7 @@ export class Breakables {
       if (road.alley || !hasStopSign(node, road.axis)) continue;
       const dir = road.b === node.id ? 1 : -1;
       const hx = dir*(road.ux??(road.axis==='h'?1:0)), hy = dir*(road.uy??(road.axis==='v'?1:0));
-      const back = (hx ? node.wv : node.wh) / 2 + 1.5, right = road.width / 2 + 0.65;
+      const back = (stopDistance(city,road,node)??((hx ? node.wv : node.wh) / 2 + .5)) + 1, right = road.width / 2 + 0.65;
       this.list.push({kind, x: node.x - hx * back - hy * right, y: node.y - hy * back + hx * right, ox: -hx, oy: -hy});
     }
     // Trash cans, dumpsters and the bulb over the door, down the back alleys.

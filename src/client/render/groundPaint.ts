@@ -1,3 +1,4 @@
+import { STREET,ARTERIAL,surfacePaint,paintCorridors } from './roadPaint';
 import { paintCanvas, type PaintCanvas, type PaintContext } from './paintCanvas';
 import { paintCourt } from './courtPaint';
 import { openings } from '../../shared/world/driveway';
@@ -21,8 +22,7 @@ import { paintSpeedways } from './speedwayPaint';
 export const CHUNK = 64;
 export const GROUND_PX = 8; // full-detail pixels per meter
 export const PREVIEW_PX = 4;
-const ASPHALT = '#3b3e43';
-const ASPHALT_ART = '#36393e';
+const ASPHALT=STREET, ASPHALT_ART=ARTERIAL;
 const WATER = '#1f4250';
 
 function roadSurface(s: Segment): string {
@@ -125,6 +125,7 @@ function* paintArea(map: CityMap, canvas: PaintCanvas, X0: number, Y0: number, w
     }
   }
   yield;
+  if(city.geography?.valley)surfacePaint(ctx,city,inView,true);
   // Roads (trails: packed dirt).
   for (const s of city.segs) {
     if(s.ux!==undefined)continue;
@@ -134,15 +135,17 @@ function* paintArea(map: CityMap, canvas: PaintCanvas, X0: number, Y0: number, w
     if (!inView(x0, y0, x1, y1)) continue;
     rect(x0, y0, x1, y1, roadSurface(s));
   }
+  if(city.geography?.valley)surfacePaint(ctx,city,inView,false);
   for (const n of city.nodes) if(!city.geography?.valley||n.segs.some(k=>city.segs[k].ux===undefined)){
     if (!inView(n.x - n.wv, n.y - n.wh, n.x + n.wv, n.y + n.wh)) continue;
-    rect(n.x - n.wv / 2, n.y - n.wh / 2, n.x + n.wv / 2, n.y + n.wh / 2, !WORLD.modern || n.segs.every((si) => city.segs[si].trail) ? TRAIL() : ASPHALT);
+    rect(n.x - n.wv / 2, n.y - n.wh / 2, n.x + n.wv / 2, n.y + n.wh / 2, !WORLD.modern || n.segs.every((si) => city.segs[si].trail) ? TRAIL() : city.geography?.valley&&n.segs.some(k=>city.segs[k].lanes>1)?ASPHALT_ART:ASPHALT);
   }
   if (WORLD.modern) for (const s of city.segs) {
     if (s.ux===undefined&&!s.trail) roadWear(ctx, s, inView);
     if (overview && s.id % 16 === 0) yield;
   }
 
+  if(city.geography?.valley)paintCorridors(ctx,city,inView);
   yield;
   // Blocks and lots.
   for (const b of city.blocks) {

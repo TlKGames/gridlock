@@ -1,3 +1,5 @@
+import { survey,onPavement } from '../../shared/world/roadSurface';
+import { cutRoads,exposed } from './roadCut';
 import {streetGrades} from '../../shared/world/streetGrades';
 // A flat town's ground chunk at street level (shared/world/pavement.ts says how high): the land at 0
 // (sidewalks, lots, parks, quays), the road a curb's height below it, and the curb the step between.
@@ -57,6 +59,7 @@ export function streetGround(map: CityMap, X0: number, Y0: number, size: number)
   const zOf = (k: Kind, x: number, y: number, mx: number, my: number): number =>
     k === 'land' ? 0 : k === 'road' ? (deck(my) ? 0 : roadZ(map, x, y)) : blockLift(map, map.blockAt(mx, my)!, x, y);
 
+  const patches=city.geography?.valley?survey(city).nearby(X0,Y0,X1,Y1):[];
   const kinds: Kind[] = [];
   for (let j = 0; j + 1 < gy.length; j++) for (let i = 0; i + 1 < gx.length; i++) {
     const mx = (gx[i] + gx[i + 1]) / 2, my = (gy[j] + gy[j + 1]) / 2, k = kindAt(mx, my);
@@ -64,6 +67,27 @@ export function streetGround(map: CityMap, X0: number, Y0: number, size: number)
     if (k === 'block') continue; // drawn whole, below
     const z = (x: number, y: number) => zOf(k, x, y, mx, my);
     hint.set(0, 1, 0);
+    if(k==='land'&&patches.length){
+      const x0=gx[i],x1=gx[i+1],y0=gy[j],y1=gy[j+1];
+      const land=cutRoads([{x:x0,y:y0},{x:x1,y:y0},{x:x1,y:y1},{x:x0,y:y1}],patches,
+        points=>poly(points.map(q=>at(q.x,q.y,-KERB_H))));
+      for(const points of land){
+        hint.set(0,1,0);
+        poly(points.map(q=>at(q.x,q.y,0)));
+        let a=points[points.length-1];
+        for(const b of points){
+          const len=Math.hypot(b.x-a.x,b.y-a.y);
+          if(len>.0001){
+            const dx=(b.y-a.y)/len,dy=(a.x-b.x)/len;
+            const x=(a.x+b.x)/2,y=(a.y+b.y)/2;
+            if(onPavement(city,x+.001*dx,y+.001*dy)&&!onPavement(city,x-.001*dx,y-.001*dy))
+              face(at(a.x,a.y,0),at(b.x,b.y,0),[0,0],[-KERB_H,-KERB_H],dx,dy,true);
+          }
+          a=b;
+        }
+      }
+      continue;
+    }
     poly([at(gx[i], gy[j], z(gx[i], gy[j])), at(gx[i + 1], gy[j], z(gx[i + 1], gy[j])), at(gx[i + 1], gy[j + 1], z(gx[i + 1], gy[j + 1])), at(gx[i], gy[j + 1], z(gx[i], gy[j + 1]))]);
   }
   // Inside the tile, join pieces at different heights. The outer edge is closed in poly(),
@@ -131,11 +155,14 @@ export function streetGround(map: CityMap, X0: number, Y0: number, size: number)
 
   /** The face along P0-P1 between side A's heights `a` and side B's `b` (at P0, P1); (dx, dy) points
    *  from A to B. Split where the two cross. */
-  function face(p0: V, p1: V, a: number[], b: number[], dx: number, dy: number): void {
+  function face(p0: V, p1: V, a: number[], b: number[], dx: number, dy: number, formed=false): void {
     const d0 = a[0] - b[0], d1 = a[1] - b[1];
     if (Math.abs(d0) < 1e-4 && Math.abs(d1) < 1e-4) return;
     const parts: [number, number][] = d0 * d1 < 0 ? [[0, d0 / (d0 - d1)], [d0 / (d0 - d1), 1]] : [[0, 1]];
-    for (const [t0, t1] of parts) {
+    const visible=patches.length&&!formed?exposed(p0,p1,patches):[[0,1]];
+    for(const [l,h] of visible)for(const [u,v] of parts){
+      const t0=Math.max(l,u),t1=Math.min(h,v);
+      if(t1-t0<1e-7)continue;
       const tm = (t0 + t1) / 2, aHigh = a[0] + (a[1] - a[0]) * tm > b[0] + (b[1] - b[0]) * tm;
       const lerp = (v: number[], t: number) => v[0] + (v[1] - v[0]) * t;
       const P = (t: number) => ({ x: p0.x + (p1.x - p0.x) * t, y: p0.y + (p1.y - p0.y) * t });

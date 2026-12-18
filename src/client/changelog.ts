@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 752, date: '2026-12-17', title: 'Smoother streets', items: [
+    'Regional roads now follow continuous curves, with tapered edges and smoother joins onto bridges and interstates.',
+    'Stop lines, crosswalks and lane arrows leave room for turning traffic at diagonal intersections. Drivers and walkers follow the new bends.',
+    'New towns avoid sharp switchbacks on connecting streets. Existing towns keep their street layouts.',
+  ] },
   { id: 751, date: '2026-12-17', title: 'Follow the river', items: [
     'New regional towns grow around winding rivers that run between different map edges. Follow the sloping banks by boat or cross on a raised bridge.',
     'Curved parkways, diagonal routes and local streets follow a different course in each seed. Existing towns keep their layouts.',

@@ -1,3 +1,4 @@
+import { KERB_H } from './roadSurface';
 import { riverDistance,mouths } from './watershed';
 import type {Region} from '../regions';
 import {SIDEWALK_W} from './cityTypes';
@@ -11,7 +12,7 @@ export const sides=['north','east','south','west'] as const;
 export type Side=typeof sides[number];
 export const kinds=['ocean','mountains','forest','prairie','desert'] as const;
 export type Boundary=typeof kinds[number];
-export interface Exit {side:Side; kind:Boundary; at:number; curve?:number; width?:number}
+export interface Exit {side:Side; kind:Boundary; at:number; curve?:number; width?:number; lanes?:number}
 export const opposite=(s:Side)=>sides[(sides.indexOf(s)+2)%4];
 export const horizontal=(side:Side)=>side==='north'||side==='south';
 export const bearing=(side:Side)=>(sides.indexOf(side)-1)*Math.PI/2;
@@ -70,7 +71,7 @@ export function borders(map:CityMap):Exit[]{
     const line=(h?c.xs:c.ys).find(l=>l.pos===at);
     const rng=new Rng(c.seed^Math.imul(i+1,0x754aa1));
     const curve=c.geography?.edges ? rng.range(12,26)*(rng.next()<.5?-1:1) : 0;
-    return {side,kind:types[i],at,curve,width:line?.width};
+    return {side,kind:types[i],at,curve,width:line?.width,lanes:line?.lanes};
   });
 }
 export const shoreStart=()=>SIDEWALK_W-LAND0;
@@ -80,12 +81,23 @@ export function center(e:Exit,d:number){
   const u=(d+40)/268;
   return e.at+e.curve*16*u*u*(1-u)*(1-u);
 }
+// The city tile ends at the promenade. Match its section there, then
+// ease both shoulders out while the two travel lanes stay continuous.
+export function highwaySection(e:Exit,d:number){
+  const t=Math.min(1,Math.max(0,(d-shoreStart())/48));
+  const f=t*t*(3-2*t),width=e.width??20;
+  return {half:(width+(20-width)*f)/2,z:-KERB_H+(.025+KERB_H)*f,
+    // A single approach lane opens into the outside acceleration lane.
+    divider:3.6+.43*f,
+    edge:(e.lanes===1?3.8:width/2-.4)*(1-f)+8.08*f};
+}
 export function edge(c:City,x:number,y:number){
   if(!c.exits || x>MAP_W+490 || (x>100 && y>100 && x<MAP_W-100 && y<MAP_H-100))return;
   const d=Math.max(-y,x-MAP_W,y-MAP_H,-x);
   const exit=c.exits[d===-y?0:d===x-MAP_W?1:d===y-MAP_H?2:3];
   const lateral=(horizontal(exit.side)?x:y)-center(exit,d);
-  return {exit,d,lateral,road:exit.kind!=='ocean'&&Math.abs(lateral)<=half};
+  const w=c.geography?.valley?highwaySection(exit,d).half:half;
+  return {exit,d,lateral,road:exit.kind!=='ocean'&&Math.abs(lateral)<=w};
 }
 export function onLand(c:City,x:number,y:number){
   const e=edge(c,x,y);

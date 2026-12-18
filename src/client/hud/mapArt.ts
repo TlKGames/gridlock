@@ -1,3 +1,4 @@
+import { survey } from '../../shared/world/roadSurface';
 import { course,offset } from '../../shared/world/watershed';
 import {reliefOf} from '../../shared/world/districtRelief';
 // The city map image shared by the radar and the big map: dark land, streets drawn as streets,
@@ -141,7 +142,11 @@ export function bakeCityMap(map: CityMap, scale: number): HTMLCanvasElement {
     ctx.fillStyle = s.highway ? '#9d7542' : s.lanes > 1 ? MAP_COLORS.arterial : MAP_COLORS.road;
     if(s.ux!==undefined){
       ctx.save();ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=s.width;ctx.lineCap='round';
-      ctx.beginPath();ctx.moveTo(s.x0,s.y0);ctx.lineTo(s.x1,s.y1);ctx.stroke();ctx.restore();continue;
+      ctx.beginPath();
+      const rows=survey(city).roads.get(s.id)!.rows;
+      ctx.moveTo(rows[0].x,rows[0].y);
+      for(let i=1;i<rows.length;i++)ctx.lineTo(rows[i].x,rows[i].y);
+      ctx.stroke();ctx.restore();continue;
     }
     const half = s.width / 2;
     const x0 = Math.min(s.x0, s.x1), x1 = Math.max(s.x0, s.x1), y0 = Math.min(s.y0, s.y1), y1 = Math.max(s.y0, s.y1);

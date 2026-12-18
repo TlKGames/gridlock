@@ -295,7 +295,7 @@ export class StaticWorld {
   }
   groundAt(x: number, y: number): number {
     const map = this.launchMap, river = map?.river;
-    const deck = map && river && y >= river.y0 && y <= river.y1 ? streetLift(map, x, y) : 0;
+    const deck = map && (map.city.geography?.valley || river && y >= river.y0 && y <= river.y1) ? streetLift(map, x, y) : 0;
     return groundZ(this.terrain, x, y) + this.platformHeight(x, y) + deck;
   }
   flightFloor(x: number, y: number): number {

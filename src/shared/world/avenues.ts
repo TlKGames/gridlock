@@ -49,7 +49,7 @@ export function avenues(L:RoadLayout,nodes:RoadNode[],segs:Segment[]){
   const candidates=[];
   for(const a of ids.values())for(const b of local){
     const d=distance(a,b);
-    if(d>340 || d<22 || L.xs[b.i].rail || L.ys[b.j].rail)continue;
+    if(d>340 || d<(L.geography!.formed?32:22) || L.xs[b.i].rail || L.ys[b.j].rail)continue;
     candidates.push({a,b,d});
   }
   // Prefer a through street to a dead end when a second surveyed
@@ -78,7 +78,9 @@ export function avenues(L:RoadLayout,nodes:RoadNode[],segs:Segment[]){
       const p=nodes[s.a],q=nodes[s.b];
       if(p===a||p===b||q===a||q===b){
         const o=p===a||p===b?p:q,other=o===p?q:p,target=o===a?b:a;
-        if((target.x-o.x)*(other.x-o.x)+(target.y-o.y)*(other.y-o.y)>d*distance(o,other)*.84){ok=false;break;}
+        // Leave room for the inside curb and stop line. Reject turns back along the incoming arm.
+        const limit=L.geography!.formed?(o.segs.length===1?-.16:.55):.84;
+        if((target.x-o.x)*(other.x-o.x)+(target.y-o.y)*(other.y-o.y)>d*distance(o,other)*limit){ok=false;break;}
       }else if(side(a,b,p)*side(a,b,q)<=0 && side(p,q,a)*side(p,q,b)<=0){ok=false;break;}
     }
     if(!ok)continue;

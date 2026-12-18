@@ -1,3 +1,4 @@
+import { KERB_H,ABUTMENT } from './roadSurface';
 import { Rng } from '../rng';
 import { MAP_W as W, MAP_H as H } from './worldSpec';
 import type { City, Segment } from './cityTypes';
@@ -181,7 +182,8 @@ export function course(c:City){
 }
 export function deckHeight(s:Segment,d:number){
   const length=Math.hypot(s.x1-s.x0,s.y1-s.y0);
-  return .032+(s.bridge?2.4*Math.sin(Math.PI*Math.max(0,Math.min(1,d/length)))**2:0);
+  const t=(d-ABUTMENT)/(length-2*ABUTMENT);
+  return -KERB_H+(s.bridge?(2.432+KERB_H)*Math.sin(Math.PI*Math.max(0,Math.min(1,t)))**2:0);
 }
 export function mouths(c:City){
   const w=c.geography?.valley;

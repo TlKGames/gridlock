@@ -1,3 +1,4 @@
+import { survey,station,side as offsetSide } from '../../../shared/world/roadSurface';
 import { restrictedCurb } from '../../../shared/world/driveway';
 import { impoundAt } from '../../../shared/world/impound';
 import { lotLayout } from '../../../shared/world/parkingLayout';
@@ -108,7 +109,7 @@ export function buildingAccess(w: World, lotId: number) {
 export function footDestination(w: World, lotId: number): Destination {
   const { entrance, approach, indoors } = buildingAccess(w, lotId);
   const { seg, t } = w.map.nearestSegment(approach.x, approach.y);
-  const curb = sidewalk(seg, t, approach);
+  const curb = sidewalk(w, seg, t, approach);
   return { lot: lotId, entrance, curb, pullOver: curb, street: seg, indoors };
 }
 
@@ -140,7 +141,7 @@ export function destination(w: World, lotId: number): Destination {
 
 export function pickupDestination(w: World, lot: number, parked: Point, urgentPickup = false): Destination {
   const { seg, t } = w.map.nearestSegment(parked.x, parked.y);
-  return { lot, urgentPickup, entrance: parked, curb: sidewalk(seg, t, parked), street: seg, pullOver: parked, indoors: false };
+  return { lot, urgentPickup, entrance: parked, curb: sidewalk(w, seg, t, parked), street: seg, pullOver: parked, indoors: false };
 }
 
 /** Pick a repeatable standing place away from the doorway, staff and shop furniture. */
@@ -177,13 +178,13 @@ function outdoorSpot(w: World, r: { x0: number; y0: number; x1: number; y1: numb
   return { x: cx, y: cy };
 }
 
-function sidewalk(s: Segment, t: number, side: Point): Point {
+function sidewalk(w: World, s: Segment, t: number, side: Point): Point {
   // A back alley has no sidewalk (world/alleys.ts): along its edge, a meter in from the wall side.
   const off = s.width / 2 + (s.alley ? -1 : s.bridge ? -1.2 : 1.4);
   if(s.ux!==undefined){
-    const u=s.ux,v=s.uy!,d=(side.y-s.y0)*u-(side.x-s.x0)*v;
-    const edge=(d>=0?1:-1)*(s.width/2+1);
-    return {x:s.x0+u*t-v*edge,y:s.y0+v*t+u*edge};
+    const row=station(survey(w.city).roads.get(s.id)!,t);
+    const d=(side.x-row.x)*row.nx+(side.y-row.y)*row.ny;
+    return offsetSide(row,(d>=0?1:-1)*(row.half+1));
   }
   if (s.axis === 'h') return { x: s.x0 + t, y: s.y0 + (side.y >= s.y0 ? off : -off) };
   return { x: s.x0 + (side.x >= s.x0 ? off : -off), y: s.y0 + t };
@@ -209,7 +210,7 @@ function itinerary(w: World, start: Point, goal: Destination): Waypoint[] {
   const door = origin && doorOf(w, origin);
   const outside = door ? { x: door.x + 2 * door.fx, y: door.y + 2 * door.fy } : start;
   const { seg: first, t } = w.map.nearestSegment(outside.x, outside.y);
-  const initial = sidewalk(first, t, outside);
+  const initial = sidewalk(w, first, t, outside);
   const steps: Waypoint[] = door ? [...barAccess(w, origin, start), outside, initial] : [initial];
   let last = initial;
   const append = (point: Point, cross = false) => {
@@ -240,11 +241,16 @@ function itinerary(w: World, start: Point, goal: Destination): Waypoint[] {
       const next = i + 1 < path.length ? w.city.nodes[path[i + 1]] : goal.curb;
       const street = i + 1 < path.length ? segBetween(w, n.id, path[i + 1])! : goal.street;
       if(street.ux!==undefined){
-        const length=Math.hypot(street.x1-street.x0,street.y1-street.y0);
-        const enter=n.id===street.a?6:length-6;
-        const edge=sidewalk(street,enter,i+1===path.length?goal.curb:last);
+        const road=survey(w.city).roads.get(street.id)!,forward=n.id===street.a;
+        const lo=Math.min(road.length*.45,road.start.trim+(road.start.through?0:1.2));
+        const hi=road.length-Math.min(road.length*.45,road.end.trim+(road.end.through?0:1.2));
+        const edge=sidewalk(w,street,forward?lo:hi,i+1===path.length?goal.curb:last);
         append(edge,distance(edge,last)>13 && n.segs.length>2);
-        if(i+1<path.length)append(sidewalk(street,length-enter,edge));
+        if(i+1<path.length){
+          const rows=forward?road.rows:[...road.rows].reverse();
+          for(const row of rows)if(row.at>lo&&row.at<hi)append(sidewalk(w,street,row.at,last));
+          append(sidewalk(w,street,forward?hi:lo,last));
+        }
         continue;
       }
       // Approach the nearest corner. Cross at that corner only if the outgoing sidewalk requires it.
@@ -260,7 +266,7 @@ function itinerary(w: World, start: Point, goal: Destination): Waypoint[] {
       if (i + 1 === path.length) {
         append(street.axis === 'h' ? { x: end.x, y: goal.curb.y } : { x: goal.curb.x, y: end.y }, true);
       } else if (street.bridge) {
-        const edge = sidewalk(street, street.axis === 'h' ? end.x - street.x0 : end.y - street.y0, end);
+        const edge = sidewalk(w, street, street.axis === 'h' ? end.x - street.x0 : end.y - street.y0, end);
         append(edge);
         append(street.axis === 'h' ? { x: next.x - Math.sign(next.x - n.x) * ox, y: edge.y }
           : { x: edge.x, y: next.y - Math.sign(next.y - n.y) * oy });

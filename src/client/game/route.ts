@@ -1,3 +1,4 @@
+import { project,station,survey } from '../../shared/world/roadSurface';
 import {closedRoad} from '../../shared/world/flood';
 import {reliefOf} from '../../shared/world/districtRelief';
 import { Heap } from '../../shared/heap';
@@ -26,6 +27,11 @@ export class Router {
     if(plan)({x,y}=plan);
     let best = this.city.segs[0], bp: Pt = { x, y }, bd = Infinity;
     for (const s of this.city.segs) {
+      if(s.ux!==undefined&&this.city.geography?.valley){
+        const r=survey(this.city).roads.get(s.id)!,{d2,t}=project(r,x,y);
+        if(d2<bd){bd=d2;best=s;bp=station(r,t);}
+        continue;
+      }
       const t=s.ux===undefined?0:Math.max(0,Math.min(Math.hypot(s.x1-s.x0,s.y1-s.y0),(x-s.x0)*s.ux+(y-s.y0)*s.uy!));
       const px = s.ux!==undefined?s.x0+s.ux*t:Math.max(Math.min(s.x0, s.x1), Math.min(Math.max(s.x0, s.x1), x));
       const py = s.uy!==undefined?s.y0+s.uy*t:Math.max(Math.min(s.y0, s.y1), Math.min(Math.max(s.y0, s.y1), y));
@@ -40,7 +46,15 @@ export class Router {
     const nodes = this.city.nodes;
     const s = this.snap(from.x, from.y), e = this.snap(to.x, to.y);
     if (closedRoad(this.city,s.seg) || closedRoad(this.city,e.seg))return [];
-    if (s.seg.id === e.seg.id) return this.trace(from,[s.p,e.p],to);
+    const routePoints=(seg:Segment,a:Pt,b:Pt):Pt[]=>{
+      if(!this.city.geography?.valley||seg.ux===undefined)return [{x:a.x,y:a.y},{x:b.x,y:b.y}];
+      const r=survey(this.city).roads.get(seg.id)!;
+      const at=(p:Pt)=>p===nodes[seg.a]?0:p===nodes[seg.b]?r.length:project(r,p.x,p.y).t;
+      const first=at(a),last=at(b);
+      const mid=r.rows.filter(row=>row.at>Math.min(first,last)&&row.at<Math.max(first,last));
+      return [station(r,first),...(first<last?mid:mid.reverse()),station(r,last)];
+    };
+    if (s.seg.id === e.seg.id) return this.trace(from,routePoints(s.seg,s.p,e.p),to);
     const goal = new Map<number, number>([[e.seg.a, dist(nodes[e.seg.a], e.p)], [e.seg.b, dist(nodes[e.seg.b], e.p)]]);
     const g = new Map<number, number>();
     const prev = new Map<number, number>();
@@ -68,9 +82,16 @@ export class Router {
       }
     }
     if (end < 0) return [];
-    const path: Pt[] = [];
-    for (let n = end; n >= 0; n = prev.get(n)!) path.push({ x: nodes[n].x, y: nodes[n].y });
-    return this.trace(from,[s.p,...path.reverse(),e.p],to);
+    const ids:number[]=[];
+    for(let n=end;n>=0;n=prev.get(n)!)ids.push(n);
+    ids.reverse();
+    const path=routePoints(s.seg,s.p,nodes[ids[0]]);
+    for(let i=1;i<ids.length;i++){
+      const a=ids[i-1],b=ids[i],link=this.adj[a].find(v=>v.to===b)!;
+      path.push(...routePoints(this.city.segs[link.seg],nodes[a],nodes[b]).slice(1));
+    }
+    path.push(...routePoints(e.seg,nodes[end],e.p).slice(1));
+    return this.trace(from,path,to);
   }
 
   private trace(from:Pt,path:Pt[],to:Pt){

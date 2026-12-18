@@ -1,3 +1,5 @@
+import { edge,shoreStart } from './frontier';
+import { KERB_H,onPavement } from './roadSurface';
 import {reliefOf} from './districtRelief';
 // Street level (street audit G1): the land is at 0 (sidewalks, lots, parks, yards, building floors,
 // the quays) and the roadway a curb's height (13 cm) below it, so the curb is the step down to
@@ -16,7 +18,7 @@ import { LEVEL_BAND } from './levels';
 import { WORLD } from './worldSpec';
 
 /** The curb's height over the road (m). */
-export const KERB_H = 0.13;
+export { KERB_H };
 /** The curb face's lean back (m); how far in a curb cut's ramp runs from the road's edge (m). */
 export const BATTER = 0.02, DROP = 1;
 /** A curb's ramp down to a curb cut, along the edge (m). */
@@ -215,5 +217,10 @@ export function streetLift(map: CityMap, x: number, y: number): number {
   if(plan){x=plan.x;y=plan.y;}
   const b = map.blockAt(x, y);
   if (b) return blockLift(map, b, x, y);
+  if(map.city.geography?.valley){
+    const exit=edge(map.city,x,y);
+    if(exit?.road&&exit.d>=shoreStart())return 0;
+    if(onPavement(map.city,x,y))return -KERB_H;
+  }
   return roadAt(map, x, y) ? roadZ(map, x, y) : 0;
 }

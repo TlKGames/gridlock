@@ -1,9 +1,10 @@
+import { withSnow } from './seasonLook';
 import { riverDistance } from '../../shared/world/watershed';
 import { cutValley } from './valleyMask';
 import * as THREE from 'three';
 import { Rng } from '../../shared/rng';
 import type { City } from '../../shared/world/cityTypes';
-import { bearing, point, center, borderHeight, borderVertex, station, columns, rowStep, corner, spanOf, startOf, type Exit } from '../../shared/world/frontier';
+import { highwaySection,shoreStart,bearing, point, center, borderHeight, borderVertex, station, columns, rowStep, corner, spanOf, startOf, type Exit } from '../../shared/world/frontier';
 
 const palette={forest:0x496134,mountains:0x777467,prairie:0x989554,desert:0xbe9063,ocean:0xb29e76};
 const horizon=1800;
@@ -15,6 +16,7 @@ function surface(root:THREE.Group,p:number[],rgb:number[],idx:number[],city?:Cit
   geo.computeVertexNormals();
   const mesh=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));
   if(city)cutValley(mesh.material,city);
+  else withSnow(mesh.material);
   mesh.receiveShadow=true;
   root.add(mesh);
 }
@@ -29,13 +31,16 @@ function countryside(root:THREE.Group,city:City,e:Exit,sign:number){
   // Pin columns to the road to keep the flat shoulder intact at all
   // distances, including where coarse triangles span an entire hillside.
   const left=columns(e,true),right=columns(e,false);
-  const count=left+right+1;
+  const extra=city.geography?.valley?2:0;
+  const count=left+right+1+extra;
   for(let d=start; ;d=Math.min(horizon,d+(d<540?rowStep:45))){
     for(let i=0;i<=count;i++){
-      const at=station(e,d,i<=left,i<=left?i:i-left-1);
+      const under=i>left&&i<=left+extra;
+      const at=under?center(e,d)+(i===left+1?-1:1)*highwaySection(e,d).half:
+        station(e,d,i<=left,i<=left?i:i-left-1-extra);
       const {neighbour,mix}=corner(city,e,at,d);
       const color=new THREE.Color(palette[e.kind]).lerp(new THREE.Color(palette[neighbour.kind]),mix);
-      const z=borderVertex(city,e,at,d);
+      const z=under?Math.min(0,highwaySection(e,d).z-.025):borderVertex(city,e,at,d);
       if(e.kind==='prairie'){
         const patch=.5+.25*Math.sin(at*.035+d*.022)+.25*Math.cos(d*.056-at*.01);
         color.lerp(new THREE.Color(0x648244),.55*patch+.32*Math.max(0,1-(d-start)/80));
@@ -50,10 +55,11 @@ function countryside(root:THREE.Group,city:City,e:Exit,sign:number){
   surface(root,p,rgb,idx,city);
 }
 
-function highway(root:THREE.Group,e:Exit,sign:number){
+function highway(root:THREE.Group,e:Exit,sign:number,formed:boolean){
   const p:number[]=[],rgb:number[]=[],idx:number[]=[];
   const band=(from:number,to:number,left:number,right:number,h:number,top:number,tint:number)=>{
     const color=new THREE.Color(tint);
+    if(formed)from=Math.max(from,shoreStart());
     for(let d=from; ;d=Math.min(to,d+3)){
       const x=sign*(center(e,d)-e.at);
       const taper=1+(Math.min(1,(e.width??20)/20)-1)*Math.max(0,(-d-40)/48);
@@ -61,19 +67,30 @@ function highway(root:THREE.Group,e:Exit,sign:number){
       const guard=Math.abs(left)>9.5 && Math.abs(right)>9.5 && left*right>0;
       const ramp=guard?Math.min(1,Math.max(0,(d+57)/24)):1;
       const flare=guard?Math.sign(left)*1.6*(1-ramp)**2:0;
-      p.push(x+left*taper+flare,h*ramp,d,x+right*taper+flare,top*ramp,d);
+      const section=highwaySection(e,d);
+      const across=(v:number)=>{
+        if(!formed)return v*taper;
+        const a=Math.abs(v);
+        if(a<1)return v;
+        if(a<5)return Math.sign(v)*(section.divider+a-4.03);
+        if(a<9)return Math.sign(v)*(section.edge+a-8.08);
+        return v*section.half/10;
+      };
+      const rise=formed?section.z-.025:0;
+      p.push(x+across(left)+flare,h*ramp+rise,d,x+across(right)+flare,top*ramp+rise,d);
       for(let i=0;i<2;i++)rgb.push(color.r,color.g,color.b);
       if(d===to)break;
     }
   };
-  band(-88,1450,-10,10,.025,.025,0x383c40);
+  const start=formed?shoreStart():-74;
+  band(-88,1450,-10,10,.025,.025,formed?0x36393e:0x383c40);
   for(const side of [-1,1]){
-    band(-74,1450,side*.08,side*.24,.04,.04,0xffcf55);
-    band(-74,1450,side*8,side*8.16,.04,.04,0xf2efe0);
+    band(start,1450,side*(formed?.125:.08),side*(formed?.275:.24),.04,.04,formed?0xe2b93b:0xffcf55);
+    band(start,1450,side*8,side*8.16,.04,.04,formed?0xe8e6df:0xf2efe0);
     band(-57,1450,side*9.8,side*9.8,0,.83,0x858986);
     band(-57,1450,side*9.65,side*9.95,.83,.83,0xb5bab9);
-    band(-68,1450,side*8.18,side*9.8,.029,.029,0x484b48);
-    for(let d=-60;d<228;d+=12)band(d,d+4,side*3.95,side*4.11,.04,.04,0xe1dfd2);
+    band(formed?-61:-68,1450,side*8.18,side*9.8,.029,.029,0x484b48);
+    for(let d=formed?(e.lanes===1?-48:-72):-60;d<228;d+=12)band(d,d+4,side*3.95,side*4.11,.04,.04,0xe1dfd2);
   }
   surface(root,p,rgb,idx);
 }
@@ -91,7 +108,7 @@ export function frontier(scene:THREE.Scene,city:City){
     root.add(strip,paint);
     bands.push({exit,strip,paint});
     countryside(root,city,exit,sign);
-    highway(root,exit,sign);
+    highway(root,exit,sign,!!city.geography?.valley);
     const rng=new Rng(city.seed^Math.round(exit.at));
     const dummy=new THREE.Object3D();
     const batch=(group:THREE.Group,geo:THREE.BufferGeometry,count:number,place:(i:number)=>number)=>{
@@ -103,7 +120,7 @@ export function frontier(scene:THREE.Scene,city:City){
     };
     batch(paint,new THREE.BoxGeometry(),400,i=>{
       const post=i%4>=2;
-      dummy.position.set((i%2?1:-1)*(post?9.8:4.03),post ? .92 : .043,230+12*Math.floor(i/4));
+      dummy.position.set((i%2?1:-1)*(post?9.8:4.03),post ? .92 : .043,(city.geography?.valley?242:230)+12*Math.floor(i/4));
       dummy.scale.set(post ? .22 : .16,post ? .32 : .012,post ? .24 : 4);
       return post?0xffbc47:0xd6d6ca;
     });
