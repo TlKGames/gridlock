@@ -114,9 +114,9 @@ export function fixtureGrid(r: Rect): { pts: { x: number; y: number }[]; step: n
 export const lightOf = (layout: Interior['layout']): [number, number, number] => (WORLD.modern ? LIGHT[layout] ?? WARM : [1, 0.78, 0.5]);
 
 /** Soft pools on the floor under the ceiling fixtures: faint by day, bright at night. */
-export function lightPools(layer: ParticleLayer, i: Interior, night: number): void {
+export function lightPools(layer: ParticleLayer, i: Interior, night: number, base = 0): void {
   const { pts, step } = fixtureGrid(i.room);
   const [cr, cg, cb] = lightOf(i.layout);
   const a = 0.07 + 0.28 * night, size = step * 1.15;
-  for (const p of pts) layer.put(p.x, p.y, 0.09, size, 1, 0, cr, cg, cb, a);
+  for (const p of pts) layer.put(p.x, p.y, base + 0.09, size, 1, 0, cr, cg, cb, a);
 }

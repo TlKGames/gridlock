@@ -20,7 +20,7 @@ const CLEAR = 1.6, CLEAR_D = 1.8, APPROACH = 0.9;
  *  the sides and the back. */
 const SHELL = 5;
 /** Fixtures in runs, cut back where the stairwell takes their end. */
-const RUNS = new Set<PropKind>(['shelf', 'fridge', 'rack', 'stove', 'prep']);
+const RUNS = new Set<PropKind>(['shelf', 'fridge', 'rack', 'stove', 'prep', 'counter']);
 /** What a room's there for: the stairs go elsewhere rather than through these. */
 const KEEP = new Set<PropKind>(['bar', 'bars', 'stage', 'pole', 'dj', 'pool', 'dartboard', 'shuffleboard', 'jukebox', 'keno', 'piano', 'slots', 'lift']);
 
@@ -90,7 +90,7 @@ export function addRoofStair(i: Interior, b: Building, F: Frame, doorA: number, 
   const got = fit(first) ?? (bar ? null : fit(!first));
   if (!got) return null;
   const { plan, box, landing } = got;
-  // Runs of shelving and racking stop short of the stairwell; anything else in the way goes.
+  // Long counters, shelves and racks stop short of the stairwell; anything else in the way goes.
   i.props = i.props.flatMap((p) => {
     if (!overlaps(p.rect, box) && !overlaps(p.rect, landing)) return [p];
     if (!RUNS.has(p.kind)) return [];

@@ -1510,7 +1510,7 @@ export class Game {
       !own?.vid && this.input.scoped, this.recoil); // aiming tightens it, as the server's BTN.aim does
     this.crosshair.armed = depth<SWIM_DEPTH && !rod && eyeLevel && this.armed.gun;
     // Your own body's out of the way only looking out of your eyes.
-    this.view.firstPerson = this.telescope.active || this.seatView.inside && (!!sat || cameraMode === 'first');
+    this.view.firstPerson = this.telescope.active || this.seatView.inside && (!!sat || cameraMode === 'first' || (!own?.vid && this.seatView.closeFoot));
     // Helping a robot up, your eyes go down with you (game/righting.ts).
     if (this.view.firstPerson && !sat && this.you) righting.eye(this.stage.camera, this.you.pid);
     // Taking off, landing, coming over the top: your knees bend, your eyes dip (game/moves.ts).

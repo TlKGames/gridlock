@@ -3,13 +3,13 @@ import {MOVE,movePoint} from '../src/shared/sim/parkour';
 // Bayhaven ceiling inventory and the two fire escapes from the Phase 5 camera audit.
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { roomCeiling } from '../src/client/render/roomCeiling';
+import { RoomFill, roomCeiling } from '../src/client/render/roomCeiling';
 import { ceilingHole } from '../src/client/render/stairFlights';
 import { SeatView } from '../src/client/render/seatView';
 import { onRoomFloor, headroom } from '../src/client/game/headroom';
 import { climbStairs, ladders } from '../src/server/game/systems/lifts';
 import { roofDoors } from '../src/shared/world/roofDoors';
-import { groundOf } from '../src/shared/world/levels';
+import { FLOOR_H, LEVEL_BAND, UPPER_WALL_H, groundOf } from '../src/shared/world/levels';
 
 process.env.GRIDLOCK_DATA = 'data-smoke/interior-ceilings';
 const { Room } = await import('../src/server/room');
@@ -57,6 +57,33 @@ Object.assign(globalThis, { window: {} });
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 16 / 9, 1, 900);
 const view = new SeatView(camera, scene), plane = scene.children[0];
 const look = { x: 0, y: 0 };
+// The collision strip, ceiling and room light must follow the same storey.
+{
+  const i = city.interiors.find(q => !q.model && q.floors[0]?.doors.length)!;
+  const door = i.floors[0].doors[0], at = groundOf(door.x, door.y);
+  const ceiling = headroom(city, at, FLOOR_H + 5);
+  assert.equal(ceiling, UPPER_WALL_H);
+  const spot = { ...at, angle: 0, storey: at.f, floor: FLOOR_H + 5, pitch: 1, eye: 1.7, back: 3.2, ceiling };
+  let probes = 0;
+  view.blocker = (x, _y, tx) => {
+    assert.equal(x, door.x);
+    assert(tx >= LEVEL_BAND && tx < x);
+    return ++probes === 1 ? .05 : null;
+  };
+  view.apply(1, spot, look);
+  assert(view.closeFoot);
+  view.apply(1, spot, look);
+  assert(!view.closeFoot && camera.position.y < spot.floor + UPPER_WALL_H);
+  assert.equal(probes, 2);
+  view.blocker = null;
+  view.pushOut = () => assert.fail('street obstacle displaced upstairs camera');
+  view.apply(1, { ...spot, back: 0, clear: true }, look);
+  view.pushOut = null;
+  view.apply(1, null, look);
+  const lights = new THREE.Scene();
+  new RoomFill(lights).set(i, true, 1, 5, 1);
+  assert(Math.abs(lights.children[0].position.y - (spot.floor + UPPER_WALL_H - .3)) < 1e-6);
+}
 const escapes = ladders(w), doors = new Map(roofDoors(city).map(d => [d.k, d]));
 assert.equal(escapes.length, 770);
 for (const l of escapes) {

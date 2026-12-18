@@ -114,6 +114,10 @@ export function roomZones(i: Interior): Zone[] {
 }
 
 /** What lies on the floors. */
+const LOBBY: Partial<Record<Interior['layout'],string>> = {
+  courthouse:'#85412e', city_hall:'#3c5768', bail_bonds:'#51403b', tower:'#395359',
+  apartments:'#825c46', law_office:'#704640', precinct:'#324868', vet:'#477971',
+};
 export function floorDecals(i: Interior, add: Add): void {
   if (!WORLD.modern) return;
   const r = i.room, y = 0.064, rng = new Rng(i.building * 977 + 3);
@@ -129,6 +133,29 @@ export function floorDecals(i: Interior, add: Add): void {
   add(grow(mat, -0.08), y + 0.012, 0.002, '#4a423c');
   if (!i.generic) staffMat(i, add, y);
   if (HOME.has(i.layout)) rugs(i, add, y, rng);
+  // Inlaid borders lead from the entry into large public halls. Stop before
+  // any partition, stair or fixture, including in an off-centre lobby.
+  const tone = LOBBY[i.layout];
+  if (tone && Math.min(r.x1-r.x0, r.y1-r.y0) > 7) {
+    const strip = (start: number, end: number, offset: number, w: number): Rect => {
+      const a = Math.min(into*start, into*end), b = Math.max(into*start, into*end);
+      return across ? {x0:px+a,x1:px+b,y0:py+offset-w,y1:py+offset+w}
+        : {x0:px+offset-w,x1:px+offset+w,y0:py+a,y1:py+b};
+    };
+    const limit = Math.min(20, (across ? r.x1-r.x0 : r.y1-r.y0)*.74);
+    let end = 1.15;
+    while (end+.5 < limit) {
+      const s = strip(end,end+.5,0,1.12);
+      if (s.x0<r.x0 || s.x1>r.x1 || s.y0<r.y0 || s.y1>r.y1 || i.walls.some(w=>overlaps(w.rect,s))
+        || i.props.some(p=>overlaps(p.rect,s)) || (i.stairs && overlaps(i.stairs.rect,s))) break;
+      end += .5;
+    }
+    if (end > 4) {
+      add(strip(1.15,end,0,1.1),y+.001,.005,tone);
+      add(strip(1.24,end-.09,0,.99),y+.006,.003,'#d2c7ae');
+      for (const side of [-.9,.9]) add(strip(1.24,end-.09,side,.02),y+.009,.002,tone);
+    }
+  }
   if (i.layout === 'bank') runner(i, add, y, across, into, px, py);
 }
 

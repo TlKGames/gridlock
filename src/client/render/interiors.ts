@@ -20,7 +20,7 @@ import { RoomFill, roomCeiling } from './roomCeiling';
 import { wallDecor } from './wallDecor';
 import { wallFinish } from './wallFinish';
 import { lowerOf, surfaceOf, tintOf, wallMaterial } from './wallSurface';
-import { FLOOR_H, groundOf } from '../../shared/world/levels';
+import { FLOOR_H, UPPER_WALL_H, groundOf } from '../../shared/world/levels';
 import { INTERIOR_PLANS } from '../../shared/packs';
 import { WORLD } from '../../shared/world/worldSpec';
 import { setHidden,streetRoom } from './hideable';
@@ -252,6 +252,14 @@ export class Interiors {
       const c = p.kind === 'table' && this.felt.has(p) ? FELT : dances.includes(p) ? '#0c0c0f' : p.color ?? PROP[p.kind];
       for (const q of furnitureParts(p, i.room)) add(q.r, q.y, q.h, shaded(c, q.shade));
     }
+    if (i.layout === 'bank' && WORLD.modern) {
+      const panes = upperGlass();
+      for (const p of i.props) if (p.kind === 'counter') {
+        const r = p.rect, w = r.x1 - r.x0, d = r.y1 - r.y0;
+        panes.add((r.x0+r.x1)/2, p.h+.15, (r.y0+r.y1)/2, w >= d ? w - .2 : .018, .63, w >= d ? .018 : d - .2, '#ffffff');
+      }
+      panes.buildTile(group);
+    }
     if (dances.length) this.club.build(i, dances, group, add);
     for (const b of [box, paint, lower]) b.build(group);
     markBuilding(group, i.place.lot);
@@ -278,7 +286,7 @@ export class Interiors {
         box.add(center.x,base+y,center.y,r.x1-r.x0,h,r.y1-r.y0,c);
       };
       add(fl.rect,-.23,.26,floorOf(i));
-      add(fl.rect,2.8,.15,'#ece8db');
+      add(fl.rect,UPPER_WALL_H,.15,'#ece8db');
       const outer=windowedShell(this.city,i,fl,add,group,wallOf(i),wallOf(i),panes);
       for(const w of fl.walls)if(!outer.has(w))add(w.rect,0,w.h,wallOf(i));
       for(const p of fl.props)for(const q of furnitureParts(p,fl.rect))
@@ -300,6 +308,12 @@ export class Interiors {
     }
     return group;
   }
+  // Models live outside the room group, so apply the same visibility to both.
+  private showRoom(k: number, on: boolean): void {
+    const group = this.rooms.get(k) ?? this.build(this.city.interiors[k], k);
+    shown(group, on);
+    this.tables?.show(k, on);
+  }
   private street=new Set<number>();
   private lastStreet?:{x:number;y:number;enabled:boolean};
   private updateStreet(x:number,y:number,enabled:boolean){
@@ -319,11 +333,11 @@ export class Interiors {
       streetRoom(all[k].building,0);
       const upper=this.upper.get(k);
       if(upper)shown(upper,false);
-      if(k!==this.open&&!this.previews.has(k))shown(this.rooms.get(k)!,false);
+      if(k!==this.open&&!this.previews.has(k))this.showRoom(k, false);
     }
     for(const k of next)if(!this.street.has(k)){
       const i=all[k];
-      shown(this.rooms.get(k)??this.build(i,k),true);
+      this.showRoom(k, true);
       if(i.floors.length)shown(this.upperView(k),true);
       streetRoom(i.building,i.wallH);
     }
@@ -332,7 +346,7 @@ export class Interiors {
   private previews = new Set<number>();
   preview(k: number, on: boolean): void {
     if (on) this.previews.add(k); else this.previews.delete(k);
-    if (k !== this.open) shown(this.rooms.get(k) ?? this.build(this.city.interiors[k], k), on||this.street.has(k));
+    if (k !== this.open) this.showRoom(k, on || this.street.has(k));
   }
 
   /** Whether you're at or in a walk-in room: a place opens as you come near; a plain building only
@@ -391,10 +405,8 @@ export class Interiors {
     this.within = !!inside && (f > 0 || inset(inside, x, y) > (was ? IN_KEEP : IN_CUT));
     this.f = f;
     if (want !== this.open) {
-      if (this.open >= 0) shown(this.rooms.get(this.open)!, this.previews.has(this.open)||this.street.has(this.open));
-      this.tables?.show(this.open, false);
-      if (want >= 0) shown(this.rooms.get(want) ?? this.build(inside!, want), true);
-      this.tables?.show(want, true);
+      if (this.open >= 0) this.showRoom(this.open, this.previews.has(this.open) || this.street.has(this.open));
+      if (want >= 0) this.showRoom(want, true);
       this.open = want;
     }
     this.cutaway();
@@ -486,15 +498,17 @@ export class Interiors {
   putGlows(layer: ParticleLayer, night: number): void {
     const i = this.open < 0 ? undefined : this.city.interiors[this.open];
     // At eye level, only once you're in: from the street the building stands round the room.
-    this.fill.set(i, this.eyes && this.within, night);
+    const base = i ? this.rooms.get(this.open)!.position.y : 0;
+    this.fill.set(i, this.eyes && this.within, night, base, this.f);
     if (!i || (this.eyes && !this.within)) return;
+    if (this.f > 0) return;
     // Stages are lit day and night, in their own color.
     for (const p of i.props) {
       if (p.kind !== 'stage') continue;
       const c = this.tint.set(p.color ?? PROP.stage), s = p.rect;
-      layer.put((s.x0 + s.x1) / 2, (s.y0 + s.y1) / 2, 0.3, Math.max(s.x1 - s.x0, s.y1 - s.y0) * 1.3, 1, 0, c.r, c.g, c.b, 0.35 + 0.25 * night);
+      layer.put((s.x0 + s.x1) / 2, (s.y0 + s.y1) / 2, base + 0.3, Math.max(s.x1 - s.x0, s.y1 - s.y0) * 1.3, 1, 0, c.r, c.g, c.b, 0.35 + 0.25 * night);
     }
-    lightPools(layer, i, night);
-    this.club.glow(i, layer, night);
+    lightPools(layer, i, night, base);
+    this.club.glow(i, layer, night, base);
   }
 }

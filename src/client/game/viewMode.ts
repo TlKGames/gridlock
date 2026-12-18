@@ -1,3 +1,4 @@
+import { isWayStrip } from '../../shared/world/levels';
 // The views out of the top-down camera, stepped through with \ (or L3 on a controller): first
 // person, out of your own eyes; then a chase view, from behind you (or your vehicle); then back to
 // the top-down view. On foot in either, the mouse (or the right stick) turns you and W/A/S/D walk the
@@ -33,14 +34,15 @@ export const seatLook = (): number | null => head.looking ?? orbit.looking;
  *  the ground or floor under you, `room` the walk-in room you're in (its ceiling goes back on),
  *  `riding` the vehicle you're in, `seat` yours in it (0: the driver's). `ceil`: the ceiling or the
  *  floor above, over `floor` (m), which a chase camera stops under; undefined in the open. */
-export function viewSpot(mode: ViewMode, own: OwnState, at: { x: number; y: number }, floor: number, input: Input, room?: SeatSpot['room'], riding?: VehicleSpec, seat = 0, ceil?: number, view?: SeatView): SeatSpot | null {
+export function viewSpot(mode: ViewMode, own: OwnState, at: { x: number; y: number; f?: number }, floor: number, input: Input, room?: SeatSpot['room'], riding?: VehicleSpec, seat = 0, ceil?: number, view?: SeatView): SeatSpot | null {
   const chase = mode === 'chase';
   const rail = riding && onRails(riding);
   const heading = orbit.railHeading(rail ? own.vid : 0, own.angle, own.vx, own.vy);
   if (mode === 'top' || chase || !own.vid) { head.off(); sway.off(); }
   if (mode === 'top' || !chase || !own.vid) orbit.off();
+  const storey = !own.vid && at.f && !isWayStrip(at.f) ? at.f : 0;
   if (mode === 'top') {
-    view?.follow(at.x, at.y, floor, heading, room, ceil);
+    view?.follow(at.x, at.y, floor, heading, room, ceil, storey);
     return null;
   }
   const base = { x: at.x, y: at.y, floor, ...(room && !own.vid ? { room } : {}) };
@@ -70,5 +72,5 @@ export function viewSpot(mode: ViewMode, own: OwnState, at: { x: number; y: numb
   const back = CHASE_FOOT * zoom;
   const eye = (chase ? CHASE_FOOT_H : EYE_FOOT) - stanceDrop(own.pose?.crouch ?? own.crouched);
   const clearance = ceil ?? room?.wallH;
-  return { ...base, angle: input.fpYaw, pitch: input.fpPitch, eye, ...(chase ? { back, ceiling: clearance } : { clear: !room }) };
+  return { ...base, storey, angle: input.fpYaw, pitch: input.fpPitch, eye, ...(chase ? { back, ceiling: clearance } : { clear: !room }) };
 }

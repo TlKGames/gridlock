@@ -63,6 +63,19 @@ function partsOf(p: Prop, room: Rect): Part[] {
     case 'workbench': return workbench(p, room);
     // A curtain hangs from its rail with a gap under it.
     case 'curtain': return [{ r, y: 0.3, h: p.h - 0.35, shade: 1 }, { r, y: p.h - 0.04, h: 0.04, shade: 0.5 }];
+    case 'gallery': {
+      const parts = [{ r, y: 0, h: p.h, shade: 1 }];
+      // Reinforce the narrow cellblock treads, leaving the full gallery slab alone.
+      if (p.h > .1 || !p.on) return parts;
+      const alongX = r.x1-r.x0 > r.y1-r.y0;
+      for (const side of [0,1]) {
+        const x = side ? r.x1-.1 : r.x0+.04, y = side ? r.y1-.1 : r.y0+.04;
+        const foot = alongX ? { ...r, x0:x, x1:x+.06 } : { ...r, y0:y, y1:y+.06 };
+        const h = Math.min(.24, p.on);
+        parts.push({ r: foot, y: -h, h, shade: .56 });
+      }
+      return parts;
+    }
     case 'bars': return bars(r, p.h);
     case 'departures': case 'arch': case 'belt': case 'barrier': case 'luggage': return terminalParts(p.kind, r, p.h);
     default: return [{ r, y: FLAT_PROPS.has(p.kind) ? 0.06 : 0, h: p.h, shade: 1 }];

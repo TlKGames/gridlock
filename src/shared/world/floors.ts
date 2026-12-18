@@ -8,7 +8,7 @@
 // floor.
 import type { Rect } from '../math';
 import type { Box, Prop, PropKind, Spot } from './interiors';
-import { LEVEL_BAND, onFloor } from './levels';
+import { LEVEL_BAND, onFloor, UPPER_WALL_H as WALL_H } from './levels';
 import type { Plate } from './plates';
 import { LIFT_D, LIFT_W, LIFT_WAIT } from './roofStairs';
 import { type StairPlan, type Stairwell, stairwell } from './stairs';
@@ -21,7 +21,7 @@ export type { StoreyUse } from './storeyRooms';
  *  rooms are. */
 export interface UpperFloor { f: number; use: StoreyUse; rect: Rect; walls: Box[]; props: Prop[]; lift: Spot; doors: Spot[]; stairs?: Stairwell }
 
-const T = 0.3, WALL_H = 2.8, DOOR = 1.0;
+const T = 0.3, DOOR = 1.0;
 /** The corridor's width. */
 export const CORR = 2.2;
 /** Narrower than this, the strip beside the corridor stays open floor. */

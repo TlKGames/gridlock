@@ -42,7 +42,20 @@ const MIX: Partial<Record<Interior['layout'], Mix>> = {
   warehouse: { items: { safety: 4, notice: 1, clock: 1, calendar: 1 }, every: 4.5 },
   terminal: { items: { wayfind: 3, poster: 3, clock: 1, tv: 1 }, every: 6 },
   workshop: { items: { safety: 2, pegboard: 3, notice: 1, clock: 1, calendar: 1 }, every: 3 },
-  home: HOME, flats: HOME,
+  courthouse: { items: { painting: 2, citymap: 1, notice: 2, clock: 1, sconce: 2 }, every: 3.5 },
+  city_hall: { items: { citymap: 3, notice: 2, clock: 1, photo: 1 }, every: 3.5 },
+  post_office: { items: { poster: 2, citymap: 1, clock: 1 }, every: 3 },
+  bail_bonds: { items: { notice: 2, citymap: 1, certificate: 2, clock: 1 }, every: 3.5 },
+  law_office: { items: { painting: 2, certificate: 2, clock: 1 }, every: 3 },
+  race_office: { items: { photo: 3, poster: 2, clock: 1 }, every: 3 },
+  newsroom: { items: { whiteboard: 2, citymap: 1, clock: 1, tv: 1 }, every: 3 },
+  vet: { items: { notice: 2, certificate: 1, poster: 1, clock: 1 }, every: 3 },
+  plant: { items: { safety: 3, notice: 1, clock: 1 }, every: 5 },
+  sale: { items: { chalkboard: 2, poster: 2, clock: 1 }, every: 4 },
+  mess: { items: { chalkboard: 1, notice: 1, clock: 1 }, every: 5 },
+  jail: { items: { notice: 2, clock: 1 }, every: 5 },
+  prison: { items: { notice: 2, clock: 1 }, every: 5 },
+  orphanage: HOME, home: HOME, flats: HOME,
 };
 /** An older era: paintings, prints, a mirror, oil-lamp sconces, a clock, a trophy head. */
 const OLD: Mix = { items: { painting: 2, print: 1, clock: 1, mirror: 1, sconce: 2, antlers: 1, shelf: 1 }, every: 3 };

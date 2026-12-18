@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 756, date: '2026-12-17', title: 'Inside Bayhaven', items: [
+    'Upstairs cameras respect the walls and ceiling on your floor. Room lighting follows you upstairs and stays aligned on hills.',
+    'Diner counters now fit around stairs. Look through bank teller glass, follow inlaid floors through public halls and see stocked racks in workshops and warehouses. Arcade machines and game tables stay visible through storefronts.',
+  ] },
   { id: 755, date: '2026-12-17', title: 'A room with a view', items: [
     'See into upstairs rooms from the street. Windows and entrances stay in place as you approach, and doors swing in the direction you walk.',
     'Open stair rails, brighter landings and clearer thresholds make it easier to find your way. New regional towns have roomier floor plans and wider stairwells where space allows.',

@@ -1,8 +1,9 @@
+import { roomsNear } from '../roomIndex';
 // How much room there is over your head for a chase camera (game/viewMode.ts stops it under this):
 // in a walk-in room, its ceiling; upstairs in a building with a floor over yours, that floor; out in
 // the open (on the street, on a roof), none.
 import type { City } from '../../shared/world/cityTypes';
-import { FLOOR_H, isWayStrip } from '../../shared/world/levels';
+import { FLOOR_H, UPPER_WALL_H, isWayStrip } from '../../shared/world/levels';
 import { ROOF_MIN } from '../../shared/sim/roofWalk';
 
 /** Altitude is relative to the level, independent of the camera's eased stair height. */
@@ -26,5 +27,9 @@ export function headroom(city: City, up: { x: number; y: number; f: number }, fl
   const b = city.buildings[last];
   // A story over yours: its floor is a story up. On the top floor you're under the roof slab, the
   // same; only on the roof itself is the sky over you.
+  if (b && roomsNear(city.interiors, up.x, up.y).some(k => {
+    const i = city.interiors[k];
+    return i.building === last && !i.model && i.floors[up.f - 1];
+  })) return UPPER_WALL_H;
   return b && b.h > floorZ + FLOOR_H * 0.5 ? FLOOR_H : undefined;
 }

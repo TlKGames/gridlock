@@ -4,14 +4,14 @@ import type { Rect } from '../../shared/math';
 import type { City } from '../../shared/world/cityTypes';
 import type { UpperFloor } from '../../shared/world/floors';
 import type { Interior } from '../../shared/world/interiors';
-import { FLOOR_H, groundOf } from '../../shared/world/levels';
+import { FLOOR_H, groundOf, UPPER_WALL_H as WALL_H } from '../../shared/world/levels';
 import type { Opening } from './streetWindows';
 import { WORLD } from '../../shared/world/worldSpec';
 import { Batch, lambert, UNIT } from './instancing';
 
 type Add = (r: Rect, y: number, h: number, color: string) => void;
 
-const WALL_H = 2.8, CEIL = 0.15;
+const CEIL = 0.15;
 const GLASS = new THREE.MeshLambertMaterial({ color: WORLD.modern ? '#9fb6c8' : '#b9b29a', transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide });
 export const isPaneMaterial=(m:THREE.Material)=>m===GLASS;
 const SILL = WORLD.modern ? '#d9d9d4' : '#6a4a2e';

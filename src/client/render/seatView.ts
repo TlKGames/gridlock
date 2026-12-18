@@ -1,3 +1,5 @@
+import { groundAt } from '../../shared/world/terrain';
+import { LEVEL_BAND } from '../../shared/world/levels';
 // Sat down (server systems/seating.ts), the camera comes down out of the top-down view into your eyes,
 // looking the way the seat faces, the way the bar games' screens put you at the oche; it stays there
 // until you stand, then pulls back up. Sat there, you look round with the mouse (where it is on the
@@ -50,6 +52,8 @@ const ARMED_SIDE = 0.85;
  *  vehicles and solid things (on foot, at street level). */
 export interface SeatSpot {
   x: number; y: number; floor: number; angle: number; room?: Pick<Interior, 'room' | 'wallH' | 'stairs'>;
+  /** Collision strip for walking upstairs. The camera itself stays in map coordinates. */
+  storey?: number;
   eye?: number; pitch?: number; back?: number; ceiling?: number; smooth?: boolean;
   /** A hitch change swaps the body without changing the vehicle ID. */
   /** Aircraft clearance above terrain. The pivot floor already includes it. */
@@ -114,13 +118,14 @@ export class SeatView {
 
   /** Keep the street end of a pullback attached to the displayed player, not the last
    *  frame before the switch. Furniture seats have no explicit pitch and stay put. */
-  follow(x: number, y: number, floor: number, angle: number, room?: SeatSpot['room'], ceiling?: number): void {
+  follow(x: number, y: number, floor: number, angle: number, room?: SeatSpot['room'], ceiling?: number, storey = 0): void {
     if (!this.k || this.spot?.pitch === undefined) return;
     this.spot.x = x;
     this.spot.y = y;
     this.spot.floor = floor;
     this.spot.room = room;
     this.spot.ceiling = ceiling;
+    this.spot.storey = storey;
     if (this.spot.smooth) this.spot.angle = angle;
   }
 
@@ -128,6 +133,7 @@ export class SeatView {
    *  you're turning your head, -1..1 across and down (the mouse or the right stick: game/input.ts);
    *  `aim`: Aim held (right mouse or the left trigger), closing the view in. */
   apply(dt: number, seat: SeatSpot | null, look: { x: number; y: number }, aim = false): void {
+    this.closeFoot = false;
     // Never ease out from walking distance into the back of a newly occupied
     // truck. Recheck the wall on this very frame, including after hitching.
     if (seat && (seat.vehicle !== this.spot?.vehicle || seat.body !== this.spot?.body)) {
@@ -152,11 +158,12 @@ export class SeatView {
     // This backing plane belongs to the ground room, never to the moving
     // eye height on a stair, upper floor or roof.
     // Rooms with stairs already have a fitted ceiling around the stair opening.
-    this.ceiling.visible = !!room && !room.stairs && floor < ROOF_MIN;
+    const base = room && !room.stairs ? groundAt((room.room.x0 + room.room.x1) / 2, (room.room.y0 + room.room.y1) / 2) : 0;
+    this.ceiling.visible = !!room && !room.stairs && floor - base < ROOF_MIN;
     if (room && this.ceiling.visible) {
       const r = room.room;
       this.ceiling.scale.set(r.x1 - r.x0 + 2 * OVER, 1, r.y1 - r.y0 + 2 * OVER);
-      this.ceiling.position.set((r.x0 + r.x1) / 2, room.wallH, (r.y0 + r.y1) / 2);
+      this.ceiling.position.set((r.x0 + r.x1) / 2, base + room.wallH, (r.y0 + r.y1) / 2);
     }
     // A chase view swings round after the vehicle, not snapping with every twitch of the wheel.
     if (!this.spot.smooth || was <= 0) this.heading = angle;
@@ -181,7 +188,7 @@ export class SeatView {
       const eye = this.spot.eye ?? EYE_H;
       const z = this.spot.flightAlt !== undefined ? this.spot.flightAlt + eye - Math.max(0, dy * back)
         : this.spot.rail ? floor + eye : this.spot.vehicle ? 1.6 : eye;
-      const reach = this.clearBack(x, y, back, dx, dz, side, head, z, dt);
+      const reach = this.clearBack(x + (this.spot.storey ?? 0) * LEVEL_BAND, y, back, dx, dz, side, head, z, dt);
       if (this.spot.rail && reach < back) {
         // A building beside the track leaves no space to pull in behind
         // the rider. Swing up at constant radius, clear of the next car.
@@ -197,6 +204,7 @@ export class SeatView {
       const headroom = this.spot.ceiling - FLOOR_GAP - (this.spot.eye ?? EYE_H) + HUG_DROP * this.lean.hug;
       back = Math.min(back, Math.max(0, headroom / -dy));
     }
+    this.closeFoot = chase && !this.spot.vehicle && !this.spot.rail && back < 0.85;
     // Your right is a quarter turn clockwise from the way you face (y runs south).
     this.eye.set(
       x + Math.cos(head) * fwd - dx * back - Math.sin(head) * side,
@@ -212,7 +220,7 @@ export class SeatView {
       this.eye.y = Math.max(this.eye.y, floor + safe - past * 0.5);
     }
     // On foot, a van parked against you or a container you're pressed to mustn't swallow your eyes.
-    if (this.spot.clear && this.pushOut) {
+    if (this.spot.clear && !this.spot.storey && this.pushOut) {
       const p = { x: this.eye.x, y: this.eye.z };
       this.pushOut(p, this.spot.eye ?? EYE_H);
       this.eye.x = p.x; this.eye.z = p.y;
@@ -254,6 +262,8 @@ export class SeatView {
     this.cam.updateProjectionMatrix();
   }
 
+  /** Hide the local body when the boom retracts inside the head. */
+  closeFoot = false;
   /** Walls and other solid things between the camera and its pivot (set by the game). */
   blocker: Blocker | null = null;
   /** Moves a point at `z` over the ground out of anything solid it's inside (set by the game). */

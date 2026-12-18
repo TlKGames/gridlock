@@ -42,7 +42,7 @@ export class ClubLights {
   }
 
   /** The show for the room that's open, this frame. */
-  glow(i: Interior, layer: ParticleLayer, night: number): void {
+  glow(i: Interior, layer: ParticleLayer, night: number, base = 0): void {
     const floors = this.floors.get(i.building);
     if (!floors) return;
     const beat = (performance.now() / 1000) * (BPM / 60), k = Math.floor(beat), f = beat - k;
@@ -66,14 +66,14 @@ export class ClubLights {
         const x = (r.x0 + r.x1) / 2 + Math.sin(t * (0.7 + s * 0.23) + s * 1.7) * w * 0.65;
         const y = (r.y0 + r.y1) / 2 + Math.cos(t * (0.9 + s * 0.17) + s * 2.3) * h * 0.65;
         this.c.setHSL((hue0 + s * 0.25) % 1, 1, 0.5);
-        layer.put(x, y, 0.12, 3.4, 1, 0, this.c.r, this.c.g, this.c.b, 0.28 + 0.12 * night);
+        layer.put(x, y, base + 0.12, 3.4, 1, 0, this.c.r, this.c.g, this.c.b, 0.28 + 0.12 * night);
       }
-      layer.put((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2, 0.11, Math.max(w, h) * 1.1, 1, 0, 0.6, 0.2, 1, 0.12 * punch);
+      layer.put((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2, base + 0.11, Math.max(w, h) * 1.1, 1, 0, 0.6, 0.2, 1, 0.12 * punch);
       // The booth's front strip, on the beat.
       if (fl.booth) {
         const b = fl.booth;
         this.c.setHSL(hue0, 1, 0.55);
-        layer.put((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, 1.1, Math.max(b.x1 - b.x0, b.y1 - b.y0) * 1.6, 1, 0, this.c.r, this.c.g, this.c.b, 0.25 + 0.3 * punch);
+        layer.put((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, base + 1.1, Math.max(b.x1 - b.x0, b.y1 - b.y0) * 1.6, 1, 0, this.c.r, this.c.g, this.c.b, 0.25 + 0.3 * punch);
       }
     }
   }

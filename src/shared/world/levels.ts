@@ -6,6 +6,8 @@ import { LEVEL_BAND, MAX_FLOORS } from './worldSpec';
 export { LEVEL_BAND, MAX_FLOORS, MAX_WAYS, WORLD_X } from './worldSpec';
 
 export const FLOOR_H = 3.2;
+/** Clear height below the upper-floor slab and light fittings. */
+export const UPPER_WALL_H = 2.8;
 export const WAY0 = MAX_FLOORS + 1;
 
 /** Which floor a world x is on (0 = street level; WAY0 and up: a way's strip). */

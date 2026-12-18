@@ -1,3 +1,4 @@
+import { FLOOR_H, UPPER_WALL_H, groundOf } from '../../shared/world/levels';
 // A walk-in room's ceiling, seen only from your own eyes (first person, or sat down: render/
 // seatView.ts brings the view down; top-down play has the roof off, so render/interiors.ts shows
 // this only then): the ceiling in the venue's finish and the fittings that light the room. Shops,
@@ -86,11 +87,25 @@ export function roomCeiling(i: Interior): THREE.Mesh | null {
   const well = ceilingHole(i);
   for (const c of well ? [{ ...r, y1: well.y0 }, { ...r, y0: well.y1 }, { x0: r.x0, x1: well.x0, y0: well.y0, y1: well.y1 }, { x0: well.x1, x1: r.x1, y0: well.y0, y1: well.y1 }] : [r]) box(c.x0, c.y0, c.x1, c.y1, H - 0.03, H - 0.01, st.ceil);
   const wide = r.x1 - r.x0 >= r.y1 - r.y0;
+  const { pts, step } = fixtureGrid(r);
+  // Set shallow cross beams between rows of lights in large public halls.
+  const civic = ['courthouse','city_hall','bail_bonds','tower','showroom','apartments','terminal'].includes(i.layout);
+  if (WORLD.modern && civic && H >= 2.7) {
+    const length = wide ? r.x1-r.x0 : r.y1-r.y0;
+    const bays = Math.round(length / step);
+    const trim = i.layout === 'courthouse' || i.layout === 'city_hall' ? '#ac9471' : '#98a3aa';
+    for (let j = 1; j < bays; j++) {
+      const b = (wide ? r.x0 : r.y0) + length * j / bays;
+      if (well && (wide ? b > well.x0-.2 && b < well.x1+.2 : b > well.y0-.2 && b < well.y1+.2)) continue;
+      if (wide) box(b-.12,r.y0,b+.12,r.y1,H-.16,H-.03,trim);
+      else box(r.x0,b-.12,r.x1,b+.12,H-.16,H-.03,trim);
+    }
+  }
   if (st.beams) for (const b of across(r, !wide, 3.0)) {
+    if (well && (wide ? b > well.x0-.08 && b < well.x1+.08 : b > well.y0-.08 && b < well.y1+.08)) continue;
     if (wide) box(b - 0.08, r.y0, b + 0.08, r.y1, H - 0.25, H - 0.03, st.beams);
     else box(r.x0, b - 0.08, r.x1, b + 0.08, H - 0.25, H - 0.03, st.beams);
   }
-  const { pts, step } = fixtureGrid(r);
   for (const p of pts) {
     if (well && p.x > well.x0 - 0.7 && p.x < well.x1 + 0.7 && p.y > well.y0 - 0.7 && p.y < well.y1 + 0.7) continue;
     if (st.fit === 'panel') {
@@ -146,10 +161,13 @@ export class RoomFill {
   constructor(scene: THREE.Scene) { scene.add(this.light); }
 
   /** `i` the open room (or none), `on` whether the view's at your eyes, `night` 0..1. */
-  set(i: Interior | undefined, on: boolean, night: number): void {
+  set(i: Interior | undefined, on: boolean, night: number, base = 0, f = 0): void {
     if (!i || !on) { this.light.intensity = 0; return; }
-    const r = i.room, [lr, lg, lb] = lightOf(i.layout);
-    this.light.position.set((r.x0 + r.x1) / 2, i.wallH - 0.3, (r.y0 + r.y1) / 2);
+    const upper = i.floors[f - 1], r = upper?.rect ?? i.room;
+    const [lr, lg, lb] = lightOf(i.layout);
+    const center = groundOf((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2);
+    const ceiling = upper ? f * FLOOR_H + UPPER_WALL_H : i.wallH;
+    this.light.position.set(center.x, base + ceiling - .3, center.y);
     this.light.distance = Math.hypot(r.x1 - r.x0, r.y1 - r.y0) * 0.6 + 2;
     this.light.color.setRGB(lr, lg, lb, THREE.SRGBColorSpace);
     this.light.intensity = (i.layout === 'club' ? 0.35 : 1.1) + 0.5 * night;

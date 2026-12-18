@@ -17,7 +17,8 @@ interface Piece { w: number; d: number; parts: Part[] }
 interface Kit { signature?: Piece[]; along: Piece[] }
 
 const p = (w: number, d: number, ...parts: Part[]): Piece => ({ w, d, parts });
-const PLANT = p(0.7, 0.7, [0.17, 0, 0.42, '#7a5236'], [0, 0.42, 0.75, '#3f7a3a']);
+const PLANT = p(0.7, 0.7, [.16, 0, .4, '#88553c'], [.13, .4, .06, '#aa7253'],
+  [.3, .46, .26, '#58442e'], [.1, .63, .26, '#305e39'], [.03, .89, .31, '#467745'], [.16, 1.2, .19, '#639252']);
 const COOLER = p(0.95, 0.72, [0, 0, 2.05, '#d9dee3'], [0.06, 2.05, 0.02, '#8fcfff']);
 const ICE = p(1.1, 0.6, [0, 0, 0.95, '#eef2f5'], [0.05, 0.95, 0.02, '#2d6fb5']);
 const CABINET = p(0.5, 0.62, [0, 0, 1.32, '#7d8288'], [0.04, 1.32, 0.02, '#9aa0a6']);
@@ -113,6 +114,7 @@ export function dressRoom(i: Interior, add: Add, windows:Rect[]=[]): { r: Rect; 
   if (i.stairs) keep.push(grow(i.stairs.rect, 0.6));
   for (const z of i.zones ?? []) keep.push(z.rect); // a kitchen or a ward is dressed by its layout
   const placed: Rect[] = [];
+  let cooler = false;
 
   // Each wall's face into the room: an edge line, which way is in, and how far it runs.
   const faces = i.walls.flatMap((w) => {
@@ -133,6 +135,8 @@ export function dressRoom(i: Interior, add: Add, windows:Rect[]=[]): { r: Rect; 
   const fits = (r: Rect) => r.x0 >= room.x0 && r.x1 <= room.x1 && r.y0 >= room.y0 && r.y1 <= room.y1
     && !keep.some((k) => overlaps(k, r)) && !placed.some((k) => overlaps(grow(k, 0.05), r));
   const put = (piece: Piece, r: Rect) => {
+    if (piece === WATER && cooler) piece = PLANT;
+    if (piece === WATER) cooler = true;
     placed.push(r);
     stood.push({ r, h: Math.max(...piece.parts.map(([, y, h]) => y + h)) });
     for (const [m, y, h, c] of piece.parts) add(grow(r, -m), y, h, c);

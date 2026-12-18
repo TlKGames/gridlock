@@ -72,9 +72,25 @@ function counter(layout: Interior['layout'], room: Rect, p: Prop, rng: Rng, add:
     return;
   }
   if (!i) return;
+  // Panel joints and a continuous reveal break up long service desks.
+  if (f.L >= 1.6 && top > .5) {
+    const trim = layout === 'bank' || layout === 'courthouse' ? '#bc9653'
+      : layout === 'hospital' || layout === 'vet' ? '#59978f' : '#87745e';
+    add(f.at(.02, f.L - .02, -.021, .005), top - .13, .055, trim);
+    const count = Math.ceil(f.L / 1.3);
+    for (let j = 1; j < count; j++) {
+      const u = f.L * j / count;
+      add(f.at(u - .012, u + .012, -.012, .002), .15, top - .29, '#392f2a');
+    }
+  }
   if (layout === 'bank') {
     // Security glass down the counter, a pen on a chain at each window.
-    add(f.at(0.1, f.L - 0.1, f.D * 0.5 - 0.02, f.D * 0.5 + 0.02), y, 0.75, '#bcd7e0');
+    const v = f.D / 2, spans = Math.max(1, Math.round((f.L - .2) / 2.4));
+    for (let j = 0; j <= spans; j++) {
+      const u = .1 + j * (f.L - .2) / spans;
+      add(f.at(u - .025, u + .025, v - .03, v + .03), y, .75, '#544e45');
+    }
+    add(f.at(.075, f.L - .075, v - .035, v + .035), y + .75, .04, '#544e45');
     for (let u = 1.2; u < f.L - 0.6; u += 2.4) add(f.at(u, u + 0.12, 0.08, 0.14), y, 0.02, '#2a2a2a');
     return;
   }

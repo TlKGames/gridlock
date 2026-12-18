@@ -97,6 +97,9 @@ for (let t = 0; t < 30 * 3; t++) room.tick();
 const clerk = [...w.peds.values()].find((p) => Math.hypot(p.body.x - gs.clerk.x, p.body.y - gs.clerk.y) < 1.5 && !p.player);
 check(!!clerk, 'a clerk stands behind the counter');
 
+const diners = city.interiors.filter(i => i.layout === 'diner');
+check(diners.length > 0 && diners.every(i => i.props.some(p => p.kind === 'counter')), 'diner counters survive stairwell cutouts');
+
 // The car dealer's showroom: the dealership is done at the sales desk in its office, at the back.
 const dealers = city.services.filter((s) => SERVICES[s.spec].verb === 'dealer');
 const showrooms = city.interiors.filter((i) => i.layout === 'showroom');

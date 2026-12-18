@@ -47,12 +47,32 @@ export function stockRoom(layout: Interior['layout'], room: Rect, props: Prop[],
     if (p.kind === 'shelf') {
       const behindBar = bars.some((b) => overlaps(grow(b.rect, 2.4), p.rect));
       const goods = behindBar ? 'bottles' : own;
-      if (goods === 'guns') { const fr = f(); if (fr.walled) gunRack(p, fr, rng, add); else gunCase(fr, p.h, rng, add); }
+      if ((layout === 'flats' || layout === 'home') && p.h >= 1.8 && !i && f().L >= .4) {
+        // Wardrobes on upper floors sit against either side of a partition.
+        // Finish both long faces, with small brass pulls.
+        const { L, D, at } = f();
+        add(p.rect, 0, p.h, '#604533');
+        for (const v of [0, D-.025]) for (const u of [0, L/2]) {
+          add(at(u+.022,u+L/2-.022,v-.008,v+.033), .12, p.h-.18, '#986c4e');
+          const edge = u ? u+.05 : L/2-.08;
+          add(at(edge,edge+.03,v-.022,v+.047), .9, .23, '#d6bc87');
+        }
+        whole.add(p);
+      } else if (goods === 'guns') { const fr = f(); if (fr.walled) gunRack(p, fr, rng, add); else gunCase(fr, p.h, rng, add); }
       else if (goods) { const fr = f(); shelf(p, fr, goods, rng, add); if (stepped(p, fr, goods)) whole.add(p); }
       else if (p.h <= 1.1 && (layout === 'home' || layout === 'flats')) tvStand(p, f(), add);
     } else if (p.kind === 'fridge') { fridges(p, f(), add); whole.add(p); }
-    else if (p.kind === 'rack') rack(p, f(), layout === 'workshop' ? 'parts' : 'pallets', rng, add);
-    else dressTop(layout, room, p, props, rng, add, i, own);
+    else if (p.kind === 'rack' && layout !== 'bank') {
+      const frame = f();
+      if (frame.D >= .45 && frame.L >= .85 && p.h >= .8) {
+        rack(p, frame, layout === 'workshop' ? 'parts' : 'pallets', rng, add);
+        whole.add(p);
+      }
+    }
+    else {
+      const lift = p.on ?? 0;
+      dressTop(layout, room, p, props, rng, lift ? (r,y,h,c) => add(r,y+lift,h,c) : add, i, own);
+    }
   }
   return whole;
 }
@@ -72,15 +92,24 @@ function backBar(b: Prop, room: Rect, i?: Interior): Prop | undefined {
 /** Pallet racking: orange uprights at every bay, blue beams down both faces, a pallet or two in most
  *  bays (boxes in brown card, some shrink-wrapped, a few drums); a workshop's racks hold parts bins. */
 function rack(p: Prop, f: Frame, what: 'pallets' | 'parts', rng: Rng, add: Add): void {
-  const top = p.h, bay = 2.7, n = Math.max(1, Math.round(f.L / bay)), b = f.L / n;
-  add(f.at(0, f.L, 0, f.D), top, 0.01, '#3b3d40'); // the empty deck shows dark
+  const n = Math.max(1, Math.round(f.L / 2.7)), b = f.L / n;
+  const levels = Math.max(1, Math.floor(p.h / (what === 'parts' ? .65 : 1.3)));
+  const pitch = (p.h - .12) / levels;
   for (let k = 0; k <= n; k++) {
-    const u = Math.min(f.L - 0.08, k * b);
-    add(f.at(u, u + 0.08, 0, 0.08), top, 0.08, UPRIGHT);
-    add(f.at(u, u + 0.08, f.D - 0.08, f.D), top, 0.08, UPRIGHT);
+    const u = Math.min(f.L - .08, k * b);
+    for (const v of [0, f.D - .08]) add(f.at(u, u + .08, v, v + .08), 0, p.h, UPRIGHT);
   }
-  add(f.at(0, f.L, 0, 0.05), top, 0.05, BEAM);
-  add(f.at(0, f.L, f.D - 0.05, f.D), top, 0.05, BEAM);
+  for (let j = 0; j < levels; j++) {
+    const top = .13 + pitch * j;
+    add(f.at(0, f.L, .04, f.D - .04), top - .05, .05, '#53575a');
+    for (const v of [0, f.D - .05]) add(f.at(0, f.L, v, v + .05), top - .08, .08, BEAM);
+    // Keep every load between this deck and the next, including short racks.
+    const scale = what === 'parts' ? 1 : Math.min(1, (pitch - .1) / 1.24);
+    stockDeck(f, what, rng, n, b, top, (r,y,h,c) => add(r, top + (y - top) * scale, h * scale, c));
+  }
+}
+
+function stockDeck(f: Frame, what: 'pallets' | 'parts', rng: Rng, n: number, b: number, top: number, add: Add): void {
   for (let k = 0; k < n; k++) {
     const u0 = k * b + 0.12, u1 = (k + 1) * b - 0.12, slots = u1 - u0 > 2.2 ? 2 : 1, w = (u1 - u0) / slots;
     for (let s = 0; s < slots; s++) {
