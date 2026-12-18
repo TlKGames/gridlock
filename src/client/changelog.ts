@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 763, date: '2026-12-18', title: 'Clear streets and interstate travel', items: [
+    'Station stairs and passenger exits stay clear of traffic lanes. Elevated lines try additional stops when the usual sites are blocked.',
+    'You can step out on the interstate and rejoin your vehicle after arriving in another town. Theft reports and resprays travel with the car.',
+    'Routes to deleted towns can open a replacement town. Typing in chat no longer answers a travel prompt.',
+  ] },
   { id: 762, date: '2026-12-18', title: 'Safe river crossings and speedway starts', items: [
     'New cities leave the northern river mouth clear. Existing cities keep their streets and gain a bridge where the road crossed open water.',
     'Speedway cities can now start even when there are too few spare apartments to relocate households from the track.',

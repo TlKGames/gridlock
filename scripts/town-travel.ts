@@ -40,7 +40,8 @@ import { stepVehicle,newBody,emptyControls } from '../src/shared/sim/physics';
 let lobby=new Lobby();
 async function enter(name:string,code:string,create=false){
   const s=new Socket();
-  lobby.attach(s as unknown as WebSocket);
+  // Independent drivers have independent room-opening allowances.
+  lobby.attach(s as unknown as WebSocket, name);
   const welcome=s.welcome();
   s.say({t:'hello',v:PROTOCOL_VERSION,universe:'bayhaven',room:code,create,settings:{landscape:{generation:{seed:1,version:1}}},resume:!create,...hi(name)});
   await welcome;
@@ -70,7 +71,7 @@ async function cross(a:Seat,exit:Exit){
   a.s.say({t:'cross',side:exit.side});
   for(let i=0;i<200 && !a.s.got.some(m=>m.t==='travel');i++)await new Promise(resolve=>setTimeout(resolve,50));
   const code=a.s.got.find(m=>m.t==='travel')?.code;
-  assert(typeof code==='string','No redirect');
+  assert(typeof code==='string','No redirect '+exit.kind+' '+JSON.stringify(a.s.got.filter(m=>m.t==='msg'||m.t==='border').slice(-3)));
   a.s.close();
   return code;
 }
@@ -118,6 +119,11 @@ try{
     const movement=exit.kind==='forest'?'wheels':'plane';
     const rider=await enter(exit.kind,'PORT');
     const v=drive(rider,movement,exit);
+    if (movement==='wheels') {
+      const reg=rider.r.world.registry.get(v)!;
+      assert(reg.taken);
+      reg.reported=true;
+    }
     const angle=bearing(exit.side);
     const body=newBody(0,0,angle);
     Object.assign(body,point(exit.side,exit.at,-86),{alt:movement==='plane'?96:0,vx:32*Math.cos(angle),vy:32*Math.sin(angle)});
@@ -130,7 +136,30 @@ try{
     assert.equal(ride.vin,v.vin);
     const entry=edge(arrived.r.world.city,ride.body.x,ride.body.y)!.exit;
     assert.equal(entry.kind,exit.kind);assert.equal(entry.side,opposite(exit.side));
-    arrived.s.close();
+    if (movement==='wheels') {
+      const target=arrived.r.world;
+      assert(target.registry.hot(arrived.ped,ride));
+      await arrived.r.persist();
+      arrived.s.close();
+      const resumed=await enter(exit.kind,destination);
+      const current=target.vehicles.get(resumed.ped.vehicle)!;
+      assert.equal(current?.vin,v.vin);
+      assert(target.registry.hot(resumed.ped,current));
+      resumed.s.close();
+      // A confirmed deletion allows the original town to replace just this link.
+      assert.equal(await lobby.deleteGame(destination,arrived.pl.character!.id,'Test destination'),null);
+      const next=await enter('NewDriver','PORT');
+      const car=drive(next,movement,exit);
+      const record=next.r.world.registry.get(car)!;
+      record.reported=record.disguised=true;
+      const replacement=await cross(next,exit);
+      assert.notEqual(replacement,destination);
+      assert.equal(loadRoom('PORT')?.atlas?.links[exit.side]?.code,replacement);
+      const again=await enter('NewDriver',replacement);
+      const moved=again.r.world.registry.find(car.vin);
+      assert(moved?.reported && moved.disguised && moved.taken);
+      again.s.close();
+    } else arrived.s.close();
   }
   c.s.close();
   console.log('Independent travel, saved links, ocean round trip, mountain flight and forest interstate passed');

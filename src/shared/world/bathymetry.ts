@@ -5,6 +5,7 @@ import { out,GRADE } from './marinas';
 import {channelOf,beachContour} from './shoreContours';
 import {beachBed,seaHeight,MEAN_SEA,tidal,bankBed,armored,APRON,BEACH_GRADE} from './coastHeight';
 import { MAP_W, MAP_H } from './worldSpec';
+import { center, edge, half, horizontal, limit, point } from './frontier';
 import { LEVEL_BAND } from './levels';
 import type { CityMap } from './city';
 import type { Rect } from '../math';
@@ -158,6 +159,18 @@ export function waterPace(map:CityMap,b:{x:number;y:number;alt:number},speed:num
 // coordinate bands are beyond the surface map and must not be clamped.
 export function limitSwimmer(map:CityMap,b:{x:number;y:number;vx:number;vy:number}){
   if(b.x>=LEVEL_BAND || map.city.edge!=='sea')return;
+  if(b.x>=.4 && b.x<=MAP_W-.4 && b.y>=.4 && b.y<=MAP_H-.4)return;
+  // An interstate continues beyond the swimming rectangle. Keep walkers
+  // inside its shoulders, even when they step out of the outer lane.
+  const e=edge(map.city,b.x,b.y);
+  if(e && e.exit.kind!=='ocean' && Math.abs(e.lateral)<=half+4){
+    const d=Math.min(e.d,limit), cross=Math.max(.4-half,Math.min(half-.4,e.lateral));
+    const across=horizontal(e.exit.side);
+    if(cross!==e.lateral)b[across?'vx':'vy']=0;
+    if(d!==e.d)b[across?'vy':'vx']=0;
+    Object.assign(b,point(e.exit.side,center(e.exit,d)+cross,d));
+    return;
+  }
   if(b.x<.4||b.x>MAP_W-.4){b.vx=0;b.x=Math.max(.4,Math.min(MAP_W-.4,b.x));}
   if(b.y<.4||b.y>MAP_H-.4){b.vy=0;b.y=Math.max(.4,Math.min(MAP_H-.4,b.y));}
 }

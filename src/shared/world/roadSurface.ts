@@ -18,7 +18,8 @@ export function outward(s:Segment,n:RoadNode){
   const dir=s.a===n.id?1:-1;
   return {x:dir*(s.ux??(s.axis==='h'?1:0)),y:dir*(s.uy??(s.axis==='v'?1:0))};
 }
-export function approach(c:City,s:Segment,n:RoadNode):Approach{
+type RoadGraph = Pick<City, 'nodes' | 'segs' | 'exits'>;
+export function approach(c:RoadGraph,s:Segment,n:RoadNode):Approach{
   const dir=outward(s,n),half=s.width/2;
   let trim=0;
   for(const id of n.segs){
@@ -71,7 +72,7 @@ export function project(r:Corridor,x:number,y:number){
 export function side(p:Section,d:number):Point{
   return {x:p.x+p.nx*d,y:p.y+p.ny*d};
 }
-function corridor(c:City,s:Segment):Corridor{
+function corridor(c:RoadGraph,s:Segment):Corridor{
   const a=c.nodes[s.a],b=c.nodes[s.b],start=approach(c,s,a),end=approach(c,s,b);
   const rows:Section[]=[],len=length(s),half=s.width/2;
   // Evaluate the same quadratic in both directions at a shared bend.
@@ -129,7 +130,7 @@ export function inside(p:Patch,x:number,y:number){
   return true;
 }
 const tile=(x:number,y:number)=>Math.floor(x/64)+65536*Math.floor(y/64);
-class Survey {
+export class Survey {
   cells=new Map<number,Patch[]>();
   roads=new Map<number,Corridor>();
   patches:Patch[]=[];
@@ -138,7 +139,7 @@ class Survey {
     if(x%64===0&&y%64===0&&x1-x===64&&y1-y===64)return this.cells.get(tile(x,y))??[];
     return this.patches.filter(p=>p.x1>=x&&p.y1>=y&&p.x0<=x1&&p.y0<=y1);
   }
-  constructor(c:City,readonly exits=c.exits){
+  constructor(c:RoadGraph,readonly exits=c.exits){
     const add=(p:Patch)=>{
       this.patches.push(p);
       for(let i=Math.floor(p.x0/64);i<=Math.floor(p.x1/64);i++)

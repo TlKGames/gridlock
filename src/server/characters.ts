@@ -4,7 +4,8 @@ import { CALLERS, type CharacterLast, type CharacterProgress, type CharacterSave
 import { xpFor } from '../shared/levels';
 import { CAR_SKILLS, MAX_PRACTICE } from './game/vehicleLocks';
 import { BAR_SKILLS, SKILL_MAX, skillXpFor } from '../shared/games/barSkill';
-import { onMap } from '../shared/world/cityTypes';
+import { MAP_H, MAP_W } from '../shared/world/cityTypes';
+import { limit } from '../shared/world/frontier';
 import { cleanRules, cleanSentence, hasRules } from '../shared/hardcore';
 import type { Player } from './game/entities';
 import { loadGear, saveGear } from './game/items/gearSave';
@@ -114,7 +115,9 @@ function cleanLast(raw: unknown): CharacterLast | null {
   const l = raw as Record<string, unknown>;
   const room = String(l.room ?? '');
   const x = Number(l.x), y = Number(l.y), angle = Number(l.angle);
-  if (!/^[A-Z]{4}$/.test(room) || ![x, y, angle].every(Number.isFinite) || !onMap(x, y)) return null;
+  if (!/^[A-Z]{4}$/.test(room) || ![x, y, angle].every(Number.isFinite)) return null;
+  // The room validates the actual highway against its own map in resumeSpot.
+  if (x < -limit || y < -limit || x > MAP_W + limit || y > MAP_H + limit) return null;
   const v = l.vehicle as { type?: unknown; color?: unknown; vin?: unknown } | undefined;
   const type = Number(v?.type), color = Number(v?.color);
   const vehicle = v && Number.isInteger(type) && type >= 0 && type < VEHICLES.length

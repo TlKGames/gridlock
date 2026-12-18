@@ -1,3 +1,4 @@
+import { editableTarget } from './browserKeys';
 import type { Side } from '../../shared/world/frontier';
 import type { Connection } from '../net/connection';
 
@@ -22,6 +23,7 @@ export class BorderPrompt {
       }
     };
     const key=(e:KeyboardEvent)=>{
+      if(e.defaultPrevented||e.isComposing||e.ctrlKey||e.metaKey||e.altKey||editableTarget(e.target))return;
       if(e.repeat||!['KeyY','KeyN'].includes(e.code))return;
       e.preventDefault();e.stopImmediatePropagation();choose(e.code==='KeyY');
     };

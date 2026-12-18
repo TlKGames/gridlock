@@ -8,7 +8,7 @@ import type { Player, Vehicle } from './game/entities';
 import { removeVehicle, seatPed, spawnVehicle } from './game/factory';
 import type { Conn, Room } from './room';
 
-type Ride=Pick<Vehicle,'vin'|'type'|'color'|'hp'|'fuel'|'dents'|'parts'|'mods'|'radio'> & {garage?:boolean;hangar?:boolean;owner?:string; altitude:number; speed:number};
+type Ride=Pick<Vehicle,'vin'|'type'|'color'|'hp'|'fuel'|'dents'|'parts'|'mods'|'radio'> & {garage?:boolean;hangar?:boolean;owner?:string;reported?:boolean;disguised?:boolean; altitude:number; speed:number};
 export interface Link {code:string; seed:number}
 export interface Arrival {
   clock?:{day:number;minutes:number;fresh:boolean;sky?:{from:number;to:number;t:number;remaining:number}};
@@ -81,6 +81,8 @@ export class Crossing {
     Object.assign(v,{hp:r.hp,fuel:r.fuel,parts:r.parts,dents:r.dents,mods:r.mods,radio:r.radio});
     if(r.garage)pl.garageCar=v.id;
     const reg=w.registry.get(v);
+    // Seating recomputes possession and clears both flags if the owner is driving.
+    if(reg){reg.reported=!!r.reported;reg.disguised=!!r.disguised;}
     if(reg && r.hangar)reg.hangar={key:hangars(w.city)[0]?.key??'',recover:false};
     const plane=v.spec.movement==='plane',air=plane||v.spec.movement==='rotor';
     const speed=plane?Math.max(34,r.speed):Math.min(r.speed,air?18:12);
@@ -154,7 +156,7 @@ export class Crossing {
     const landscape={...w.settings.landscape,generation:generationFor(seed,{},region)};
     const {vin,type,color,hp,fuel,dents,parts,mods,radio,body:b}=v;
     const reg=w.registry.get(v);
-    const ride={vin,type,color,hp,fuel,dents:[...dents],parts:{...parts},mods,radio,owner:reg?.owner,
+    const ride={vin,type,color,hp,fuel,dents:[...dents],parts:{...parts},mods,radio,owner:reg?.owner,reported:reg?.reported,disguised:reg?.disguised,
       hangar:!!reg?.hangar,garage:pl.garageCar===v.id,altitude:b.alt+(v.spec.movement==='rotor'?w.statics.flightFloor(b.x,b.y):0),speed:Math.hypot(b.vx,b.vy)};
     v.crossing=true;
     let code:string|undefined;

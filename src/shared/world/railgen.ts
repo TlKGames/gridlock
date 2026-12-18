@@ -1,3 +1,5 @@
+import { Survey, type Patch } from './roadSurface';
+import { rectsOverlap, type Rect } from '../math';
 import { linkAt } from './watershed';
 // A railway along one road line (WORLD.railway): its tracks, stations and where it crosses streets.
 // An elevated one also becomes a way (world/wayTypes.ts) with its own strip and height; trains run
@@ -57,7 +59,21 @@ export function trackPoint(r: Railway, a: number, t: number): { x: number; y: nu
   return r.axis === 'h' ? { x: a, y: r.pos + r.tracks[t] } : { x: r.pos + r.tracks[t], y: a };
 }
 
-export function buildRailway(L: RoadLayout, g: { nodes: RoadNode[]; segs: Segment[] }, ways: Way[]): Railway | undefined {
+// The survey includes curved approaches and junction aprons. Test the
+// rectangle against each convex pavement patch, including edge-only overlaps.
+function overlapsRoad(rect: Rect, patch: Patch) {
+  if (!rectsOverlap(rect, patch)) return false;
+  let a = patch.points[patch.points.length - 1];
+  for (const b of patch.points) {
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const x = dy > 0 ? rect.x0 : rect.x1, y = dx > 0 ? rect.y1 : rect.y0;
+    if (dx * (y - a.y) - dy * (x - a.x) < 0) return false;
+    a = b;
+  }
+  return true;
+}
+
+export function buildRailway(L: RoadLayout, g: { nodes: RoadNode[]; segs: Segment[] }, ways: Way[], legacySites = false): Railway | undefined {
   const spec = WORLD.railway;
   if (!spec) return undefined;
   const lines = spec.axis === 'h' ? L.ys : L.xs;
@@ -88,7 +104,18 @@ export function buildRailway(L: RoadLayout, g: { nodes: RoadNode[]; segs: Segmen
   for (let k = 1; k < ln.length - 2; k += Math.max(1, spec.stationEvery)) ks.push(k);
   if (ks[ks.length - 1] !== ln.length - 3) ks.push(ln.length - 3);
   const pt = (a: number, l: number) => (spec.axis === 'h' ? { x: a, y: pos + l } : { x: pos + l, y: a });
-  for (const k of ks) {
+  const check = !legacySites && elevated && !!L.geography?.valley;
+  const pavement = check ? new Survey(g) : undefined;
+  const streets = check ? g.segs.filter(s => s.ux === undefined).map(s => {
+    const h = s.width / 2;
+    return { x0: s.x0 - h, x1: s.x1 + h, y0: s.y0 - h, y1: s.y1 + h };
+  }) : [];
+  // Prefer the established mid-block stops. If too few fit, try the
+  // intervening blocks before abandoning an enabled railway.
+  const preferred = ks.length;
+  if (check) for (let i = 1; i <= ln.length - 3; i++) if (!ks.includes(i)) ks.push(i);
+  for (const [index, k] of ks.entries()) {
+    if (index >= preferred && r.stations.length >= 2) break;
     const p = ln[k], q = ln[k + 1];
     const room = (along(q) - hw(q) - along(p) - hw(p)) / 2 - 2;
     if (room < need) continue;
@@ -101,16 +128,32 @@ export function buildRailway(L: RoadLayout, g: { nodes: RoadNode[]; segs: Segmen
       // under the viaduct on its own corridor); you wait at its door.
       for (const sd of [1, -1]) {
         const l = sd * (own ? PLATFORM_HALF + 0.9 : width / 2 + 1.4);
-        const c0 = pt(a - 2.2, l - 1.1), c1 = pt(a + 2.2, l + 1.1);
-        st.towers.push({ x0: Math.min(c0.x, c1.x), y0: Math.min(c0.y, c1.y), x1: Math.max(c0.x, c1.x), y1: Math.max(c0.y, c1.y) });
-        st.exits.push(pt(a + 3.4, l));
+        // Slide each stair along its own platform, keeping the landing
+        // and a pedestrian's clearance on the same side of the street.
+        for (let step = 0; step <= (check ? 2 * Math.floor(need - 4.4) : 0); step++) {
+          const at = a + (step % 2 ? 1 : -1) * Math.ceil(step / 2);
+          const c0 = pt(at - 2.2, l - 1.1), c1 = pt(at + 2.2, l + 1.1);
+          const tower = { x0: c0.x, y0: c0.y, x1: c1.x, y1: c1.y };
+          const exit = pt(at + 3.4, l);
+          if (pavement) {
+            const box = { x0: tower.x0 - .8, y0: tower.y0 - .8,
+              x1: Math.max(exit.x, tower.x1) + .8, y1: Math.max(exit.y, tower.y1) + .8 };
+            if (streets.some(s => rectsOverlap(s, box)) ||
+                pavement.nearby(box.x0, box.y0, box.x1, box.y1).some(p => overlapsRoad(box, p))) continue;
+          }
+          st.towers.push(tower);
+          st.exits.push(exit);
+          break;
+        }
       }
+      if (st.towers.length !== 2) continue;
     } else {
       for (const t of tracks) st.exits.push(pt(a, t + Math.sign(t - off || 1) * 3.4));
     }
     r.stations.push(st);
   }
   if (r.stations.length < 2) return undefined;
+  r.stations.sort((a, b) => a.a - b.a);
   // Two stations in one district: told apart by which end of it they're at.
   const words = spec.axis === 'v' ? ['North', 'Central', 'South'] : ['West', 'Central', 'East'];
   const byName = new Map<string, Station[]>();

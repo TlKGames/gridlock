@@ -111,6 +111,12 @@ export class Lobby {
     // accept its own offer but cannot supply a VIN, seed or room code.
     conn.cross=async ({arrival,route,landscape,days,mode})=>{
       if(closed||!charId||arrival.key!=='character:'+charId||arrival.from.code!==joined||charUniverse!=='bayhaven')return;
+      // Replace a link only on a confirmed tombstone. A sleeping, full or
+      // temporarily unavailable destination retains its original identity.
+      if(route && (await this.store.world(route.code))?.deleted){
+        route=undefined;
+        if(arrival.clock)arrival.clock.fresh=true;
+      }
       const code=route?.code??await this.newCode();
       if(!code||closed||this.closing.has(code)||this.deleting.has(code))return;
       const target=await this.opener.get({code,universe:charUniverse,host:charId,create:!route,landscape,mode,days,peer});

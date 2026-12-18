@@ -81,7 +81,10 @@ export function generateCity(seed: number, options: { landscape?: Landscape; sub
   const { layout, nodes, segs, bridges } = streetNetwork(rng,geography,omit,!!generation && generation.version<8);
   // A railway (world/railgen.ts); an elevated one is a way.
   const ways: Way[] = [];
-  const railway = omit.has('rail') ? undefined : buildRailway(layout, { nodes, segs }, ways);
+  // Rail service and station sites affect saved camps, properties and parking.
+  // Reproduce the previous layout before fitting safer stairs to existing stops.
+  const legacyRail = !!generation && generation.version < 9 && !!geography?.valley;
+  const railway = omit.has('rail') ? undefined : buildRailway(layout, { nodes, segs }, ways, legacyRail);
   const lotBuilder = new LotBuilder(rng, seed);
   const lo = lotBuilder.build(layout);
   const nx = layout.xs.length - 1, ny = layout.ys.length - 1;
@@ -245,6 +248,16 @@ export function generateCity(seed: number, options: { landscape?: Landscape; sub
   city.region=generation?.region??DEFAULT_REGION;
   plantBanks(city);
   if(UNIVERSE.id==='bayhaven'){addInland(city);new DistrictRelief(map);city.exits=borders(new CityMap(city));}
+  if (legacyRail && railway) {
+    const updated = buildRailway(layout, { nodes, segs }, []);
+    for (const station of railway.stations) {
+      const safe = updated?.stations.find(s => s.a === station.a);
+      if (safe) {
+        station.towers = safe.towers;
+        station.exits = safe.exits;
+      }
+    }
+  }
   // Fit the deck after all saved indices (including camps and moorings) are fixed.
   if (generation && generation.version < 8 && geography?.valley) city.northDeck = northDeck(city);
   return city;
@@ -388,6 +401,10 @@ export class CityMap {
   /** True when (x,y) lies on a road surface (not sidewalk/lot). */
   onRoad(x: number, y: number): boolean {
     if(edge(this.city,x,y)?.road||onPavement(this.city,x,y))return true;
+    // A dedicated rail corridor is a gap between blocks. Only the actual
+    // cross streets use the roadway surface under its platforms.
+    const rail=this.city.railway;
+    if(rail?.own && Math.abs((rail.axis==='h'?y:x)-rail.pos)<=rail.width/2)return roadAt(this,x,y);
     if(this.city.geography?.valley && this.city.cellBlock[this.cellAt(x,y)]===-1)return roadAt(this,x,y);
     // A hand-made map: on one of its roads (world/authored.ts).
     if (this.city.authored) return this.roadUnder(x, y, false) !== null;

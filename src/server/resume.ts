@@ -4,6 +4,7 @@ import { type CharacterLast, PALETTE, VEHICLES } from '../shared/packs';
 import { yard } from '../shared/commercial';
 import { pilotReturn } from './game/systems/airliners';
 import { Mode } from '../shared/protocol';
+import { edge, limit } from '../shared/world/frontier';
 import { groundOf } from '../shared/world/levels';
 import type { Ped, Player } from './game/entities';
 import { assigned, vehicleAccess } from './game/vehicleAccess';
@@ -11,11 +12,15 @@ import { seatPed, spawnVehicle } from './game/factory';
 import type { World } from './game/world';
 
 /** The saved spot if it's still somewhere you can stand: on land, not inside a building. */
-export function resumeSpot(w: World, last: CharacterLast | undefined): CharacterLast | null {
+export function resumeSpot(w: World, last: CharacterLast | undefined, room?: string): CharacterLast | null {
   if (!last) return null;
   const { x, y } = last;
   const { lo, hiX, hiY } = w.map.shore;
-  if ((!(x >= lo && x <= hiX && y >= lo && y <= hiY) && !w.map.onDock(x, y)) || w.map.isWater(x, y)) return null;
+  if (!(x >= lo && x <= hiX && y >= lo && y <= hiY) && !w.map.onDock(x, y)) {
+    const e = edge(w.city, x, y);
+    if (room !== last.room || !e?.road || e.d > limit) return null;
+  }
+  if (w.map.isWater(x, y)) return null;
   let inside = false;
   w.statics.near(x - 0.5, y - 0.5, x + 0.5, y + 0.5, (b) => { if (b.h > 0.5 && x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1) inside = true; });
   return inside ? null : last;

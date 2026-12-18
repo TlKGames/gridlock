@@ -668,7 +668,7 @@ export class Room {
     if (pass.handovers.length) this.checkpoint(); // (recorded at once: the store hands them in again till then)
     // Characters pick up where they left off (any room: it's the same city); others at the hospital.
     // Jail Time: still inside, back in their cell; out while away, at the gate of the jail they were held at.
-    const resume = fate?.release || fate?.jail || this.voyage.booked(key) ? null : resumeSpot(w, character?.last);
+    const resume = fate?.release || fate?.jail || this.voyage.booked(key) ? null : resumeSpot(w, character?.last, this.code);
     const spawn = fate?.release ?? resume ?? this.spawnPoint(pl);
     const ped = makeAvatar(w, pl, spawn.x, spawn.y);
     // The starter kit is for a new arrival only: anyone with gear saved has had it, and what they did
