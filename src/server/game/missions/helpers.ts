@@ -34,7 +34,7 @@ export function findCurb(w: World, x: number, y: number, min: number, max: numbe
   return best;
 }
 
-export const placeName = (w: World, x: number, y: number): string => DISTRICTS[w.map.districtAt(x, y)]?.name ?? 'town';
+export const placeName = (w: World, x: number, y: number): string => (w.city.geography?.districts ?? DISTRICTS)[w.map.districtAt(x, y)]?.name ?? 'town';
 export const factionName = (id: string): string => FACTIONS.find((f) => f.id === id)?.name ?? 'somebody';
 
 /** A gang member archetype for a faction. */

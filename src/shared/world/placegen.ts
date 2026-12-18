@@ -117,7 +117,7 @@ export class PlaceBuilder {
   readonly studios: Place[] = [];
   readonly grounds: Grounds[] = [];
 
-  constructor(private rng: Rng, readonly lots: Lot[], readonly blocks: Block[], private obstacles: Obstacle[]) {}
+  constructor(private rng: Rng, readonly lots: Lot[], readonly blocks: Block[], private obstacles: Obstacle[], private districts = DISTRICTS, private omit:ReadonlySet<string> = new Set()) {}
 
   build(): void {
     SERVICES.forEach((spec, si) => { if (!spec.late) this.place(si); });
@@ -135,7 +135,7 @@ export class PlaceBuilder {
 
   private place(si: number): void {
       const spec = SERVICES[si];
-      if (!spec.count) return;
+      if (!spec.count || this.omit.has(spec.id) || (spec.id==='armory' && this.omit.has('base'))) return;
       const zones = new Set(spec.zones.map(zoneIndex));
       const t = VERBS[spec.verb];
       const fits = (l: Lot) => serviceFits(spec, l);
@@ -148,6 +148,11 @@ export class PlaceBuilder {
         && (t.site === 'grounds' ? (GROUNDS_KINDS[spec.verb]?.fit(l, this) ?? groundsFit(l)) : t.site === 'compound' ? l.use === 'pad' : t.site === 'clearing' ? l.use === 'building' && l.front >= 0
           : t.site === 'forecourt' ? l.use === 'building' && l.front >= 0 && frontDepth(l) >= GAS_MIN_DEPTH && frontage(l) >= GAS_MIN_FRONTAGE
           : l.use === 'building' && l.front >= 0 && (!t.pad || !!padded(l)));
+      // A fragmented industrial district can lack a free block after
+      // Swiftbox opens. Keep snowplows available from a nearby urban yard.
+      if (this.districts !== DISTRICTS && spec.id==='public_works' && !this.lots.some(want)) {
+        for(const zone of ['docks','commercial','midtown','residential']) zones.add(zoneIndex(zone));
+      }
       // Away from another verb's places where it can be (ServiceSpec.apart), else wherever it fits.
       const away = spec.apart && this.lots.some((l) => want(l) && this.clearOf(l, spec.apart!)) ? (l: Lot) => want(l) && this.clearOf(l, spec.apart!) : want;
       let nth = 0;
@@ -260,7 +265,7 @@ export class PlaceBuilder {
   private span?: { x0: number; y0: number; x1: number; y1: number };
 
   private districtOf(lot: Lot): string {
-    return DISTRICTS[this.blocks[lot.block].district]?.name ?? 'Bayhaven';
+    return this.districts[this.blocks[lot.block].district]?.name ?? 'Bayhaven';
   }
 
   /** `n` lots: one facing a town square first where `hint` asks for it and one's free that it wants

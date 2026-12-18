@@ -12,14 +12,16 @@ export interface Run { i0: number; j0: number; i1: number; j1: number }
  *  one of its zones, along an arterial where it can (the trucks' way in). `free(i, j, z)`: the cell
  *  is unclaimed and in zone z; `claim` takes the run for the service. */
 export function pickCampuses(xs: RoadLine[], ys: RoadLine[], cellZone: Int16Array, riverRow: number,
-  free: (i: number, j: number, z: number) => boolean, claim: (run: Run, service: number) => void): void {
+  free: (i: number, j: number, z: number) => boolean, claim: (run: Run, service: number) => void, omit:ReadonlySet<string>=new Set(), generated=false): void {
   const nx = xs.length - 1, ny = ys.length - 1;
   // A street between two of the blocks can close; an arterial, a railway or the river banks can't.
   const cuts = (l: RoadLine | undefined) => !!l && !l.arterial && !l.rail;
   SERVICES.forEach((spec, si) => {
-    if (!spec.campus) return;
+    if (!spec.campus || omit.has(spec.id)) return;
     const zones = new Set(spec.zones.map(zoneIndex));
-    for (let n = spec.campus.blocks; n >= 2; n--) {
+    // In a fragmented industrial district a single large superblock
+    // may be the only uninterrupted parcel left between arterials.
+    for (let n = spec.campus.blocks; n >= (generated ? 1 : 2); n--) {
       let best: Run | null = null, bestScore = -1;
       for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
         const z = cellZone[j * nx + i];
@@ -33,7 +35,7 @@ export function pickCampuses(xs: RoadLine[], ys: RoadLine[], cellZone: Int16Arra
           if (!ok) continue;
           // Along an arterial (a long side on one) first; then the most even pair of long sides.
           const sides = across ? [ys[run.j0], ys[run.j1 + 1]] : [xs[run.i0], xs[run.i1 + 1]];
-          const score = (sides.some((l) => l.arterial) ? 2 : 0) + (sides.some((l) => l.rail) ? 0 : 1);
+          const score = n===1 ? (xs[i+1].pos-xs[i].pos)*(ys[j+1].pos-ys[j].pos) : (sides.some((l) => l.arterial) ? 2 : 0) + (sides.some((l) => l.rail) ? 0 : 1);
           if (score > bestScore) { best = run; bestScore = score; }
         }
       }

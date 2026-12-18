@@ -49,7 +49,7 @@ export function createFirms(city: City, census: Census, seed: number): Firm[] {
     for (let suite = 1; suite <= suites; suite++) {
       const spec = rng.weighted(options.map(f => ({ ...f, weight: f.weight ?? 1 })));
       const name = rng.pick(spec.names).replace('{surname}', surname()).replace('{surname2}', surname())
-        .replace('{place}', DISTRICTS[district]?.name ?? 'Bay');
+        .replace('{place}', (city.geography?.districts ?? DISTRICTS)[district]?.name ?? 'Bay');
       const owner = gang && rng.chance(0.15) ? 'gang:' + gang : owners.length && rng.chance(0.5) ? 'resident:' + rng.pick(owners).id : 'company';
       firms.push({ id: firms.length + 1, lot: a.lot, suite, spec: spec.id, name, owner });
     }

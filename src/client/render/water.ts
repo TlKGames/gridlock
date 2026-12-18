@@ -1,3 +1,4 @@
+import {shelf,fall} from '../../shared/world/riverIslands';
 import { rainIndex } from './rainCover';
 import {FloodWater} from './floodWater';
 import { MarinaView } from './marinas';
@@ -117,6 +118,22 @@ export class Water {
       }
       geo.setAttribute('banks',new THREE.BufferAttribute(banks,3));
       surface(geo,'river');
+      for(const a of map.city.islands??[]){
+        // Elliptical rings follow the bank profile down below low tide.
+        const land=new THREE.RingGeometry(0,1,96,3).rotateX(-Math.PI/2);
+        const p=land.attributes.position, colors=[];
+        for(let i=0;i<p.count;i++){
+          const ring=Math.floor(i/97), radius=[0,shelf-.04,shelf,1][ring];
+          const scale=ring?radius*3/ring:0;
+          p.setXYZ(i,a.x+p.getX(i)*a.rx*scale,Math.min(0,(shelf-radius)*fall),a.y+p.getZ(i)*a.ry*scale);
+          colors.push(...new THREE.Color([0x708648,0x89915b,0xd1bf8a,0x917e59][ring]).toArray());
+        }
+        land.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+        land.computeVertexNormals();
+        const island=new THREE.Mesh(land,new THREE.MeshLambertMaterial({vertexColors:true}));
+        island.receiveShadow=true;
+        scene.add(island);
+      }
     }
     for(const a of map.city.inland??[]) {
       const shape=new THREE.Shape(a.outline.map(p=>new THREE.Vector2(p.x,-p.y)));

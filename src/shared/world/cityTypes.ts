@@ -21,6 +21,7 @@ export type Dir = 0 | 1 | 2 | 3;
 export const DIR_VEC: ReadonlyArray<[number, number]> = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 
 export interface RoadLine {
+  highway?: boolean;
   pos: number;          // center coordinate (x for vertical lines, y for horizontal)
   width: number;
   lanes: number;        // per direction
@@ -49,6 +50,7 @@ export interface RoadNode {
 }
 
 export interface Segment {
+  highway?: boolean;
   id: number;
   axis: 'h' | 'v';      // h runs along x, v runs along y
   a: number; b: number; // node ids; a is west/north of b
@@ -211,6 +213,8 @@ export interface Place {
 export interface City {
   region?: import('../regions').Region;
   inland?: import('./waterways').Inland[];
+  islands?: import('./riverIslands').Island[];
+  geography?: import('./geography').CityPlan;
   landscape?: import('../landscape').Landscape;
   suburbanLayout?: 1 | 2;
   garageBlocks?: import('./garageBlock').GarageBlock[];

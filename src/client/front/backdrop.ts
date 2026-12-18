@@ -88,7 +88,7 @@ export class Backdrop {
     // The menu and portrait can initialize while the city renderer downloads.
     const { cityBuild, finishBuild } = await import('../render/cityScene');
     if (this.gone) return;
-    const build = cityBuild(seed, this.canvas);
+    const build = cityBuild(seed, this.canvas, 2, this.preview.landscape);
     this.finish = () => finishBuild(build);
     let view: CityView | null = null;
     while (!view) {

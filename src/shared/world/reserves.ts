@@ -15,10 +15,41 @@ const GROW = 0.92;
 /** Finds each reserve its cells. `taken(i, j)`: the cell is already someone's. A reserve that would
  *  cross a railway's corridor, or overlap one claimed before it, gets none. */
 export function pickReserves(xs: RoadLine[], ys: RoadLine[], riverRow: number,
-  taken: (i: number, j: number) => boolean, claim: (run: Run, reserve: number) => void): void {
+  taken: (i: number, j: number) => boolean, claim: (run: Run, reserve: number) => void, omit:ReadonlySet<string>=new Set(), generated=false): void {
   const nx = xs.length - 1, ny = ys.length - 1;
   const mid = (ls: RoadLine[], k: number) => (ls[k].pos + ls[k + 1].pos) / 2;
   RESERVES.forEach((spec, ri) => {
+    if (omit.has(spec.id)) return;
+    // Keep the racetrack south of the river and the farm buyers north of
+    // it even when the channel moves. Slide plots to avoid earlier claims.
+    if(generated){
+      const south=spec.id==='speedway';
+      const [width,height]=spec.size;
+      let best:Run|undefined, score=Infinity;
+      for(let j=south?riverRow+1:0;j<(south?ny:riverRow);j++){
+        let end=j+1;
+        while(end<=ny && ys[end].pos-ys[j].pos<height*(south?1:GROW))end++;
+        if(end>(south?ny:riverRow))break;
+        for(let i=0;i<nx;i++){
+          let right=i+1;
+          while(right<=nx && xs[right].pos-xs[i].pos<width*GROW)right++;
+          if(right>nx)break;
+          const cost=Math.abs((xs[right].pos+xs[i].pos)/2-spec.at[0]*MAP_H)+Math.abs((ys[end].pos+ys[j].pos)/2-spec.at[1]*MAP_H);
+          // A rural site's perimeter must meet a through road. Otherwise
+          // the surrounding merged farm blocks can strand its entire loop.
+          if(!xs[i].arterial && !xs[right].arterial && !ys[j].arterial && !ys[end].arterial)continue;
+          if(cost>=score)continue;
+          let ok=true;
+          for(let x=i;x<right && ok;x++){
+            if(x>i && (xs[x].rail || xs[x].highway))ok=false;
+            for(let y=j;y<end;y++)if(taken(x,y) || (y>j && ys[y].highway))ok=false;
+          }
+          if(ok){score=cost;best={i0:i,i1:right-1,j0:j,j1:end-1};}
+        }
+      }
+      if(best)claim(best,ri);
+      return;
+    }
     const cx = spec.at[0] * MAP_H, cy = spec.at[1] * MAP_H;
     const [w, h] = spec.size;
     // Its rows stay on the side of the river its point is.

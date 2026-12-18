@@ -1,3 +1,4 @@
+import {shelf,fall} from '../../shared/world/riverIslands';
 import { head, closedRoad, floodplain } from '../../shared/world/flood';
 import {reliefOf} from '../../shared/world/districtRelief';
 import type { CityMap } from '../../shared/world/city';
@@ -10,6 +11,11 @@ interface Contours { level:number; sand:Path2D; bank:Path2D }
 const cache=new WeakMap<CityMap,Contours>();
 function contours(map:CityMap,level:number){
   const bank=new Path2D(),sand=new Path2D(),r=map.river;
+  for(const a of map.city.islands??[]){
+    const radius=Math.min(1,shelf-level/fall);
+    sand.moveTo(a.x+a.rx*radius,a.y);
+    sand.ellipse(a.x,a.y,a.rx*radius,a.ry*radius,0,0,Math.PI*2);
+  }
   for(const beach of map.city.beaches??[]){
     const f=beachContour(beach);
     const n=Math.ceil(f.length/2);

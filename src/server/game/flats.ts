@@ -58,7 +58,7 @@ export function flatPlace(city: City, lot: number, unit: number): FlatPlace | nu
   const floors = Math.max(1, Math.floor(b.h / FLOOR_H)), perFloor = Math.max(1, Math.ceil(flatsOf(b) / floors));
   const floor = Math.floor((unit - 1) / perFloor) + 1, along = (unit - 1) % perFloor;
   const letter = along < LETTERS.length ? LETTERS[along] : String(along + 1);
-  return { building: buildingName(city, lot), district: DISTRICTS[districtOf(city, lot)]?.name ?? '', floor, apt: `${floor}${letter}` };
+  return { building: buildingName(city, lot), district: (city.geography?.districts ?? DISTRICTS)[districtOf(city, lot)]?.name ?? '', floor, apt: `${floor}${letter}` };
 }
 
 /** "Apt 3A, 3rd floor, Marlowe Arms, Northgate". */

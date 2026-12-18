@@ -1,4 +1,5 @@
-import { LEVELS, PRESETS, preset, type Landscape } from '../../../shared/landscape';
+import { cityPlan } from '../../../shared/world/geography';
+import { generationFor, LANDMARKS, landmarks, type Landmark, CLASSIC_SEED, parseCitySeed, LEVELS, PRESETS, preset, type Landscape } from '../../../shared/landscape';
 // Games: the games your character has played in (their names, when you last played, and who's
 // there now, live from the server; empty ones reopen), and starting a game of your own (its name,
 // mode, who can join, how many, its server settings).
@@ -54,7 +55,7 @@ export function gamesScreen(f: Front): Screen {
   // (None chosen: the real month, on the host's clock. The game starts on its 1st either way.)
   const terrain=()=>g.settings.landscape;
   const change=(patch:Partial<Landscape>)=>set({settings:{...g.settings,landscape:{...terrain(),...patch}}});
-  const severity=(key:keyof Landscape,label:string,help:string):Row=>({
+  const severity=(key:'coast'|'elevation'|'river',label:string,help:string):Row=>({
     label,value:()=>terrain()[key] ? terrain()[key]+'%' : 'Off',
     step:d=>change({[key]:Math.max(0,Math.min(100,terrain()[key]+5*d))}),
     detail:()=>card(label,[help,'Adjust in 5% steps. The map is fixed when you start the game.']),
@@ -99,6 +100,61 @@ export function gamesScreen(f: Front): Screen {
     detail: () => card('Delete or remove games', ['Delete a game you host, for everyone, once nobody is in it.', 'Or take someone else\'s game off your list.']),
   };
 
+  const layouts = ['Classic Bayhaven', 'Random City', 'Custom Seed'];
+  let layout = UNIVERSE.id === 'bayhaven' ? 1 : 0;
+  let custom = '';
+  const modes = ['Seed','On','Off'] as const;
+  const choices: Partial<Record<Landmark,typeof modes[number]>> = {};
+  const previewSeed = () => layout===1 ? undefined : layout===0 ? CLASSIC_SEED : parseCitySeed(custom);
+  const sites: Screen = {
+    title: 'Map landmarks',
+    rows: () => landmarks.map((key):Row=>({
+      label: LANDMARKS[key], value:()=>{
+        const seed=previewSeed();
+        if(choices[key] && choices[key]!=='Seed')return choices[key]!;
+        if(seed===undefined)return 'Seed';
+        return generationFor(seed)?.omit?.includes(key) ? 'Seed · Off' : 'Seed · On';
+      },
+      step:d=>{ choices[key]=modes[wrap(modes.indexOf(choices[key] ?? 'Seed')+d,modes.length)]; },
+      detail:()=>card(LANDMARKS[key],[
+        'Seed lets the city decide. Classic Bayhaven includes every landmark by default.',
+        'On reserves space for this landmark. Off frees the land for other uses. Match these choices when sharing a seed.',
+      ]),
+    })),
+  };
+  const cityRows = (): Row[] => UNIVERSE.id !== 'bayhaven' ? [] : [
+    { group: 'City', label: 'Layout', value: () => layouts[layout],
+      step: d => { layout = wrap(layout + d, layouts.length); },
+      detail: () => card(layouts[layout], [layout === 0 ? 'Original Bayhaven streets and districts (1337).' :
+        layout === 1 ? 'Generate a new city each time. Find its seed in Online to share it.' :
+        'Enter a whole number from 0 to 4294967295. Match terrain settings to recreate the same landscape.']) },
+    ...(layout === 2 ? [{
+      label: 'City seed', input: { placeholder: '0–4294967295', max: 10, wide: true, value: custom,
+        change: (t:string) => { custom=t; f.menu.resub(); }, enter: (t:string) => { custom=t; f.menu.refresh(); } },
+      sub: () => {
+        const seed=parseCitySeed(custom);
+        if(seed===undefined)return 'Enter a number from 0 to 4294967295';
+        if(seed===CLASSIC_SEED)return 'Classic Bayhaven';
+        const plan=cityPlan(seed);
+        return plan.name+' · '+plan.pattern+' · '+(plan.density<1?'Dense':'Spread out');
+      },
+    }] : []),
+    { label:'Map landmarks', act:()=>f.menu.push(sites),
+      sub:()=>landmarks.filter(k=>choices[k] && choices[k]!=='Seed').length+' overrides · '+landmarks.length+' landmarks' },
+  ];
+  const start = () => {
+    let seed = layout === 2 ? parseCitySeed(custom) : CLASSIC_SEED;
+    if (seed === undefined) return;
+    if (layout === 1) {
+      do { seed = crypto.getRandomValues(new Uint32Array(1))[0]; } while (seed === CLASSIC_SEED);
+    }
+    const landscape = { ...terrain() };
+    delete landscape.generation;
+    const generation = generationFor(seed,choices);
+    if(generation) landscape.generation=generation;
+    f.create({ ...g, settings: { ...g.settings, landscape }, name: cleanGameName(g.name), month: startMonth() });
+  };
+
   const newGame = (): Row[] => [
     {
       group: 'New game', label: 'Name',
@@ -134,6 +190,7 @@ export function gamesScreen(f: Front): Screen {
       step: d => set({ settings: { ...g.settings, region: nextRegion(g.settings.region,d) } }),
       detail: () => card('US region', ['Sets local fish, foliage, bird populations and weather. Older worlds start in the Mid-Atlantic.']),
     },
+    ...cityRows(),
     ...terrainRows,
     {
       group: 'Game rules', label: 'Days per month', value: () => monthLengthLabel(g.settings.daysPerMonth),
@@ -152,8 +209,8 @@ export function gamesScreen(f: Front): Screen {
       detail: () => card(s.label, [s.about, 'As host you can change it in the game, from the menu\'s Online page.']),
     })),
     {
-      label: 'Start game', sub: () => `${ownName()} · ${modeOf(g.mode)?.name ?? ''} · ${g.public ? 'public' : 'private'} · ${g.slots} players`,
-      act: () => f.create({ ...g, name: cleanGameName(g.name), month: startMonth() }),
+      label: 'Start game', sub: () => layout === 2 && parseCitySeed(custom) === undefined ? 'Enter a valid city seed first' : `${ownName()} · ${modeOf(g.mode)?.name ?? ''} · ${g.public ? 'public' : 'private'} · ${g.slots} players`,
+      act: start,
       detail: () => card('Start game', [`${ownName()}: a new game of ${UNIVERSE.name} with you as host.`, 'Others join with its code, an invite link, or from Multiplayer if it\'s public.']),
     },
   ];

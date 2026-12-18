@@ -1,4 +1,6 @@
 import {marinaSites,deckHeight,type Marina} from './marinas';
+import {islands} from './riverIslands';
+import {cityPlan} from './geography';
 import {cleanLandscape,type Landscape} from '../landscape';
 import {DistrictRelief,reliefOf} from './districtRelief';
 import {beachBed,seaHeight,bankBed} from './coastHeight';
@@ -68,11 +70,14 @@ export function generateCity(seed: number, options: { landscape?: Landscape; sub
   // A hand-made map (world/authored.ts): built from the universe's data, not generated.
   if (WORLD.map) return buildAuthoredCity(WORLD.map, seed);
   const rng = new Rng(seed);
-  const layout = genLayout(rng);
+  const generation = UNIVERSE.id === 'bayhaven' ? cleanLandscape(options.landscape).generation : undefined;
+  const geography = generation && seed !== 1337 ? cityPlan(seed) : undefined;
+  const omit = new Set(generation?.omit);
+  const layout = genLayout(rng, geography, omit);
   const { nodes, segs, bridges } = genGraph(layout);
   // A railway (world/railgen.ts); an elevated one is a way.
   const ways: Way[] = [];
-  const railway = buildRailway(layout, { nodes, segs }, ways);
+  const railway = omit.has('rail') ? undefined : buildRailway(layout, { nodes, segs }, ways);
   const lotBuilder = new LotBuilder(rng, seed);
   const lo = lotBuilder.build(layout);
   const nx = layout.xs.length - 1, ny = layout.ys.length - 1;
@@ -80,7 +85,7 @@ export function generateCity(seed: number, options: { landscape?: Landscape; sub
   layout.clusters.forEach((c, ci) => {
     for (let j = c.j0; j <= c.j1; j++) for (let i = c.i0; i <= c.i1; i++) cellBlock[j * nx + i] = ci;
   });
-  const places = new PlaceBuilder(rng, lo.lots, lo.blocks, lo.obstacles);
+  const places = new PlaceBuilder(rng, lo.lots, lo.blocks, lo.obstacles, geography?.districts, omit);
   places.build();
   places.buildStudios(new Rng(seed ^ 0x5d10));
   places.buildLate(new Rng(seed ^ 0x3ec4));
@@ -140,7 +145,7 @@ export function generateCity(seed: number, options: { landscape?: Landscape; sub
   // And their skating rinks' boards and huts (world/rinks.ts).
   rinkObstacles(lo.lots, places.grounds.map((g) => g.rect), lo.obstacles);
   const city: City = {
-    seed, xs: layout.xs, ys: layout.ys, riverRow: layout.riverRow, ponds: lo.ponds, edge: WORLD.edge,
+    seed, ...(geography ? {geography} : {}), xs: layout.xs, ys: layout.ys, riverRow: layout.riverRow, ponds: lo.ponds, edge: WORLD.edge,
     cellZone: layout.cellZone, cellDistrict: layout.cellDistrict, cellBlock,
     nodes, segs, blocks: lo.blocks, lots: lo.lots, buildings, obstacles: lo.obstacles, rocks: lo.rocks, fixtures: lo.fixtures, trees: lo.trees,
     parking, services: places.services, properties: places.properties, studios: places.studios, bridges, interiors: [], ways, tables: [],
@@ -162,6 +167,7 @@ export function generateCity(seed: number, options: { landscape?: Landscape; sub
   const harbours = placeHarbours(city, (x, y) => map.zoneAt(x, y));
   if (harbours.length) city.harbours = harbours;
   if(UNIVERSE.id==='bayhaven')city.landscape=cleanLandscape(options.landscape);
+  if(geography)city.islands=islands(map);
   city.beaches = placeBeaches(city, (x, y) => map.zoneAt(x, y));
   for(const beach of city.beaches)beach.curvature=city.landscape?.coast;
   city.obstacles.push(...groynes(city), ...harbourObstacles(city, seed));

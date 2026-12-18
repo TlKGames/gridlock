@@ -128,7 +128,7 @@ export function bakeCityMap(map: CityMap, scale: number): HTMLCanvasElement {
   }
   // Streets on top of the land between blocks, wider and brighter for arterials.
   for (const s of city.segs) {
-    ctx.fillStyle = s.lanes > 1 ? MAP_COLORS.arterial : MAP_COLORS.road;
+    ctx.fillStyle = s.highway ? '#9d7542' : s.lanes > 1 ? MAP_COLORS.arterial : MAP_COLORS.road;
     const half = s.width / 2;
     const x0 = Math.min(s.x0, s.x1), x1 = Math.max(s.x0, s.x1), y0 = Math.min(s.y0, s.y1), y1 = Math.max(s.y0, s.y1);
     const bend=reliefOf(city)?.bends.get(s.id);

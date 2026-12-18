@@ -106,7 +106,7 @@ export class Conversations {
     const w = this.w, pos = location(o), date = dateOf(w.calendarDay, w.gameMinutes, w.calendar);
     const [name, title, feeling] = cardOf(w, o, pl.ownerKey);
     const entry: Encounter = { ...previous, id, name, feeling,
-      where: DISTRICTS[w.map.districtAt(pos.x, pos.y)]?.name ?? 'In town',
+      where: (w.city.geography?.districts ?? DISTRICTS)[w.map.districtAt(pos.x, pos.y)]?.name ?? 'In town',
       when: formatDate(date, w.calendar) + ' ' + date.year + ' · ' + formatGameTime(w.gameMinutes),
       notes: { ...previous?.notes, Greeting: says || title || 'Met in person' } };
     book.unshift(entry);

@@ -132,7 +132,7 @@ function districtName(L: RoadLayout, p: { x: number; y: number }): string {
   const lower = (lines: { pos: number }[], v: number) => { let i = 0; while (i < lines.length - 2 && lines[i + 1].pos <= v) i++; return i; };
   const i = lower(L.xs, p.x), j = lower(L.ys, p.y);
   const d = L.cellDistrict[j * (L.xs.length - 1) + i];
-  return DISTRICTS[d]?.name ?? 'Central';
+  return (L.geography?.districts ?? DISTRICTS)[d]?.name ?? 'Central';
 }
 
 /** Physical deck ends include the terminal platforms and a short run-out. */

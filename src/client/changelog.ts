@@ -3,6 +3,12 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 747, date: '2026-12-17', title: 'A different city every game', items: [
+    'Start a Random City, enter a Custom Seed, or pick Classic Bayhaven for the original streets. Existing saves keep their layout.',
+    'Explore named districts, wider or tighter street grids, paired highways, river islands, lakes and changing stretches of beach.',
+    'Open Map landmarks to choose which major sites appear. Leave them on Seed to let each city decide.',
+    'Find the seed in Online. Copy it and match the landmark and terrain choices to recreate the city.',
+  ] },
   { id: 746, date: '2026-12-17', title: 'Curbs, landings and street furniture', items: [
     'Curbs move the suspension without pitching the car skyward. Slower crests give less airtime, with gravity restored to its earlier setting.',
     'Land on the tires and the suspension compresses and rebounds. Catch a bumper or the frame first and the impact can damage that end.',

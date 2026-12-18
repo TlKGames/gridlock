@@ -1,5 +1,6 @@
 import { surge, floodLevel } from './flood';
 import {channelOf,beachContour} from './shoreContours';
+import {islandHeight} from './riverIslands';
 import {reliefOf} from './districtRelief';
 // Heights relative to the promenade. Each city owns its own clock, including
 // when several server rooms share a process. No additional save state.
@@ -66,6 +67,10 @@ export function armored(map:CityMap,mid:number,y:number){
 export function bankBed(map:CityMap,x:number,y:number){
   const {lo,hiX,river:r}=map.shore;
   if(!r||x<lo||x>hiX||!tidal(map.city))return;
+  if(map.city.islands){
+    const island=islandHeight(map.city.islands,x,y);
+    if(island!==undefined)return island;
+  }
   const north=y<(r.y0+r.y1)/2;
   const d=Math.min(y-r.y0,r.y1-y)/channelOf(map).scale(x,north);
   if(d<0||d>1.25)return;

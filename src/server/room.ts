@@ -284,7 +284,9 @@ export class Room {
     const { save, stale } = recovered;
     this.rotate = recovered.rotate;
     this.recoveryNotice = recovered.notice;
-    const landscape = save ? cleanSettings(save.settings).landscape : env.landscape;
+    const saved = save ?? stale;
+    const landscape = saved ? cleanSettings(saved.settings).landscape : env.landscape;
+    if (UNIVERSE.id === 'bayhaven' && landscape?.generation) seed = landscape.generation.seed;
     const w = (this.world = new World(seed, save && save.suburbanLayout !== 2 ? 1 : 2, landscape));
     w.fences.restore(save?.fences);
     // Build the city-wide parking lookup before the first live tow / traffic tick.

@@ -142,7 +142,7 @@ const COMMANDS: Record<string, Cheat> = {
     return `${r.npcName ?? r.spec.name} is on its side in front of you.`;
   } },
   tp: { args: '[place | district | x y]', about: 'Teleport: to your map waypoint, or a place, district or point.',
-    words: (w) => [...new Set([...DISTRICTS.map((d) => d.name), ...w.city.services.map((s) => s.name), ...w.city.properties.map((p) => p.name)])], run: (w, pl, me, a) => {
+    words: (w) => [...new Set([...(w.city.geography?.districts ?? DISTRICTS).map((d) => d.name), ...w.city.services.map((s) => s.name), ...w.city.properties.map((p) => p.name)])], run: (w, pl, me, a) => {
     const goal = target(w, pl, a);
     if (typeof goal === 'string') return goal;
     const spot = clear(w, goal.x, goal.y) ? goal : roadNear(w, goal.x, goal.y);
@@ -208,8 +208,12 @@ function target(w: World, pl: Player, a: string[]): { x: number; y: number; name
   const places = [...w.city.services, ...w.city.properties];
   const p = find(places.map((pl, i) => ({ id: String(i), name: pl.name })), q);
   if (p >= 0) return { x: places[p].x, y: places[p].y, name: places[p].name };
-  const d = find(DISTRICTS.map((d) => ({ id: d.name, name: d.name })), q);
-  if (d >= 0) return { x: DISTRICTS[d].x, y: DISTRICTS[d].y, name: DISTRICTS[d].name };
+  const d = find((w.city.geography?.districts ?? DISTRICTS).map((d) => ({ id: d.name, name: d.name })), q);
+  if (d >= 0) {
+    const district = (w.city.geography?.districts ?? DISTRICTS)[d];
+    const block = w.city.blocks.find(b=>b.district===d);
+    if (block) return { x:block.rect.x0, y:block.rect.y0, name:district.name };
+  }
   return `Nowhere called "${q}".`;
 }
 

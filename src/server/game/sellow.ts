@@ -84,7 +84,7 @@ export function sellowList(w: World, m: Market, pl: Player): SellowListing[] {
   /** Where a lot is, and its Sellestimate: `base` in its district today plus what's been done to it. */
   const worth = (lot: number, base: number, takings = 0, priced = false) => {
     const di = est.districtOf(lot), extra = est.extra(m.items(lot), takings);
-    return { district: DISTRICTS[di]?.name ?? '', di, estimate: priced ? base + extra : est.value(base, di, extra) };
+    return { district: (w.city.geography?.districts ?? DISTRICTS)[di]?.name ?? '', di, estimate: priced ? base + extra : est.value(base, di, extra) };
   };
   const homes = new Set(w.city.interiors.filter(i => i.generic).map(i => i.place.lot));
   const properties = new Set(w.city.interiors.filter(i => i.property).map(i => i.place.id));

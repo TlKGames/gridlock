@@ -23,7 +23,7 @@ const FILL: [number, number] = [0.6, 0.95];
 const INLAND = 60;
 
 export function placeBeaches(city: City, zoneAt: (x: number, y: number) => number): Beach[] {
-  const want = WORLD.beaches?.count ?? 0;
+  const want = city.geography?.beaches ?? WORLD.beaches?.count ?? 0;
   if (!want || city.edge !== 'sea' || city.authored) return [];
   const rng = new Rng(city.seed ^ 0xbeac);
   // The sea past the quay: west and north at `lo`; east at `hiX`, south at `hiY`.

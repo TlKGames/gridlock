@@ -15,13 +15,13 @@ const MIN_GAP = 46;
 
 /** Inserts an elevated WORLD.railway's corridor into the lines. Returns the river's row, moved if
  *  the corridor went in before it. */
-export function insertCorridors(xs: RoadLine[], ys: RoadLine[], riverRow: number): number {
+export function insertCorridors(xs: RoadLine[], ys: RoadLine[], riverRow: number, railAt?: number): number {
   const rail = WORLD.railway;
   if (!rail || rail.style !== 'elevated') return riverRow;
   // Horizontal corridors are rows of ys (an east-west line has a y); vertical ones, of xs.
   const lines = rail.axis === 'h' ? ys : xs;
   const river = rail.axis === 'h' ? riverRow : -1;
-  const at = insertOne(lines, rail.at, RAIL_CORRIDOR_W, river, rail.axis === 'h' ? LAND_Y1 : LAND_X1);
+  const at = insertOne(lines, railAt ?? rail.at, RAIL_CORRIDOR_W, river, rail.axis === 'h' ? LAND_Y1 : LAND_X1);
   return at >= 0 && river >= 0 && at <= riverRow ? riverRow + 1 : riverRow;
 }
 

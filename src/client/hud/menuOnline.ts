@@ -1,4 +1,5 @@
-import { PRESETS, preset } from '../../shared/landscape';
+import { cityPlan } from '../../shared/world/geography';
+import { LANDMARKS, PRESETS, preset } from '../../shared/landscape';
 // Menu › Online: this game's room code (choosing it copies it), who can join, invite links, and the
 // game rules (shared/roomSettings.ts) the host switches and everyone else sees.
 import { actualMonthLabel, calendarFor, dateOf, DAYS_PER_MONTH, monthLengthLabel, REAL_MONTHS } from '../../shared/calendar';
@@ -58,7 +59,11 @@ export function onlineRows(d: OnlineDeps, chooseLength: () => void): () => MenuR
     if (s) rows.push({group:'Game rules',name:'US region',disabled:!host, sub:'Weather, foliage, shorebirds and fish',
       value:{kind:'select',text:REGIONS[s.region].name,step:dir=>d.setSetting({region:nextRegion(s.region,dir)})}});
     if (s?.landscape && UNIVERSE.id==='bayhaven') {
-      const {elevation,coast,river}=s.landscape;
+      const {elevation,coast,river,generation}=s.landscape;
+      const seed=String(generation?.seed ?? 1337);
+      rows.push({group:'Game rules',name:'City seed',fixed:seed,sub:(generation && generation.seed!==1337 ? cityPlan(generation.seed).name : 'Bayhaven')+' · Select to copy',onClick:()=>{void copyText(seed);}});
+      if(generation?.omit?.length)rows.push({group:'Game rules',name:'Excluded landmarks',fixed:String(generation.omit.length),
+        sub:generation.omit.map(k=>LANDMARKS[k]).join(', ')});
       rows.push({group:'Game rules',name:'Map terrain',fixed:PRESETS[preset(elevation)]+' · '+elevation+'%',
         sub:'Coastal curves '+coast+'% · River bends '+river+'% · Set at creation'});
     }

@@ -283,7 +283,14 @@ export class BigMap {
     if (this.zoom < 0.4) return;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    for (const d of DISTRICTS) {
+    const plan=this.map.city.geography;
+    if(plan){
+      const [x,y]=this.toScreen(MAP_W/2,36);
+      ctx.font=`700 18px ${FONT}`;
+      halo(ctx,plan.name.toUpperCase(),x,y,'#eee');
+    }
+    for (const d of plan?.districts ?? DISTRICTS) {
+      if (this.map.city.landscape?.generation?.omit?.some(k=>k===d.zone)) continue;
       // (Seeds are fractions of the map's height on both axes: world/worldSpec.ts.)
       const [px, py] = this.toScreen(d.x * MAP_H, d.y * MAP_H);
       ctx.font = `600 ${Math.round(11 + this.zoom * 3)}px ${FONT}`;

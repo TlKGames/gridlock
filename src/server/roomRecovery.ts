@@ -1,5 +1,6 @@
 // Select one complete save, never a world's objects from one checkpoint and its clock from another.
 // The saves come from the store (the current one and the one before it), read before the room opens.
+import { validGeneration } from '../shared/landscape';
 import { UNIVERSE } from '../shared/packs';
 import { parseSave, type RoomSave, SAVE_VERSION } from './persist';
 import { savedCalendar, type SavedCalendar } from './savedCalendar';
@@ -60,9 +61,14 @@ export function recoverRoomSave(code: string, seed: number, slots: SaveSlot[], r
       if (!backup) throw new RoomRecoveryError(`${code} needs a compatible server version. Its save has not been replaced.`);
       continue;
     }
+    const generation = UNIVERSE.id === 'bayhaven' ? data.settings?.landscape?.generation : undefined;
+    if (generation !== undefined && (!validGeneration(generation) || generation.seed !== data.seed)) {
+      if (!backup) throw new RoomRecoveryError(`${code} has an incompatible city layout. Its save has not been replaced.`);
+      continue;
+    }
     const calendar = savedCalendar(data);
     if (!calendar) continue;
-    if (data.version === SAVE_VERSION && data.universe === UNIVERSE.id && data.seed === seed) {
+    if (data.version === SAVE_VERSION && data.universe === UNIVERSE.id && data.seed === (generation?.seed ?? seed)) {
       if (!backup) return { save: data as RoomSave, stale: null, calendar, rotate };
       console.warn(`[persist] ${code}: recovered the previous save.`);
       return { save: data as RoomSave, stale: null, calendar, rotate,

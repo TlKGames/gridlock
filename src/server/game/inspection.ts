@@ -21,7 +21,7 @@ import type { World } from './world';
 function address(w: World, id: number): string {
   const lot = w.city.lots[id];
   if (!lot) return 'Unknown';
-  const district = DISTRICTS[w.city.blocks[lot.block].district]?.name;
+  const district = (w.city.geography?.districts ?? DISTRICTS)[w.city.blocks[lot.block].district]?.name;
   const site = w.city.services.find(s => s.lot === id);
   const yard = impoundAt(w.city,id);
   const place = site?.name ?? (yard ? (yard.tractorStand ? 'Heavy recovery yard' : 'Vehicle impound') : undefined) ?? lot.name ?? (lot.service === undefined ? undefined : SERVICES[lot.service]?.name);
@@ -145,7 +145,7 @@ export function inspectBuilding(w: World, census: Census, id: number, observer: 
   const homes = census.households.filter(h => h.lot === id && !h.gone);
   const title = service?.name ?? property?.name ?? (!building ? (structures.length === 1 ? structures[0] : 'Outbuildings') :
     building.kind === 'block' && homes.length ? 'Apartment building' : buildingNames[building.kind]);
-  const rows: Inspection['rows'] = [['Address', DISTRICTS[w.city.blocks[lot.block].district].name + ' · Lot ' + id]];
+  const rows: Inspection['rows'] = [['Address', (w.city.geography?.districts ?? DISTRICTS)[w.city.blocks[lot.block].district].name + ' · Lot ' + id]];
   const outbuildings = structures.filter(name => name !== title);
   if (outbuildings.length) rows.push(['On this lot', outbuildings.join(', ')]);
   if (property && lot.propertyId !== undefined) {

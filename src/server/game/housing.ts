@@ -518,7 +518,7 @@ export class HousingMarket {
     home.owner = pl.ownerKey; home.paid = price;
     // Where it is, said in full: an apartment's number, floor, building and district; a house's district.
     const city = this.w.city, flat = flatPlace(city, h.lot, h.unit);
-    const district = DISTRICTS[city.blocks[city.lots[h.lot].block]?.district]?.name ?? 'the city';
+    const district = (city.geography?.districts ?? DISTRICTS)[city.blocks[city.lots[h.lot].block]?.district]?.name ?? 'the city';
     this.w.notify('money', `Bought ${flat ? flatLabel(flat) : `a house in ${district}`}: -$${price.toLocaleString('en-US')}`, pl);
     textTo(pl, RULES.listings.name, `${flat ? flatLabel(flat) : `Your house in ${district}`} is yours. Its front door is pinned on your map, and its listing can take you there.`);
     this.onChange(true);

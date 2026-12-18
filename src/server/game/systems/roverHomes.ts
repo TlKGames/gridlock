@@ -23,7 +23,7 @@ function addresses(w: World, pl: Player, market?: HousingMarket): Address[] {
   }
   for (const h of market?.homesOf(key) ?? []) {
     const lot = h.lot, flat = flatPlace(w.city, lot, h.unit);
-    const district = DISTRICTS[w.city.blocks[w.city.lots[lot].block]?.district]?.name ?? 'City';
+    const district = (w.city.geography?.districts ?? DISTRICTS)[w.city.blocks[w.city.lots[lot].block]?.district]?.name ?? 'City';
     const label = flat ? flat.building + ' · ' + flat.apt : district + ' · House #' + lot;
     rows.push({ id: 'h' + h.id, lot, label: (h.tenant ? 'Rental · ' : '') + label,
       valid: () => pl.ownerKey === key && !h.gone && h.lot === lot && (h.tenant ? h.tenant.key === key : h.owner === key) });

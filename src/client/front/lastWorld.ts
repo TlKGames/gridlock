@@ -1,5 +1,6 @@
 // A visual bookmark, never a world save or a source of server settings. Written only after welcome,
 // then refreshed from server snapshots/settings. Shared by boot, the splash and the title city.
+import {cleanLandscape,type Landscape} from '../../shared/landscape';
 import { calendarFor, dateOf, realMonth, SEASONS, shiftToMonth, type Season } from '../../shared/calendar';
 import { RULES, UNIVERSE } from '../../shared/packs';
 import type { S2C } from '../../shared/protocol';
@@ -13,6 +14,7 @@ export interface LastWorld {
   universe: string;
   room: string;
   seed: number;
+  landscape?: Landscape;
   cd: number;
   dpm: number;
   /** Welcome has no clock; the first snapshot fills it in. */
@@ -35,7 +37,7 @@ export function readLastWorld(storage = store()): LastWorld | null {
       || !Number.isSafeInteger(x.seed) || !dayOK(x.cd) || !daysOK(x.dpm)
       || (x.minutes !== undefined && !clockOK(x.minutes)) || !SEASONS.includes(x.season as Season)) return null;
     return { v: 1, universe: x.universe, room: x.room, seed: x.seed!, cd: x.cd, dpm: x.dpm,
-      minutes: x.minutes, season: x.season! };
+       ...(x.landscape ? {landscape:cleanLandscape(x.landscape)} : {}), minutes: x.minutes, season: x.season! };
   } catch { return null; }
 }
 
@@ -58,7 +60,7 @@ export function titleWorld(last = readLastWorld(), now = new Date()): TitleWorld
 /** One recorder per connection, including guests. A failed join cannot change the last world.
  *  Clock-only changes are batched; date/length changes and lifecycle exits flush immediately. */
 export class LastWorldRecorder {
-  private joined?: { room: string; seed: number; dpm: number };
+  private joined?: { room: string; seed: number; landscape?:Landscape; dpm: number };
   private current: LastWorld | null = null;
   private dirty = false;
   private attempted = -Infinity;
@@ -67,7 +69,7 @@ export class LastWorldRecorder {
   receive(m: S2C): void {
     if (m.t === 'welcome') {
       if (!/^[A-Z]{4}$/.test(m.room) || !Number.isSafeInteger(m.seed) || !daysOK(m.dpm)) return;
-      this.joined = { room: m.room, seed: m.seed, dpm: m.dpm };
+      this.joined = { room: m.room, seed: m.seed, ...(m.landscape ? {landscape:m.landscape} : {}), dpm: m.dpm };
       this.current = null;
       if (dayOK(m.cd)) this.capture(m.cd, undefined, true);
     } else if (this.joined && m.t === 's') {

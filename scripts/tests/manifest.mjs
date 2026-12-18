@@ -144,6 +144,7 @@ export const CHECKS = [
   { script: 'boats', covers: ['src/shared/sim/{boat,offshore}.ts','src/client/hud/bigMap.ts','src/client/render/coastalWater.ts'] },
   { script: 'district-relief', covers: ['src/shared/world/districtRelief.ts','src/client/{hud/mapLayers,game/route}.ts','src/server/game/mapStats.ts'] },
   { script: 'street-grades', covers: ['src/shared/world/{alignment,streetGrades,pavement,collision}.ts','src/client/render/{streetGround,groundAtlas,streetDrainage,cityScene}.ts'] },
+  { script: 'city-seeds', covers: ['src/shared/world/{geography,riverIslands,roadgen}.ts','src/server/roomRecovery.ts'] },
   { script: 'landscape', covers: ['src/shared/{landscape,roomSettings,world/districtRelief}.ts','src/client/front/screens/games.ts'] },
   { script: 'hull-draft', covers: ['src/shared/sim/{boat,hull,physics}.ts','src/shared/world/{bathymetry,collision}.ts','src/server/game/systems/{boatLoad,commercial,marinas,snapshot}.ts','src/client/render/boats.ts'] },
   { script: 'marinas', covers: ['src/shared/world/{marinas,coastHeight,city,collision,bathymetry}.ts','src/client/render/{marinas,water}.ts','src/server/game/systems/{marinas,players,population,movement}.ts'] },

@@ -32,7 +32,9 @@ export function waterAt(map:CityMap,x:number,y:number):WaterKind|undefined {
 export function addInland(city:City) {
   const parks=city.lots.filter(l=>l.use==='park' && l.square===undefined && l.service===undefined && l.property===undefined);
   const waters:Inland[]=[];
-  for(const kind of ['lake','creek','pond'] as const) {
+  const kinds:Inland['kind'][]=['lake','creek','pond'];
+  if(city.geography)for(let i=1;i<city.geography.lakes;i++)kinds.push('lake','creek');
+  for(const kind of kinds) {
     let best:Inland|undefined,score=0;
     for (const lot of parks) {
       const r=lot.rect, w=(r.x1-r.x0)/2, h=(r.y1-r.y0)/2;
