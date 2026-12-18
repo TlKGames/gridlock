@@ -27,3 +27,5 @@ export function onKeno(fn: (table: number, s: KenoState) => void): void { listen
 
 /** How many of the draw's balls are out on the screen so far. */
 export const ballsOut = (s: KenoState) => Math.min(s.drawn.length, Math.floor((performance.now() - s.seenAt) / BALL_MS) + 1);
+
+export function clearKeno(){ screens.clear(); }

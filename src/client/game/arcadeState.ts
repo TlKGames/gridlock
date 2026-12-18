@@ -77,3 +77,5 @@ export function bestOf(city: City, tables: number[], n: number): ArcadeRow[] {
 /** The cabinets in a walk-in place (by its index in city.interiors), in their order. */
 export const cabinetsIn = (city: City, interior: number) =>
   city.tables.filter((t) => t.interior === interior && TABLES[t.spec].game === 'arcade' && !!TABLES[t.spec].cabinet);
+
+export function clearArcade(){ boards.clear(); open.clear(); remote.clear(); pending=null; }

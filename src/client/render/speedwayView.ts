@@ -90,7 +90,7 @@ function canopies(scene: THREE.Scene, site: CircuitSite): void {
 }
 
 /** Each circuit's pylon board, to redraw with a race's running order. */
-const boards = new Map<CircuitSite, { draw: (nums: number[]) => void }>();
+const boards = new WeakMap<CircuitSite, { draw: (nums: number[]) => void }>();
 
 /** The running order on a circuit's pylon (the cars' numbers, leader first; none: dark slots). */
 export function pylonOrder(site: CircuitSite, nums: number[]): void { boards.get(site)?.draw(nums); }

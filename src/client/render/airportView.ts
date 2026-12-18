@@ -152,3 +152,5 @@ export class JetBridges {
     b.leg.scale.set(0.7, FLOOR, TUBE_W + 0.4); b.leg.position.set(ROTUNDA + L - 3.4, -FLOOR / 2, 0);
   }
 }
+
+export function clearFlights(){ flight.clear(); }

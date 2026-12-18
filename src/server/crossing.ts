@@ -1,3 +1,4 @@
+import { VEHICLES } from '../shared/packs';
 import { generationFor, type Landscape } from '../shared/landscape';
 import { terrain, sides, bearing, edge, horizontal, opposite, point, type Side, type Boundary } from '../shared/world/frontier';
 import { hangars } from './game/hangars';
@@ -10,6 +11,7 @@ import type { Conn, Room } from './room';
 type Ride=Pick<Vehicle,'vin'|'type'|'color'|'hp'|'fuel'|'dents'|'parts'|'mods'|'radio'> & {garage?:boolean;hangar?:boolean;owner?:string; altitude:number; speed:number};
 export interface Link {code:string; seed:number}
 export interface Arrival {
+  clock?:{day:number;minutes:number;fresh:boolean};
   key:string; from:Link; side:Side; kind:Boundary; ride:Ride;
 }
 export interface Request {arrival:Arrival; route?:Link; landscape:Landscape; mode:string; days:number}
@@ -34,11 +36,21 @@ export class Crossing {
     if(w.seed!==seed || !w.city.exits?.some(e=>e.side===a.side&&e.kind===a.kind) ||
        (link && link.code!==a.from.code) || this.data.incoming.some(p=>p.key===a.key || p.ride.vin===a.ride.vin) ||
        w.registry.find(a.ride.vin))return false;
+    // A new town starts at departure time. Catch up a sleeping town without
+    // rewinding its economy or changing the clock under other players.
+    const old={gameMinutes:w.gameMinutes,calendarShift:w.calendarShift};
+    const clock=a.clock;
+    if(clock && !w.players.size && !this.data.incoming.length &&
+      (clock.fresh || clock.day*1440+clock.minutes>w.calendarDay*1440+w.gameMinutes)){
+      w.calendarShift=clock.day-w.gameDay;
+      w.gameMinutes=clock.minutes;
+    }
     this.data.links[a.side]=a.from;
     this.data.incoming.push(a);
     try{await this.room.saveCrossing();this.routes();return true;}
     catch{
       this.data.incoming=this.data.incoming.filter(p=>p!==a);
+      if(!w.players.size)Object.assign(w,old);
       if(!link)delete this.data.links[a.side];
       return false;
     }
@@ -54,9 +66,11 @@ export class Crossing {
     const r=a.ride, angle=bearing(opposite(a.side));
     const at=exit.kind==='ocean'?(horizontal(a.side)?MAP_W:MAP_H)/2:exit.at;
     const x=Math.cos(angle),y=Math.sin(angle);
-    let pos=point(a.side,at,240);
+    // Enter in the right-hand lane. Keep water and flight approaches centered.
+    const lane=at+((VEHICLES[r.type].movement==='wheels'||VEHICLES[r.type].movement==='bike')&&exit.kind!=='ocean'?(horizontal(a.side)?-y:x)*2:0);
+    let pos=point(a.side,lane,240);
     for(let d=240;d<=360;d+=20){
-      pos=point(a.side,at,d);
+      pos=point(a.side,lane,d);
       if(!Array.from(w.vehicles.values()).some(v=>Math.hypot(v.body.x-pos.x,v.body.y-pos.y)<16))break;
     }
     const v=spawnVehicle(w,r.type,pos.x,pos.y,angle,r.color,{vin:r.vin,owner:r.owner});
@@ -73,6 +87,7 @@ export class Crossing {
     seatPed(w,p,v,0);
     this.data.incoming=this.data.incoming.filter(q=>q!==a);
     this.room.saveSoon();
+    return v;
   }
 
   private trip(pl:Player){
@@ -140,7 +155,7 @@ export class Crossing {
     v.crossing=true;
     let code:string|undefined;
     try{
-      code=await conn.cross({arrival:{key:pl.ownerKey,from:{code:this.room.code,seed:w.seed},...entry,ride},route,landscape,
+      code=await conn.cross({arrival:{clock:{day:w.calendarDay,minutes:w.gameMinutes,fresh:!route},key:pl.ownerKey,from:{code:this.room.code,seed:w.seed},...entry,ride},route,landscape,
         days:w.settings.daysPerMonth,mode:this.room.rounds.mode.id});
       if(!code)return warn('Could not open that route. Your vehicle is still here.');
       this.data.links[side]={code,seed};

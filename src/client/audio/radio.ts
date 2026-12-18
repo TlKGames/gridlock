@@ -166,7 +166,11 @@ export class Radio {
         this.station = pick < 0 ? -1 : this.onAirFrom(pick);
         this.retuned.set(vehicle, this.station);
         this.onPick(this.station);
-      } else this.station = tuned ?? this.onAirFrom(carStation(vehicle, this.salt));
+      } else {
+        this.station = tuned ?? this.onAirFrom(carStation(vehicle, this.salt));
+        // A vehicle gets a different entity id across a border. Keep its first dial setting.
+        if(tuned===undefined)this.onPick(this.station);
+      }
       this.tune();
     } else if (!vehicle && this.inVehicle) {
       // Out of the car: Snotify, if it was playing (through the car or not), carries on from the phone.
@@ -415,6 +419,14 @@ export class Radio {
     });
   }
 
+  dispose(){
+    this.stop();
+    if(this.unblock){
+      window.removeEventListener('keydown',this.unblock);
+      window.removeEventListener('pointerdown',this.unblock);
+      this.unblock=null;
+    }
+  }
   private stop(): void {
     this.gen++;
     for (const d of this.decks) {

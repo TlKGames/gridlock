@@ -144,12 +144,13 @@ export class Input {
   fpYaw = 0;
   fpPitch = 0;
 
+  readonly events=new AbortController();
   constructor(canvas: HTMLCanvasElement) {
-    window.addEventListener('keydown', (e) => this.key(e, e.code, true));
-    window.addEventListener('keyup', (e) => this.key(e, e.code, false));
+    window.addEventListener('keydown', (e) => this.key(e, e.code, true), {signal:this.events.signal});
+    window.addEventListener('keyup', (e) => this.key(e, e.code, false), {signal:this.events.signal});
     // Another window takes the focus: everything held is let go, the pad's too (it isn't read
     // again until this window has the focus back: game/gamepad.ts).
-    window.addEventListener('blur', () => { this.release(); this.pad.release(); });
+    window.addEventListener('blur', () => { this.release(); this.pad.release(); }, {signal:this.events.signal});
     window.addEventListener('mousemove', (e) => {
       if (fromTouch()) return; // a tap's made-up mouse events (game/touch.ts)
       this.mouseX = e.clientX;
@@ -163,7 +164,7 @@ export class Input {
       }
       // Moving the mouse is back on keyboard and mouse (the crosshair shows again).
       if (e.movementX || e.movementY) this.pad.active = false;
-    });
+    }, {signal:this.events.signal});
     // No pointer over the game: aiming shows the crosshair where the mouse is.
     canvas.style.cursor = 'none';
     window.addEventListener('mousedown', (e) => {
@@ -184,13 +185,13 @@ export class Input {
         return;
       }
       if (e.target === canvas) { this.pad.active = false; this.press(`Mouse${e.button}`, true); }
-    });
+    }, {signal:this.events.signal});
     window.addEventListener('mouseup', (e) => {
       this.press(`Mouse${e.button}`, false);
-    });
+    }, {signal:this.events.signal});
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     this.lock = canvas;
-    document.addEventListener('pointerlockchange', () => this.lockChanged());
+    document.addEventListener('pointerlockchange', () => this.lockChanged(), {signal:this.events.signal});
     canvas.addEventListener('wheel', (e) => {
       if (!this.enabled) return;
       const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY; // lines (Firefox) as pixels

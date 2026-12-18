@@ -1,3 +1,11 @@
+import { clearDetail } from '../render/detailReach';
+import { clearHidden } from '../render/hideable';
+import { clearCuts } from '../render/groundsCutaway';
+import { clearCabinets } from '../render/arcadeFace';
+import { clearArcade } from '../game/arcadeState';
+import { clearKeno } from '../game/kenoState';
+import { clearJukebox } from '../game/jukeboxState';
+import { clearFlights } from '../render/airportView';
 import { setFlood, head as floodHead, floodDepth, prepareFlood, CLOSED } from '../../shared/world/flood';
 import { gameKeys } from './browserKeys';
 import { DiveView, clearDiveCamera } from '../render/diveView';
@@ -16,7 +24,7 @@ import { KeyboardMode } from '../hud/keyboardMode';
 import { BTN, type BuyKind, type ChoirSong, EK, type GearView, HEDGE_STEPS, type InputMsg, LIFT_CLOSE, Mode, PF, type PlayerInfo, type Profile, type S2C, type TableView, TICK_HZ, type YouState } from '../../shared/protocol';
 import type { CityMap } from '../../shared/world/city';
 import { BorderPrompt } from './border';
-import { edge,limit } from '../../shared/world/frontier';
+import { edge,limit,bearing } from '../../shared/world/frontier';
 import { LAND_SIGHT, OFFSHORE_LIMIT, offshore, seaCourse } from '../../shared/sim/offshore';
 import { REGIONS, DEFAULT_REGION } from '../../shared/regions';
 import { setDaysPerMonth } from '../../shared/calendar';
@@ -88,7 +96,7 @@ import { EntityStore, ownSeat } from '../net/entities';
 import { ChaseCamera } from '../render/camera';
 import { cullDetail } from '../render/detailReach';
 import { starLimit } from '../render/starMap';
-import { updateSeason } from '../render/seasonLook';
+import { updateSeason,restartSeason } from '../render/seasonLook';
 import { SeasonalParticles } from '../render/seasonalParticles';
 import { RoadSnowMap } from '../render/roadSnowMap';
 import { Effects } from '../render/effects';
@@ -666,8 +674,8 @@ export class Game {
     // Browsers only reveal a controller after one of its buttons is pressed: say when one is seen.
     // Only standard gamepads count (sticks, throttles and headsets also report as gamepads).
     const padName = (g: Gamepad) => g.id.replace(/\s*\(.*$/, '') || 'gamepad';
-    window.addEventListener('gamepadconnected', (e) => { if (e.gamepad.mapping === 'standard') this.hud.notify(`Controller connected: ${padName(e.gamepad)}`, 'info'); });
-    window.addEventListener('gamepaddisconnected', (e) => { if (e.gamepad.mapping === 'standard') this.hud.notify('Controller disconnected', 'warn'); });
+    window.addEventListener('gamepadconnected', (e) => { if (e.gamepad.mapping === 'standard') this.hud.notify(`Controller connected: ${padName(e.gamepad)}`, 'info'); }, {signal:this.input.events.signal});
+    window.addEventListener('gamepaddisconnected', (e) => { if (e.gamepad.mapping === 'standard') this.hud.notify('Controller disconnected', 'warn'); }, {signal:this.input.events.signal});
     conn.on((m) => this.onMessage(m));
     this.buildingUniforms = meshes.uniforms;
     // Sellow's listing photos, taken between frames (render/listingPhotos.ts).
@@ -692,7 +700,11 @@ export class Game {
     this.quality = new QualityGovernor(this.stage);
   }
 
-  async start(): Promise<void> {
+  async start(arrival?: ViewMode): Promise<void> {
+    if(arrival){
+      this.viewMode=pickView(this.settings,arrival);
+      this.input.setFirstPerson(this.viewMode!=='top');
+    }
     // The connection delivers its queued inventory in a microtask after construction.
     await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
     if (this.you?.mode === Mode.Foot) this.hud.hotbar.prepareIcons();
@@ -1548,7 +1560,8 @@ export class Game {
       // Sea haze brings the skyline and the radar into range together.
       const fog=this.stage.scene.fog;
       if(fog && 'near' in fog && d>0){
-        const k=Math.min(1,d/LAND_SIGHT);
+        const k=Math.min(1,d/(riding.movement==='boat'?LAND_SIGHT:limit*.9));
+        this.stage.horizonFade(k*k*(3-2*k));
         fog.near=Math.min(fog.near,500-390*k);
         fog.far=Math.min(fog.far,900-608*k);
       }
@@ -1856,7 +1869,8 @@ export class Game {
       ? seaCourse(own.x,own.y) : border && border.d>0 ?
         (border.road?'Interstate':border.exit.kind)+' · '+border.exit.side+
         (border.exit.kind==='mountains' && VEHICLES[you.vt]?.movement==='plane' && own.alt<72 ?
-          ' · Climb above 237 ft to cross' : ' · Turn back for town') : '';
+          ' · Climb above 237 ft to cross' : own.vx*Math.cos(bearing(border.exit.side))+own.vy*Math.sin(bearing(border.exit.side)) < -1
+            ? ' · Approaching town' : ' · Turn back for town') : '';
     if (you.mode===Mode.Foot && !you.down && swimming(this.map,own) && !this.pane.isOpen && !this.bigMap.isOpen && !this.phone.capturing) {
       const key=(id:'jump'|'crouch')=>this.input.pad.active
         ? padButtonName(this.input.pad.buttonFor(id==='crouch'?this.input.diveButton:id))
@@ -2067,7 +2081,32 @@ export class Game {
       close: () => { this.view.hiddenVehicle = 0; this.input.enabled = true; } });
   }
 
-  private leave(): void {
+  changeTown(){
+    const canvas=this.stage.renderer.domElement;
+    this.leave(true);
+    // Instance owners, table numbers and flights are local to a town.
+    restartSeason();
+    clearDetail();
+    clearHidden();
+    clearCuts();
+    clearCabinets();
+    clearArcade();
+    clearKeno();
+    clearJukebox();
+    clearFlights();
+    this.stage.dispose();
+    this.stage.renderer.forceContextLoss();
+    const next=document.createElement('canvas');
+    next.id='view';
+    canvas.replaceWith(next);
+    this.hud.root.replaceChildren();
+    this.hud.root.hidden=true;
+    return this.viewMode;
+  }
+
+  private leave(travelling=false): void {
+    this.border.show(this.conn,'');
+    for(const control of [this.input,this.touch,this.bigMap,this.console,this.tables,this.inventory])control.events.abort();
     this.fishing.equip();
     stopCabinet();
     this.keyboardMode.dispose();
@@ -2092,6 +2131,9 @@ export class Game {
     this.vendorMusic.dispose();
     this.choirSongs.stop();
     this.conn.close();
-    this.onLeave();
+    this.radio.dispose();
+    this.snotify.dispose();
+    this.sound.dispose();
+    if(!travelling)this.onLeave();
   }
 }

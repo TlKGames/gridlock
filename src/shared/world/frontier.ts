@@ -107,8 +107,15 @@ export function bound(c:City,b:Body,air:boolean){
   const side=exit.side;
   let cross=lateral;
   if(!air){
+    // The flared end of the barrier is open to turning traffic at the junction.
+    if(c.geography?.edges && d< -57)return;
     if(Math.abs(cross)>half+4){
-      if(c.geography?.edges && d>limit)Object.assign(b,point(side,exit.at+cross,limit));
+      if(c.geography?.edges && d>limit){
+        Object.assign(b,point(side,exit.at+cross,limit));
+        // Scrolling lanes only exist on the interstate. Off-road, let riders
+        // steer along the edge instead of spinning the wheels in place.
+        if(horizontal(side))b.vy=0;else b.vx=0;
+      }
       if(d<30||c.geography?.edges)return;
     }
     if(Math.abs(cross)>half-1.5){
@@ -137,15 +144,41 @@ function shoreDrop(c:City,e:Exit,at:number,d:number){
   const width=46+14*Math.sin(d*.033+c.seed%97);
   return 2.4*smooth(1-gap/width)*smooth((d-startOf(c))/65);
 }
-const rise:Record<Boundary,number>={mountains:36,forest:7,prairie:3,desert:14,ocean:0};
+const rise:Record<Boundary,number>={mountains:36,forest:7,prairie:2.4,desert:14,ocean:0};
+// Terrain rows and their common diagonal are shared by rendering and tire contact.
+export const rowStep=10;
+export const columns=(e:Exit,left:boolean)=>Math.ceil((left?e.at:spanOf(e)-e.at)/12);
+export function station(e:Exit,d:number,left:boolean,i:number){
+  const lane=center(e,d),u=i/columns(e,left);
+  return left?-d+u*(lane-16+d):lane+16+u*(spanOf(e)+d-lane-16);
+}
 export function borderHeight(c:City,e:Exit,at:number,d:number){
+  const start=startOf(c);
+  if(e.kind==='ocean'||d<=start||Math.abs(at-center(e,d))<14)return 0;
+  const a=start+rowStep*Math.floor((d-start)/rowStep),b=a+rowStep,t=(d-a)/rowStep;
+  const left=at<center(e,d),n=columns(e,left);
+  const x0=station(e,a,left,0),x1=station(e,b,left,0);
+  const w0=(station(e,a,left,n)-x0)/n,w1=(station(e,b,left,n)-x1)/n;
+  const width=w0*(1-t)+w1*t;
+  const u=(at-x0*(1-t)-x1*t)/width;
+  if(u<0||u>n)return 0;
+  const i=Math.min(n-1,Math.floor(u)),r=(u-i)*width;
+  const h=(row:number,col:number)=>borderVertex(c,e,station(e,row,left,col),row);
+  const lo=h(a,i+1),hi=h(b,i);
+  // From the left edge to the diagonal, then from the diagonal to the right edge.
+  if(r<=(1-t)*w0)return hi*t+lo*(r/w0)+h(a,i)*(1-t-r/w0);
+  const k=(width-r)/w1;
+  return lo*(1-t)+hi*k+h(b,i+1)*(t-k);
+}
+export function borderVertex(c:City,e:Exit,at:number,d:number){
   if(e.kind==='ocean'||d<=startOf(c))return 0;
   const lateral=Math.abs(at-center(e,d));
   if(lateral<24)return 0;
   const {neighbour,gap,mix}=corner(c,e,at,d);
   const {x,y}=point(e.side,at,d),seed=c.seed%811;
   const relief=rise[e.kind]*(1-mix)+rise[neighbour.kind]*mix;
-  const wave=.5+.23*Math.sin(x*.023+seed)+.19*Math.cos(y*.031-seed)+.08*Math.cos((x+y)*.089);
+  // Soften short ripples on open grazing land.
+  const wave=e.kind==='prairie' ? .48+.24*Math.sin(x*.016+seed)+.2*Math.cos(y*.021-seed)+.07*Math.cos((x+y)*.039) : .5+.23*Math.sin(x*.023+seed)+.19*Math.cos(y*.031-seed)+.08*Math.cos((x+y)*.089);
   const coast=neighbour.kind==='ocean'?smooth(gap/80):1;
   return relief*wave*coast*smooth((d-startOf(c))/120)*smooth((lateral-24)/94)-(c.geography?.edges?shoreDrop(c,e,at,d):0);
 }

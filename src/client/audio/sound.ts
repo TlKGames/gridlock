@@ -144,14 +144,19 @@ export class Sound {
   /** Master volume, 0–100, over both. */
   private all: number;
 
+  private events=new AbortController();
+  dispose(){
+    this.events.abort();
+    if(this.ctx)void this.ctx.close();
+  }
   constructor() {
     this.volume = savedVolume('game') / 100;
     this.music = savedVolume('music');
     this.all = savedVolume('master');
     this.muted = new URLSearchParams(location.search).has('mute');
     const unlock = () => { this.ensure(); window.removeEventListener('pointerdown', unlock); window.removeEventListener('keydown', unlock); };
-    window.addEventListener('pointerdown', unlock);
-    window.addEventListener('keydown', unlock);
+    window.addEventListener('pointerdown', unlock, {signal:this.events.signal});
+    window.addEventListener('keydown', unlock, {signal:this.events.signal});
   }
 
   /** The audio graph for voices made elsewhere (audio/vendorMusic.ts); null until there's been a click or key. */

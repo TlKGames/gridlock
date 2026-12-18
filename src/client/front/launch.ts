@@ -23,7 +23,7 @@ export interface LaunchDeps {
   leaving: () => void;
 }
 
-export interface Trip { create?: NewGame; room?: string; resume?: boolean }
+export interface Trip { arrival?:ReturnType<Game["changeTown"]>; create?: NewGame; room?: string; resume?: boolean }
 
 let busy = false;
 
@@ -66,6 +66,9 @@ export function launch(d: LaunchDeps, who: CharacterSave, trip: Trip): void {
   if (busy) return;
   busy = true;
   const g = trip.create;
+  const crossing=trip.arrival!==undefined;
+  const cover=document.getElementById('town-transition');
+  if(crossing && cover)cover.textContent='Entering town…';
   const title = g ? 'Creating game' : trip.resume ? 'Reopening game' : 'Joining game';
   const show = (stage: string) => {
     d.loading.dataset.title = title;
@@ -86,11 +89,19 @@ export function launch(d: LaunchDeps, who: CharacterSave, trip: Trip): void {
   let conn: Connection;
   try {
     conn = new Connection(who, trip.room ?? '', !!g, g?.mode, !!trip.resume,
-    g ? { public: g.public, slots: g.slots, settings: g.settings, gameName: g.name, month: g.month } : { gameName: was?.name, public: !was?.private });
+    g ? { public: g.public, slots: g.slots, settings: g.settings, gameName: g.name, month: g.month } : { gameName: was?.name, public: crossing && !was ? false : !was?.private });
   } catch { recover('Could not connect to the server.'); return; }
   function recover(reason: string): void {
     busy = false;
     d.pause(false);
+    if(crossing && cover){
+      cover.textContent=reason+' ';
+      const retry=document.createElement('button');
+      retry.textContent='Retry crossing';
+      retry.onclick=()=>launch(d,who,trip);
+      cover.append(retry);
+      return;
+    }
     if (wasHidden) {
       show(reason);
       d.loading.dataset.title = 'Connection failed';
@@ -121,7 +132,7 @@ export function launch(d: LaunchDeps, who: CharacterSave, trip: Trip): void {
 
     if (m.cd !== undefined) document.documentElement.dataset.splashSeason = dateOf(m.cd).season;
     off();
-    d.leaving();
+    if(!crossing)d.leaving();
     history.replaceState(null, '', `#${m.room}`);
     show(`Loading the city for ${m.room}…`);
     loadAt(0.35);
@@ -131,10 +142,31 @@ export function launch(d: LaunchDeps, who: CharacterSave, trip: Trip): void {
       loadAt(0.85);
       await new Promise<void>(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
       history.replaceState(null, '', withMark(false));
-      const city = await Game.city(m.seed, await d.backdrop?.handOver(), m.suburbanLayout ?? 1, m.landscape);
+      const city = await Game.city(m.seed, crossing?undefined:await d.backdrop?.handOver(), m.suburbanLayout ?? 1, m.landscape);
+      const before=new Set(Array.from(document.body.children));
       const game = new Game(conn, m.id, m.room, () => { location.hash = ''; location.reload(); }, city);
       show('Preparing the first frame…');
-      await game.start();
+      const panels=Array.from(document.body.children).filter(el=>!before.has(el));
+      conn.onTravel=code=>{
+        const curtain=document.createElement('div');
+        curtain.id='town-transition';
+        curtain.style.cssText='position:fixed;inset:0;z-index:99999;background:#101820;color:#fff;display:grid;place-content:center;gap:16px;font:600 18px system-ui';
+        document.body.append(curtain);
+        const arrival=game.changeTown();
+        delete (window as unknown as {__game?: Game}).__game;
+        for(const panel of panels)panel.remove();
+        busy=false;
+        launch(d,who,{room:code,resume:true,arrival});
+      };
+      await game.start(trip.arrival);
+      if(crossing && cover){
+        const ready=()=>{
+          if(!d.loading.hidden){requestAnimationFrame(ready);return;}
+          try{sessionStorage.removeItem('gridlock.crossing');}catch{}
+          cover.animate([{opacity:1},{opacity:0}],{duration:280}).finished.then(()=>cover.remove());
+        };
+        requestAnimationFrame(ready);
+      }
       game.setVoice(who.voice);
       (window as unknown as { __game: Game }).__game = game; // dev/debug hook
       // Game dismisses the overlay after rendering the first playable frame.

@@ -31,6 +31,7 @@ export interface InventoryHost {
 }
 
 export class InventoryScreen {
+  readonly events=new AbortController();
   readonly root = document.createElement('div');
   private equip = document.createElement('section');
   private carry = document.createElement('section');
@@ -64,7 +65,7 @@ export class InventoryScreen {
       quick: (t) => { if (this.view?.stash) this.act('quick', t.u); }, menu: (t, x, y) => this.openMenu(t, x, y), close: () => this.close(),
     });
     this.listen();
-    window.addEventListener('keydown', (e) => this.key(e), true);
+    window.addEventListener('keydown', (e) => this.key(e), {capture:true,signal:this.events.signal});
   }
 
   get isOpen(): boolean { return !this.root.hidden; }

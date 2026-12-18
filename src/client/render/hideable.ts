@@ -52,3 +52,5 @@ export function streetOpening(owner: number, d: Door, on: boolean): boolean {
 
 /** Owners hidden right now. */
 export const hiddenOwners = (): ReadonlySet<number> => hidden;
+
+export function clearHidden(){ byOwner.clear(); hidden.clear(); }

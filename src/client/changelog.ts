@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 750, date: '2026-12-17', title: 'Crossing town lines', items: [
+    'Travel without reloading the page. New towns inherit your date and time, your radio stays tuned and returning story markers wait for you.',
+    'Watch the skyline fade on the interstate. Approaches have tapered barriers, wider shoulders and directional guidance.',
+    'Regional streets have gentler grades and more varied bends. Prairie roads pass windbreaks and open grassland, with tires following the visible ground.',
+  ] },
   { id: 749, date: '2026-12-17', title: 'Regional roads and skylines', items: [
     'New seeded cities move neighborhoods, airports and landmarks, with more bends in town and curved interstate approaches. Existing saves keep their layouts.',
     'Region and seed shape the horizon. Look for prairie, desert, forest, mountains or open coast. Inland towns can have no ocean at all.',

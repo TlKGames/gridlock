@@ -110,6 +110,7 @@ export class TouchControls {
   private pauseClose = false;
   private layer: HTMLElement;
 
+  readonly events=new AbortController();
   constructor(canvas: HTMLCanvasElement, root: HTMLElement, private hooks: TouchHooks) {
     const layer = this.layer = el('div', 'touch-layer', root);
     const ring = (side: string) => { const r = el('div', `touch-ring ${side}`, layer); el('div', 'touch-knob', r); r.hidden = true; return r; };
@@ -145,8 +146,8 @@ export class TouchControls {
     canvas.addEventListener('touchend', (e) => this.end(e), opts);
     canvas.addEventListener('touchcancel', (e) => this.end(e), opts);
     // Any other input takes over: touch hides until the next touch.
-    window.addEventListener('keydown', () => this.setActive(false));
-    window.addEventListener('mousemove', (e) => { if ((e.movementX || e.movementY) && !fromTouch()) this.setActive(false); });
+    window.addEventListener('keydown', () => this.setActive(false), {signal:this.events.signal});
+    window.addEventListener('mousemove', (e) => { if ((e.movementX || e.movementY) && !fromTouch()) this.setActive(false); }, {signal:this.events.signal});
     // A phone or tablet starts in touch play; a mouse or a key switches it off.
     if (matchMedia('(pointer: coarse)').matches && !matchMedia('(hover: hover)').matches) this.setActive(true);
   }

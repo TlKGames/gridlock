@@ -17,3 +17,5 @@ export function setCut(id: string, x: number, y: number, cut: boolean): void {
   const g = parts.get(key(id, x, y));
   if (g) g.visible = !cut;
 }
+
+export function clearCuts(){ parts.clear(); }

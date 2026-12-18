@@ -154,3 +154,5 @@ function drawBoard(city: City, b: { cv: HTMLCanvasElement; tex: THREE.CanvasText
   });
   b.tex.needsUpdate = true;
 }
+
+export function clearCabinets(){ screens.clear(); boards.clear(); cityRef=null; }

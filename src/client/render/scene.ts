@@ -327,6 +327,8 @@ export class Stage {
     watchEyeLevel(this.camera);
   }
 
+  horizonFade(k:number){this.sky.horizonFade(k);}
+
   render(): void {
     mirrors.draw(this.renderer, this.scene, this.quality === 'high');
     this.renderer.render(this.scene, this.camera);

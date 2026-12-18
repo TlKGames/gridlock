@@ -26,6 +26,7 @@ export class DevConsole {
   private asked = false;
   isOpen = false;
 
+  readonly events=new AbortController();
   constructor(parent: HTMLElement, private hooks: ConsoleHooks) {
     this.root = document.createElement('div');
     this.root.className = 'dcon';
@@ -50,7 +51,7 @@ export class DevConsole {
       e.preventDefault();
       e.stopImmediatePropagation();
       this.open();
-    }, true);
+    }, {capture:true,signal:this.events.signal});
     this.input.addEventListener('keydown', (e) => {
       e.stopPropagation();
       if (e.key === 'Tab') {

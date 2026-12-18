@@ -61,3 +61,5 @@ export function cullDetail(eye: THREE.Vector3): void {
   }
   entries.length = n;
 }
+
+export function clearDetail(){ entries.length=0; seen.x=Infinity; }

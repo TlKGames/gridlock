@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Rng } from '../../shared/rng';
 import type { City } from '../../shared/world/cityTypes';
-import { bearing, point, center, borderHeight, corner, spanOf, startOf, type Exit } from '../../shared/world/frontier';
+import { bearing, point, center, borderHeight, borderVertex, station, columns, rowStep, corner, spanOf, startOf, type Exit } from '../../shared/world/frontier';
 
 const palette={forest:0x496134,mountains:0x777467,prairie:0x989554,desert:0xbe9063,ocean:0xb29e76};
 const horizon=1800;
@@ -21,20 +21,23 @@ function quad(indices:number[],i:number,n:number){
 
 // Local +Z points out of town. The axis sign converts map stations to local X.
 function countryside(root:THREE.Group,city:City,e:Exit,sign:number){
-  const span=spanOf(e),start=startOf(city);
+  const start=startOf(city);
   const p:number[]=[],rgb:number[]=[],idx:number[]=[];
   // Pin columns to the road to keep the flat shoulder intact at all
   // distances, including where coarse triangles span an entire hillside.
-  const left=Math.ceil(e.at/17),right=Math.ceil((span-e.at)/17);
+  const left=columns(e,true),right=columns(e,false);
   const count=left+right+1;
-  for(let d=start; ;d=Math.min(horizon,d+(d<540?15:55))){
+  for(let d=start; ;d=Math.min(horizon,d+(d<540?rowStep:45))){
     for(let i=0;i<=count;i++){
-      const lane=center(e,d);
-      const at=i<=left?-d+i/left*(lane-16+d):lane+16+(i-left-1)/right*(span+d-lane-16);
+      const at=station(e,d,i<=left,i<=left?i:i-left-1);
       const {neighbour,mix}=corner(city,e,at,d);
       const color=new THREE.Color(palette[e.kind]).lerp(new THREE.Color(palette[neighbour.kind]),mix);
-      const z=borderHeight(city,e,at,d);
-      color.multiplyScalar(.88+.22*Math.cos(at*.071+d*.05)+z*.009);
+      const z=borderVertex(city,e,at,d);
+      if(e.kind==='prairie'){
+        const patch=.5+.25*Math.sin(at*.035+d*.022)+.25*Math.cos(d*.056-at*.01);
+        color.lerp(new THREE.Color(0x648244),.55*patch+.32*Math.max(0,1-(d-start)/80));
+      }
+      color.multiplyScalar(.92+.105*Math.cos(at*.071+d*.05)+z*.009);
       if(i<count&&d<horizon)quad(idx,p.length/3,count+1);
       p.push(sign*(at-e.at),z,d);
       rgb.push(color.r,color.g,color.b);
@@ -52,7 +55,10 @@ function highway(root:THREE.Group,e:Exit,sign:number){
       const x=sign*(center(e,d)-e.at);
       const taper=1+(Math.min(1,(e.width??20)/20)-1)*Math.max(0,(-d-40)/48);
       if(d<to)quad(idx,p.length/3,2);
-      p.push(x+left*taper,h,d,x+right*taper,top,d);
+      const guard=Math.abs(left)>9.5 && Math.abs(right)>9.5 && left*right>0;
+      const ramp=guard?Math.min(1,Math.max(0,(d+57)/24)):1;
+      const flare=guard?Math.sign(left)*1.6*(1-ramp)**2:0;
+      p.push(x+left*taper+flare,h*ramp,d,x+right*taper+flare,top*ramp,d);
       for(let i=0;i<2;i++)rgb.push(color.r,color.g,color.b);
       if(d===to)break;
     }
@@ -61,8 +67,9 @@ function highway(root:THREE.Group,e:Exit,sign:number){
   for(const side of [-1,1]){
     band(-74,1450,side*.08,side*.24,.04,.04,0xffcf55);
     band(-74,1450,side*8,side*8.16,.04,.04,0xf2efe0);
-    band(-70,1450,side*9.8,side*9.8,0,.83,0x858986);
-    band(-70,1450,side*9.65,side*9.95,.83,.83,0xb5bab9);
+    band(-57,1450,side*9.8,side*9.8,0,.83,0x858986);
+    band(-57,1450,side*9.65,side*9.95,.83,.83,0xb5bab9);
+    band(-68,1450,side*8.18,side*9.8,.029,.029,0x484b48);
     for(let d=-60;d<228;d+=12)band(d,d+4,side*3.95,side*4.11,.04,.04,0xe1dfd2);
   }
   surface(root,p,rgb,idx);
@@ -99,8 +106,8 @@ export function frontier(scene:THREE.Scene,city:City){
     });
     const forest=exit.kind==='forest',dry=exit.kind==='desert',open=exit.kind==='prairie';
     const plant=()=>({
-      h:dry?rng.range(.6,3):open?rng.range(.4,2):rng.range(6,forest?22:12),
-      color:rng.pick(dry?[0x966447,0x815335]:open?[0x908642,0x787234]:[0x183c2a,0x315332,0x486340])
+      h:dry?rng.range(.6,3):open?rng.range(.25,1.15):rng.range(6,forest?22:12),
+      color:rng.pick(dry?[0x966447,0x815335]:open?[0x778244,0x9a934a,0x576d38,0x828a46]:[0x183c2a,0x315332,0x486340])
     });
     const geometry=()=>dry||open?new THREE.DodecahedronGeometry(1):new THREE.ConeGeometry(1,1,6);
     const place=(x:number,d:number,t:ReturnType<typeof plant>,moving=false)=>{
@@ -119,6 +126,31 @@ export function frontier(scene:THREE.Scene,city:City){
       if(Math.abs(at-lane)<clear)at=lane+(at<lane?-clear:clear);
       return place((at-exit.at)*sign,d,plant());
     });
+    if(open){
+      // Windbreaks break up the exposed city edge. Leave the approach clear.
+      const trees=Array.from({length:Math.ceil(span/52)},()=>{
+        const at=rng.range(35,span-35),d=rng.range(startOf(city)+21,128);
+        return {at,d};
+      }).flatMap(group=>Array.from({length:rng.int(3,9)},()=>{
+        const at=group.at+rng.range(-17,17),d=group.d+rng.range(-10,10);
+        return {at,d,h:rng.range(3.3,8),z:borderHeight(city,exit,at,d)};
+      })).filter(t=>Math.abs(t.at-center(exit,t.d))>28 && t.z>=0);
+      for(const crown of [false,true]){
+        batch(root,crown?new THREE.IcosahedronGeometry(1):new THREE.CylinderGeometry(.09,.16,1,5),trees.length,i=>{
+          const {at,d,h,z}=trees[i];
+          dummy.position.set((at-exit.at)*sign,z+h*(crown ? .68 : .27),d);
+          if(crown)dummy.scale.set(h*.32,h*.39,h*.32);else dummy.scale.set(1,h*.6,1);
+          return crown?rng.pick([0x516d37,0x718242,0x697338]):0x584334;
+        });
+      }
+      batch(root,new THREE.ConeGeometry(1,1,4),3600,()=>{
+        const at=rng.range(0,span),d=rng.range(startOf(city)+4,600);
+        const z=borderHeight(city,exit,at,d);
+        dummy.position.set((at-exit.at)*sign,z+.09,d);
+        dummy.scale.set(rng.range(.2,.8),Math.abs(at-center(exit,d))<14?0:rng.range(.25,.65),.34);
+        return rng.pick([0xb0a05b,0x79813f,0x98944f]);
+      });
+    }
     // The moving shoulder repeats inside the flat verge. Both ends of each
     // repeat have identical instances, with the far end well beyond the fog.
     const row=Array.from({length:forest?32:14},(_,i)=>({...plant(),x:(i%2?1:-1)*rng.range(15,23),d:rng.range(0,96)}));

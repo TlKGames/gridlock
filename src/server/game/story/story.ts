@@ -130,6 +130,12 @@ export class Story {
     }
   }
 
+  // Existing chapters remain playable at their markers or through the phone.
+  private arrivals=new WeakMap<Player,Set<string>>();
+  arriving(pl:Player){
+    this.arrivals.set(pl,new Set(this.open(pl).map(m=>m.id)));
+  }
+
   private markers(pl: Player): void {
     const w = this.w, list = pl.mission ? [] : this.open(pl);
     const at = markerSpots(w, pl, list);
@@ -140,13 +146,13 @@ export class Story {
     const me = w.peds.get(pl.pid), from = me ? w.pedPos(me) : { x: 0, y: 0 };
     for (const a of at) {
       const d = Math.hypot(a.x - from.x, a.y - from.y);
-      if ((a.m.start.text || this.selected.has(pl.id)) && d < gd) { gd = d; guide = a; }
+      if (((a.m.start.text && !this.arrivals.get(pl)?.has(a.m.id)) || this.selected.has(pl.id)) && d < gd) { gd = d; guide = a; }
     }
     pl.storyGuide = guide && { x: guide.x, y: guide.y, hold: !!guide.m.start.urgent };
     this.guidePanel(pl, guide?.m);
     for (const { m } of at) {
       const k = `${pl.ownerKey}|${m.id}`;
-      if (m.start.text && !passed(pl, m.id) && !this.texted.has(k)) { this.texted.add(k); textTo(pl, m.start.text.from, m.start.text.body); }
+      if (m.start.text && !this.arrivals.get(pl)?.has(m.id) && !passed(pl, m.id) && !this.texted.has(k)) { this.texted.add(k); textTo(pl, m.start.text.from, m.start.text.body); }
     }
     if (this.marks.get(pl.id)?.key === key) { this.marks.get(pl.id)!.at = at; return; }
     this.marks.set(pl.id, { key, at });

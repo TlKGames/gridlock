@@ -150,6 +150,18 @@ const failed = new Connection(guest, 'FAIL', false); FakeSocket.latest.receive({
 assert.equal(memory.getItem(LAST_WORLD_KEY), saved);
 console.log('PASS real Connection: buffered welcome/snapshots, guest, refresh, hidden tab, explicit exit and disconnect');
 
+// A travel receipt hands off to launch in this document even without storage.
+let destination='',hash='';
+Object.assign(globalThis,{history:{replaceState(_state:unknown,_title:string,url:string){hash=url;}}});
+const travel=new Connection(guest,'JULY',false), out=FakeSocket.latest;
+travel.onClose=()=>assert.fail('normal disconnect handler ran during travel');
+travel.onTravel=code=>{destination=code;};
+out.receive({t:'travel',code:'NEXT'});
+assert.equal(out.readyState,3);
+assert.equal(destination,'NEXT');
+assert.equal(hash,'#NEXT');
+console.log('PASS town handoff closes the old socket without a page reload');
+
 // Run the actual title pose with rendering boundaries stubbed. Correct calendar AND clock must reach
 // the sun/seasonal hooks before the first draw; start() must request the remembered city seed.
 const { Backdrop } = await import('../src/client/front/backdrop');

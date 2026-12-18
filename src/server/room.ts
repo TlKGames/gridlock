@@ -709,10 +709,14 @@ export class Room {
         w.rebuildHashes();
       });
     }
-    this.crossing.join(pl,conn);
+    const arrival=this.crossing.join(pl,conn);
     pl.send({ t: 'welcome', landscape: w.city.landscape, suburbanLayout: w.city.suburbanLayout ?? 2, id: pl.id, room: this.code, seed: w.seed, maxPlayers: RULES.maxPlayers, dpm: w.calendar.daysPerMonth, cd: w.calendarDay } satisfies S2C);
     pl.send({ t: 'settings', settings: w.settings } satisfies S2C);
     if(w.city.exits)pl.send({t:'routes',links:this.crossing.data.links} satisfies S2C);
+    if(arrival){
+      this.story.arriving(pl);
+      if(arrival.radio!==undefined)pl.send({t:'radio',vid:arrival.id,station:arrival.radio} satisfies S2C);
+    }
     this.voyage.sync(pl);
     this.warehouse.sync(pl);
     this.cultivation.sync(pl);
@@ -763,7 +767,7 @@ export class Room {
     this.races.sendTo(pl);
     sendFriends(pl);
     this.crews.joined(pl);
-    w.notify('info', `${name} joined`);
+    if(!arrival)w.notify('info', `${name} joined`);
     this.start();
     return pl;
   }

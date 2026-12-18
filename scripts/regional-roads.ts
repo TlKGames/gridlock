@@ -42,6 +42,26 @@ for(const [seed,region] of regions.entries()){
     assert(Math.abs(center(e,94)-e.at)>=12);
     assert.equal(center(e,240),e.at);
   }
+  if(region==='plains'){
+    const scene=new THREE.Scene(),w=new StaticWorld(c);
+    frontier(scene,c);
+    scene.updateMatrixWorld(true);
+    const ray=new THREE.Raycaster();
+    for(const [i,e] of c.exits!.entries()){
+      const ground=scene.children[i].children[2];
+      for(const d of [2.24,62.8,193.2,318.66,379.9])for(const delta of [-158,-47,61,141]){
+        const p=point(e.side,center(e,d)+delta,d);
+        ray.set(new THREE.Vector3(p.x,100,p.y),new THREE.Vector3(0,-1,0));
+        const hit=ray.intersectObject(ground)[0];
+        assert(hit && Math.abs(hit.point.y-w.flightFloor(p.x,p.y))<.001,JSON.stringify({p,d,delta,side:e.side}));
+      }
+    }
+    for(const node of c.nodes){
+      if(node.x!==c.xs[0].pos && node.y!==c.ys[0].pos)continue;
+      for(const dx of [-6,0,6])for(const dy of [-6,0,6])
+        assert.equal(reliefOf(c)!.height(node.x+dx,node.y+dy),0);
+    }
+  }
   if(region!=='mountains')continue;
   const scene=new THREE.Scene();
   const advance=frontier(scene,c);

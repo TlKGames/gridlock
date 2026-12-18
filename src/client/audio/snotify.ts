@@ -88,6 +88,7 @@ export class Snotify {
 
   toggle(): void { if (this.want) this.pause(); else this.resume(); }
 
+  dispose():void { this.want=false; this.el.pause(); this.el.removeAttribute("src"); }
   pause(): void { this.want = false; this.onChange(this.current); }
 
   /** The music (talk show episodes left out), a song on two stations once. */

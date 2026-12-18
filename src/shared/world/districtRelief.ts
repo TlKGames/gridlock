@@ -3,6 +3,7 @@ import {SIDEWALK_W} from './cityTypes';
 import type {CityMap} from './city';
 import type {City,Segment} from './cityTypes';
 import type {Rect} from '../math';
+import {LAND0,MAP_W,MAP_H} from './worldSpec';
 import {Alignment} from './alignment';
 import {LEVEL_BAND,MAX_FLOORS} from './levels';
 
@@ -24,7 +25,7 @@ export class Bend {
   readonly bounds:Rect;
   readonly step:number;
   constructor(readonly seg:Segment,readonly horizontal:boolean,readonly start:number,
-    readonly end:number,readonly center:number,readonly half:number,readonly bow:number){
+    readonly end:number,readonly center:number,readonly half:number,readonly bow:number,sCurve=false){
     const edge=half+3;
     this.bounds=horizontal?{x0:start,x1:end,y0:center-edge,y1:center+edge}:
       {y0:start,y1:end,x0:center-edge,x1:center+edge};
@@ -41,7 +42,10 @@ export class Bend {
         const m=(lo+hi)/2;
         if(profile.at(m).x<at)lo=m;else hi=m;
       }
-      this.offsets.push(i===0||i===n?0:profile.at((lo+hi)/2).y);
+      // Longer streets can reverse curvature without moving junctions or lot entrances.
+      const u=i/n;
+      const curve=sCurve ? bow*Math.sin(2*Math.PI*u)*Math.sin(Math.PI*u)**2 : profile.at((lo+hi)/2).y;
+      this.offsets.push(i===0||i===n?0:curve);
     }
   }
   offset(a:number){
@@ -99,7 +103,10 @@ export class DistrictRelief {
         const a=c.lots[i].building?.rect;
         return a&&Math.min(a.x0-l.pos,right.pos-a.x1,a.y0-t.pos,bottom.pos-a.y1)<BLEND+.25;
       }))continue;
-      const height=strength*(3.4+.55*Math.cos(x*.011+c.seed)*Math.sin(y*.015-c.seed));
+      // A missing pad across the perimeter used to bank the entire avenue.
+      // Keep the outer row level and limit the crossfall between adjoining lots.
+      if(c.geography?.edges && Math.min(l.pos,t.pos,MAP_W-right.pos,MAP_H-bottom.pos)<LAND0+14)continue;
+      const height=c.geography?.edges ? strength*.49 : strength*(3.4+.55*Math.cos(x*.011+c.seed)*Math.sin(y*.015-c.seed));
       const p={x0:l.pos,x1:right.pos,y0:t.pos,y1:bottom.pos,height,block:b.id};
       this.pads.push(p);
       index(this.terrain,p,{x0:p.x0-BLEND,x1:p.x1+BLEND,y0:p.y0-BLEND,y1:p.y1+BLEND});
@@ -114,7 +121,7 @@ export class DistrictRelief {
         const x=(p.x0+p.x1)/2,y=(p.y0+p.y1)/2;
         if([[x,p.y0-12],[x,p.y1+12],[p.x0-12,y],[p.x1+12,y]].every(([a,b])=>ring.has(map.blockAt(a,b)?.id??-1))){
           next.add(p.block);
-          p.height+=3.1*strength;
+          p.height+=(c.geography?.edges ? .55 : 3.1)*strength;
         }
       }
       ring=next;
@@ -149,7 +156,7 @@ export class DistrictRelief {
         if(!b||h||b===c.bridges[0]||b===c.bridges[c.bridges.length-1])continue;
         start=b.y0;end=b.y1;
       }else{
-        if(end-start<(regional?48:64)||s.width<(regional?9:14))continue;
+        if(end-start<(regional?38:64)||s.width<(regional?9:14))continue;
         const flank=(a:number,side:number)=>map.blockAt(h?a:center+side*10,h?center+side*10:a);
         if(![-1,1].every(side=>[start,(start+end)/2,end].every(a=>{
           const id=flank(a,side)?.id??-1;
@@ -158,9 +165,9 @@ export class DistrictRelief {
       }
       // Stay inside the three metre sidewalk blend so the inverse is unique.
       const salt=Math.imul(c.seed^s.id,0x45d9f3b)>>>0;
-      const bow=regional ? (salt&0x10000?1:-1)*Math.min(2.25,(end-start)*(.018+.016*(salt&255)/255))
+      const bow=regional ? (salt&0x10000?1:-1)*Math.min(2.45,(end-start)*(.024+.018*(salt&255)/255))
         : (s.id%2?1:-1)*Math.min(1.55,(end-start)*.024);
-      const bend=new Bend(s,h,start,end,center,s.width/2,bow);
+      const bend=new Bend(s,h,start,end,center,s.width/2,bow,regional&&!s.bridge&&end-start>80&&(salt&4)!==0);
       this.bends.set(s.id,bend);index(this.roads,bend,bend.bounds);
     }
     fields.set(c,this);

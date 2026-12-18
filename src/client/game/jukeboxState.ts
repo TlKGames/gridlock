@@ -26,3 +26,5 @@ export function jukeboxIn(city: City, interior: number): number | null {
   const t = city.tables.find((s) => s.interior === interior && TABLES[s.spec].game === 'jukebox');
   return t ? t.id : null;
 }
+
+export function clearJukebox(){ boxes.clear(); }

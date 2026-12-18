@@ -1,4 +1,3 @@
-import {enterTown} from '../hud/keyboardMode';
 // WebSocket connection to the game server.
 import { type CharacterSave, UNIVERSE } from '../../shared/packs';
 import { type C2S, type NetReport, PROTOCOL_VERSION, type S2C } from '../../shared/protocol';
@@ -17,6 +16,7 @@ export class Connection {
 
   private pingTimer?: ReturnType<typeof setInterval>;
   private handlers = new Set<(m: S2C) => void>();
+  onTravel?: (code:string)=>void;
   onClose: (reason: string) => void = () => {};
   rtt = 0;
   /** The server's ended this character's game (server/fate.ts): closing is no error. */
@@ -63,10 +63,10 @@ export class Connection {
       const m = JSON.parse(ev.data as string) as S2C;
       if(m.t==='travel'){
         this.onClose=()=>{};
-        sessionStorage.setItem('gridlock.crossing',JSON.stringify({code:m.code,id:who.id}));
+        try{sessionStorage.setItem('gridlock.crossing',JSON.stringify({code:m.code,id:who.id}));}catch{}
         history.replaceState(null,'','#'+m.code);
-        this.ws.close();
-        enterTown();
+        this.close();
+        this.onTravel?.(m.code);
         return;
       }
       this.preview.receive(m); // before buffering: even snapshots received during city loading count

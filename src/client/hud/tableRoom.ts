@@ -49,6 +49,7 @@ export class TableRoom {
   private cash: number | null = null;
   private keys = (e: KeyboardEvent) => this.onKey(e);
 
+  readonly events=new AbortController();
   constructor() {
     this.fade.className = 'screen-fade';
     this.root.className = 'garage showroom tableroom';
@@ -89,8 +90,8 @@ export class TableRoom {
       if (el.closest('.tr-felt')) this.pressing = true;
     });
     // (The click that follows a press redraws; a press dragged off is caught up by the clock.)
-    window.addEventListener('pointerup', () => { this.pressing = false; if (this.dragging) { this.dragging = false; this.refresh(); } });
-    window.addEventListener('pointercancel', () => { this.pressing = false; });
+    window.addEventListener('pointerup', () => { this.pressing = false; if (this.dragging) { this.dragging = false; this.refresh(); } }, {signal:this.events.signal});
+    window.addEventListener('pointercancel', () => { this.pressing = false; }, {signal:this.events.signal});
     document.body.append(this.fade, this.root);
   }
 

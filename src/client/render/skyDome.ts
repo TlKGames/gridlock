@@ -88,7 +88,7 @@ export class SkyDome {
           #include <tonemapping_fragment>
           // Scene fog is applied after tone mapping. Match its displayed color at the horizon,
           // including when the city glow or twilight colors the sky higher up.
-          gl_FragColor.rgb = mix(gl_FragColor.rgb, uHorizon, uHaze * (1.0 - smoothstep(0.0, uHazeHeight, h)));
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, uHorizon, uHaze * (1.0 - smoothstep(0.38*uHazeHeight, uHazeHeight, h)));
           #include <colorspace_fragment>
         }`,
     });
@@ -99,6 +99,14 @@ export class SkyDome {
     scene.add(this.mesh);
     this.bodies = new NightBodies(scene);
     this.stars = new StarMap(scene);
+  }
+
+  // Fully fogged geometry still silhouettes against a gradient sky.
+  // Continue the exact fog color above the skyline on long crossings.
+  horizonFade(k:number){
+    const u=this.uniforms;
+    u.uHaze.value=Math.max(k,u.uHaze.value);
+    u.uHazeHeight.value=Math.max(.5*k,u.uHazeHeight.value);
   }
 
   /** After the weather's set the fog: `horizon` its color, `night` 0..1, `grey` cloud/fog 0..1, the

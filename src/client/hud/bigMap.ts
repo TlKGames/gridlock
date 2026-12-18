@@ -84,6 +84,7 @@ export class BigMap {
   /** Another player picked: the waypoint follows them. */
   onFollow: (p: PlayerInfo) => void = () => {};
 
+  readonly events=new AbortController();
   constructor(private root: HTMLElement, private canvas: HTMLCanvasElement, private map: CityMap, request=()=>{}) {
     this.layers=new MapLayers(root,map,request);
     this.baked = bakeCityMap(map, 1);
@@ -106,7 +107,7 @@ export class BigMap {
       const d = this.drag;
       this.drag = null;
       if (d && !d.moved && e.target === canvas) this.pick(e.offsetX, e.offsetY);
-    });
+    }, {signal:this.events.signal});
     canvas.addEventListener('contextmenu', (e) => { e.preventDefault(); this.onWaypoint(null); });
     canvas.addEventListener('wheel', (e) => {
       e.preventDefault();
