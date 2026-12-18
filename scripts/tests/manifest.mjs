@@ -264,6 +264,7 @@ export const CHECKS = [
   { script: 'turn-clearance', weight: 3, covers: [...PARKING, 'src/server/game/ai/{driving,manoeuvres}.ts', 'src/shared/sim/{physics,dynamic}.ts'] },
   { script: 'parking-bypass', weight: 10, covers: [...PARKING, 'src/server/game/ai/{driving,manoeuvres}.ts', 'src/server/game/residentPool.ts'] },
   { script: 'sweeper-queue', weight: 5, covers: [...PARKING, 'src/server/game/ai/{driving,manoeuvres}.ts', 'src/server/game/systems/{roadCrew,stationFleet}.ts'] },
+  { script: 'traffic-recovery', covers: [...PARKING, 'src/server/game/ai/{driving,manoeuvres}.ts'] },
   { script: 'head-on-queue', covers: [...PARKING, 'src/server/game/ai/driving.ts'] },
   { script: 'delivery-siren', covers: ['src/server/game/ai/{brain,driving}.ts', 'src/server/game/systems/{stationFleet,deliveryRounds}.ts'] },
   { script: 'semi', covers: ['src/shared/sim/{physics,trailer}.ts', 'src/server/game/systems/trailers.ts'] },
@@ -291,6 +292,7 @@ export const CHECKS = [
   { script: 'npc-rail', covers: ['src/server/game/systems/trains.ts', 'src/server/game/transit.ts'] },
   { script: 'bus-boarding', covers: ['src/client/render/{busBoarding,seated,worldView}.ts', 'src/client/net/entities.ts', 'src/server/game/systems/{buses,occupants,snapshot}.ts', 'art/specs/vehicles.json'] },
   { script: 'npc-bus', covers: ['src/server/game/systems/{buses,trains}.ts', 'src/server/game/transit.ts', 'src/shared/world/busRoute.ts'] },
+  { script: 'feeder-routes', covers: ['src/shared/world/{busRoute,railgen,roadgen}.ts', 'src/server/game/systems/{buses,trains}.ts'] },
   { script: 'vehicle-skills', covers: ['src/server/game/{vehicleAccess,vehicleLocks,vehicleRegistry,inspection}.ts', 'src/server/game/systems/{carSkills,players}.ts', 'src/server/{roomSaver,characters}.ts', 'src/universes/bayhaven/items.ts', 'src/client/hud/itemRows.ts'] },
   { script: 'vehicle-access', covers: ['src/server/game/{vehicleAccess,vehicleRegistry,residentPool,inspection}.ts', 'src/server/game/systems/{players,carDelivery,valet,raceGrid,population}.ts', 'src/server/game/story/{story,verbs/cast}.ts', 'src/server/game/items/trunks.ts', 'src/server/resume.ts'] },
   { script: 'stolen-vehicles', covers: [...POLICE, 'src/server/game/vehicleRegistry.ts', 'src/server/game/systems/insurance.ts', 'src/server/resume.ts'] },
@@ -317,6 +319,7 @@ export const CHECKS = [
   { script: 'service-shifts', covers: POLICE },
   // Parked (PLAN O "Failing checks"): out of every run until fixed.
   { script: 'shop-staff', via: 'redrock', covers: ['src/server/game/shopStaff.ts'], skip: 'expects 394 shop staff; the western no longer matches' },
+  { script: 'tow-generated', weight: 6, covers: TOWING },
   { script: 'heavy-tow', weight: 3, covers: TOWING },
   { script: 'npc-tow', weight: 4, covers: TOWING },
   { script: 'tow-yards', weight: 2, covers: TOWING },

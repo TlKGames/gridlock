@@ -1391,7 +1391,8 @@ function planDriveRoute(w: World, v: Vehicle, d: DriveState, tx: number, ty: num
     const ahead = w.city.nodes[along > 0 ? seg.b : seg.a];
     // Finish the current block before changing direction. Nearest-node
     // routing can otherwise order a U-turn halfway down a clear street.
-    if (Math.abs(along) > 0.8 && (from === ahead || Math.hypot(from.x - P.x, from.y - P.y) > Math.max(from.wv, from.wh) / 2 + 3) &&
+    const clear = seg.ux !== undefined ? seg.width/2 : Math.max(from.wv, from.wh)/2 + 3;
+    if (Math.abs(along) > 0.8 && (from === ahead || Math.hypot(from.x - P.x, from.y - P.y) > clear) &&
         ahead.id !== opts.avoidNode) { origin = ahead; approachRoad = seg; }
   } else if (w.map.onRoad(P.x, P.y)) {
     // The nearest junction as the crow flies can be on the next street over, across a block: start
@@ -1451,6 +1452,25 @@ function planDriveRoute(w: World, v: Vehicle, d: DriveState, tx: number, ty: num
   }
 }
 
+function towBend(incoming: Segment, outgoing: Segment, node: RoadNode) {
+  if (incoming.ux === undefined && outgoing.ux === undefined) return incoming.axis !== outgoing.axis;
+  const a = outward(incoming, node), b = outward(outgoing, node);
+  return incoming !== outgoing && a.x*b.x + a.y*b.y > -0.95;
+}
+
+// Grid turns use a quarter ellipse. At skew junctions the two lane tangents
+// need not meet at right angles, so interpolate with both of their headings.
+function towCurve(entry: LanePoints, exit: LanePoints) {
+  if (!(entry.hx && entry.hy || exit.hx && exit.hy)) return cornerPoints(entry, exit);
+  const dx = exit.sx-entry.ex, dy = exit.sy-entry.ey;
+  const run = Math.hypot(dx,dy)*0.4;
+  return Array.from({length:9}, (_,i) => {
+    const t=i/8, u=1-t, blend=t*t*(3-2*t);
+    return {x:entry.ex+dx*blend+3*u*t*run*(u*entry.hx-t*exit.hx),
+            y:entry.ey+dy*blend+3*u*t*run*(u*entry.hy-t*exit.hy)};
+  });
+}
+
 // Use the same outgoing lane and corner geometry as the steering controller.
 // A nearby destination can be on the next block even when its nearest graph
 // node is this intersection, leaving no second node in the route.
@@ -1466,9 +1486,10 @@ function towCrossing(w: World, v: Vehicle, d: DriveState, seg: Segment, entry: L
   const outgoing = next === undefined ? w.map.nearestSegment(tx, ty).seg : segBetween(w, node.id, next);
   if (!outgoing || outgoing === seg || !node.segs.includes(outgoing.id)) return;
   const exit = laneOf(w, outgoing, outgoing.a === node.id ? 1 : -1, 0);
-  if (load && outgoing.axis !== seg.axis) { exit.sx -= exit.hy * 0.55; exit.sy += exit.hx * 0.55; }
+  const bend = towBend(seg, outgoing, node);
+  if (load && bend) { exit.sx -= exit.hy * 0.55; exit.sy += exit.hx * 0.55; }
   const start = { x: exit.sx, y: exit.sy };
-  const path = outgoing.axis === seg.axis ? [start] : cornerPoints(entry, exit);
+  const path = bend ? towCurve(entry, exit) : [start];
   // The cab can be on the new block while the trailing axle is still turning.
   const length = load ? wheelLiftLength(v, load) : v.spec.length;
   path.push({ x: exit.sx + exit.hx * length, y: exit.sy + exit.hy * length });
@@ -1576,10 +1597,11 @@ function towTrafficStop(w: World, v: Vehicle, d: DriveState, dt: number, goal: D
   const b = v.body;
   if (!w.map.onRoad(b.x, b.y)) return false;
   const {seg} = w.map.nearestSegment(b.x, b.y);
-  const heading = seg.axis === 'h' ? Math.cos(b.angle) : Math.sin(b.angle);
+  const ux = seg.ux ?? (seg.axis === 'h' ? 1 : 0), uy = seg.uy ?? (seg.axis === 'v' ? 1 : 0);
+  const heading = ux*Math.cos(b.angle) + uy*Math.sin(b.angle);
   if (Math.abs(heading) < 0.88) return false;
   const dir = heading > 0 ? 1 : -1;
-  const side = dir * (seg.axis === 'h' ? b.y-seg.y0 : seg.x0-b.x);
+  const side = dir * ((b.y-seg.y0)*ux - (b.x-seg.x0)*uy);
   if (side < 0 || side > seg.lanes * LANE_W + 0.5) return false;
   const lane = laneOf(w, seg, dir, Math.floor(side / LANE_W));
   const distance = (lane.ex-b.x)*lane.hx + (lane.ey-b.y)*lane.hy;
@@ -1645,7 +1667,9 @@ function towTrafficStop(w: World, v: Vehicle, d: DriveState, dt: number, goal: D
     }
   } else resetTowRecovery(v);
   const ahead = Math.min(distance, 8);
-  steerTo(v, lane.hx ? b.x+ahead*lane.hx : lane.ex, lane.hy ? b.y+ahead*lane.hy : lane.ey, cap, true, dt);
+  if (seg.ux !== undefined) {
+    steerTo(v, lane.ex-(distance-ahead)*lane.hx, lane.ey-(distance-ahead)*lane.hy, cap, true, dt);
+  } else steerTo(v, lane.hx ? b.x+ahead*lane.hx : lane.ex, lane.hy ? b.y+ahead*lane.hy : lane.ey, cap, true, dt);
   return true;
 }
 
@@ -1814,7 +1838,7 @@ function streetRoute(w: World, v: Vehicle, d: DriveState, tx: number, ty: number
     const node = w.city.nodes[d.route[0]];
     const incoming = w.map.nearestSegment(P.x, P.y).seg;
     const outgoing = segBetween(w, node.id, d.route[1]);
-    if (outgoing && incoming.axis !== outgoing.axis && node.segs.includes(incoming.id) &&
+    if (outgoing && node.segs.includes(incoming.id) && towBend(incoming, outgoing, node) &&
         (dist > 45 || w.map.nearestSegment(T.x,T.y).seg !== incoming)) {
       const entry = laneOf(w, incoming, incoming.b === node.id ? 1 : -1, 0);
       const front = (entry.ex-P.x)*entry.hx + (entry.ey-P.y)*entry.hy;
@@ -1824,7 +1848,7 @@ function streetRoute(w: World, v: Vehicle, d: DriveState, tx: number, ty: number
         const exit = laneOf(w, outgoing, outgoing.a === node.id ? 1 : -1, 0);
         // Leave the lifted end room to straighten beside opposing traffic.
         if (v.wheelLoad) { exit.sx -= exit.hy * 0.55; exit.sy += exit.hx * 0.55; }
-        const pts = cornerPoints(entry, exit);
+        const pts = towCurve(entry, exit);
         pts.push({x: exit.sx + exit.hx*12, y: exit.sy + exit.hy*12});
         corner = {pts, entry, exit, tx, ty, progressAt: w.time, progressX: P.x, progressY: P.y};
         towCorners.set(d, corner);
@@ -1879,7 +1903,10 @@ function streetRoute(w: World, v: Vehicle, d: DriveState, tx: number, ty: number
       }
     }
   }
-  const reachable = tow && street ? onFrontage && w.map.nearestSegment(P.x, P.y).seg === street : dist < 45 || onFrontage || alignedGoal;
+  // A parallel parkway may be closer than the street carrying us to the yard.
+  const atFrontage = street && onFrontage && (w.map.nearestSegment(P.x, P.y).seg === street ||
+    (w.city.geography?.valley && street.ux === undefined && Math.abs(street.axis === 'h' ? P.y-street.y0 : P.x-street.x0) < half));
+  const reachable = tow && street ? atFrontage : dist < 45 || onFrontage || alignedGoal;
   // Nothing in the way short of where it'd stop. (Someone lying behind a hedge or a post by the
   // curb is walked to: a crew gets out within reach. A tow truck's line must be clear all the way.)
   const sight = reachable ? w.statics.raycast(b.x, b.y, tx, ty, 1) : null;
@@ -1889,16 +1916,22 @@ function streetRoute(w: World, v: Vehicle, d: DriveState, tx: number, ty: number
     if (!opts.ram) target = Math.min(target, clear.cap + (tow ? 0 : 2));
     if (tow) {
       // Approach along our side of the street until the final pickup or yard turn.
-      const { seg } = w.map.nearestSegment(P.x, P.y);
+      const seg = street && w.city.geography?.valley ? street : w.map.nearestSegment(P.x, P.y).seg;
       let gx = T.x, gy = T.y;
       if (dist > 13 && w.map.onRoad(P.x, P.y)) {
-        const horizontal = seg.axis === 'h';
-        const along = horizontal ? T.x - P.x : T.y - P.y;
-        const across = horizontal ? T.y - P.y : T.x - P.x;
-        if (Math.abs(along) > Math.abs(across) && (seg.axis === 'h' ? Math.abs(Math.cos(b.angle)) : Math.abs(Math.sin(b.angle))) > 0.7) {
+        const ux = seg.ux ?? (seg.axis === 'h' ? 1 : 0), uy = seg.uy ?? (seg.axis === 'v' ? 1 : 0);
+        const along = ux*(T.x-P.x) + uy*(T.y-P.y);
+        const across = ux*(T.y-P.y) - uy*(T.x-P.x);
+        if (Math.abs(along) > Math.abs(across) && Math.abs(ux*Math.cos(b.angle)+uy*Math.sin(b.angle)) > 0.7) {
           const dir = Math.sign(along);
-          if (horizontal) { gx = P.x + dir * 8; gy = seg.y0 + dir * LANE_W / 2; }
-          else { gx = seg.x0 - dir * LANE_W / 2; gy = P.y + dir * 8; }
+          if (seg.ux === undefined) {
+            if (seg.axis === 'h') { gx = P.x + dir * 8; gy = seg.y0 + dir * LANE_W / 2; }
+            else { gx = seg.x0 - dir * LANE_W / 2; gy = P.y + dir * 8; }
+          } else {
+            const ahead = ux*(P.x-seg.x0) + uy*(P.y-seg.y0) + dir*8;
+            gx = seg.x0 + ahead*ux - uy*dir*LANE_W/2;
+            gy = seg.y0 + ahead*uy + ux*dir*LANE_W/2;
+          }
         }
       }
       approachTow(gx, gy, target);
@@ -1942,7 +1975,9 @@ function streetRoute(w: World, v: Vehicle, d: DriveState, tx: number, ty: number
       // Track the lane of the approach, even when the *next* block turns.
       const along = Math.min(10, (cur.x - P.x) * lane.hx + (cur.y - P.y) * lane.hy);
       const forward=(lane.ex-P.x)*lane.hx+(lane.ey-P.y)*lane.hy;
-      const back=Math.max(0,forward-along);
+      // A generated junction may place the stop line well upstream of
+      // the node. Once cleared, never steer a passing truck back at it.
+      const back = tow && w.city.geography?.valley ? forward-along : Math.max(0,forward-along);
       gx=lane.ex-back*lane.hx;
       gy=lane.ey-back*lane.hy;
     } else if (incoming && !nxt && tow && Math.abs(incoming.axis === 'h' ? T.y-P.y : T.x-P.x) < LANE_W &&

@@ -409,7 +409,10 @@ export function finishParking(w: World, v: Vehicle, pose: ParkingPose, dt: numbe
     return false;
   }
   if (Math.abs(along) > 0.042) {
-    const move = { speed: clamp(along * 1.7, -1, 1), steer: clamp(Math.sign(along) * yaw + across * 0.65, -0.25, 0.25) };
+    // On a grade the last few centimetres can request less torque than
+    // the truck needs to overcome gravity and rolling resistance.
+    const speed = Math.sign(along) * clamp(Math.abs(along) * 1.7, step.standby ? 0.45 : 0, 1);
+    const move = { speed, steer: clamp(Math.sign(along) * yaw + across * 0.65, -0.25, 0.25) };
     if (rollout(w, v, b, move, 4, step, surroundings(w, v))) {
       v.ctl.handbrake = false;
       v.ctl.steer = move.steer;
@@ -1764,6 +1767,75 @@ interface HitchRecovery {
 type Pickup = { truck: Vehicle; car: Vehicle };
 const hitchRecovery = new WeakMap<Pickup, HitchRecovery>();
 
+// A disabled vehicle on a narrow through street can leave no room to
+// pass or turn around. Turn at the last open junction and reverse in.
+interface BackIn {
+  turn: Maneuver; target: Point; reversing: boolean;
+  progress: Point; movedAt: number;
+}
+const backingToCar = new WeakMap<Pickup, BackIn | false>();
+export function backToPickup(w: World, job: Pickup, dt: number, hitchRange: number): boolean {
+  const { truck, car } = job, b = truck.body;
+  if (!w.city.geography?.valley) return false;
+  let state = backingToCar.get(job);
+  if (state === false) return false;
+  if (!state) {
+    const dist = Math.hypot(b.x-car.body.x, b.y-car.body.y);
+    if (dist < 26 || dist > 145) return false;
+    const goal = w.map.nearestNode(car.body.x, car.body.y);
+    if (goal.segs.length !== 2 || Math.hypot(goal.x-car.body.x, goal.y-car.body.y) > 2) return false;
+    const node = w.map.nearestNode(b.x, b.y);
+    if (node.segs.length < 3 || Math.hypot(node.x-b.x, node.y-b.y) > 6) return false;
+    const hx = (b.x-car.body.x)/dist, hy = (b.y-car.body.y)/dist;
+    if (hx*Math.cos(b.angle) + hy*Math.sin(b.angle) > -0.35) return false;
+    // Require a straight, paved approach. The live sweep below additionally
+    // checks every wheel, the vehicle body, people and moving obstacles.
+    const length = Math.hypot(node.x-goal.x, node.y-goal.y);
+    const ux = (node.x-goal.x)/length, uy = (node.y-goal.y)/length;
+    for (let i = 2; i < length; i += 2) {
+      if (!w.map.onRoad(goal.x+ux*i, goal.y+uy*i)) return false;
+    }
+    const turn = waypoint(node.x-5*ux, node.y-5*uy, ux, uy);
+    turn.completeTurn = turn.onStreet = true;
+    turn.curbAllowance = 0;
+    state = { turn, reversing: false, target: {x:car.body.x, y:car.body.y},
+      progress: {x:b.x, y:b.y}, movedAt: w.time };
+    backingToCar.set(job, state);
+  }
+  const { turn, target, progress } = state;
+  const dx = b.x-target.x, dy = b.y-target.y;
+  const ahead = dx*turn.hx + dy*turn.hy;
+  // Hand the last alignment to recoverPickup. Release a blocked maneuver
+  // so the normal routing and pickup planners can find a new approach.
+  if (ahead <= hitchRange || w.time-state.movedAt > 10 ||
+      Math.hypot(target.x-car.body.x, target.y-car.body.y) > 1) {
+    backingToCar.set(job, false);
+    return false;
+  }
+  if (Math.hypot(b.x-progress.x, b.y-progress.y) >= 1) {
+    progress.x = b.x; progress.y = b.y; state.movedAt = w.time;
+  }
+  if (!state.reversing) {
+    if (Math.cos(b.angle)*turn.hx + Math.sin(b.angle)*turn.hy < 0.98 || distance(b, turn) > 3) {
+      run(w, truck, turn, dt, 'bounded');
+      reserveSwing(w, truck, turn);
+      return true;
+    }
+    state.reversing = true;
+  }
+  const lateral = dy*turn.hx - dx*turn.hy;
+  const yaw = angleDiff(b.angle, Math.atan2(turn.hy, turn.hx));
+  const move = {speed: -clamp((ahead-7)*0.6, 0.5, 3), steer: clamp(-1.6*yaw-0.28*lateral, -0.6, 0.6)};
+  if (!rollout(w, truck, b, move, 6, turn, surroundings(w, truck))) waitForPass(truck);
+  else {
+    truck.ctl.handbrake = false;
+    truck.ctl.throttle = throttle(b, move.speed);
+    truck.ctl.steer = move.steer;
+    reserveTowCorner(w, truck, [{x:b.x-10*turn.hx, y:b.y-10*turn.hy}]);
+  }
+  return true;
+}
+
 function apronPickupPose({truck,car}: Pickup, gate: Apron) {
   const depth = (car.body.x-gate.x)*gate.fx + (car.body.y-gate.y)*gate.fy;
   const gap = (truck.spec.length+car.spec.length)/2 + 0.65;
@@ -1994,7 +2066,8 @@ function makeRoom(w: World, v: Vehicle, request: RearYield): boolean {
 // A turning driver has already committed, but its exit crosses the nose of
 // the car waiting at the opposite line. Only the driver at the line backs up.
 const turnHolds = new WeakMap<DriveState, number>();
-const turnGaps = new WeakMap<DriveState, { peer: Vehicle; driver: number; path: Maneuver; until: number }>();
+const turnGaps = new WeakMap<DriveState, { peer: Vehicle; driver: number; path: Maneuver; until: number; checkAt?: number }>();
+const retryMerge = new WeakMap<DriveState, number>();
 function turnRetreatClear(w: World, v: Vehicle, path: Maneuver): boolean {
   const nearby = surroundings(w, v), b = v.body;
   // Rollout checks the tractor. Also reserve a meter of reverse travel
@@ -2018,6 +2091,26 @@ export function yieldToTurn(w: World, v: Vehicle, d: DriveState): boolean {
   }
   const b = v.body, stop = d.pts[0];
   let gap = turnGaps.get(d);
+  // Both noses can point into the same lane near a bend. Neither driver
+  // requests speed, so the usual stuck timer never starts. Reserve one
+  // short retreat instead of sending both cars into the opposing lane.
+  if (!gap && d.why === 'car' && d.blocker && (retryMerge.get(d) ?? 0) <= w.time && w.time - (d.stoppedSince ?? w.time) >= 3 &&
+      !v.spec.trailer && !v.recoveryDriver && !v.wheelLoad && !v.parkingTarget && v.spec.movement === 'wheels') {
+    const peer = w.vehicles.get(d.blocker), driver = peer && w.peds.get(peer.seats[0]), other = driver?.ai?.drive;
+    if (peer && driver && !driver.player && !peer.recoveryDriver && !peer.spec.trailer && !peer.wheelLoad &&
+        other?.why === 'car' && other.blocker === v.id && w.time - (other.sampledAt ?? 0) < 0.25 &&
+        w.time - (other.stoppedSince ?? w.time) >= 3 && Math.cos(b.angle - peer.body.angle) > -0.85 &&
+        Math.hypot(b.x - peer.body.x, b.y - peer.body.y) <= (v.spec.length + peer.spec.length) / 2 + 2) {
+      const path = waypoint(b.x, b.y, Math.cos(b.angle), Math.sin(b.angle));
+      path.x = b.x; path.y = b.y;
+      path.onStreet = true;
+      retryMerge.set(d, w.time + 0.5);
+      if (turnRetreatClear(w, v, path) && rollout(w, v, b, reverseMove, 15, path, surroundings(w, v))) {
+        gap = { peer, driver: driver.id, path, until: w.time + 7, checkAt: w.time + 1 };
+        turnGaps.set(d, gap);
+      }
+    }
+  }
   if (!gap) {
     if (d.why !== 'junction' || !d.blocker || stop?.stop === undefined || w.city.nodes[stop.stop].lights ||
         !v.ctl.handbrake || v.spec.trailer || v.recoveryDriver || v.wheelLoad ||
@@ -2042,6 +2135,13 @@ export function yieldToTurn(w: World, v: Vehicle, d: DriveState): boolean {
   // Keep the turning car still until there's room. Its usual clearance and
   // steering checks resume automatically, even if our driver leaves the car.
   const backed = (path.x - b.x) * path.hx + (path.y - b.y) * path.hy;
+  // A driver whose rear corridor closes should release the peer promptly
+  // and give the other end of the pair the next attempt.
+  if (gap.checkAt !== undefined && w.time >= gap.checkAt && backed < 0.3) {
+    turnGaps.delete(d);
+    retryMerge.set(d, w.time + 2);
+    return false;
+  }
   if (backed < 2.4) turnHolds.set(other, w.time + 0.15);
   if (backed < 2.5 && turnRetreatClear(w, v, path)) {
     v.ctl.throttle = throttle(b, -1.5);
@@ -2116,8 +2216,10 @@ export function resolveStandoff(w: World, v: Vehicle, dt: number): boolean {
       // street instead of projecting that heading across the opposite verge.
       let angle = Math.round(car.body.angle / (Math.PI / 2)) * (Math.PI / 2);
       const {seg,t}=w.map.nearestSegment(car.body.x,car.body.y);
+      let centerX = seg.x0, centerY = seg.y0;
       if(seg.ux!==undefined){
         const q=station(survey(w.city).roads.get(seg.id)!,t);
+        centerX = q.x; centerY = q.y;
         angle=Math.atan2(-q.nx,q.ny);
         if(Math.cos(angle-car.body.angle)<0)angle+=Math.PI;
       }
@@ -2126,7 +2228,12 @@ export function resolveStandoff(w: World, v: Vehicle, dt: number): boolean {
       const ahead = (other.spec.length + car.spec.length) / 2 + 2;
       const nearby = surroundings(w, car);
       let plan: Maneuver | undefined;
-      for (const side of [lateral, -lateral]) {
+      // A vehicle against the opposite curb can put the usual passing
+      // target inside its own queue. Aim at our travel lane when farther out.
+      const alongStreet = seg.ux !== undefined || Math.abs(seg.axis === 'h' ? hx : hy) > 0.9;
+      const ownLane = LANE_W / 2 - ((other.body.y - centerY) * hx - (other.body.x - centerX) * hy);
+      const sides = alongStreet && ownLane <= seg.width && ownLane > lateral + 0.1 ? [ownLane, lateral, -lateral] : [lateral, -lateral];
+      for (const side of sides) {
         const x = other.body.x + ahead * hx - side * hy, y = other.body.y + ahead * hy + side * hx;
         const candidate = waypoint(x, y, hx, hy);
         candidate.onStreet = true;

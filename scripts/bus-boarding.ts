@@ -8,8 +8,12 @@ import { RULES, pedWith } from '../src/shared/packs';
 import { deterministic } from '../src/server/game/determinism';
 import { feederRoute } from '../src/shared/world/busRoute';
 import { pickupDestination } from '../src/server/game/ai/commute';
-import { spawnPed } from '../src/server/game/factory';
-import { otherBusPassengers, updateBuses } from '../src/server/game/systems/buses';
+import { World } from '../src/server/game/world';
+import { processPlayers } from '../src/server/game/systems/players';
+import { BTN } from '../src/shared/protocol';
+import { PED_RADIUS } from '../src/shared/sim/physics';
+import { seatPed, spawnPed } from '../src/server/game/factory';
+import { busEnter, otherBusPassengers, updateBuses } from '../src/server/game/systems/buses';
 import { buildSnapshot } from '../src/server/game/systems/snapshot';
 import { EntityStore } from '../src/client/net/entities';
 import { BusBoarding } from '../src/client/render/busBoarding';
@@ -132,3 +136,88 @@ for (const cancel of ['player', 'alight', 'empty', 'departure', 'hidden', 'lost'
   players.clear(); store.all.delete(id); e.x = bus.body.x;
 }
 console.log('PASS five stable rider IDs, door handoffs at frames', arrivals, 'and interrupted boarding');
+
+// A blocked bus must still offer an exit. Replay the measured standoff position,
+// keeping the wheels still while the feeder clock advances at the server tick rate.
+function checkExit(seed: number, stuck: boolean) {
+  const city = new World(seed, 2, {
+    elevation: stuck ? 100 : 65, coast: 100, river: stuck ? 100 : 50,
+    generation: { seed, version: 7, region: stuck ? 'mountains' : 'atlantic' },
+  });
+  const route = feederRoute(city.city)!;
+  updateBuses(city, 0);
+  const vehicle = [...city.vehicles.values()].find(v => v.feeder?.next === 0)!;
+  const state = vehicle.feeder!, start = route.stops[0];
+  const passenger = spawnPed(city, pedWith('civilian'), start.x, start.y);
+  const player = { ...pl, pid: passenger.id, queue: [...pl.queue], send() {} };
+  passenger.player = player;
+  passenger.ai = null;
+  city.players.set(player.id, player);
+  assert(busEnter(city, player, passenger));
+  assert.equal(passenger.vehicle, vehicle.id);
+  const leave = () => {
+    player.queue.push([player.ack + 1, 0, 0, 0, 0, 0, BTN.enter, -1]);
+    processPlayers(city, 1 / 30);
+  };
+  const safe = (p: typeof passenger) => {
+    assert.equal(p.vehicle, 0);
+    assert(!vehicle.seats.includes(p.id));
+    const { x, y } = p.body;
+    assert(!city.map.onRoad(x, y) && !city.map.isWater(x, y));
+    assert(!city.statics.resolveCircle({ x, y }, PED_RADIUS, 0, true));
+    assert(Math.hypot(x - vehicle.body.x, y - vehicle.body.y) < 20);
+  };
+  if (stuck) {
+    Object.assign(vehicle.body, { x: 276, y: 1025, angle: 0 });
+    state.dwell = 0;
+    city.rebuildHashes();
+    const hold = (seconds: number) => {
+      for (let i = 0; i < 30 * seconds; i++) updateBuses(city, 1 / 30);
+    };
+    hold(14); leave();
+    assert.equal(passenger.vehicle, vehicle.id, 'wait through a short stop');
+    vehicle.body.vx = 2;
+    hold(1); leave();
+    assert.equal(passenger.vehicle, vehicle.id, 'no exit while moving');
+    vehicle.body.vx = 0;
+    hold(14); leave();
+    assert.equal(passenger.vehicle, vehicle.id, 'moving resets the stop clock');
+    hold(1); leave();
+    safe(passenger);
+  } else {
+    // Audit G22. Keep the original bad marker even if route selection moves.
+    const target = { x: 1081.8328790225717, y: 1837.9317990161287 };
+    assert(city.statics.resolveCircle({ ...target }, PED_RADIUS, 0, true), 'legacy marker is obstructed');
+    state.next = 2;
+    Object.assign(route.stops[state.next], target);
+    Object.assign(vehicle.body, { x: target.x, y: target.y - 2.4, angle: 0 });
+    const others = [2, 3].map(seat => {
+      const rider = spawnPed(city, pedWith('civilian'), start.x, start.y);
+      rider.busTrip = { from: 0, to: state.next, entrance: pickupDestination(city, -1, start) };
+      seatPed(city, rider, vehicle, seat);
+      return rider;
+    });
+    // Block the entire curb with the other service bus. Nobody should lose
+    // their seat until a landing opens, including NPCs due to transfer.
+    const otherBus = [...city.vehicles.values()].find(v => v.feeder && v !== vehicle)!;
+    const previous = { ...otherBus.body };
+    Object.assign(otherBus.body, target, { angle: 0 });
+    city.rebuildHashes();
+    updateBuses(city, 1 / 30);
+    leave();
+    for (const rider of [passenger, ...others]) assert.equal(rider.vehicle, vehicle.id);
+    Object.assign(otherBus.body, previous);
+    city.rebuildHashes();
+    updateBuses(city, 1 / 30);
+    leave();
+    const group = [passenger, ...others];
+    for (const rider of group) {
+      safe(rider);
+      for (const other of group) if (other !== rider)
+        assert(Math.hypot(rider.body.x - other.body.x, rider.body.y - other.body.y) >= 2 * PED_RADIUS);
+    }
+  }
+  console.log('PASS bus exit', seed, passenger.body.x, passenger.body.y);
+}
+checkExit(683927, true);
+checkExit(760764, false);

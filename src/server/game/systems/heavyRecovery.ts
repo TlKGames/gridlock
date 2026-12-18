@@ -199,6 +199,7 @@ export function clearTowJunction(w: World, truck: Vehicle, driver: Ped, job: Hea
 // Keep the local planner in control while backing into the entrance, even
 // if its first arc takes the cab back outside the approach radius.
 const parkingAtYard = new WeakSet<Vehicle>();
+const yardApproach = new WeakMap<Vehicle, { goal: Pose; since: number; remaining: number }>();
 const homeProgress = new WeakMap<Vehicle, { since: number; x: number; y: number; goal?: Pose }>();
 
 // The road controller can alternate between a stopped driver and a failed
@@ -242,7 +243,29 @@ export function heavyHome(w: World, yard: Yard, truck: Vehicle, driver: Ped, dt:
     return false;
   }
   homeProgress.delete(truck);
+  // On deep industrial lots, line up with the standby lane before
+  // reaching the rear wall and the parked yard tractor. The final leg
+  // can then reverse straight into the stand with the usual sweeps.
+  if (!parkingAtYard.has(truck) && standby === yard.standby && dist(standby, yard) > 80 &&
+      dist(truck.body, standby) > 40) {
+    const approach = offset(standby, 2 * truck.spec.length);
+    if (rectContains(w.city.lots[yard.lot].rect, approach.x, approach.y, -truck.spec.length / 2)) {
+      yardApproach.set(truck, { goal: approach, since: w.time, remaining: dist(truck.body, approach) });
+    }
+  }
   parkingAtYard.add(truck);
+  const approach = yardApproach.get(truck);
+  if (approach) {
+    const remaining = dist(truck.body, approach.goal);
+    if (remaining < approach.remaining - 1) {
+      approach.since = w.time;
+      approach.remaining = remaining;
+    }
+    if (w.time - approach.since < 15 && clearBody(w, truck, approach.goal) &&
+        !manoeuvre(w, truck, approach.goal, dt, { lot: yard.lot })) return false;
+    cancelManoeuvre(truck, approach.goal);
+    yardApproach.delete(truck);
+  }
   if (!manoeuvre(w, truck, standby, dt, { lot: yard.lot })) return false;
   parkingAtYard.delete(truck);
   return true;

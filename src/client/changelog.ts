@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 766, date: '2026-12-18', title: 'Traffic, towing and feeder buses', items: [
+    'Drivers can back up to untangle a blocked merge and pass stopped traffic near the curb. Tow trucks follow angled streets and can back into tight pickups.',
+    'Feeder buses can use a longer loop when a short circuit will not fit. If your bus stays stopped for 15 seconds between stops, use Action to step onto a clear curb.',
+  ] },
   { id: 765, date: '2026-12-18', title: 'Hillside yards and trailer wheels', items: [
     'Shipping containers stand on level pads. Mission crates, pickups, streetlights and graffiti follow the ground and walls on hills.',
     'Trailers follow the slope under their own wheels. Army Truck and semi tires keep their shape as they turn.',
