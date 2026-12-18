@@ -110,7 +110,8 @@ export class Lobby {
     let joined = '';
     // Only a simulation worker can issue a crossing. A socket can
     // accept its own offer but cannot supply a VIN, seed or room code.
-    conn.cross=async ({arrival,route,landscape,days,mode})=>{
+    conn.cross=async ({arrival,route,mode,settings})=>{
+      const {landscape,daysPerMonth:days}=settings;
       if(closed||!charId||arrival.key!=='character:'+charId||arrival.from.code!==joined||charUniverse!=='bayhaven')return;
       // Replace a link only on a confirmed tombstone. A sleeping, full or
       // temporarily unavailable destination retains its original identity.
@@ -120,7 +121,7 @@ export class Lobby {
       }
       const code=route?.code??await this.newCode();
       if(!code||closed||this.closing.has(code)||this.deleting.has(code))return;
-      const target=await this.opener.get({code,universe:charUniverse,host:charId,create:!route,landscape,mode,days,peer});
+      const target=await this.opener.get({code,universe:charUniverse,host:charId,create:!route,landscape,mode,days,peer,initialSettings:route ? undefined : settings});
       if(closed||'error' in target||!target.deliver||this.games.full(code,target.size))return;
       const ok=await target.deliver(arrival,route?.seed??landscape.generation!.seed);
       if(ok){

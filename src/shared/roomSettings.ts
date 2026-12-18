@@ -29,6 +29,11 @@ export interface RoomSettings {
 
 export interface SettingSpec { key: Exclude<keyof RoomSettings, 'daysPerMonth' | 'region' | 'landscape'>; label: string; on: string; off: string; about: string; default: boolean }
 
+const views = ['viewTop', 'viewFirst', 'viewChase'] as const;
+export function lastView(settings: RoomSettings, key: SettingSpec['key']): boolean {
+  return views.some(view => key === view && settings[view]) && views.every(view => view === key || !settings[view]);
+}
+
 export const SETTINGS: SettingSpec[] = [
   { key: 'friendlyFire', label: 'Friendly fire', on: 'On', off: 'Off', default: true,
     about: 'On: players can hurt and kill each other. Off: nothing a player does harms another player.' },

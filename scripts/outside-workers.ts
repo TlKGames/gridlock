@@ -94,7 +94,8 @@ function run(minute: number, seconds: number) {
     updateNpcPeds(w, 1 / 30);
   }
 }
-run(530, 100);
+// Start before the longest inbound walk (96 minutes on Classic). Keep the 10:30 deadline.
+run(430, 200);
 assert.equal(seen.size, crew.length);
 for (const t of trips) assert.equal(w.peds.get(t.ped!)?.arrivedAt, t.person.job!.lot);
 const { pl, ped } = observers[0], npc = w.peds.get(trips[0].ped!)!;

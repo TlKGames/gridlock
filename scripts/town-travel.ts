@@ -77,6 +77,10 @@ async function cross(a:Seat,exit:Exit){
 }
 try{
   const a=await enter('Captain','PORT',true),friend=await enter('Friend','PORT');
+  const rules={friendlyFire:false,oneLife:true,jailTime:true,bail:false,viewFirst:false,viewChase:false,compassPlayers:false};
+  a.s.say({t:'settings',settings:rules});
+  const original={...a.r.world.settings};
+  assert.equal(original.oneLife,true);
   const exits=a.r.world.city.exits!;
   const sea=exits.find(e=>e.kind==='ocean')!;
   a.r.world.calendarShift=271-a.r.world.gameDay;
@@ -89,6 +93,10 @@ try{
   assert.equal(friend.r.size,1);
   assert.equal(loadRoom('PORT')?.atlas?.links[sea.side]?.code,code);
   assert.equal(loadRoom(code)?.atlas?.incoming[0].ride.vin,vin);
+  const inherited=loadRoom(code)!.settings!;
+  assert(inherited.landscape?.generation, "new town must save its generated map");
+  assert.deepEqual(inherited,{...original,landscape:inherited.landscape});
+  assert.notEqual(inherited.landscape.generation?.seed,original.landscape.generation?.seed);
   friend.s.close();
   await lobby.closeAll();
   lobby=new Lobby();
@@ -106,15 +114,20 @@ try{
   const back=edge(b.r.world.city,boat.body.x,boat.body.y)!.exit;
   assert.equal(back.side,opposite(sea.side));assert.equal(back.kind,'ocean');
   assert.equal(terrain(b.r.world.seed)[b.r.world.city.exits!.indexOf(back)],'ocean');
+  // Local host edits in a neighboring town must never overwrite the original on a return trip.
+  b.s.say({t:'settings',settings:{bail:true,friendlyFire:true}});
+  assert(b.r.world.settings.bail);
   b.r.world.gameMinutes=780;
   drive(b,'boat',back);
   assert.equal(await cross(b,back),'PORT');
   const c=await enter('Captain','PORT');
+  assert.deepEqual(c.r.world.settings,original);
   assert.equal(c.r.world.gameMinutes,780);
   assert.equal(c.r.world.vehicles.get(c.ped.vehicle)?.vin,vin);
   const other=await enter('Friend','PORT');
   drive(other,'boat',sea);
   assert.equal(await cross(other,sea),code);
+  assert.equal(loadRoom(code)?.settings?.bail,true);
   for(const exit of exits.filter(e=>e.kind!=='ocean')){
     const movement=exit.kind==='forest'?'wheels':'plane';
     const rider=await enter(exit.kind,'PORT');
@@ -154,6 +167,7 @@ try{
       record.reported=record.disguised=true;
       const replacement=await cross(next,exit);
       assert.notEqual(replacement,destination);
+      assert.equal(loadRoom(replacement)?.settings?.bail,false);
       assert.equal(loadRoom('PORT')?.atlas?.links[exit.side]?.code,replacement);
       const again=await enter('NewDriver',replacement);
       const moved=again.r.world.registry.find(car.vin);

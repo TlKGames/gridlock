@@ -111,6 +111,7 @@ export const CHECKS = [
   { script: 'display-units', engine: false, covers: ['src/client/game/{units,settingsRegistry,mirrorSettings}.ts', 'src/client/hud/**', 'src/client/render/dashFace.ts'] },
   { script: 'corn-event', covers: ['src/shared/seasonalFields.ts', 'src/server/game/systems/{cornEvent,snapshot}.ts', 'src/client/render/{cornEvent,farmCrops,seasonLook}.ts', 'src/shared/world/farms.ts'] },
   { script: 'seasonal-scenery', engine: false, covers: ['src/client/render/{farmCrops,farmCropArt,seasonLook,holidayLights,holidayView}.ts', 'src/shared/world/{rinks,parkLayout}.ts'] },
+  { script: 'menu-rules', engine: false, covers: ['src/client/{front/screens/games,hud/menuOnline,game/game}.ts','src/shared/roomSettings.ts'] },
   { script: 'camera-switch', engine: false, covers: ['src/client/game/{game,viewMode,cameraZoom,viewSettings}.ts', 'src/client/render/{seatView,camera}.ts'] },
   { script: 'bayhaven-readability', engine: false, covers: ['src/client/models/*.glb', 'src/universes/bayhaven/{pets,zones}.ts', 'src/client/render/{buildingStreetFloor,cityMeshes,roadMarkings,roadSnowLook}.ts'] },
   { script: 'exterior-doorways', covers: [...INDOORS, 'src/client/render/{buildingMaterial,cityMeshes,doorLeaves,hideable,interiors}.ts', 'src/client/game/game.ts'] },

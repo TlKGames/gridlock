@@ -2118,6 +2118,7 @@ export class Game {
 
   private leave(travelling=false): void {
     this.border.show(this.conn,'');
+    this.phone.close();
     for(const control of [this.input,this.touch,this.bigMap,this.console,this.tables,this.inventory])control.events.abort();
     this.fishing.equip();
     stopCabinet();

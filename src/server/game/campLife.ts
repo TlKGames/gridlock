@@ -146,15 +146,19 @@ export class CampLife {
         (state === 'returning' && this.inCamp(r, (minutes + LEAD_MAX) % 1440));
       if (due) {
         if (state === 'home') { if (p.ai!.post) p.ai!.post = this.rest(r)!; continue; }
+        // The perimeter walk can put a resident just over a metre outside
+        // the alley on its bordering sidewalk. Use the local walker there
+        // too, instead of routing around the block back to the mouth.
+        const atAlley = rectContains(camp.rect, p.body.x, p.body.y, 2);
         const there = Math.hypot(p.body.x - spot.x, p.body.y - spot.y) < 1.5;
         if (state === 'returning' && (p.arrivedAt === camp.lot || there)) this.settle(p, r);
         // Fleeing can put a commuter inside the alley past the original approach.
         // Resume from the closest waypoint instead of retracing the block to its entrance.
-        else if (state === 'returning' && !(p.commute && rectContains(camp.rect, p.body.x, p.body.y, 1))) {
+        else if (state === 'returning' && !(p.commute && atAlley)) {
           // Late and out of everyone's sight: they make the rest of the way home unseen, and are at
           // their spot when someone next comes by (keep).
           if (this.inCamp(r, minutes) && !npcObserved(w, p.body.x, p.body.y)) this.release(p);
-        } else if (rectContains(camp.rect, p.body.x, p.body.y, 1)) {
+        } else if (atAlley) {
           // Time to go back, still in the alley (or against its wall): along its way to their spot,
           // not out past it to the lot's street side and round.
           const way = wayIn(camp, spot);

@@ -50,7 +50,7 @@ export type FromWorker =
   | { t: 'keep'; op: 'startedOver'; id: string; at: number };
 
 export interface WorkerRoomInit {
-  code: string; universe: string; mode?: string; month?: number; days?: number; region?: import('../shared/regions').Region; landscape?: import('../shared/landscape').Landscape;
+  code: string; universe: string; mode?: string; month?: number; days?: number; initialSettings?: import('../shared/roomSettings').RoomSettings; region?: import('../shared/regions').Region; landscape?: import('../shared/landscape').Landscape;
   /** Recheck inside the worker: a save may have disappeared since the lobby inspected it. */
   requireSave?: boolean;
   /** Its saves (as stored: parts' gzip bytes, transferred) and who has started over, read by the

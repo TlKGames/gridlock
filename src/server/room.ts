@@ -291,6 +291,8 @@ export class Room {
     const landscape = saved ? cleanSettings(saved.settings).landscape : env.landscape;
     if (UNIVERSE.id === 'bayhaven' && landscape?.generation) seed = landscape.generation.seed;
     const w = (this.world = new World(seed, save && save.suburbanLayout !== 2 ? 1 : 2, landscape));
+    // Only a new town inherits the departing world’s rules. Existing saves own their settings.
+    if (!saved && env.initialSettings) w.settings = cleanSettings({ ...env.initialSettings, landscape: w.settings.landscape });
     // Classic maps have no generation region. Apply the host climate before the first weather spell.
     if (!saved && env.region) w.settings.region = env.region;
     this.crossing=new Crossing(this,save?.atlas);

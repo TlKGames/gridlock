@@ -1,5 +1,5 @@
 import { VEHICLES } from '../shared/packs';
-import { generationFor, type Landscape } from '../shared/landscape';
+import { generationFor } from '../shared/landscape';
 import { terrain, sides, bearing, edge, horizontal, opposite, point, type Side, type Boundary } from '../shared/world/frontier';
 import { hangars } from './game/hangars';
 import { Rng } from '../shared/rng';
@@ -14,7 +14,7 @@ export interface Arrival {
   clock?:{day:number;minutes:number;fresh:boolean;sky?:{from:number;to:number;t:number;remaining:number}};
   key:string; from:Link; side:Side; kind:Boundary; ride:Ride;
 }
-export interface Request {arrival:Arrival; route?:Link; landscape:Landscape; mode:string; days:number}
+export interface Request {arrival:Arrival; route?:Link; mode:string; settings:import('../shared/roomSettings').RoomSettings}
 export interface Atlas {links:Partial<Record<Side,Link>>; incoming:Arrival[]}
 
 export class Crossing {
@@ -162,8 +162,8 @@ export class Crossing {
     let code:string|undefined;
     try{
       code=await conn.cross({arrival:{clock:{day:w.calendarDay,minutes:w.gameMinutes,fresh:!route,
-        sky:{from:w.weather.from,to:w.weather.to,t:w.weather.t,remaining:Math.max(0,w.weather.until-w.time)}},key:pl.ownerKey,from:{code:this.room.code,seed:w.seed},...entry,ride},route,landscape,
-        days:w.settings.daysPerMonth,mode:this.room.rounds.mode.id});
+        sky:{from:w.weather.from,to:w.weather.to,t:w.weather.t,remaining:Math.max(0,w.weather.until-w.time)}},key:pl.ownerKey,from:{code:this.room.code,seed:w.seed},...entry,ride},route,
+        settings:{...w.settings,landscape},mode:this.room.rounds.mode.id});
       if(!code)return warn('Could not open that route. Your vehicle is still here.');
       this.data.links[side]={code,seed};
       if(reg)delete reg.hangar;

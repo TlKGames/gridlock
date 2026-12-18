@@ -8,7 +8,7 @@ import type { RoomListing } from '../../../shared/protocol';
 import { ago, age, card, el, type Front, list, type NewGame } from '../context';
 import type { Row, Screen } from '../menu';
 import { fetchHoldings, type Held, heldLines, LiveRooms } from '../rooms';
-import { cleanGameName, cleanSettings, defaultSettings, GAME_NAME_MAX, gameName, type RoomSettings, SETTINGS } from '../../../shared/roomSettings';
+import { cleanGameName, cleanSettings, defaultSettings, GAME_NAME_MAX, gameName, lastView, type RoomSettings, SETTINGS } from '../../../shared/roomSettings';
 import { gamesOf } from '../../lobby/characterStore';
 import { checkGames, gameListScreen } from './gameList';
 import { REGIONS, nextRegion } from '../../../shared/regions';
@@ -56,7 +56,7 @@ export function gamesScreen(f: Front): Screen {
   const terrain=()=>g.settings.landscape;
   const change=(patch:Partial<Landscape>)=>set({settings:{...g.settings,landscape:{...terrain(),...patch}}});
   const severity=(key:'coast'|'elevation'|'river',label:string,help:string):Row=>({
-    label,value:()=>terrain()[key] ? terrain()[key]+'%' : 'Off',
+    label,value:()=>key==='river' || terrain()[key] ? terrain()[key]+'%' : 'Off',
     step:d=>change({[key]:Math.max(0,Math.min(100,terrain()[key]+5*d))}),
     detail:()=>card(label,[help,'Adjust in 5% steps. The map is fixed when you start the game.']),
   });
@@ -66,7 +66,7 @@ export function gamesScreen(f: Front): Screen {
       detail:()=>card('Elevation preset',['Flat keeps town level. Plains adds gentle grades. Hilly raises neighborhoods and rural ridges. Mountainous gives the steepest climbs.','Coastal curves and river bends are independent.'])},
     severity('elevation','Elevation strength','Controls the rise of streets, terraces and countryside. Flat still preserves curbs, bridge ramps and tidal beaches.'),
     severity('coast','Coastal curves','Adjust how far beaches extend into the sea or curve back into coves. Off keeps a straight beach.'),
-    severity('river','River bends','Adjust how much the river meanders between its two map edges. Even gentle rivers can turn toward a neighboring edge.'),
+    severity('river','River bends','At 0%, generated cities keep gentle bends and Classic Bayhaven has straight riverbanks. Increase the percentage for stronger bends.'),
   ]:[];
   const startMonth = () => g.month ?? realMonth();
   const monthName = () => calendarSpec().months[startMonth() - 1] ?? '';
@@ -206,7 +206,10 @@ export function gamesScreen(f: Front): Screen {
     // The game's rules (shared/roomSettings.ts): yours to change later from the menu's Online page.
     ...SETTINGS.map((s): Row => ({
       label: s.label, value: () => (g.settings[s.key] ? s.on : s.off),
-      step: () => set({ settings: { ...g.settings, [s.key]: !g.settings[s.key] } }),
+      sub: () => lastView(g.settings, s.key) ? 'At least one camera must stay on' : '',
+      step: () => {
+        if (!lastView(g.settings, s.key)) set({ settings: { ...g.settings, [s.key]: !g.settings[s.key] } });
+      },
       detail: () => card(s.label, [s.about, 'As host you can change it in the game, from the menu\'s Online page.']),
     })),
     {

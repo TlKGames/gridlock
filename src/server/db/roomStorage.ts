@@ -52,7 +52,7 @@ export interface RoomStorage {
 
 /** What a room opens with, read by the lobby from the store. */
 export interface RoomEnv {
-  region?: import('../../shared/regions').Region; landscape?: import('../../shared/landscape').Landscape;
+  initialSettings?: import('../../shared/roomSettings').RoomSettings; region?: import('../../shared/regions').Region; landscape?: import('../../shared/landscape').Landscape;
   saves: SaveSlot[];
   /** When each character who has played here last started over (only those who have). */
   startOvers: Record<string, number>;

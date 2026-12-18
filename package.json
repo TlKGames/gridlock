@@ -23,6 +23,7 @@
     "db": "node scripts/db.mjs",
     "typecheck": "tsc --noEmit",
     "test": "npm run typecheck && npm run test:audit && node scripts/test-all.mjs",
+    "test:integrated": "node scripts/test-integrated.mjs",
     "test:changed": "npm run typecheck && npm run test:audit && node scripts/test-all.mjs --changed origin/staging",
     "test:audit": "node --import tsx scripts/audit-core.ts && node --import tsx scripts/audit-sockets.ts && node --import tsx scripts/audit-lobby.ts",
     "smoke": "tsx scripts/smoke.ts",

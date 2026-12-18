@@ -50,8 +50,9 @@ export class Voyage {
 
   private spawn() {
     const d = this.dock;
+    if (!d || !this.available()) return;
     const type = vehicleIndex(freight(this.id) ? 'bay_freighter' : 'bay_liner');
-    if (!d || !this.available() || type < 0) return;
+    if (type < 0) return;
     const pose = cruise(d, this.w.gameMinutes, RULES.gameMinutesPerSecond);
     const v = this.ship = spawnVehicle(this.w, type, pose.x, pose.y, pose.angle, -1, { publicService: true });
     v.persistent = true;

@@ -3,6 +3,13 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 770, date: '2026-12-18', title: 'Town travel and game settings', items: [
+    'A new town inherits the rules of the town you left. Returning to a town keeps its saved rules.',
+    'Copy the map settings from Online, including the generator version, terrain and excluded landmarks. River bends now shows 0% when generated rivers still curve gently.',
+    'At least one camera stays available. Leaving a game closes the phone so it stops handling your keys.',
+    'Residents near the back of a camp can walk straight home without circling the block.',
+    'Worlds without a working dock skip ship creation.',
+  ] },
   { id: 769, date: '2026-12-18', title: 'Curved streets and winter scenery', items: [
     'Road paint stays aligned on bends as detailed streets load and fade into the distance.',
     'Warm regions start winter with clear streets and bare ground. Snowflakes and rocky slopes use consistent fades across graphics drivers.',

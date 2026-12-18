@@ -11,9 +11,15 @@ import { World } from '../src/server/game/world';
 import { createCensus } from '../src/server/game/census';
 import { roomAt } from '../src/server/game/ai/doors';
 
+const cpuStart = process.threadCpuUsage?.();
 const t0 = performance.now();
 const w = new World(RULES.citySeed);
 const ms = performance.now() - t0;
+// Keep the wall-clock gate. Report work on the building thread separately on shared runners.
+if (cpuStart) {
+  const cpu = process.threadCpuUsage(cpuStart);
+  console.log('World build (ms)', { elapsed: Math.round(ms), threadCPU: Math.round((cpu.user + cpu.system) / 1000) });
+}
 const { city } = w;
 const census = createCensus(city, RULES.citySeed);
 const homes = new Map<number, number>();
