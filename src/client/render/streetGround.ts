@@ -29,6 +29,7 @@ export function streetGround(map: CityMap, X0: number, Y0: number, size: number)
   if (!raisedPavements(map)) return null;
   const X1 = X0 + size, Y1 = Y0 + size, cx = X0 + size / 2, cy = Y0 + size / 2;
   const surface:number[]=[];
+  let surveyOffset: number[] | undefined;
   const pos: number[] = [], nrm: number[] = [], uv: number[] = [];
   const city = map.city, r = map.river;
   const grades=streetGrades(map), {xs:xc,ys:yc}=grades.cuts(X0,Y0,size);
@@ -162,6 +163,7 @@ export function streetGround(map: CityMap, X0: number, Y0: number, size: number)
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
   if(city.geography?.valley)geo.setAttribute('roadBed',new THREE.Int8BufferAttribute(surface,1));
+  if (surveyOffset) geo.setAttribute('surveyOffset', new THREE.Float32BufferAttribute(surveyOffset, 2));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   return geo;
 
@@ -280,6 +282,10 @@ export function streetGround(map: CityMap, X0: number, Y0: number, size: number)
     }
     for (const p of [a, b, c]) {
       const shifted=grades.district?.transform(p.x,p.y);
+      // Atlas paint follows the survey before bending. Curb UVs include a separate texel inset.
+      const dx = (shifted?.x ?? p.x) - p.x, dy = (shifted?.y ?? p.y) - p.y;
+      if (!surveyOffset && (dx || dy)) surveyOffset = new Array(pos.length / 3 * 2).fill(0);
+      surveyOffset?.push(dx, dy);
       pos.push((shifted?.x??p.x) - cx, h(p), (shifted?.y??p.y) - cy);
       if(mountain && hint.y>0 && a.h===b.h && b.h===c.h){
         // Smooth light across chunk seams. Leave curb faces and ramps crisp.

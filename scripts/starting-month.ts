@@ -59,6 +59,22 @@ try {
     check((climateOdds(jan.world)[kind] ?? 0) > 0, `the sky starts with January's weather (${kind})`);
     check(jan.world.snow.ground > 0 && jan.world.snow.depth.every((x) => x > 0), 'snow already lies on the streets and off them');
     const { setSnow, snowWire } = await import('../src/server/game/systems/roadSnow');
+    const { REGIONS } = await import('../src/shared/regions');
+    const { startCalendarWeather, startInMonth } = await import('../src/server/game/systems/startingMonth');
+    const { snowLiesIn } = await import('../src/shared/world/weather');
+    const w = usual.world;
+    for (const region of Object.keys(REGIONS) as (keyof typeof REGIONS)[]) {
+      w.settings.region = region;
+      for (let m = 1; m <= 12; m++) {
+        startInMonth(w, m);
+        setSnow(w, 0);
+        startCalendarWeather(w);
+        const expected = REGIONS[region].cold && snowLiesIn(m, dateOf(w.calendarDay, 0, w.calendar).season);
+        assert.equal(w.snow.ground > 0, expected, region + ' ground month ' + m);
+        assert.ok(w.snow.depth.every(x => (x > 0) === expected), region + ' streets month ' + m);
+      }
+    }
+    console.log('ok   regional snow cover on streets and ground across all months');
     setSnow(jan.world, 5);
     await jan.persist();
     check(loadRoom('MJAN')?.calendarShift === jan.world.calendarShift, 'the month is saved with the room');
@@ -114,6 +130,11 @@ try {
     return room;
   };
   if (group === 'creation') {
+    const gulf = await create('Gulf', 'MGUL', 1, 14, undefined, undefined, { region: 'gulf' });
+    assert.ok(gulf && gulf.world.settings.region === 'gulf');
+    assert.equal(gulf.world.snow.ground, 0);
+    assert.ok(gulf.world.snow.depth.every(x => x === 0));
+    console.log('ok   Classic Gulf Coast uses the host climate before January weather starts');
     const firstHost = new FakeWs();
     const dec = await create('Frost', 'MDEC', 12, undefined, undefined, firstHost);
     const dd = dec && dateOf(dec.world.calendarDay, dec.world.gameMinutes);

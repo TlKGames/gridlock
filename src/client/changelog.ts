@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 769, date: '2026-12-18', title: 'Curved streets and winter scenery', items: [
+    'Road paint stays aligned on bends as detailed streets load and fade into the distance.',
+    'Warm regions start winter with clear streets and bare ground. Snowflakes and rocky slopes use consistent fades across graphics drivers.',
+    'Removed empty triangles from shared models, including vehicles, trees and waterfront scenery.',
+  ] },
   { id: 768, date: '2026-12-18', title: 'Less work on busy streets', items: [
     'Drivers reuse road lookups at stops and junctions. Pedestrians skip empty door searches, and the server only checks open doors for automatic closing.',
     'Nearby traffic and pedestrian updates skip empty elevated areas while keeping the same population limits and physics rate.',

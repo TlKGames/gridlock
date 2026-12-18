@@ -29,7 +29,7 @@ const vertex = /* glsl */ `
     vec4 mv = modelViewMatrix * vec4(at.x, ph * uTop, at.y, 1.0);
     bool inRoom = at.x > uRoom.x && at.x < uRoom.z && at.y > uRoom.y && at.y < uRoom.w;
     // Fade in at the top of the column and out at the ground, so none pops in or out.
-    vA = inRoom ? 0.0 : smoothstep(0.0, 0.08, ph) * smoothstep(1.0, 0.85, ph);
+    vA = inRoom ? 0.0 : smoothstep(0.0, 0.08, ph) * (1.0 - smoothstep(0.85, 1.0, ph));
     // A flake's size on screen, as it would be in the world (at least a pixel or so: far ones dim instead).
     float px = uSize * (0.7 + 0.6 * k) * projectionMatrix[1][1] * uHalfH / max(0.1, -mv.z);
     vA *= min(1.0, px / 1.5);

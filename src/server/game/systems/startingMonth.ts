@@ -4,6 +4,7 @@
 // sky starts with a spell of that month's weather, not the usual fair start, and in a winter month
 // (the universe's calendar) that has snow in its odds the city starts under a light cover, as if
 // it had been snowing.
+import { REGIONS } from '../../../shared/regions';
 import { dateOf, shiftToMonth } from '../../../shared/calendar';
 import type { World } from '../world';
 import { setSnow } from './roadSnow';
@@ -24,5 +25,5 @@ export function startInMonth(w: World, month: number): void {
 export function startCalendarWeather(w: World): void {
   startSpell(w);
   const d = dateOf(w.calendarDay, 0, w.calendar);
-  if (snowLiesIn(d.month, d.season)) setSnow(w, START_COVER_IN);
+  if (REGIONS[w.settings.region].cold && snowLiesIn(d.month, d.season)) setSnow(w, START_COVER_IN);
 }

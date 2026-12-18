@@ -26,7 +26,7 @@ export async function newCode(store: Store, inUse: (code: string) => boolean, ra
   return null;
 }
 
-export interface WorldWanted { code: string; rec: WorldRecord | null; universe: string; host: string | null; mode?: string; month?: number; days?: number; landscape?: import('../shared/landscape').Landscape }
+export interface WorldWanted { code: string; rec: WorldRecord | null; universe: string; host: string | null; mode?: string; month?: number; days?: number; region?: import('../shared/regions').Region; landscape?: import('../shared/landscape').Landscape }
 
 /** The world's room, running; or why it couldn't be opened (its saves are never replaced). */
 export async function openWorld(store: Store, universes: Map<string, Universe> | null, w: WorldWanted): Promise<RoomHost | { error: string }> {
@@ -37,8 +37,8 @@ export async function openWorld(store: Store, universes: Map<string, Universe> |
   try {
     const [saves, startOvers] = await Promise.all([store.loadSaves(code), store.startOversIn(code)]);
     return universes
-      ? new WorkerRoom({ code, universe, mode, month, days, landscape:w.landscape, requireSave: !fresh, startOvers, saves }, store, universes.get(universe))
-      : new LocalRoom(code, RULES.citySeed, mode, month, days, !fresh, { saves, startOvers, landscape:w.landscape, storage: directStorage(store, code) });
+      ? new WorkerRoom({ code, universe, mode, month, days, region: w.region, landscape:w.landscape, requireSave: !fresh, startOvers, saves }, store, universes.get(universe))
+      : new LocalRoom(code, RULES.citySeed, mode, month, days, !fresh, { saves, startOvers, region: w.region, landscape:w.landscape, storage: directStorage(store, code) });
   } catch (err) {
     void store.releaseWorld(code).catch(() => {});
     console.error(`[server] could not open ${code}:`, err);

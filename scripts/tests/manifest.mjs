@@ -147,6 +147,8 @@ export const CHECKS = [
   { script: 'district-relief', covers: ['src/shared/world/districtRelief.ts','src/client/{hud/mapLayers,game/route}.ts','src/server/game/mapStats.ts'] },
   { script: 'street-grades', covers: ['src/shared/world/{alignment,streetGrades,pavement,collision}.ts','src/client/render/{streetGround,groundAtlas,streetDrainage,cityScene}.ts'] },
   { script: 'mountain-grades', covers: ['src/shared/world/mountainGrades.ts','src/client/render/{terrainCuts,groundAtlas,streetGround,groundDetail,roadMarkings}.ts'] },
+  { script: 'ground-survey', covers: ['src/client/render/{ground,streetGround,groundDetail}.ts'] },
+  { script: 'render-assets', engine: false, covers: ['scripts/clean-models.mjs', 'src/client/models/*.glb', 'src/client/render/*.ts'] },
   { script: 'terrain-assets', covers: ['src/client/render/{containerModels,trailerRide,wheelSpin,worldView,cityMeshes}.ts','src/shared/world/mountainGrades.ts'] },
   { script: 'road-clearance', covers: ['src/shared/world/{railgen,roadSurface,bathymetry,city}.ts', 'src/server/game/systems/movement.ts'] },
   { script: 'town-worker', weight: 5, covers: ['src/server/{roomWorker,workerRoom,crossing}.ts'] },

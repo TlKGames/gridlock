@@ -93,7 +93,7 @@ export function terrainMaterial(tex: THREE.Texture, strata: string[]): THREE.Mes
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vLandPos;\nvarying vec3 vLandN;\nuniform vec3 uStrata[4];\n#define SNOW_TRACKS\n${SEASON_GLSL}`)
       .replace('#include <map_fragment>', `#include <map_fragment>
-  float steep = smoothstep(0.66, 0.4, vLandN.y);
+  float steep = 1.0 - smoothstep(0.4, 0.66, vLandN.y);
   if (steep > 0.0) {
     float yy = vLandPos.y / ${LAYER.toFixed(1)} + sin(vLandPos.x * 0.11) * 0.3 + sin(vLandPos.z * 0.13) * 0.3;
     float b = mod(floor(yy), 4.0);

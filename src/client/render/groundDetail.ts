@@ -29,7 +29,8 @@ export interface GroundOverview {
 export const groundWet = { value: 0 };
 export const groundSheen = { value: new THREE.Color() };
 
-export function withGroundDetail<M extends THREE.Material>(mat: M, overview?: GroundOverview, immediate = false, ramp = false, river?:{y0:number;y1:number}|null, map?:CityMap,bedMask=false): M {
+export function withGroundDetail<M extends THREE.Material>(mat: M, overview?: GroundOverview, immediate = false, ramp = false, river?:{y0:number;y1:number}|null, map?:CityMap,bedMask=false, bent=false): M {
+  const survey = overview && bent;
   const start = immediate ? -1 : overview?.time.value ?? 0;
   mat.onBeforeCompile = (sh) => {
     if (overview) {
@@ -49,6 +50,7 @@ export function withGroundDetail<M extends THREE.Material>(mat: M, overview?: Gr
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
         varying vec3 vGroundW; varying float vCurb, vBank;
+        ${survey ? 'attribute vec2 surveyOffset; varying vec2 vGroundSurvey;' : ''}
         ${bedMask?'attribute float roadBed; varying float vRoadBed;':''}
         ${overview ? 'uniform float uGroundTime, uHeightStart;' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -57,10 +59,12 @@ export function withGroundDetail<M extends THREE.Material>(mat: M, overview?: Gr
         ${bedMask?'vRoadBed=roadBed;':''}
         vBank = 1. - abs(normal.y);
         vCurb = 1.0 - smoothstep(0.05,0.5,abs(normal.y));
-        vGroundW = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
+        vGroundW = (modelMatrix * vec4(transformed, 1.0)).xyz;
+        ${survey ? 'vGroundSurvey = vGroundW.xz - surveyOffset;' : ''}`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vGroundW; varying float vCurb, vBank;
+        ${survey ? 'varying vec2 vGroundSurvey;' : ''}
         ${overview ? 'uniform sampler2D uGroundOverview; uniform vec4 uGroundBounds; uniform float uGroundTime, uGroundStart;' : ''}
         ${river?'uniform vec2 uChannel;':''}
         ${map?bedGLSL:''}
@@ -79,7 +83,7 @@ export function withGroundDetail<M extends THREE.Material>(mat: M, overview?: Gr
         ${overview ? `
           float local = smoothstep(0.0, 0.35, uGroundTime - uGroundStart)
                         * (1.0 - smoothstep(85.0, 180.0, distance(cameraPosition.xz, vGroundW.xz)));
-          vec2 uvCity = (vGroundW.xz - uGroundBounds.xy) * uGroundBounds.zw;
+          vec2 uvCity = (${survey ? 'vGroundSurvey' : 'vGroundW.xz'} - uGroundBounds.xy) * uGroundBounds.zw;
           uvCity.y = 1.0 - uvCity.y;
           vec2 dxCity = dFdx(uvCity), dyCity = dFdy(uvCity);
           if (local < 1.0) {
@@ -150,7 +154,7 @@ export function withGroundDetail<M extends THREE.Material>(mat: M, overview?: Gr
         }
         #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => (overview ? 'ground-detail-city-blend' : 'ground-detail-wet-tracks')+(river?'|cut-channel':'')+(map?'|basin':'')+(bedMask?'|road-bed':'');
+  mat.customProgramCacheKey = () => (overview ? 'ground-detail-city-blend' : 'ground-detail-wet-tracks')+(river?'|cut-channel':'')+(map?'|basin':'')+(bedMask?'|road-bed':'')+(survey?'|bent':'');
   if(map)cutValley(mat,map.city);
   return mat;
 }
