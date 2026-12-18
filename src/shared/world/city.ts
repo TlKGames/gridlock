@@ -1,7 +1,7 @@
 import { avenueLots } from './avenueLots';
 import { onPavement,survey,project } from './roadSurface';
 import { roadAt } from './pavement';
-import { plantBanks,linksNear,linkAt,riverDistance,bed,mouths } from './watershed';
+import { plantBanks,northDeck,linksNear,linkAt,riverDistance,bed,mouths } from './watershed';
 import {marinaSites,deckHeight,type Marina} from './marinas';
 import {borders,onLand,edge} from './frontier';
 import {islands} from './riverIslands';
@@ -78,7 +78,7 @@ export function generateCity(seed: number, options: { landscape?: Landscape; sub
   const generation = UNIVERSE.id === 'bayhaven' ? cleanLandscape(options.landscape).generation : undefined;
   const geography = generation && seed !== 1337 ? cityPlan(seed,generation.region,generation.version>=3?cleanLandscape(options.landscape).river:undefined,generation.version>=4,generation.version>=5) : undefined;
   const omit = new Set(generation?.omit);
-  const { layout, nodes, segs, bridges } = streetNetwork(rng,geography,omit);
+  const { layout, nodes, segs, bridges } = streetNetwork(rng,geography,omit,!!generation && generation.version<8);
   // A railway (world/railgen.ts); an elevated one is a way.
   const ways: Way[] = [];
   const railway = omit.has('rail') ? undefined : buildRailway(layout, { nodes, segs }, ways);
@@ -245,6 +245,8 @@ export function generateCity(seed: number, options: { landscape?: Landscape; sub
   city.region=generation?.region??DEFAULT_REGION;
   plantBanks(city);
   if(UNIVERSE.id==='bayhaven'){addInland(city);new DistrictRelief(map);city.exits=borders(new CityMap(city));}
+  // Fit the deck after all saved indices (including camps and moorings) are fixed.
+  if (generation && generation.version < 8 && geography?.valley) city.northDeck = northDeck(city);
   return city;
 }
 

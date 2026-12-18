@@ -284,10 +284,10 @@ export function genLayout(rng: Rng, geography?: CityPlan, omit:ReadonlySet<strin
 
 // Retry only the inexpensive layout pass. Save identifiers are allocated
 // after selecting a connected graph with both river spans and all transfers.
-export function streetNetwork(rng:Rng, plan:CityPlan|undefined, omit:ReadonlySet<string>){
+export function streetNetwork(rng:Rng, plan:CityPlan|undefined, omit:ReadonlySet<string>, legacyNorth=false){
   for(let attempt=0; ;attempt++){
     const layout=genLayout(rng,plan,omit);
-    const graph=genGraph(layout);
+    const graph=genGraph(layout,legacyNorth);
     const {nodes,segs}=graph;
     if(!plan?.edges)return {layout,...graph};
     const reached=new Set([0]);
@@ -306,10 +306,15 @@ export function streetNetwork(rng:Rng, plan:CityPlan|undefined, omit:ReadonlySet
   }
 }
 /** Builds the segment/node graph from a layout. */
-export function genGraph(L: RoadLayout): { nodes: RoadNode[]; segs: Segment[]; bridges: Rect[] } {
+export function genGraph(L: RoadLayout, legacyNorth = false): { nodes: RoadNode[]; segs: Segment[]; bridges: Rect[] } {
   const { xs, ys, riverRow, cellCluster } = L;
   const nx = xs.length - 1, ny = ys.length - 1;
-  const clusterAt = (i: number, j: number) => (i < 0 || j < 0 || i >= nx || j >= ny ? -2 - i - j * 1000 : cellCluster[j * nx + i]);
+  // Outside is never a parcel. The old sentinel became positive north of row
+  // zero, drawing a street over the river. Retain that topology for saved IDs.
+  const clusterAt = (i: number, j: number) => {
+    if (legacyNorth && j < 0) return -2 - i - j * 1000;
+    return i < 0 || j < 0 || i >= nx || j >= ny ? -2 : cellCluster[j * nx + i];
+  };
   const nodeId = new Int32Array((nx + 1) * (ny + 1)).fill(-1);
   const nodes: RoadNode[] = [];
   const segs: Segment[] = [];

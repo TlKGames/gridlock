@@ -59,6 +59,8 @@ export interface Segment {
   lanes: number;
   parking: boolean;
   bridge: boolean;
+  /** Along-road limits of a raised span with flat approaches at legacy intersections. */
+  ramps?: { start: number; end: number };
   /** A trail through open country: a dirt road, no markings (roadgen.ts). */
   trail?: boolean;
   /** A back alley (world/alleys.ts): one narrow lane both ways, no sidewalks. */
@@ -263,6 +265,8 @@ export interface City {
   /** Buildings the radio stations broadcast from (verb 'studio', spec: STUDIOS index). */
   studios: Place[];
   bridges: Rect[];
+  /** Continuous deck spanning one or more existing northern grid segments in v3–7 saves. */
+  northDeck?: Segment;
   /** Walk-in ground floors (world/interiors.ts). */
   interiors: Interior[];
   /** Raised ways: an elevated railway's viaduct (world/railgen.ts). */

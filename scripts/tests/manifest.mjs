@@ -149,6 +149,7 @@ export const CHECKS = [
   { script: 'town-travel', weight: 8, covers: ['src/server/crossing.ts','src/shared/world/frontier.ts','src/client/{game/border,render/frontier}.ts'] },
   { script: 'road-joins', weight: 5, covers: ['src/shared/world/roadSurface.ts','src/client/render/{roadCut,roadPaint,streetGround,roadMarkings}.ts'] },
   { script: 'watershed', covers: ['src/shared/world/{avenues,watershed,roadgen}.ts','src/client/render/{valley,valleyMask,weather}.ts'] },
+  { script: 'river-crossings', covers: ['src/shared/{landscape,world/{city,avenues,watershed,roadgen,coastHeight}}.ts', 'src/client/render/{valley,water}.ts', 'src/server/game/systems/movement.ts'] },
   { script: 'regional-roads', covers: ['src/shared/world/{frontier,reserves,geography}.ts','src/client/{hud/borderArt,render/frontier}.ts'] },
   { script: 'city-seeds', covers: ['src/shared/world/{geography,riverIslands,roadgen}.ts','src/server/roomRecovery.ts'] },
   { script: 'landscape', covers: ['src/shared/{landscape,roomSettings,world/districtRelief}.ts','src/client/front/screens/games.ts'] },

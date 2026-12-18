@@ -1,3 +1,4 @@
+import { valleyBridges } from '../../shared/world/watershed';
 import { drawValley } from './valley';
 import {frontier} from './frontier';
 import {shelf,fall} from '../../shared/world/riverIslands';
@@ -69,7 +70,7 @@ export class Water {
   constructor(scene: THREE.Scene, private map: CityMap) {
     this.moveRoad=frontier(scene,map.city);
     const field=reliefOf(map.city);
-    this.fade = new BridgeFade([...map.city.segs.filter(s=>s.ux!==undefined&&s.bridge).map(s=>({
+    this.fade = new BridgeFade([...valleyBridges(map.city).map(s=>({
       x0:Math.min(s.x0,s.x1)-7,y0:Math.min(s.y0,s.y1)-7,x1:Math.max(s.x0,s.x1)+7,y1:Math.max(s.y0,s.y1)+7
     })),...map.city.bridges.map(b=>{
       const bow=field?.bridgeAt((b.x0+b.x1)/2)?.bow??0;

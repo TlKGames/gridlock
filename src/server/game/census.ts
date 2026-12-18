@@ -5,7 +5,7 @@ import { FIRMS, PROPERTIES, RULES, SERVICES, ZONES } from '../../shared/packs';
 import { Rng } from '../../shared/rng';
 import type { Building, City } from '../../shared/world/cityTypes';
 import { flatsIn } from '../../shared/world/buildingUse';
-import { relocateCircuitAddresses } from './circuitAddresses';
+import { closedCircuitLot, tryRelocateCircuitAddresses } from './circuitAddresses';
 import { FLOOR_H } from '../../shared/world/levels';
 import { ADULT, family, linkGrownChildren } from './families';
 import { createFirms, type Firm } from './firms';
@@ -206,6 +206,13 @@ export function restoreHarbourWorkplaces(city: City, census: Census): void {
 }
 
 export function createCensus(city: City, seed: number): Census {
+  // Preserve established seeds and IDs. Only reroll a fresh city that could
+  // never start, excluding track scenery before allocating homes and jobs.
+  const census = rollCensus(city, seed, false);
+  return tryRelocateCircuitAddresses(city, census) ? census : rollCensus(city, seed, true);
+}
+
+function rollCensus(city: City, seed: number, excludeTrack: boolean): Census {
   // Isolated stream: generating residents must never change streets, traffic, or mission rolls.
   const rng = new Rng(seed ^ 0x4c494645);
   const addresses: Address[] = [];
@@ -222,6 +229,10 @@ export function createCensus(city: City, seed: number): Census {
   const staffed = new Set<number>();
   for (const building of city.buildings) {
     const lot = city.lots[building.lot];
+    if (excludeTrack && closedCircuitLot(city, lot.id)) {
+      addresses.push({ lot: lot.id, homes: 0, jobs: 0 });
+      continue;
+    }
     const property = lot.property === undefined ? undefined : PROPERTIES[lot.property];
     // (No one lives at the airport, world/airportLots.ts, nor in a harbor's premises: they're workplaces.)
     const residential = property ? property.kind === 'home' : lot.service === undefined && lot.airport === undefined && lot.premises === undefined &&
@@ -255,7 +266,6 @@ export function createCensus(city: City, seed: number): Census {
   census.firms = createFirms(city, census, seed);
   addCampResidents(city, census, seed);
   seedHealth(census, seed);
-  relocateCircuitAddresses(city, census);
   return census;
 }
 

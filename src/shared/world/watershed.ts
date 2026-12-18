@@ -157,7 +157,49 @@ export function linksNear(c:City,x:number,y:number){
   }
   return cells.get(tile(x,y));
 }
+// Older grids can put a through street directly over the mouth, sometimes
+// with a segment boundary midstream. Fit one continuous span across both banks
+// without modifying the road graph or routing IDs.
+export function northDeck(c:City):Segment|undefined {
+  const w=c.geography?.valley;
+  if(!w || (w.from!==0 && w.to!==0))return;
+  const y=c.ys[0].pos;
+  for(let i=1;i<w.channel.length;i++){
+    const p=w.channel[i-1],q=w.channel[i];
+    if((p.y-y)*(q.y-y)>0 || p.y===q.y)continue;
+    const x=p.x+(q.x-p.x)*(y-p.y)/(q.y-p.y);
+    const road=c.segs.find(s=>s.y0===y && s.y1===y && s.x0<=x && s.x1>=x);
+    if(!road)return;
+    // Match the parkway spans but land at grade before any side street.
+    // Keep the full deck under the junction even if the ramp is shorter.
+    const x0=x-64,x1=x+64;
+    let start=ABUTMENT,end=x1-x0-ABUTMENT;
+    for(const n of c.nodes){
+      if(n.y!==y || n.segs.length<3)continue;
+      if(n.x<x)start=Math.max(start,n.x-x0+6);
+      else end=Math.min(end,n.x-x0-6);
+    }
+    return {...road,x0,x1,ux:1,uy:0,bridge:true,parking:false,ramps:{start,end}};
+  }
+}
+// Keep guardrails clear of turns. The north side faces the map edge.
+export function railRange(c:City,s:Segment,side:number){
+  let start=ABUTMENT,end=Math.hypot(s.x1-s.x0,s.y1-s.y0)-ABUTMENT;
+  if(s===c.northDeck && side>0)for(const n of c.nodes){
+    if(n.y!==s.y0 || n.segs.length<3)continue;
+    const d=n.x-s.x0;
+    if(d<(s.x1-s.x0)/2)start=Math.max(start,d+12);
+    else end=Math.min(end,d-12);
+  }
+  return {start,end};
+}
+export function valleyBridges(c:City){
+  const spans=c.segs.filter(s=>s.ux!==undefined && s.bridge);
+  if(c.northDeck)spans.push(c.northDeck);
+  return spans;
+}
 export function linkAt(c:City,x:number,y:number,walk=0){
+  if(c.northDeck && onLink(c.northDeck,x,y,walk))return c.northDeck;
   return linksNear(c,x,y)?.find(s=>onLink(s,x,y,walk));
 }
 
@@ -182,7 +224,8 @@ export function course(c:City){
 }
 export function deckHeight(s:Segment,d:number){
   const length=Math.hypot(s.x1-s.x0,s.y1-s.y0);
-  const t=(d-ABUTMENT)/(length-2*ABUTMENT);
+  const start=s.ramps?.start??ABUTMENT,end=s.ramps?.end??length-ABUTMENT;
+  const t=(d-start)/Math.max(.01,end-start);
   return -KERB_H+(s.bridge?(2.432+KERB_H)*Math.sin(Math.PI*Math.max(0,Math.min(1,t)))**2:0);
 }
 export function mouths(c:City){

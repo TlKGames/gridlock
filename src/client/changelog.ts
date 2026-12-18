@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 762, date: '2026-12-18', title: 'Safe river crossings and speedway starts', items: [
+    'New cities leave the northern river mouth clear. Existing cities keep their streets and gain a bridge where the road crossed open water.',
+    'Speedway cities can now start even when there are too few spare apartments to relocate households from the track.',
+  ] },
   { id: 761, date: '2026-12-18', title: 'Fish in the wild', items: [
     'All 27 species have their own 3D models, from the whiskers of a channel catfish to the swept fins of a yellowfin tuna. Look for the same markings in your fishing app and on your catch.',
     'Schools and solitary fish swim in local habitats. Watch the shallows from a dock, dive to find flounder on the bottom or sail offshore for pelagic fish.',

@@ -1,4 +1,4 @@
-import { riverDistance,bed } from './watershed';
+import { riverDistance,bed,valleyBridges,railRange } from './watershed';
 import { handrails } from './marinas';
 import {streetGrades, type StreetGrades} from './streetGrades';
 import {beachBed,seaHeight,coastLift,bankBed} from './coastHeight';
@@ -151,11 +151,13 @@ export class StaticWorld {
       this.addBox({ x0: b.x0 - BRIDGE_RAIL, x1: b.x0, y0: b.y0, y1: b.y1, h: RAIL_HEIGHT });
       this.addBox({ x0: b.x1, x1: b.x1 + BRIDGE_RAIL, y0: b.y0, y1: b.y1, h: RAIL_HEIGHT });
     }
-    if(city.geography?.valley)for(const s of city.segs){
-      if(!s.bridge||s.ux===undefined)continue;
-      const ux=s.ux,uy=s.uy!,hl=Math.hypot(s.x1-s.x0,s.y1-s.y0)/2-10;
+    if(city.geography?.valley)for(const s of valleyBridges(city)){
+      const ux=s.ux!,uy=s.uy!,offset=s.width/2+1.75;
       for(const side of [-1,1]){
-        const cx=(s.x0+s.x1)/2-side*uy*6.75,cy=(s.y0+s.y1)/2+side*ux*6.75;
+        const {start,end}=railRange(city,s,side);
+        if(end<=start)continue;
+        const hl=(end-start)/2,mid=(start+end)/2;
+        const cx=s.x0+ux*mid-side*uy*offset,cy=s.y0+uy*mid+side*ux*offset;
         const rx=Math.abs(ux)*hl+.25,ry=Math.abs(uy)*hl+.25;
         this.addBox({x0:cx-rx,x1:cx+rx,y0:cy-ry,y1:cy+ry,h:RAIL_HEIGHT,o:{cx,cy,ux,uy,hl,hw:.18}});
       }

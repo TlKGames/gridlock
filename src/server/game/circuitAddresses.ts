@@ -11,11 +11,15 @@ export function closedCircuitLot(city: City, id: number): boolean {
 }
 
 export function relocateCircuitAddresses(city: City, c: Census): void {
+  if (!tryRelocateCircuitAddresses(city, c)) throw new Error('Insufficient addresses to relocate saved speedway occupants');
+}
+
+export function tryRelocateCircuitAddresses(city: City, c: Census): boolean {
   const closed = new Set(city.lots.filter(l => closedCircuitLot(city, l.id)).map(l => l.id));
-  if (!closed.size) return;
+  if (!closed.size) return true;
   const displaced = c.households.filter(h => !h.gone && closed.has(h.lot));
   const obsolete = c.addresses.filter(a => closed.has(a.lot) && (a.homes || a.jobs));
-  if (!obsolete.length && !displaced.length && !c.firms?.some(f => closed.has(f.lot))) return;
+  if (!obsolete.length && !displaced.length && !c.firms?.some(f => closed.has(f.lot))) return true;
 
   // Use unnumbered apartments on the last floor. Never reuse a vacant listing
   // (it can carry an offer), or change the unit number of a current occupant.
@@ -32,12 +36,14 @@ export function relocateCircuitAddresses(city: City, c: Census): void {
     const capacity = Math.min(floors, i.floors.length + 1) * perFloor;
     if (capacity > a.homes) flats.push({ a, capacity });
   }
+  // Check both markets before changing a single contract or address.
+  if (flats.reduce((n, f) => n + f.capacity - f.a.homes, 0) < displaced.length ||
+      (!offices.length && (obsolete.some(a => a.jobs) || c.firms?.some(f => closed.has(f.lot))))) return false;
   const moved = new Set<number>();
   let next = 0;
   for (const h of displaced) {
     while (next < flats.length && flats[next].a.homes >= flats[next].capacity) next++;
-    const target = flats[next]?.a;
-    if (!target) throw new Error('No replacement apartment for speedway household ' + h.id);
+    const target = flats[next].a;
     h.lot = target.lot;
     h.unit = ++target.homes;
     moved.add(h.id);
@@ -52,7 +58,6 @@ export function relocateCircuitAddresses(city: City, c: Census): void {
     const source = addresses.get(id);
     if (!source?.jobs && !c.firms?.some(f => f.lot === id)) continue;
     const target = offices[work.size % offices.length];
-    if (!target) throw new Error('No replacement office for speedway workplace ' + id);
     work.set(id, target.lot);
     target.jobs += source?.jobs ?? 0;
     for (const f of c.firms ?? []) if (f.lot === id) {
@@ -76,4 +81,5 @@ export function relocateCircuitAddresses(city: City, c: Census): void {
     if (r.haunt && closed.has(r.haunt.lot)) delete r.haunt;
     if (r.outings?.some(o => closed.has(o.lot))) r.outings = r.outings.filter(o => !closed.has(o.lot));
   }
+  return true;
 }

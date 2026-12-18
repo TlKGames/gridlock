@@ -1,9 +1,10 @@
 import { withSnow } from './seasonLook';
 import { STREET,WHITE,YELLOW } from './roadPaint';
-import { KERB_H,ABUTMENT,survey } from '../../shared/world/roadSurface';
+import { KERB_H,ABUTMENT } from '../../shared/world/roadSurface';
 import * as THREE from 'three';
+import { LANE_W } from '../../shared/world/cityTypes';
 import type { CityMap } from '../../shared/world/city';
-import { course,offset,bed,deckHeight,type Point } from '../../shared/world/watershed';
+import { course,offset,bed,deckHeight,railRange,valleyBridges,type Point } from '../../shared/world/watershed';
 import { streetGrades } from '../../shared/world/streetGrades';
 import type { BridgeFade } from './bridgeFade';
 
@@ -64,17 +65,17 @@ export function drawValley(scene:THREE.Scene,map:CityMap,fade:BridgeFade){
   const bridges=new Ribbon();
   const asphalt=new THREE.Color(STREET),walk=new THREE.Color(0xaaa598);
   const white=new THREE.Color(WHITE),yellow=new THREE.Color(YELLOW);
-  for(const r of survey(city).roads.values()){
-    const s=r.seg;
-    if(!s.bridge)continue;
-    const x=s.ux!,y=s.uy!,h=s.width/2,len=r.length;
+  for(const s of valleyBridges(city)){
+    const x=s.ux!,y=s.uy!,h=s.width/2,len=Math.hypot(s.x1-s.x0,s.y1-s.y0);
+    // Keep the flat approaches clear of the original grid paint on legacy maps.
+    const lift=s===city.northDeck ? .012 : 0;
     const mesh=bridges;
     const at=(t:number,u:number)=>({x:s.x0+x*t-y*u,y:s.y0+y*t+x*u});
     function strip(a:number,b:number,u:number,v:number,z:number,color:THREE.Color,top=z){
       if(b<=a)return;
       const n=Math.ceil((b-a)/3);
       for(let i=0;i<=n;i++){
-        const t=a+(b-a)*i/n,p=at(t,u),q=at(t,v),height=deckHeight(s,t);
+        const t=a+(b-a)*i/n,p=at(t,u),q=at(t,v),height=deckHeight(s,t)+lift;
         mesh.vertex(p,grades.surface(p.x,p.y)+height+z,color);
         mesh.vertex(q,grades.surface(q.x,q.y)+height+top,color);
         if(i)mesh.row(2);
@@ -87,12 +88,14 @@ export function drawValley(scene:THREE.Scene,map:CityMap,fade:BridgeFade){
       const edge=sign*(h-.4),middle=sign*.2;
       strip(a,b,edge-.08,edge+.08,.009,white);
       strip(a,b,middle-.075,middle+.075,.009,yellow);
+      if(s.lanes===2)strip(a,b,sign*LANE_W-.075,sign*LANE_W+.075,.009,white);
       const curb=sign*h,outer=sign*(h+2);
       strip(a,b,curb,curb,0,walk,KERB_H);
       strip(a,b,Math.min(curb,outer),Math.max(curb,outer),KERB_H,walk);
-      strip(a,b,outer,outer,-.53,walk,.79);
-      strip(a,b,outer-sign*.3,outer-sign*.3,KERB_H,walk,.79);
-      strip(a,b,outer-sign*.3,outer,.79,white);
+      const {start,end}=railRange(city,s,sign);
+      strip(start,end,outer,outer,-.53,walk,.79);
+      strip(start,end,outer-sign*.3,outer-sign*.3,KERB_H,walk,.79);
+      strip(start,end,outer-sign*.3,outer,.79,white);
     }
   }
   bridges.add(scene,fade);
