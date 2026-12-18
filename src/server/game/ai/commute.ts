@@ -180,6 +180,11 @@ function outdoorSpot(w: World, r: { x0: number; y0: number; x1: number; y1: numb
 function sidewalk(s: Segment, t: number, side: Point): Point {
   // A back alley has no sidewalk (world/alleys.ts): along its edge, a meter in from the wall side.
   const off = s.width / 2 + (s.alley ? -1 : s.bridge ? -1.2 : 1.4);
+  if(s.ux!==undefined){
+    const u=s.ux,v=s.uy!,d=(side.y-s.y0)*u-(side.x-s.x0)*v;
+    const edge=(d>=0?1:-1)*(s.width/2+1);
+    return {x:s.x0+u*t-v*edge,y:s.y0+v*t+u*edge};
+  }
   if (s.axis === 'h') return { x: s.x0 + t, y: s.y0 + (side.y >= s.y0 ? off : -off) };
   return { x: s.x0 + (side.x >= s.x0 ? off : -off), y: s.y0 + t };
 }
@@ -211,7 +216,7 @@ function itinerary(w: World, start: Point, goal: Destination): Waypoint[] {
     if (distance(last, point) > 0.2) steps.push({ ...point, cross });
     last = point;
   };
-  if (first.id !== goal.street.id || (first.axis === 'h' ? initial.y !== goal.curb.y : initial.x !== goal.curb.x)) {
+  if (first.id !== goal.street.id || (first.ux!==undefined ? Math.abs((initial.x-goal.curb.x)*first.uy!-(initial.y-goal.curb.y)*first.ux)>.1 : first.axis === 'h' ? initial.y !== goal.curb.y : initial.x !== goal.curb.x)) {
     const nearEnd = (s: Segment, p: Point) => distance(w.city.nodes[s.a], p) < distance(w.city.nodes[s.b], p) ? s.a : s.b;
     const shared = first.id === goal.street.id ? undefined :
       [first.a, first.b].find(id => id === goal.street.a || id === goal.street.b);
@@ -234,6 +239,14 @@ function itinerary(w: World, start: Point, goal: Destination): Waypoint[] {
       const n = w.city.nodes[path[i]];
       const next = i + 1 < path.length ? w.city.nodes[path[i + 1]] : goal.curb;
       const street = i + 1 < path.length ? segBetween(w, n.id, path[i + 1])! : goal.street;
+      if(street.ux!==undefined){
+        const length=Math.hypot(street.x1-street.x0,street.y1-street.y0);
+        const enter=n.id===street.a?6:length-6;
+        const edge=sidewalk(street,enter,i+1===path.length?goal.curb:last);
+        append(edge,distance(edge,last)>13 && n.segs.length>2);
+        if(i+1<path.length)append(sidewalk(street,length-enter,edge));
+        continue;
+      }
       // Approach the nearest corner. Cross at that corner only if the outgoing sidewalk requires it.
       // Where a back alley meets the street, its corners are just inside the alley's mouth, on the
       // line people walk down it by (sidewalk(), above).

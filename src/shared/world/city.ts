@@ -1,3 +1,5 @@
+import { roadAt } from './pavement';
+import { plantBanks,linksNear,linkAt,riverDistance,bed,mouths } from './watershed';
 import {marinaSites,deckHeight,type Marina} from './marinas';
 import {borders,onLand,edge} from './frontier';
 import {islands} from './riverIslands';
@@ -72,7 +74,7 @@ export function generateCity(seed: number, options: { landscape?: Landscape; sub
   if (WORLD.map) return buildAuthoredCity(WORLD.map, seed);
   const rng = new Rng(seed);
   const generation = UNIVERSE.id === 'bayhaven' ? cleanLandscape(options.landscape).generation : undefined;
-  const geography = generation && seed !== 1337 ? cityPlan(seed,generation.region) : undefined;
+  const geography = generation && seed !== 1337 ? cityPlan(seed,generation.region,generation.version===3?cleanLandscape(options.landscape).river:undefined) : undefined;
   const omit = new Set(generation?.omit);
   const { layout, nodes, segs, bridges } = streetNetwork(rng,geography,omit);
   // A railway (world/railgen.ts); an elevated one is a way.
@@ -145,7 +147,7 @@ export function generateCity(seed: number, options: { landscape?: Landscape; sub
   // And their skating rinks' boards and huts (world/rinks.ts).
   rinkObstacles(lo.lots, places.grounds.map((g) => g.rect), lo.obstacles);
   const city: City = {
-    seed, ...(geography ? {geography} : {}), xs: layout.xs, ys: layout.ys, riverRow: layout.riverRow, ponds: lo.ponds, edge: WORLD.edge,
+    seed, ...(geography ? {geography:layout.geography} : {}), xs: layout.xs, ys: layout.ys, riverRow: layout.riverRow, ponds: lo.ponds, edge: WORLD.edge,
     cellZone: layout.cellZone, cellDistrict: layout.cellDistrict, cellBlock,
     nodes, segs, blocks: lo.blocks, lots: lo.lots, buildings, obstacles: lo.obstacles, rocks: lo.rocks, fixtures: lo.fixtures, trees: lo.trees,
     parking, services: places.services, properties: places.properties, studios: places.studios, bridges, interiors: [], ways, tables: [],
@@ -169,6 +171,7 @@ export function generateCity(seed: number, options: { landscape?: Landscape; sub
   if(UNIVERSE.id==='bayhaven')city.landscape=cleanLandscape(options.landscape);
   if(geography)city.islands=islands(map);
   city.beaches = placeBeaches(city, (x, y) => map.zoneAt(x, y))
+    .filter(b=>!mouths(city).some(m=>b.rect.x0<m.x1&&b.rect.x1>m.x0&&b.rect.y0<m.y1&&b.rect.y1>m.y0))
     .filter(b=>!geography?.edges||geography.edges['nesw'.indexOf(b.shore)]==='ocean');
   for(const beach of city.beaches)beach.curvature=city.landscape?.coast;
   city.obstacles.push(...groynes(city), ...harbourObstacles(city, seed));
@@ -216,6 +219,7 @@ export function generateCity(seed: number, options: { landscape?: Landscape; sub
     }
   }
   city.region=generation?.region??DEFAULT_REGION;
+  plantBanks(city);
   if(UNIVERSE.id==='bayhaven'){addInland(city);new DistrictRelief(map);city.exits=borders(new CityMap(city));}
   return city;
 }
@@ -306,6 +310,8 @@ export class CityMap {
   }
 
   isWater(x: number, y: number): boolean {
+    const d=riverDistance(this.city,x,y);
+    if(d> -5)return bed(d)<seaHeight(this.city)&&!linkAt(this.city,x,y,2)?.bridge;
     if(onLand(this.city,x,y))return false;
     if (x >= LEVEL_BAND) return false; // an upper floor: dry
     if (x < this.shore.lo || x > this.shore.hiX || y < this.shore.lo || y > this.shore.hiY) return this.city.edge === 'sea' && !this.onDock(x, y) && (beachBed(this.city,x,y)??-Infinity)<seaHeight(this.city);
@@ -339,7 +345,8 @@ export class CityMap {
 
   /** True when (x,y) lies on a road surface (not sidewalk/lot). */
   onRoad(x: number, y: number): boolean {
-    if(edge(this.city,x,y)?.road)return true;
+    if(edge(this.city,x,y)?.road||linkAt(this.city,x,y))return true;
+    if(this.city.geography?.valley && this.city.cellBlock[this.cellAt(x,y)]===-1)return roadAt(this,x,y);
     // A hand-made map: on one of its roads (world/authored.ts).
     if (this.city.authored) return this.roadUnder(x, y, false) !== null;
     if (this.isWater(x, y)) return false;
@@ -395,7 +402,10 @@ export class CityMap {
     let best = this.city.segs[0], bt = 0, bd = Infinity;
     x -= floorOf(x) * LEVEL_BAND;
     const n = this.nearestNode(x, y);
-    for (const si of this.nearbyStreetIds(n)) {
+    // A long diagonal can pass a nearby cul-de-sac without joining it.
+    const links=linksNear(this.city,x,y);
+    const near=this.nearbyStreetIds(n);
+    for (const si of links?[...near,...links.map(s=>s.id)]:near) {
       const s = this.city.segs[si];
       if (s.ux !== undefined) {
         // A road at an angle (a hand-made map): project onto it.

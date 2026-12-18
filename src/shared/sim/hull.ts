@@ -1,3 +1,4 @@
+import { riverDistance } from '../world/watershed';
 import type { VehicleSpec } from '../packs';
 import type { CityMap } from '../world/city';
 import { seaHeight, tidal } from '../world/coastHeight';
@@ -34,7 +35,7 @@ export function clearance(map: CityMap, b: Pose, spec: VehicleSpec) {
     const f = along * spec.length / 2, w = across * spec.width / 2;
     const x = b.x + f*cos - w*sin, y = b.y + f*sin + w*cos;
     const sea = x<s.lo || y<s.lo || x>s.hiX || y>s.hiY;
-    const river = r && y>r.y0 && y<r.y1;
+    const river = (r && y>r.y0 && y<r.y1)||riverDistance(map.city,x,y)>-5;
     const depth = tide && (sea || river) ? z-seaFloor(map,x,y,sea?'ocean':'river') : depthAt(map,x,y);
     gap = Math.min(gap,depth-empty*keel-extra);
   }

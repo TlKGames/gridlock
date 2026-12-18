@@ -700,9 +700,10 @@ export class Game {
     this.quality = new QualityGovernor(this.stage);
   }
 
-  async start(arrival?: ViewMode): Promise<void> {
+  async start(arrival?: ReturnType<Game['changeTown']>): Promise<void> {
     if(arrival){
-      this.viewMode=pickView(this.settings,arrival);
+      this.weather.arrive(arrival.sky);
+      this.viewMode=pickView(this.settings,arrival.view);
       this.input.setFirstPerson(this.viewMode!=='top');
     }
     // The connection delivers its queued inventory in a microtask after construction.
@@ -2082,6 +2083,7 @@ export class Game {
   }
 
   changeTown(){
+    const sky={...this.weather.sky};
     const canvas=this.stage.renderer.domElement;
     this.leave(true);
     // Instance owners, table numbers and flights are local to a town.
@@ -2101,7 +2103,7 @@ export class Game {
     canvas.replaceWith(next);
     this.hud.root.replaceChildren();
     this.hud.root.hidden=true;
-    return this.viewMode;
+    return {view:this.viewMode,sky};
   }
 
   private leave(travelling=false): void {

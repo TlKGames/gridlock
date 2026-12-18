@@ -12,7 +12,9 @@ import { bearing,center,edge,point,spanOf,terrain,shoreStart } from '../src/shar
 
 const regions=Object.keys(REGIONS) as Region[];
 const on=Object.fromEntries(landmarks.map(k=>[k,'On']));
-const settings=(seed:number,region:Region)=>({...defaultLandscape(),generation:generationFor(seed,on,region)});
+// Preserve the original regional generator regression suite for version 2 saves.
+// New coastline cuts and bridge geometry are covered by watershed.ts.
+const settings=(seed:number,region:Region)=>({...defaultLandscape(),generation:{...generationFor(seed,on,region)!,version:2 as const}});
 assert(!sameLandscape(settings(8,'plains'),settings(8,'atlantic')));
 assert(!sameLandscape(settings(8,'plains'),{...defaultLandscape(),generation:generationFor(8,on)}));
 for(let i=0;i<256;i++){

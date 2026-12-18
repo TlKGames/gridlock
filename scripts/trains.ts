@@ -27,7 +27,7 @@ check(rail.spec.style === 'elevated' && rail.stations.length >= 3, `the L: ${rai
 const { railColumns } = await import('../src/shared/world/railgen');
 const deck = w.city.ways.find(way => way.strip === rail.strip)!;
 // Asymmetric water at one bank must never pair columns from different spans.
-const columns = railColumns(rail, w.city.nodes, (x, y) => x > rail.pos && y < rail.a0 + 50);
+const columns = railColumns(rail, w.city, (x, y) => x > rail.pos && y < rail.a0 + 50);
 const along = (p: {x: number; y: number}) => rail.axis === 'v' ? p.y : p.x;
 check(columns.length > 0 && columns.length % 2 === 0 && columns.every((p, i) =>
   along(p) >= deck.a0 + 0.35 && along(p) <= deck.a1 - 0.35 &&

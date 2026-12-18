@@ -11,7 +11,7 @@ import type { Conn, Room } from './room';
 type Ride=Pick<Vehicle,'vin'|'type'|'color'|'hp'|'fuel'|'dents'|'parts'|'mods'|'radio'> & {garage?:boolean;hangar?:boolean;owner?:string; altitude:number; speed:number};
 export interface Link {code:string; seed:number}
 export interface Arrival {
-  clock?:{day:number;minutes:number;fresh:boolean};
+  clock?:{day:number;minutes:number;fresh:boolean;sky?:{from:number;to:number;t:number;remaining:number}};
   key:string; from:Link; side:Side; kind:Boundary; ride:Ride;
 }
 export interface Request {arrival:Arrival; route?:Link; landscape:Landscape; mode:string; days:number}
@@ -38,12 +38,16 @@ export class Crossing {
        w.registry.find(a.ride.vin))return false;
     // A new town starts at departure time. Catch up a sleeping town without
     // rewinding its economy or changing the clock under other players.
-    const old={gameMinutes:w.gameMinutes,calendarShift:w.calendarShift};
+    const old={weather:w.weather,gameMinutes:w.gameMinutes,calendarShift:w.calendarShift};
     const clock=a.clock;
     if(clock && !w.players.size && !this.data.incoming.length &&
       (clock.fresh || clock.day*1440+clock.minutes>w.calendarDay*1440+w.gameMinutes)){
       w.calendarShift=clock.day-w.gameDay;
       w.gameMinutes=clock.minutes;
+      if(clock.fresh && clock.sky && !link){
+        const {from,to,t,remaining}=clock.sky;
+        w.weather={from,to,t,until:w.time+remaining};
+      }
     }
     this.data.links[a.side]=a.from;
     this.data.incoming.push(a);
@@ -155,7 +159,8 @@ export class Crossing {
     v.crossing=true;
     let code:string|undefined;
     try{
-      code=await conn.cross({arrival:{clock:{day:w.calendarDay,minutes:w.gameMinutes,fresh:!route},key:pl.ownerKey,from:{code:this.room.code,seed:w.seed},...entry,ride},route,landscape,
+      code=await conn.cross({arrival:{clock:{day:w.calendarDay,minutes:w.gameMinutes,fresh:!route,
+        sky:{from:w.weather.from,to:w.weather.to,t:w.weather.t,remaining:Math.max(0,w.weather.until-w.time)}},key:pl.ownerKey,from:{code:this.room.code,seed:w.seed},...entry,ride},route,landscape,
         days:w.settings.daysPerMonth,mode:this.room.rounds.mode.id});
       if(!code)return warn('Could not open that route. Your vehicle is still here.');
       this.data.links[side]={code,seed};

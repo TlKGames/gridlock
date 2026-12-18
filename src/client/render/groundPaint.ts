@@ -79,7 +79,7 @@ function* paintArea(map: CityMap, canvas: PaintCanvas, X0: number, Y0: number, w
     // Shoreline: a lighter shallow band, then land.
     rect(LAND0 - 3, LAND0 - 3, LAND_X1 + 3, LAND_Y1 + 3, '#2c5866');
   }
-  rect(LAND0, LAND0, LAND_X1, LAND_Y1, WORLD.ground);
+  rect(LAND0, LAND0, LAND_X1, LAND_Y1, city.geography?.valley?"#829360":WORLD.ground);
   // A hand-made map paints its own ground, water and roads at any angle (authoredPaint.ts); the
   // rest of this is the generated grid city's.
   if (city.authored) paintAuthored(ctx, map, inView, (cy * 4099 + cx) * 7907 + 11);
@@ -127,18 +127,19 @@ function* paintArea(map: CityMap, canvas: PaintCanvas, X0: number, Y0: number, w
   yield;
   // Roads (trails: packed dirt).
   for (const s of city.segs) {
+    if(s.ux!==undefined)continue;
     const hw = s.width / 2;
     const x0 = Math.min(s.x0, s.x1) - (s.axis === 'v' ? hw : 0), x1 = Math.max(s.x0, s.x1) + (s.axis === 'v' ? hw : 0);
     const y0 = Math.min(s.y0, s.y1) - (s.axis === 'h' ? hw : 0), y1 = Math.max(s.y0, s.y1) + (s.axis === 'h' ? hw : 0);
     if (!inView(x0, y0, x1, y1)) continue;
     rect(x0, y0, x1, y1, roadSurface(s));
   }
-  for (const n of city.nodes) {
+  for (const n of city.nodes) if(!city.geography?.valley||n.segs.some(k=>city.segs[k].ux===undefined)){
     if (!inView(n.x - n.wv, n.y - n.wh, n.x + n.wv, n.y + n.wh)) continue;
     rect(n.x - n.wv / 2, n.y - n.wh / 2, n.x + n.wv / 2, n.y + n.wh / 2, !WORLD.modern || n.segs.every((si) => city.segs[si].trail) ? TRAIL() : ASPHALT);
   }
   if (WORLD.modern) for (const s of city.segs) {
-    if (!s.trail) roadWear(ctx, s, inView);
+    if (s.ux===undefined&&!s.trail) roadWear(ctx, s, inView);
     if (overview && s.id % 16 === 0) yield;
   }
 

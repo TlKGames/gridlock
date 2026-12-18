@@ -8,7 +8,7 @@ export const LANDMARKS = {
 } as const;
 export type Landmark = keyof typeof LANDMARKS;
 export const landmarks = Object.keys(LANDMARKS) as Landmark[];
-export interface Generation { version:1|2; region?:Region; seed:number; omit?:Landmark[] }
+export interface Generation { version:1|2|3; region?:Region; seed:number; omit?:Landmark[] }
 export function generationFor(seed:number, choices:Partial<Record<Landmark,'Seed'|'On'|'Off'>>={},region?:Region):Generation|undefined{
   const omit=landmarks.filter((key,i)=>{
     // Independent deterministic rolls. Changing one choice never rerolls another.
@@ -16,12 +16,12 @@ export function generationFor(seed:number, choices:Partial<Record<Landmark,'Seed
     n=Math.imul(n^(n>>>16),0xc2b2ae35);
     return choices[key]==='Off' || (choices[key]!=='On' && seed!==CLASSIC_SEED && (n>>>0)<0x40000000);
   });
-  if(region && seed!==CLASSIC_SEED)return {version:2,region,seed,...(omit.length?{omit}:{})};
+  if(region && seed!==CLASSIC_SEED)return {version:3,region,seed,...(omit.length?{omit}:{})};
   return omit.length ? {version:1,seed,omit} : seed===CLASSIC_SEED ? undefined : {version:1,seed};
 }
 export const CLASSIC_SEED=1337;
 export function validGeneration(g?:Generation):g is Generation{
-  return (g?.version===1 || (g?.version===2 && isRegion(g.region))) && Number.isSafeInteger(g.seed) && g.seed>=0 && g.seed<=0xffffffff &&
+  return (g?.version===1 || ((g?.version===2||g?.version===3) && isRegion(g.region))) && Number.isSafeInteger(g.seed) && g.seed>=0 && g.seed<=0xffffffff &&
     (g.omit===undefined || (Array.isArray(g.omit) && g.omit.length<=landmarks.length && g.omit.every(k=>landmarks.includes(k))));
 }
 export function parseCitySeed(text:string){
@@ -38,7 +38,7 @@ export function cleanLandscape(value:unknown,base=defaultLandscape()):Landscape{
     if(typeof v==='number'&&Number.isFinite(v))out[key]=Math.max(0,Math.min(100,Math.round(v)));
   }
   const g=(value as Landscape | undefined)?.generation;
-  if(validGeneration(g))out.generation={version:g.version,...(g.version===2?{region:g.region}:{}),seed:g.seed,...(g.omit?.length?{omit:landmarks.filter(k=>g.omit!.includes(k))}:{})};
+  if(validGeneration(g))out.generation={version:g.version,...(g.version>=2?{region:g.region}:{}),seed:g.seed,...(g.omit?.length?{omit:landmarks.filter(k=>g.omit!.includes(k))}:{})};
   return out;
 }
 export function sameLandscape(a=defaultLandscape(),b=defaultLandscape()){

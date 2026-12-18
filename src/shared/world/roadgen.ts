@@ -1,3 +1,5 @@
+import { avenues } from './avenues';
+import { inlandRoutes,reserved } from './watershed';
 // Road network generation: road lines, districts per cell, merged blocks, river and bridges. The
 // map's shape comes from the installed universe (worldSpec.ts). Open country (zones with layout
 // 'wild') merges into big blocks between arterial lines, which run through it as trails.
@@ -85,13 +87,13 @@ export interface RoadLayout {
 export function genLayout(rng: Rng, geography?: CityPlan, omit:ReadonlySet<string>=new Set()): RoadLayout {
   const districts = geography?.districts ?? DISTRICTS;
   const { lines: xs } = genLines(rng, null, LAND_X1, geography, true);
-  const g = genLines(rng, WORLD.river ? MAP_H * (geography?.riverAt ?? WORLD.river.at) : null, LAND_Y1, geography);
+  const g = genLines(rng, WORLD.river && !geography?.valley ? MAP_H * (geography?.riverAt ?? WORLD.river.at) : null, LAND_Y1, geography);
   const ys = g.lines;
   // An elevated railway's corridor through the blocks (world/corridors.ts).
   const riverRow = omit.has('rail') ? g.riverRow : insertCorridors(xs, ys, g.riverRow, geography?.railAt);
   // Paired through roads form a box junction with four transfers. Reserve
   // both alignments before merging blocks, including both river crossings.
-  if (geography) {
+  if (geography && !geography.valley) {
     const pair = (lines:RoadLine[], at:number) => {
       let best=Infinity, start=0;
       for(let k=2;k<lines.length-3;k++){
@@ -135,8 +137,12 @@ export function genLayout(rng: Rng, geography?: CityPlan, omit:ReadonlySet<strin
 
   const cellCluster = new Int32Array(nx * ny).fill(-1);
   const clusters: Cluster[] = [];
+  const source=geography?.valley;
+  const valley=source && {...source,avenues:source.avenues.map(line=>line.slice())};
+  if(valley && geography)geography={...geography,valley};
+  const plot=(i:number,j:number,right=i,bottom=j)=>({x0:xs[i].pos,y0:ys[j].pos,x1:xs[right+1].pos,y1:ys[bottom+1].pos});
   const free = (i: number, j: number, z: number) =>
-    i < nx && j < ny && j !== riverRow && cellCluster[j * nx + i] < 0 && cellZone[j * nx + i] === z;
+    i < nx && j < ny && j !== riverRow && cellCluster[j * nx + i] === -1 && cellZone[j * nx + i] === z;
   const claim = (c: Cluster) => {
     const id = clusters.push(c) - 1;
     for (let j = c.j0; j <= c.j1; j++) for (let i = c.i0; i <= c.i1; i++) cellCluster[j * nx + i] = id;
@@ -145,16 +151,21 @@ export function genLayout(rng: Rng, geography?: CityPlan, omit:ReadonlySet<strin
   const canCutV = (i: number) => !xs[i].arterial;
   const canCutH = (j: number) => !ys[j].arterial && j !== riverRow && j !== riverRow + 1;
   // Plots kept for places still to come first, whatever their zone (world/reserves.ts).
-  const reserves=()=>pickReserves(xs, ys, riverRow, (i, j) => cellCluster[j * nx + i] >= 0, (run, reserve) => claim({ ...run, reserve }), omit, !!geography, geography?.layoutSeed);
+  const reserves=()=>pickReserves(xs, ys, riverRow, (i, j) => cellCluster[j * nx + i] !== -1, (run, reserve) => claim({ ...run, reserve }), omit, !!geography, geography?.layoutSeed);
   if(!geography?.edges)reserves();
   // Then an airport: its corner of the map, one block, across arterials (world/airportSite.ts).
   districts.forEach((d, di) => {
     const z = zoneIndex(d.zone), a = ZONES[z].airport;
     if (omit.has('airport') || ZONES[z].layout !== 'airport' || !a) return;
-    let c = airportCells(xs, ys, riverRow, d, a);
+    const site=(candidate:typeof d)=>{
+      const c=airportCells(xs,ys,riverRow,candidate,a);
+      if(c && valley && reserved({...valley,avenues:valley.avenues.slice(0,2)},plot(c.i0,c.j0,c.i1,c.j1)))return null;
+      return c;
+    };
+    let c = site(d);
     if(!c && geography?.edges){
       for(const [x,y] of [[d.x,1-d.y],[1.5-d.x,d.y],[1.5-d.x,1-d.y]]){
-        c=airportCells(xs,ys,riverRow,{...d,x,y},a);
+        c=site({...d,x,y});
         if(c){d.x=x;d.y=y;break;}
       }
     }
@@ -162,7 +173,25 @@ export function genLayout(rng: Rng, geography?: CityPlan, omit:ReadonlySet<strin
     for (let j = c.j0; j <= c.j1; j++) for (let i = c.i0; i <= c.i1; i++) { cellZone[j * nx + i] = z; cellDistrict[j * nx + i] = di; }
     claim({ i0: c.i0, j0: c.j0, i1: c.i1, j1: c.j1, airport: c.sea });
   });
-  if(geography?.edges)reserves();
+  if(valley){
+    const trunk={...valley,avenues:valley.avenues.slice(0,2)};
+    for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
+      if(reserved(trunk,plot(i,j)))cellCluster[j*nx+i]=-2;
+    }
+    reserves();
+    for(const site of clusters){
+      const r=plot(site.i0,site.j0,site.i1,site.j1);
+      for(const path of valley.avenues.slice(2)){
+        const k=path.findIndex(p=>p.x>r.x0-35&&p.x<r.x1+35&&p.y>r.y0-35&&p.y<r.y1+35);
+        if(k>=0)path.length=k;
+      }
+    }
+    inlandRoutes(valley,geography!.layoutSeed!,clusters.map(s=>plot(s.i0,s.j0,s.i1,s.j1)));
+    for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
+      if(reserved(valley,plot(i,j)))cellCluster[j*nx+i]=-2;
+    }
+  }
+  if(geography?.edges&&!valley)reserves();
   if(geography){
     // Guarantee room for public gardens, including water and zoo sites,
     // when a small district would otherwise lose its park to the railway.
@@ -172,7 +201,7 @@ export function genLayout(rng: Rng, geography?: CityPlan, omit:ReadonlySet<strin
       const sites=[];
       for(let j=0;j<ny-1;j++)for(let i=0;i<nx;i++){
         const k=j*nx+i;
-        if(j===riverRow || cellCluster[k]>=0 || xs[i].rail || xs[i+1].rail ||
+        if(j===riverRow || cellCluster[k]!==-1 || xs[i].rail || xs[i+1].rail ||
            xs[i+1].pos-xs[i].pos<100 || ys[j+1].pos-ys[j].pos<96)continue;
         const distance=(xs[i].pos/MAP_H-d.x)**2+(ys[j].pos/MAP_H-d.y)**2;
         if(distance<.07)sites.push({k,distance});
@@ -189,11 +218,11 @@ export function genLayout(rng: Rng, geography?: CityPlan, omit:ReadonlySet<strin
     if(omit.has(zone))continue;
     const id=districts.findIndex(d=>d.zone===zone),d=districts[id];
     const z=zoneIndex(zone);
-    if(cellZone.some((v,k)=>v===z && cellCluster[k]<0))continue;
+    if(cellZone.some((v,k)=>v===z && cellCluster[k]===-1))continue;
     let best=-1,score=Infinity;
     for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
       const k=j*nx+i;
-      if(j===riverRow||cellCluster[k]>=0)continue;
+      if(j===riverRow||cellCluster[k]!==-1)continue;
       if(['base','park','harbour','industrial'].includes(ZONES[cellZone[k]].id))continue;
       const cost=(xs[i].pos/MAP_H-d.x)**2+(ys[j].pos/MAP_H-d.y)**2;
       if(cost<score){best=k;score=cost;}
@@ -232,7 +261,7 @@ export function genLayout(rng: Rng, geography?: CityPlan, omit:ReadonlySet<strin
     for (let i = 0; i < nx; i++) {
       const z = cellZone[j * nx + i];
       if (z < 0 || !free(i, j, z)) continue;
-      const drop = ZONES[z].roadDrop * (bigLayouts.has(ZONES[z].layout) ? 2 : 1);
+      const drop = valley ? .53 : ZONES[z].roadDrop * (bigLayouts.has(ZONES[z].layout) ? 2 : 1);
       if (rng.chance(drop)) {
         const horiz = rng.chance(0.5);
         if (horiz && free(i + 1, j, z) && canCutV(i + 1)) { claim({ i0: i, j0: j, i1: i + 1, j1: j }); continue; }
@@ -264,6 +293,11 @@ export function streetNetwork(rng:Rng, plan:CityPlan|undefined, omit:ReadonlySet
     const reached=new Set([0]);
     for(const id of reached)for(const k of nodes[id].segs){
       reached.add(segs[k].a);reached.add(segs[k].b);
+    }
+    if(plan.valley){
+      if(reached.size===nodes.length && (omit.has('airport')||layout.clusters.some(c=>c.airport)))return {layout,...graph};
+      if(attempt>=20)throw new Error('Disconnected watershed '+plan.layoutSeed+' '+reached.size+'/'+nodes.length);
+      continue;
     }
     if(reached.size===nodes.length && segs.filter(s=>s.highway&&s.bridge).length===2 &&
        nodes.filter(n=>n.segs.filter(k=>segs[k].highway).length===4).length===4 &&
@@ -322,11 +356,13 @@ export function genGraph(L: RoadLayout): { nodes: RoadNode[]; segs: Segment[]; b
   const hAt = (i: number, j: number) => {
     if (i < 0 || i >= nx || ys[j].rail) return false;
     const above = clusterAt(i, j - 1), below = clusterAt(i, j);
+    if(L.geography?.valley && above<0 && below<0)return false;
     return !(above === below && above >= 0) && !offCoast(i, j - 1, i, j) && (ys[j].arterial || !wildPair(i, j - 1, i, j));
   };
   const vAt = (i: number, j: number) => {
     if (j < 0 || j >= ny || j === riverRow || xs[i].rail) return false;
     const left = clusterAt(i - 1, j), right = clusterAt(i, j);
+    if(L.geography?.valley && left<0 && right<0)return false;
     return !(left === right && left >= 0) && !offCoast(i - 1, j, i, j) && (xs[i].arterial || !wildPair(i - 1, j, i, j));
   };
   // A street runs on past a back alley (world/alleys.ts) that doesn't meet it there, as one segment:
@@ -398,5 +434,6 @@ export function genGraph(L: RoadLayout): { nodes: RoadNode[]; segs: Segment[]; b
       if (n.segs.length >= 3) n.stopAxis = ys[n.j].alley ? 'h' : 'v'; else delete n.stopAxis;
     }
   }
+  if(L.geography?.valley)avenues(L,nodes,segs);
   return { nodes, segs, bridges };
 }

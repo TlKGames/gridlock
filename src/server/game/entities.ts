@@ -29,7 +29,7 @@ export interface DriveState {
   sampledAt?: number;
   lastTrafficStop?: { reason: string; blocker?: number; at: number; duration: number };
   lastPass?: { reason: string; at: number };
-  pts: { x: number; y: number; stop?: number; crossingPoints?: number; lanes?: number; axis?: 'h' | 'v' }[];
+  pts: { x: number; y: number; stop?: number; hx?:number; hy?:number; crossingPoints?: number; lanes?: number; axis?: 'h' | 'v' }[];
   seg: number; dir: 1 | -1; lane: number;
   route: number[];          // node ids remaining (route mode)
   routeT: number;

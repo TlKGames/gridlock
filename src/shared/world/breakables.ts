@@ -79,7 +79,7 @@ export class Breakables {
       // A back alley yields at its mouth (world/alleys.ts) with no sign, as alleys do.
       if (road.alley || !hasStopSign(node, road.axis)) continue;
       const dir = road.b === node.id ? 1 : -1;
-      const hx = road.axis === 'h' ? dir : 0, hy = road.axis === 'v' ? dir : 0;
+      const hx = dir*(road.ux??(road.axis==='h'?1:0)), hy = dir*(road.uy??(road.axis==='v'?1:0));
       const back = (hx ? node.wv : node.wh) / 2 + 1.5, right = road.width / 2 + 0.65;
       this.list.push({kind, x: node.x - hx * back - hy * right, y: node.y - hy * back + hx * right, ox: -hx, oy: -hy});
     }
@@ -146,7 +146,7 @@ export class Breakables {
     for (const s of city.segs) {
       // Nothing down a trail through open country, on a bridge, or down a back alley (its own lights:
       // world/alleys.ts).
-      if (s.bridge || s.trail || s.alley) continue;
+      if (s.ux!==undefined || s.bridge || s.trail || s.alley) continue;
       const len = s.axis === 'h' ? s.x1 - s.x0 : s.y1 - s.y0;
       const side = s.width / 2 + 0.6;
       for (let p = 16; p < len - 10; p += every) {

@@ -13,7 +13,7 @@ export interface LanePoints {
 export function laneOf(w: World, seg: Segment, dir: 1 | -1, lane: number): LanePoints {
   const A = w.city.nodes[seg.a], B = w.city.nodes[seg.b];
   const from = dir === 1 ? A : B, to = dir === 1 ? B : A;
-  const hx = seg.axis === 'h' ? dir : 0, hy = seg.axis === 'v' ? dir : 0;
+  const hx=dir*(seg.ux??(seg.axis==='h'?1:0)), hy=dir*(seg.uy??(seg.axis==='v'?1:0));
   const rx = -hy, ry = hx;
   const off = (Math.min(lane, seg.lanes - 1) + 0.5) * LANE_W;
   const halfFrom = (seg.axis === 'h' ? from.wv : from.wh) / 2 + 1;
@@ -59,7 +59,7 @@ export function findRoute(w: World, from: number, to: number, avoid?: number, se
   closed.fill(0);
   const open: number[] = [from];
   const goal = nodes[to];
-  const h = (i: number) => Math.abs(nodes[i].x - goal.x) + Math.abs(nodes[i].y - goal.y);
+  const h = (i: number) => w.city.geography?.valley?Math.hypot(nodes[i].x-goal.x,nodes[i].y-goal.y):Math.abs(nodes[i].x - goal.x) + Math.abs(nodes[i].y - goal.y);
   // Every open node receives its score before insertion.
   g[from] = 0;
   f[from] = h(from);
@@ -78,7 +78,7 @@ export function findRoute(w: World, from: number, to: number, avoid?: number, se
       if (closed[nb] || nb === avoid || closedRoad(w.city,s)) continue;
       // A back alley (world/alleys.ts) is the long way round, so it's taken only to get to
       // somewhere on it or when it saves a good deal.
-      const len = Math.abs(s.x1 - s.x0) + Math.abs(s.y1 - s.y0);
+      const len = s.ux!==undefined?Math.hypot(s.x1-s.x0,s.y1-s.y0):Math.abs(s.x1 - s.x0) + Math.abs(s.y1 - s.y0);
       const cost = g[cur] + len * (s.alley ? ALLEY_COST : 1) + (segmentCost?.(s) ?? 0);
       if (cost < g[nb]) {
         g[nb] = cost;

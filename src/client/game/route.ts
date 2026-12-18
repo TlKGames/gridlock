@@ -26,8 +26,9 @@ export class Router {
     if(plan)({x,y}=plan);
     let best = this.city.segs[0], bp: Pt = { x, y }, bd = Infinity;
     for (const s of this.city.segs) {
-      const px = Math.max(Math.min(s.x0, s.x1), Math.min(Math.max(s.x0, s.x1), x));
-      const py = Math.max(Math.min(s.y0, s.y1), Math.min(Math.max(s.y0, s.y1), y));
+      const t=s.ux===undefined?0:Math.max(0,Math.min(Math.hypot(s.x1-s.x0,s.y1-s.y0),(x-s.x0)*s.ux+(y-s.y0)*s.uy!));
+      const px = s.ux!==undefined?s.x0+s.ux*t:Math.max(Math.min(s.x0, s.x1), Math.min(Math.max(s.x0, s.x1), x));
+      const py = s.uy!==undefined?s.y0+s.uy*t:Math.max(Math.min(s.y0, s.y1), Math.min(Math.max(s.y0, s.y1), y));
       const d = (px - x) ** 2 + (py - y) ** 2;
       if (d < bd || (d === bd && closedRoad(this.city,best) && !closedRoad(this.city,s))) { bd = d; best = s; bp = { x: px, y: py }; }
     }

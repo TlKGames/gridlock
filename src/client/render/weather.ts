@@ -90,6 +90,13 @@ export class WeatherView {
     color: 0xddeaff, transparent: true, fog: false, depthWrite: false, toneMapped: false,
   }));
 
+  private previous?:Sky;
+  private elapsed=0;
+  arrive(sky:Sky){
+    this.previous=sky;
+    this.elapsed=0;
+    Object.assign(this.sky,sky);
+  }
   bolt(b?: [number, number, number, number]) {
     if (b && b[0] !== this.lastBolt) { this.pending = b; this.lastBolt = b[0]; }
   }
@@ -138,6 +145,16 @@ export class WeatherView {
     if (s[0] !== f || s[1] !== t) { s[0] = f; s[1] = t; s[2] = k; }
     s[2] += Math.max(-dt / 2, Math.min(dt / 2, k - s[2]));
     skyOf(s[0], s[1], s[2], this.sky, this.freezing);
+    // Blend only the arriving player's sky. Residents, flood simulation
+    // and the destination's weather clock keep running uninterrupted.
+    if(this.previous){
+      this.elapsed+=Math.min(dt,.1);
+      const t=Math.min(1,this.elapsed/18),weight=1-t*t*(3-2*t);
+      for(const key of ['cloud','rain','fog','storm','snow'] as const)
+        this.sky[key]+=(this.previous[key]-this.sky[key])*weight;
+      if(this.sky.storm<.15)this.pending=undefined;
+      if(t===1)this.previous=undefined;
+    }
     if (this.pending) {
       const [time, x, z, h] = this.pending;
       this.pending = undefined;

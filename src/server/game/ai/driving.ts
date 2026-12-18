@@ -29,15 +29,15 @@ import { findRoute, laneOf, segBetween, type LanePoints } from './route';
 export function newDrive(w: World, v: Vehicle): DriveState {
   const { seg } = w.map.nearestSegment(v.body.x, v.body.y);
   const c = Math.cos(v.body.angle), s = Math.sin(v.body.angle);
-  const dir: 1 | -1 = (seg.axis === 'h' ? c : s) >= 0 ? 1 : -1;
+  const dir: 1 | -1 = (seg.ux!==undefined?seg.ux*c+seg.uy!*s:seg.axis === 'h' ? c : s) >= 0 ? 1 : -1;
   const P = groundOf(v.body.x, v.body.y);
-  const offset = dir * (seg.axis === 'h' ? P.y - seg.y0 : seg.x0 - P.x);
+  const offset = dir * (seg.ux!==undefined?seg.ux*(P.y-seg.y0)-seg.uy!*(P.x-seg.x0):seg.axis === 'h' ? P.y - seg.y0 : seg.x0 - P.x);
   const lane = clamp(Math.floor(offset / LANE_W), 0, seg.lanes - 1);
   const L = laneOf(w, seg, dir, lane);
   // Keep the same fields as traffic stops, merges and clears a blockage.
   return { curbBlocker: undefined, borrowedLane: undefined, junctionWait: 0,
     patrolTarget: undefined, sampledAt: undefined, stoppedSince: undefined, blocker: undefined,
-    lastTrafficStop: undefined, lastPass: undefined, merging: seg.parking && offset > seg.lanes * LANE_W, pts: [{ x: L.ex, y: L.ey, stop: L.to.id, lanes: seg.lanes, axis: seg.axis }], seg: seg.id, dir, lane, route: [], routeT: 0, stuckT: 0, reverseT: 0, honkT: 0, blockT: 0, passing: 0, bypassT: 0, yieldT: 0, pullT: 0, why: '' };
+    lastTrafficStop: undefined, lastPass: undefined, merging: seg.parking && offset > seg.lanes * LANE_W, pts: [{ x: L.ex, y: L.ey, stop: L.to.id, hx:L.hx,hy:L.hy,lanes: seg.lanes, axis: seg.axis }], seg: seg.id, dir, lane, route: [], routeT: 0, stuckT: 0, reverseT: 0, honkT: 0, blockT: 0, passing: 0, bypassT: 0, yieldT: 0, pullT: 0, why: '' };
 }
 
 /** Pulling over for a siren: how far right of the lane line to aim (m), and how long to crawl
@@ -178,7 +178,7 @@ function extend(w: World, d: DriveState, goal?: Destination, avoidExit?: number)
   // Sample a quarter ellipse tangent to both lane centers. The approach
   // and exit can have different radii where the streets have different widths.
   for (const t of [1 / 3, 2 / 3]) {
-    if (seg.axis !== next.axis) {
+    if (seg.axis !== next.axis && seg.ux===undefined && next.ux===undefined) {
       d.pts.push(cornerPoint(cur, L, t));
       continue;
     }
@@ -186,7 +186,7 @@ function extend(w: World, d: DriveState, goal?: Destination, avoidExit?: number)
     d.pts.push({ x: a * cur.ex + b * cx + c * L.sx, y: a * cur.ey + b * cy + c * L.sy, axis: turn ? undefined : seg.axis });
   }
   d.pts.push({ x: L.sx, y: L.sy, axis: turn ? undefined : seg.axis });
-  d.pts.push({ x: L.ex, y: L.ey, stop: L.to.id, lanes: next.lanes, axis: next.axis });
+  d.pts.push({ x: L.ex, y: L.ey, stop: L.to.id, hx:L.hx,hy:L.hy,lanes: next.lanes, axis: next.axis });
   d.seg = next.id; d.dir = ndir; d.lane = nlane;
 }
 
@@ -196,7 +196,10 @@ function laneAim(P: { x: number; y: number }, d: Pick<DriveState, 'pts'>, look: 
   const d0 = Math.hypot(pt.x - P.x, pt.y - P.y);
   if (pt.stop !== undefined && d0 > look) {
     // Track the lane center a few meters ahead, even when the stop line is a block away.
-    if (pt.axis === 'h') tx = P.x + Math.sign(pt.x - P.x) * look;
+    if(pt.hx && pt.hy){
+      const back=(tx-P.x)*pt.hx+(ty-P.y)*pt.hy-look;
+      tx-=pt.hx*back;ty-=pt.hy*back;
+    }else if (pt.axis === 'h') tx = P.x + Math.sign(pt.x - P.x) * look;
     else ty = P.y + Math.sign(pt.y - P.y) * look;
   } else if (d0 < look && d.pts[1]) {
     let left = look - d0;

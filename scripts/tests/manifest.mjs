@@ -146,6 +146,7 @@ export const CHECKS = [
   { script: 'street-grades', covers: ['src/shared/world/{alignment,streetGrades,pavement,collision}.ts','src/client/render/{streetGround,groundAtlas,streetDrainage,cityScene}.ts'] },
   { script: 'town-worker', weight: 5, covers: ['src/server/{roomWorker,workerRoom,crossing}.ts'] },
   { script: 'town-travel', weight: 8, covers: ['src/server/crossing.ts','src/shared/world/frontier.ts','src/client/{game/border,render/frontier}.ts'] },
+  { script: 'watershed', covers: ['src/shared/world/{avenues,watershed,roadgen}.ts','src/client/render/{valley,valleyMask,weather}.ts'] },
   { script: 'regional-roads', covers: ['src/shared/world/{frontier,reserves,geography}.ts','src/client/{hud/borderArt,render/frontier}.ts'] },
   { script: 'city-seeds', covers: ['src/shared/world/{geography,riverIslands,roadgen}.ts','src/server/roomRecovery.ts'] },
   { script: 'landscape', covers: ['src/shared/{landscape,roomSettings,world/districtRelief}.ts','src/client/front/screens/games.ts'] },

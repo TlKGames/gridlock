@@ -23,7 +23,7 @@ export function sidewalkPoint(w: World, b: Block, rng = w.rng): Spot {
   // the ring), if a few tries find it.
   const walledOff = (s: Spot) => {
     const { seg, t } = w.map.nearestSegment(s.x, s.y);
-    const rx = seg.axis === 'h' ? seg.x0 + t : seg.x0, ry = seg.axis === 'h' ? seg.y0 : seg.y0 + t;
+    const rx=seg.x0+t*(seg.ux??(seg.axis==='h'?1:0)),ry=seg.y0+t*(seg.uy??(seg.axis==='v'?1:0));
     return w.statics.resolveCircle({ x: s.x, y: s.y }, 0.4) || !!w.statics.raycast(s.x, s.y, rx, ry, 1);
   };
   let spot = ringPoint(w, b, rng);
@@ -67,13 +67,14 @@ export function laneSpawn(w: World, cx: number, cy: number, minD: number, maxD: 
     const { seg, t, d: off } = w.map.nearestSegment(px, py);
     // Traffic seldom comes out of a back alley (world/alleys.ts).
     if (off > 60 || (seg.alley && w.rng.chance(0.85))) continue;
-    const len = seg.axis === 'h' ? seg.x1 - seg.x0 : seg.y1 - seg.y0;
+    const len=Math.hypot(seg.x1-seg.x0,seg.y1-seg.y0);
+    const ux=seg.ux??(seg.axis==='h'?1:0),uy=seg.uy??(seg.axis==='v'?1:0);
     const tt = Math.max(14, Math.min(len - 14, t));
     let dir: 1 | -1 = w.rng.chance(0.5) ? 1 : -1;
-    const bx = seg.axis === 'h' ? seg.x0 + tt : seg.x0, by = seg.axis === 'h' ? seg.y0 : seg.y0 + tt;
-    if (toward) dir = (seg.axis === 'h' ? toward.x - bx : toward.y - by) >= 0 ? 1 : -1;
+    const bx=seg.x0+ux*tt,by=seg.y0+uy*tt;
+    if (toward) dir = ((toward.x-bx)*ux+(toward.y-by)*uy) >= 0 ? 1 : -1;
     const lane = seg.lanes > 1 && w.rng.chance(0.5) ? 1 : 0;
-    const hx = seg.axis === 'h' ? dir : 0, hy = seg.axis === 'v' ? dir : 0;
+    const hx=dir*ux,hy=dir*uy;
     const x = bx - hy * (lane + 0.5) * LANE_W, y = by + hx * (lane + 0.5) * LANE_W;
     if (!farFromPlayers(w, x, y, away) || w.map.isWater(x, y)) continue;
     let blocked = false;

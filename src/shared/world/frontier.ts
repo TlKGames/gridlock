@@ -1,3 +1,4 @@
+import { riverDistance,mouths } from './watershed';
 import type {Region} from '../regions';
 import {SIDEWALK_W} from './cityTypes';
 import type { City } from './cityTypes';
@@ -54,13 +55,13 @@ export function borders(map:CityMap):Exit[]{
       const end=side==='north'?n.y:side==='south'?MAP_H-n.y:side==='west'?n.x:MAP_W-n.x;
       return end<LAND0+12 && n.segs.some(k=>c.segs[k].axis===(h?'v':'h'));
     });
-    const hazards=[...map.docks,...map.decks,...map.marinaGaps,...(c.beaches??[]).map(b=>b.rect)];
+    const hazards=[...mouths(c),...map.docks,...map.decks,...map.marinaGaps,...(c.beaches??[]).map(b=>b.rect)];
     let best=Infinity,at=length/2;
     for(const n of candidates){
       const a=h?n.x:n.y;
       if(a<200||a>length-200)continue;
       const path=roadRect({side,kind:types[i],at:a});
-      const blocked=hazards.some(r=>path.x1>r.x0-5&&path.x0<r.x1+5&&path.y1>r.y0-5&&path.y0<r.y1+5)
+      const blocked=riverDistance(c,n.x,n.y)>-68 || hazards.some(r=>path.x1>r.x0-5&&path.x0<r.x1+5&&path.y1>r.y0-5&&path.y0<r.y1+5)
         || c.harbours?.some(port=>port.shore===side[0] && a>port.a-20 && a<port.b+20);
       const line=h?c.xs[n.i]:c.ys[n.j];
       const score=Math.abs(a-length/2)+(blocked?10000:0)+(line.highway?0:line.arterial?2000:4000);
@@ -180,5 +181,6 @@ export function borderVertex(c:City,e:Exit,at:number,d:number){
   // Soften short ripples on open grazing land.
   const wave=e.kind==='prairie' ? .48+.24*Math.sin(x*.016+seed)+.2*Math.cos(y*.021-seed)+.07*Math.cos((x+y)*.039) : .5+.23*Math.sin(x*.023+seed)+.19*Math.cos(y*.031-seed)+.08*Math.cos((x+y)*.089);
   const coast=neighbour.kind==='ocean'?smooth(gap/80):1;
-  return relief*wave*coast*smooth((d-startOf(c))/120)*smooth((lateral-24)/94)-(c.geography?.edges?shoreDrop(c,e,at,d):0);
+  const bank=c.geography?.valley?smooth((-riverDistance(c,x,y)-7)/46):1;
+  return bank*relief*wave*coast*smooth((d-startOf(c))/120)*smooth((lateral-24)/94)-(c.geography?.edges?shoreDrop(c,e,at,d):0);
 }

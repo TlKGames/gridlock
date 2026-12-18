@@ -68,10 +68,11 @@ function roadIndex(map: CityMap): R[][] {
       for (let i = Math.max(0, Math.floor(r.x0 / BUCKET)); i <= Math.min(n - 1, Math.floor(r.x1 / BUCKET)); i++) idx![j * n + i].push(r);
   };
   for (const s of map.city.segs) {
+    if(s.ux!==undefined)continue;
     const hw = s.width / 2, v = s.axis === 'v';
     put({ x0: Math.min(s.x0, s.x1) - (v ? hw : 0), x1: Math.max(s.x0, s.x1) + (v ? hw : 0), y0: Math.min(s.y0, s.y1) - (v ? 0 : hw), y1: Math.max(s.y0, s.y1) + (v ? 0 : hw) });
   }
-  for (const d of map.city.nodes) put({ x0: d.x - d.wv / 2, x1: d.x + d.wv / 2, y0: d.y - d.wh / 2, y1: d.y + d.wh / 2 });
+  for (const d of map.city.nodes) if(!map.city.geography?.valley||d.segs.some(k=>map.city.segs[k].ux===undefined))put({ x0: d.x - d.wv / 2, x1: d.x + d.wv / 2, y0: d.y - d.wh / 2, y1: d.y + d.wh / 2 });
   roadsOf.set(map, idx);
   return idx;
 }

@@ -1,3 +1,4 @@
+import { riverDistance } from './watershed';
 import { MEAN_SEA, seaHeight, TIDE_RANGE } from './coastHeight';
 import type { City } from './cityTypes';
 import type { CityMap } from './city';
@@ -19,6 +20,7 @@ export function inlandAt(waters:Inland[]|undefined,x:number,y:number) {
 }
 export function waterAt(map:CityMap,x:number,y:number):WaterKind|undefined {
   if(!map.isWater(x,y)) return;
+  if(riverDistance(map.city,x,y)> -5)return 'river';
   const a=inlandAt(map.city.inland,x,y);
   if(a)return a.kind;
   const s=map.shore;

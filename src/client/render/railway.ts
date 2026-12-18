@@ -119,7 +119,7 @@ export class RailwayView {
 
   private structure(r: Railway, way: Way, P: (a: number, l: number, dz?: number) => number[], steel: Mesher, concrete: Mesher, roof: Mesher, city: City, isWater: (x: number, y: number) => boolean, scene: THREE.Scene): void {
     // Columns at the curbs and a cross beam between each pair, under the deck.
-    const cols = railColumns(r, city.nodes, isWater);
+    const cols = railColumns(r, city, isWater);
     for (const c of cols) {
       const a = r.axis === 'h' ? c.x : c.y, z = profileZ(way, a) - 1.3;
       steel.box(c.x - 0.3, 0, c.y - 0.3, c.x + 0.3, z, c.y + 0.3);

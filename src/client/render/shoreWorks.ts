@@ -1,3 +1,4 @@
+import { riverDistance } from '../../shared/world/watershed';
 import { defense } from '../../shared/world/flood';
 import {channelOf} from '../../shared/world/shoreContours';
 import * as THREE from 'three';
@@ -35,12 +36,16 @@ export function shoreWorks(scene:THREE.Scene,map:CityMap){
       const [x,y]=point(u,d);walls.add(x,z,y,horizontal?w:l,h,horizontal?l:w,color);
     };
     // Continuous footing under the edge of the walk, including below docks.
-    solid((a+b)/2,-.09,base,b-a,-base,.18,'#666460');
+    if(!map.city.geography?.valley)solid((a+b)/2,-.09,base,b-a,-base,.18,'#666460');
     const positions:number[]=[],uv:number[]=[],rgb:number[]=[],indices:number[]=[];
     const bays=Math.ceil((b-a)/5);
     for(let i=0;i<bays;i++){
       const start=a+i*(b-a)/bays,end=a+(i+1)*(b-a)/bays,mid=(start+end)/2;
       const [x,y]=point(mid,.12);
+      if(map.city.geography?.valley){
+        if(riverDistance(map.city,x,y)>-10)continue;
+        solid(mid,-.09,base,end-start,-base,.18,'#666460');
+      }
       if(beachBed(map.city,x,y)!==undefined)continue;
       const slope=riverBank&&armored(map,mid,y);
       const [kind,crest]=defense(map,x,y,riverBank);

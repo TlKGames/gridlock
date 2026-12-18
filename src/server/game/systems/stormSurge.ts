@@ -28,14 +28,16 @@ export function stormStep(w:World,dt:number){
 export interface StormSave { water:FloodWire; from:number; to:number; t:number; left:number }
 export function saveStorm(w:World):StormSave|undefined{
   const water=floodWire(w.city),{from,to,t,until}=w.weather;
-  return water?{water:[...water],from,to,t,left:Math.max(0,until-w.time)}:undefined;
+  // A room can hibernate between a crossing and its first join, before
+  // rain accumulates any surface water. Save dry spells and transitions too.
+  return {water:water?[...water]:[0,0],from,to,t,left:Math.max(0,until-w.time)};
 }
 export function restoreStorm(w:World,s?:StormSave){
   const valid=(i:number)=>Number.isInteger(i)&&i>=0&&i<WEATHER_KINDS.length;
   if(!s||!valid(s.from)||!valid(s.to)||!Number.isFinite(s.t)||s.t<0||s.t>1||
     !Number.isFinite(s.left)||s.left<0||s.left>86400)return;
   setFlood(w.city,s.water);
-  if(!floodWire(w.city))return;
+  if(!floodWire(w.city) && !(s.water?.[0]===0 && s.water?.[1]===0))return;
   w.weather={from:s.from,to:s.to,t:s.t,until:w.time+s.left};
   if(head(w.city))prepareFlood(w.map);
 }

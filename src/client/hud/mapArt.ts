@@ -1,3 +1,4 @@
+import { course,offset } from '../../shared/world/watershed';
 import {reliefOf} from '../../shared/world/districtRelief';
 // The city map image shared by the radar and the big map: dark land, streets drawn as streets,
 // blocks in muted zone colors, buildings, and gang turf hatched in the gang's color.
@@ -127,9 +128,21 @@ export function bakeCityMap(map: CityMap, scale: number): HTMLCanvasElement {
     if (r.r < 2) continue; // boulders are too small to map
     ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2); ctx.fill();
   }
+  if(city.geography?.valley){
+    const line=course(city);
+    ctx.save();ctx.beginPath();
+    for(const p of line){const q=offset(p,p.radius);ctx.lineTo(q.x,q.y);}
+    for(let i=line.length-1;i>=0;i--){const q=offset(line[i],-line[i].radius);ctx.lineTo(q.x,q.y);}
+    ctx.closePath();ctx.strokeStyle='#918666';ctx.lineWidth=8;ctx.stroke();
+    ctx.fillStyle=WATER.river.color;ctx.fill();ctx.restore();
+  }
   // Streets on top of the land between blocks, wider and brighter for arterials.
   for (const s of city.segs) {
     ctx.fillStyle = s.highway ? '#9d7542' : s.lanes > 1 ? MAP_COLORS.arterial : MAP_COLORS.road;
+    if(s.ux!==undefined){
+      ctx.save();ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=s.width;ctx.lineCap='round';
+      ctx.beginPath();ctx.moveTo(s.x0,s.y0);ctx.lineTo(s.x1,s.y1);ctx.stroke();ctx.restore();continue;
+    }
     const half = s.width / 2;
     const x0 = Math.min(s.x0, s.x1), x1 = Math.max(s.x0, s.x1), y0 = Math.min(s.y0, s.y1), y1 = Math.max(s.y0, s.y1);
     const bend=reliefOf(city)?.bends.get(s.id);

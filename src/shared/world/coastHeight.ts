@@ -1,3 +1,4 @@
+import { linkAt,riverDistance,bed,deckHeight as roadDeck } from './watershed';
 import { surge, floodLevel } from './flood';
 import {channelOf,beachContour} from './shoreContours';
 import {onLand,edge,center,borderHeight} from './frontier';
@@ -26,6 +27,7 @@ export const seaHeight=(city:City)=>tidal(city)?(levels.get(city)??MEAN_SEA)+sur
 export function waterLevel(map:CityMap,x:number,y:number){
   const s=map.shore,r=map.river;
   if(x>=LEVEL_BAND)return 0;
+  if(riverDistance(map.city,x,y)>-5)return seaHeight(map.city);
   return x<s.lo||x>s.hiX||y<s.lo||y>s.hiY||r&&y>r.y0&&y<r.y1?seaHeight(map.city):(floodLevel(map,x,y)??reliefOf(map.city)?.height(x,y)??0);
 }
 
@@ -88,6 +90,12 @@ export function bankBed(map:CityMap,x:number,y:number){
 export function coastLift(map:CityMap,x:number,y:number){
   const {lo,hiX,hiY,river}=map.shore;
   if(x>=LEVEL_BAND||!tidal(map.city))return 0;
+  if(map.city.geography?.valley){
+    const road=linkAt(map.city,x,y,2);
+    if(road)return roadDeck(road,(x-road.x0)*road.ux!+(y-road.y0)*road.uy!);
+    const d=riverDistance(map.city,x,y);
+    if(d> -5)return bed(d);
+  }
   if(onLand(map.city,x,y)){
     const e=edge(map.city,x,y)!;
     return borderHeight(map.city,e.exit,e.lateral+center(e.exit,e.d),e.d);

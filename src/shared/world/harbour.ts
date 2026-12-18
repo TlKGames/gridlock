@@ -1,3 +1,4 @@
+import { riverDistance } from './watershed';
 // A fishing harbor (PLAN.md section O) off the quay wherever the shore's land is laid out as one
 // (ZoneSpec.layout 'harbour'): a timber wharf on piles along the promenade, finger piers out from it
 // for the boats to lie alongside, a breakwater round the basin with a light at its end, and at one end
@@ -67,7 +68,7 @@ export function placeHarbours(city: City, zoneAt: (x: number, y: number) => numb
     const runs: [number, number][] = [];
     for (let t = LAND0 + 40; t <= along1 - 40; t += 5) {
       const z = across ? zoneAt(t, inl) : zoneAt(inl, t);
-      const blocked = (across ? railX : railY).some((p) => Math.abs(p - t) < CLEAR)
+      const blocked = riverDistance(city,across?t:inl,across?inl:t)>-60 || (across ? railX : railY).some((p) => Math.abs(p - t) < CLEAR)
         || (!across && !!river && t > river.y0 - CLEAR && t < river.y1 + CLEAR);
       const ok = ZONES[z]?.layout === 'harbour' && !blocked;
       if (ok && start < 0) start = t;

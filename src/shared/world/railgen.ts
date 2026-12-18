@@ -1,9 +1,10 @@
+import { linkAt } from './watershed';
 // A railway along one road line (WORLD.railway): its tracks, stations and where it crosses streets.
 // An elevated one also becomes a way (world/wayTypes.ts) with its own strip and height; trains run
 // on it (server systems/trains.ts). Deterministic.
 import { DISTRICTS } from '../packs';
 import type { RailSpec } from '../packs/types';
-import { MAP_H, MAP_W, type RoadNode, type Segment } from './cityTypes';
+import { MAP_H, MAP_W, type City, type RoadNode, type Segment } from './cityTypes';
 import type { RoadLayout } from './roadgen';
 import { WAY0, type Way } from './wayTypes';
 import { WORLD } from './worldSpec';
@@ -73,7 +74,7 @@ export function buildRailway(L: RoadLayout, g: { nodes: RoadNode[]; segs: Segmen
   const pos = lines[line].pos;
   const along = (q: RoadNode) => (spec.axis === 'h' ? q.x : q.y);
   const hw = (q: RoadNode) => (spec.axis === 'h' ? q.wv : q.wh) / 2;
-  const ln = g.nodes.filter((q) => (spec.axis === 'h' ? q.j === line : q.i === line)).sort((p, q) => along(p) - along(q));
+  const ln = g.nodes.filter((q) => (!L.geography?.valley||q.segs.some(i=>g.segs[i].ux===undefined)) && (spec.axis === 'h' ? q.j === line : q.i === line)).sort((p, q) => along(p) - along(q));
   if (ln.length < 5) return undefined;
   const elevated = spec.style === 'elevated';
   const strip = elevated ? WAY0 + ways.length : 0;
@@ -92,6 +93,7 @@ export function buildRailway(L: RoadLayout, g: { nodes: RoadNode[]; segs: Segmen
     const room = (along(q) - hw(q) - along(p) - hw(p)) / 2 - 2;
     if (room < need) continue;
     const a = (along(p) + hw(p) + along(q) - hw(q)) / 2;
+    if(L.geography?.valley && L.geography.valley.channel.some(v=>Math.hypot(v.x-pt(a,0).x,v.y-pt(a,0).y)<need+v.radius+16))continue;
     const name = `${districtName(L, pt(a, 0))} ${spec.stationName}`;
     const st: Station = { a, half: need, name, exits: [], towers: [] };
     if (elevated) {
@@ -142,9 +144,9 @@ export function viaductExtent(r: Railway) {
 }
 
 /** Where along the viaduct columns stand (at the curbs): clear of crossings and the river. */
-export function railColumns(r: Railway, nodes: RoadNode[], isWater: (x: number, y: number) => boolean): { x: number; y: number }[] {
+export function railColumns(r: Railway, city: City, isWater: (x: number, y: number) => boolean): { x: number; y: number }[] {
   const out: { x: number; y: number }[] = [];
-  const cross = nodes.filter((q) => (r.axis === 'h' ? q.j === r.line : q.i === r.line))
+  const cross = city.nodes.filter(q=>(r.axis==='h'?q.y:q.x)===r.pos)
     .map((q) => { const a = r.axis === 'h' ? q.x : q.y, h = (r.axis === 'h' ? q.wv : q.wh) / 2 + 1.5; return [a - h, a + h] as [number, number]; });
   // On its own corridor, under the viaduct's edges; over a street, on the sidewalk just behind the
   // curb, clear of the traffic lanes.
@@ -155,7 +157,7 @@ export function railColumns(r: Railway, nodes: RoadNode[], isWater: (x: number, 
     for (let k = 0; k < 5 && cross.some(([c0, c1]) => at > c0 && at < c1); k++) at += 4;
     if (at > a1 - 1 || cross.some(([c0, c1]) => at > c0 && at < c1)) continue;
     const pair = [1, -1].map(sd => r.axis === 'h' ? { x: at, y: r.pos + sd * half } : { x: r.pos + sd * half, y: at });
-    if (pair.every(p => !isWater(p.x, p.y))) out.push(...pair);
+    if (pair.every(p => !isWater(p.x, p.y)&&!linkAt(city,p.x,p.y,3))) out.push(...pair);
   }
   return out;
 }

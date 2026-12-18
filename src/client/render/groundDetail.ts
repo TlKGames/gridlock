@@ -1,3 +1,4 @@
+import { cutValley } from './valleyMask';
 // Fine detail on the ground close to the eye (street audit G3). The ground chunks are painted at 8
 // pixels a meter (groundPaint.ts): from 44 m up that's crisp, but at your feet the sidewalk is a
 // blurred slab and the lawn a flat green. Near the camera the ground's own color gets broken up in
@@ -131,5 +132,6 @@ export function withGroundDetail<M extends THREE.Material>(mat: M, overview?: Gr
         #include <opaque_fragment>`);
   };
   mat.customProgramCacheKey = () => (overview ? 'ground-detail-city-blend' : 'ground-detail-wet-tracks')+(river?'|cut-channel':'')+(map?'|basin':'');
+  if(map)cutValley(mat,map.city);
   return mat;
 }

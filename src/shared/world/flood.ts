@@ -1,3 +1,4 @@
+import { offset,riverDistance,linkAt } from './watershed';
 // A static spill field per city. Travel inland costs head, and crossing a
 // ridge requires reaching its crest first. Only two water levels change
 // during a storm, so no per-tick flood fill or per-cell network traffic.
@@ -63,6 +64,16 @@ export class Basin {
       if(threshold>=costs[id]||threshold>68)return;
       costs[id]=threshold;buckets[threshold].push(id);
     };
+    // Seed both sloping banks at their actual positions. Keep water off
+    // the bridge deck even while the channel below it is flooding.
+    if(map.city.geography?.valley)for(const p of map.city.geography.valley.channel){
+      for(const side of [-1,1]){
+        const q=offset(p,side*(p.radius+5));
+        const i=Math.round((q.x-x0)/this.dx),j=Math.round((q.y-y0)/this.dy);
+        if(i<0||i>nx||j<0||j>ny||linkAt(map.city,q.x,q.y,3)?.bridge)continue;
+        relax(i+j*this.cols,5);
+      }
+    }
     const sea=(i:number)=>!map.city.geography?.edges||map.city.geography.edges[i]==='ocean';
     for(let i=0;i<=nx;i++){
       const x=x0+i*this.dx;
@@ -109,7 +120,8 @@ export function floodplain(map:CityMap){
 function spillCost(map:CityMap,x:number,y:number){
   const s=map.shore,r=map.river;
   if(x<s.lo||x>s.hiX||y<s.lo||y>s.hiY||r&&y>r.y0&&y<r.y1)return Infinity;
-  if(Math.min(x-s.lo,s.hiX-x,y-s.lo,s.hiY-y,r?Math.abs(y-r.y0):Infinity,r?Math.abs(y-r.y1):Infinity)>150)return Infinity;
+  if(map.city.geography?.valley && linkAt(map.city,x,y,2)?.bridge)return Infinity;
+  if(Math.min(x-s.lo,s.hiX-x,y-s.lo,s.hiY-y,-riverDistance(map.city,x,y),r?Math.abs(y-r.y0):Infinity,r?Math.abs(y-r.y1):Infinity)>150)return Infinity;
   return floodplain(map)[r&&y>=r.y1?1:0].cost(x,y);
 }
 export function floodLevel(map:CityMap,x:number,y:number){

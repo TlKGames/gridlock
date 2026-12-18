@@ -1,3 +1,4 @@
+import { mouths } from './watershed';
 // The dry edge follows the outside of the waterfront road. The river remains open
 // at both mouths. Positions here drive ground paint, swimming and hull clearance.
 import {roadRect} from './frontier';
@@ -71,7 +72,7 @@ export function waterfrontRails(city: City, shore: ReturnType<typeof waterfront>
   }
   // The sea front opens onto its beaches (world/beaches.ts) as it does onto the docks, and onto a
   // harbor's wharf, hardstand and breakwater (world/harbour.ts).
-  const open = [...(city.exits??[]).filter(e=>e.kind!=='ocean').map(roadRect),...docks, ...(city.beaches ?? []).map((b) => b.rect), ...harbourFronts(city)];
+  const open = [...mouths(city),...(city.exits??[]).filter(e=>e.kind!=='ocean').map(roadRect),...docks, ...(city.beaches ?? []).map((b) => b.rect), ...harbourFronts(city)];
   const sea=(i:number)=>!city.geography?.edges||city.geography.edges[i]==='ocean';
   const banks = river ? [[lo, river.y0], [river.y1, hiY]] : [[lo, hiY]];
   for (const [north, south] of banks) {

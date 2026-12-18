@@ -1,3 +1,4 @@
+import { riverDistance,bed as valleyBed } from './watershed';
 import { floodDepth } from './flood';
 import { rectContains } from '../math';
 import { out,GRADE } from './marinas';
@@ -66,6 +67,8 @@ export function inlandDepth(kind:Inland['kind'],bank:number,x:number,y:number){
 // World height, independent of the tide and of walkable structures overhead.
 // The same profile drives fishing soundings, wading and the near-field mesh.
 export function seaFloor(map:CityMap,x:number,y:number,kind:'river'|'ocean'){
+  const d=riverDistance(map.city,x,y);
+  if(d> -5)return valleyBed(d);
   const r=map.river,s=map.shore;
   for(const m of map.marinas)if(rectContains(m.ramp,x,y))return -out(m,x,y)*GRADE;
   const bed=kind==='ocean'?beachBed(map.city,x,y):bankBed(map,x,y);

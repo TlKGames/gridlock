@@ -1,3 +1,4 @@
+import { drawValley } from './valley';
 import {frontier} from './frontier';
 import {shelf,fall} from '../../shared/world/riverIslands';
 import { rainIndex } from './rainCover';
@@ -68,10 +69,12 @@ export class Water {
   constructor(scene: THREE.Scene, private map: CityMap) {
     this.moveRoad=frontier(scene,map.city);
     const field=reliefOf(map.city);
-    this.fade = new BridgeFade(map.city.bridges.map(b=>{
+    this.fade = new BridgeFade([...map.city.segs.filter(s=>s.ux!==undefined&&s.bridge).map(s=>({
+      x0:Math.min(s.x0,s.x1)-7,y0:Math.min(s.y0,s.y1)-7,x1:Math.max(s.x0,s.x1)+7,y1:Math.max(s.y0,s.y1)+7
+    })),...map.city.bridges.map(b=>{
       const bow=field?.bridgeAt((b.x0+b.x1)/2)?.bow??0;
       return {...b,x0:b.x0+Math.min(0,bow),x1:b.x1+Math.max(0,bow)};
-    }));
+    })]);
     this.marinas=map.marinas.map(m=>new MarinaView(scene,m));
     for(const view of this.marinas)view.update(seaHeight(map.city));
     this.beach=new Beaches(scene,map.city);
@@ -108,6 +111,7 @@ export class Water {
       surface(coastalWater('w', lo, hiY, lo, -far, beaches));
       surface(coastalWater('e', lo, hiY, hiX, far, beaches));
     }
+    if(map.city.geography?.valley)surface(drawValley(scene,map,this.fade),'river');
     const r = map.river;
     if (r) {
       const channel=channelOf(map),height=r.y1-r.y0;

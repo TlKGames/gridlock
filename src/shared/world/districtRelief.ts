@@ -148,7 +148,7 @@ export class DistrictRelief {
     }
     const regional=!!c.geography?.edges;
     for(const s of c.segs){
-      if(s.alley||s.trail||s.parking)continue;
+      if(s.ux!==undefined||s.alley||s.trail||s.parking)continue;
       const h=s.axis==='h',center=h?s.y0:s.x0;
       let start=(h?s.x0:s.y0)+16,end=(h?s.x1:s.y1)-16;
       if(s.bridge){

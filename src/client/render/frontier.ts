@@ -1,3 +1,5 @@
+import { riverDistance } from '../../shared/world/watershed';
+import { cutValley } from './valleyMask';
 import * as THREE from 'three';
 import { Rng } from '../../shared/rng';
 import type { City } from '../../shared/world/cityTypes';
@@ -5,13 +7,14 @@ import { bearing, point, center, borderHeight, borderVertex, station, columns, r
 
 const palette={forest:0x496134,mountains:0x777467,prairie:0x989554,desert:0xbe9063,ocean:0xb29e76};
 const horizon=1800;
-function surface(root:THREE.Group,p:number[],rgb:number[],idx:number[]){
+function surface(root:THREE.Group,p:number[],rgb:number[],idx:number[],city?:City){
   const geo=new THREE.BufferGeometry();
   geo.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
   geo.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3));
   geo.setIndex(idx);
   geo.computeVertexNormals();
   const mesh=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));
+  if(city)cutValley(mesh.material,city);
   mesh.receiveShadow=true;
   root.add(mesh);
 }
@@ -44,7 +47,7 @@ function countryside(root:THREE.Group,city:City,e:Exit,sign:number){
     }
     if(d===horizon)break;
   }
-  surface(root,p,rgb,idx);
+  surface(root,p,rgb,idx,city);
 }
 
 function highway(root:THREE.Group,e:Exit,sign:number){
@@ -112,7 +115,8 @@ export function frontier(scene:THREE.Scene,city:City){
     const geometry=()=>dry||open?new THREE.DodecahedronGeometry(1):new THREE.ConeGeometry(1,1,6);
     const place=(x:number,d:number,t:ReturnType<typeof plant>,moving=false)=>{
       const z=moving?0:borderHeight(city,exit,exit.at+x*sign,d);
-      if(z<-.05){dummy.scale.setScalar(0);return t.color;}
+      const here=point(exit.side,exit.at+x*sign,d);
+      if(z<-.05||riverDistance(city,here.x,here.y)>-6){dummy.scale.setScalar(0);return t.color;}
       const r=t.h*(dry||open ? .65 : .22);
       dummy.position.set(x,z+t.h*.42,d);
       dummy.scale.set(r,dry||open?t.h*.6:t.h,r);

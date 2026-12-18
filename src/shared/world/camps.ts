@@ -54,7 +54,7 @@ export function placeCamps(city: City, zoneAt: Zone, blockAt: Block, isWater: (x
   const at = (a: number, across: number) => (v ? { x: r.pos + across, y: a } : { x: a, y: r.pos + across });
   const half = r.width / 2;
   const { a0, a1 } = viaductExtent(r);
-  const ends = city.nodes.filter((q) => (v ? q.i : q.j) === r.line).sort((p, q) => along(p) - along(q));
+  const ends = city.nodes.filter(q=>(v?q.x:q.y)===r.pos).sort((p, q) => along(p) - along(q));
   const width = (q: (typeof ends)[number]) => (v ? q.wh : q.wv) / 2;
   type Site = { c0: number; c1: number; side: 1 | -1; edge: number; chance: number; block: { id: number; zone: number } };
   const sites: Site[] = [];
@@ -97,7 +97,7 @@ export function placeCamps(city: City, zoneAt: Zone, blockAt: Block, isWater: (x
     city.lots.push(lot);
     // The ground (world/campGround.ts): a way winding down the alley, kept clear of the columns.
     const lay = new Rng((city.seed ^ 0x53504f54 ^ Math.imul(lot.id + 1, 0x85ebca6b)) >>> 0);
-    const columns = railColumns(r, city.nodes, isWater).map((q) => ({ a: along(q), c: (v ? q.x : q.y) - r.pos }))
+    const columns = railColumns(r, city, isWater).map((q) => ({ a: along(q), c: (v ? q.x : q.y) - r.pos }))
       .filter((q) => q.a > lo - 1 && q.a < hi + 1);
     const ground = new Ground(lo, hi, half - BACK, columns);
     ground.lay(lay, n0, n1);

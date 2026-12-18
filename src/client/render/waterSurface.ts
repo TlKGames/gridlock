@@ -84,13 +84,14 @@ export class WaterSurface {
     this.weather.value.set(rain,storm);
   }
   material(kind:WaterKind,a?:Inland){
+    const valley=kind==='river'&&!!this.map.city.geography?.valley;
     const {river,shore}=this.map,linked=!!river && this.map.city.edge==='sea' && (kind==='river'||kind==='ocean');
     const [deep,shallow,amplitude,speed,foam]=looks[linked?'ocean':kind];
     const mat=new THREE.MeshStandardMaterial({color:deep,roughness:.25});
     const showBed=!!this.map.city.landscape;
     mat.transparent=showBed;
     const field=a&&shoreField(a);
-    mat.customProgramCacheKey=()=>['surface',kind,linked,!!field,showBed].join('-');
+    mat.customProgramCacheKey=()=>['surface',kind,valley,linked,!!field,showBed].join('-');
     mat.onBeforeCompile=sh=>{
       if(showBed)Object.assign(sh.uniforms,bedField(this.map));
       Object.assign(sh.uniforms,{
@@ -112,7 +113,7 @@ export class WaterSurface {
       `+sh.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
         waterXY=(modelMatrix*vec4(position,1.)).xz;
-        ${kind==='river'?'vBanks=vec3(banks.xy*bankLine,banks.z);':''}
+        ${valley?'vBanks=banks;':kind==='river'?'vBanks=vec3(banks.xy*bankLine,banks.z);':''}
         ${kind==='ocean'?'tip=vec2(groyne.x,max(0.,groyne.y-tideShift)); waterBeach=sandDepth>0.?max(0.,sandDepth+tideShift):0.;':''}
         ${kind==='ocean'||kind==='river'?`
           #ifdef STORM_BEACH
@@ -125,7 +126,7 @@ export class WaterSurface {
           }
           #endif
           vec2 edge=min(waterXY-coast.xx,coast.yz-waterXY);
-          float dist=${kind==='ocean'?'min(length(tip),max(0.,-min(edge.x,edge.y)-waterBeach))':'max(0.,min(waterXY.y-channel.x+channel.y-vBanks.x,channel.x+channel.y-waterXY.y-vBanks.y))'};
+          float dist=${valley?'max(0.,vBanks.x)':kind==='ocean'?'min(length(tip),max(0.,-min(edge.x,edge.y)-waterBeach))':'max(0.,min(waterXY.y-channel.x+channel.y-vBanks.x,channel.x+channel.y-waterXY.y-vBanks.y))'};
           float envelope=smoothstep(0.,7.,dist)*(1.-smoothstep(65.,108.,dist));
           ${kind==='ocean'?'envelope*=smoothstep(0.,5.,tip.x);':''}
           float swellA=sin(dot(waterXY,vec2(.32,.16))+waterTime*1.36);
@@ -136,6 +137,7 @@ export class WaterSurface {
       `);
       sh.fragmentShader=`
         #define BODY_${kind}
+        ${valley?'#define VALLEY':''}
         ${showBed?'#define BED_WINDOW\n'+bedGLSL:''}
         ${linked?'#define MOUTH':''}
         ${field?'#define BANK_FIELD':''}
@@ -186,7 +188,10 @@ const surfaceGLSL=`
   #elif defined(BODY_pond)
     shoreDist=4.;
   #endif
-  #ifdef BODY_river
+  #ifdef VALLEY
+    shoreDist=max(0.,vBanks.x);
+    flowDir=normalize(vBanks.yz);
+  #elif defined(BODY_river)
     shoreDist=max(0.,min(p.y-channel.x+channel.y-vBanks.x,channel.x+channel.y-p.y-vBanks.y));
     flowDir=normalize(vec2(1.,vBanks.z));
   #endif

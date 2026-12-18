@@ -38,10 +38,11 @@ export function streetGround(map: CityMap, X0: number, Y0: number, size: number)
     for (const y of [y0, y1]) if (y > Y0 && y < Y1) ys.add(y);
   };
   for (const s of city.segs) {
+    if(s.ux!==undefined)continue;
     const hw = s.width / 2, v = s.axis === 'v';
     cut(Math.min(s.x0, s.x1) - (v ? hw : 0), Math.min(s.y0, s.y1) - (v ? 0 : hw), Math.max(s.x0, s.x1) + (v ? hw : 0), Math.max(s.y0, s.y1) + (v ? 0 : hw));
   }
-  for (const n of city.nodes) cut(n.x - n.wv / 2, n.y - n.wh / 2, n.x + n.wv / 2, n.y + n.wh / 2);
+  for (const n of city.nodes) if(!city.geography?.valley||n.segs.some(k=>city.segs[k].ux===undefined))cut(n.x - n.wv / 2, n.y - n.wh / 2, n.x + n.wv / 2, n.y + n.wh / 2);
   for (const b of city.blocks) cut(b.rect.x0, b.rect.y0, b.rect.x1, b.rect.y1);
   for (const w of map.shore.walks) cut(w.x0, w.y0, w.x1, w.y1);
   for (const b of city.bridges) cut(b.x0, b.y0, b.x1, b.y1);

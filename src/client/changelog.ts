@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 751, date: '2026-12-17', title: 'Follow the river', items: [
+    'New regional towns grow around winding rivers that run between different map edges. Follow the sloping banks by boat or cross on a raised bridge.',
+    'Curved parkways, diagonal routes and local streets follow a different course in each seed. Existing towns keep their layouts.',
+    'The loading artwork and progress bar return between towns. New destinations inherit the weather, and the sky changes gradually when you arrive in an existing town.',
+  ] },
   { id: 750, date: '2026-12-17', title: 'Crossing town lines', items: [
     'Travel without reloading the page. New towns inherit your date and time, your radio stays tuned and returning story markers wait for you.',
     'Watch the skyline fade on the interstate. Approaches have tapered barriers, wider shoulders and directional guidance.',

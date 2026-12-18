@@ -1,3 +1,4 @@
+import { riverDistance,offset,linkAt } from './watershed';
 // Where boats lie moored: along both banks of the river, clear of the bridges, and here and there
 // round the coast. Each mooring is a point on the bank and the way out into the water (a unit
 // vector); the boat lies alongside it, parallel to the bank. Worked out from the city alone, so it
@@ -24,6 +25,13 @@ export function moorings(city: City): Mooring[] {
   const out: Mooring[] = [];
   if (!VEHICLES.some(v => v.roles.includes('moored'))) return out;
   const { lo, hiX, hiY, river } = waterfront(city);
+  const valley=city.geography?.valley;
+  if(valley)for(let i=48;i<475;i+=42){
+    const p=valley.channel[i],side=i%4===0?1:-1;
+    const q=offset(p,side*(p.radius-1));
+    if(linkAt(city,q.x,q.y,8))continue;
+    out.push({...q,nx:-p.nx*side,ny:-p.ny*side,angle:Math.atan2(-p.nx,p.ny),berth:true});
+  }
   if (river) {
     const north = river.y0, south = river.y1;
     // The river: alternate banks, skipping anywhere near a bridge.
@@ -35,7 +43,7 @@ export function moorings(city: City): Mooring[] {
     }
   }
   // The coast: the island's four shores (a landlocked map has none), but for a harbor's stretch.
-  const coast = (shore: Shore, m: Mooring) => { if ((!city.geography?.edges || city.geography.edges['nesw'.indexOf(shore)]==='ocean') && !inHarbour(city, shore, shore === 'n' || shore === 's' ? m.x : m.y, HARBOUR_CLEAR)) out.push(m); };
+  const coast = (shore: Shore, m: Mooring) => { if (riverDistance(city,m.x,m.y)<-34 && (!city.geography?.edges || city.geography.edges['nesw'.indexOf(shore)]==='ocean') && !inHarbour(city, shore, shore === 'n' || shore === 's' ? m.x : m.y, HARBOUR_CLEAR)) out.push(m); };
   // (The north and south shores run the map's width, the west and east ones its height.)
   if (city.edge === 'sea') for (let t = LAND0 + COAST_FIRST; t < Math.max(LAND_X1, LAND_Y1) - COAST_FIRST; t += COAST_STEP) {
     if (t < LAND_X1 - COAST_FIRST) {

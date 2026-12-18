@@ -1,3 +1,4 @@
+import { riverDistance } from '../../shared/world/watershed';
 import { caustics } from './caustics';
 import * as THREE from 'three';
 import { bedNoise, vegetation } from '../../shared/world/aquaticHabitat';
@@ -97,7 +98,7 @@ export class Submerged {
     this.lastX=x;this.lastY=y;
     this.region=this.map.city.region;
     const {city,river,shore}=this.map;
-    const near=(river&&y+RADIUS>river.y0&&y-RADIUS<river.y1)||
+    const near=riverDistance(city,x,y)>-25||(river&&y+RADIUS>river.y0&&y-RADIUS<river.y1)||
       x-RADIUS<shore.lo||x+RADIUS>shore.hiX||y-RADIUS<shore.lo||y+RADIUS>shore.hiY||
       [city.inland,city.ponds].some(group=>group?.some(p=>x+RADIUS>p.x0&&x-RADIUS<p.x1&&y+RADIUS>p.y0&&y-RADIUS<p.y1));
     if(!near||x< -70||x>shore.hiX+160||y< -70||y>shore.hiY+160){

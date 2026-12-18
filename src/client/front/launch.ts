@@ -67,9 +67,7 @@ export function launch(d: LaunchDeps, who: CharacterSave, trip: Trip): void {
   busy = true;
   const g = trip.create;
   const crossing=trip.arrival!==undefined;
-  const cover=document.getElementById('town-transition');
-  if(crossing && cover)cover.textContent='Entering town…';
-  const title = g ? 'Creating game' : trip.resume ? 'Reopening game' : 'Joining game';
+  const title = crossing ? 'Entering town' : g ? 'Creating game' : trip.resume ? 'Reopening game' : 'Joining game';
   const show = (stage: string) => {
     d.loading.dataset.title = title;
     d.loading.classList.remove('load-error');
@@ -94,12 +92,12 @@ export function launch(d: LaunchDeps, who: CharacterSave, trip: Trip): void {
   function recover(reason: string): void {
     busy = false;
     d.pause(false);
-    if(crossing && cover){
-      cover.textContent=reason+' ';
+    if(crossing){
+      show(reason+' ');
       const retry=document.createElement('button');
       retry.textContent='Retry crossing';
       retry.onclick=()=>launch(d,who,trip);
-      cover.append(retry);
+      d.loading.append(retry);
       return;
     }
     if (wasHidden) {
@@ -148,10 +146,6 @@ export function launch(d: LaunchDeps, who: CharacterSave, trip: Trip): void {
       show('Preparing the first frame…');
       const panels=Array.from(document.body.children).filter(el=>!before.has(el));
       conn.onTravel=code=>{
-        const curtain=document.createElement('div');
-        curtain.id='town-transition';
-        curtain.style.cssText='position:fixed;inset:0;z-index:99999;background:#101820;color:#fff;display:grid;place-content:center;gap:16px;font:600 18px system-ui';
-        document.body.append(curtain);
         const arrival=game.changeTown();
         delete (window as unknown as {__game?: Game}).__game;
         for(const panel of panels)panel.remove();
@@ -159,11 +153,10 @@ export function launch(d: LaunchDeps, who: CharacterSave, trip: Trip): void {
         launch(d,who,{room:code,resume:true,arrival});
       };
       await game.start(trip.arrival);
-      if(crossing && cover){
+      if(crossing){
         const ready=()=>{
           if(!d.loading.hidden){requestAnimationFrame(ready);return;}
           try{sessionStorage.removeItem('gridlock.crossing');}catch{}
-          cover.animate([{opacity:1},{opacity:0}],{duration:280}).finished.then(()=>cover.remove());
         };
         requestAnimationFrame(ready);
       }

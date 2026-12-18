@@ -66,7 +66,7 @@ export function gamesScreen(f: Front): Screen {
       detail:()=>card('Elevation preset',['Flat keeps town level. Plains adds gentle grades. Hilly raises neighborhoods and rural ridges. Mountainous gives the steepest climbs.','Coastal curves and river bends are independent.'])},
     severity('elevation','Elevation strength','Controls the rise of streets, terraces and countryside. Flat still preserves curbs, bridge ramps and tidal beaches.'),
     severity('coast','Coastal curves','Adjust how far beaches extend into the sea or curve back into coves. Off keeps a straight beach.'),
-    severity('river','River bends','Adjust the banks and width of the river between crossings. Off keeps a straight channel.'),
+    severity('river','River bends','Adjust how much the river meanders between its two map edges. Even gentle rivers can turn toward a neighboring edge.'),
   ]:[];
   const startMonth = () => g.month ?? realMonth();
   const monthName = () => calendarSpec().months[startMonth() - 1] ?? '';
@@ -135,8 +135,9 @@ export function gamesScreen(f: Front): Screen {
         const seed=parseCitySeed(custom);
         if(seed===undefined)return 'Enter a number from 0 to 4294967295';
         if(seed===CLASSIC_SEED)return 'Classic Bayhaven';
-        const plan=cityPlan(seed,g.settings.region);
-        return plan.name+' · '+plan.pattern+' · '+(plan.density<1?'Dense':'Spread out');
+        const plan=cityPlan(seed,g.settings.region,terrain().river),v=plan.valley!;
+        const edge=['North','East','South','West'];
+        return plan.name+' · River '+edge[v.from]+' to '+edge[v.to];
       },
     }] : []),
     { label:'Map landmarks', act:()=>f.menu.push(sites),

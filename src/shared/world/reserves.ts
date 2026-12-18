@@ -19,20 +19,23 @@ export function pickReserves(xs: RoadLine[], ys: RoadLine[], riverRow: number,
   taken: (i: number, j: number) => boolean, claim: (run: Run, reserve: number) => void, omit:ReadonlySet<string>=new Set(), generated=false, seed?:number): void {
   const nx = xs.length - 1, ny = ys.length - 1;
   const mid = (ls: RoadLine[], k: number) => (ls[k].pos + ls[k + 1].pos) / 2;
-  RESERVES.forEach((spec, ri) => {
+  const sites=RESERVES.map((spec,ri)=>({spec,ri}));
+  if(generated && riverRow<0)sites.sort((a,b)=>b.spec.size[0]*b.spec.size[1]-a.spec.size[0]*a.spec.size[1]);
+  sites.forEach(({spec,ri}) => {
     if (omit.has(spec.id)) return;
     // Keep the racetrack south of the river and the farm buyers north of
     // it even when the channel moves. Slide plots to avoid earlier claims.
     if(generated){
       const south=spec.id==='speedway';
       const rng=new Rng((seed??0)^Math.imul(ri+1,0x729abcd));
-      const [tx,ty]=seed===undefined?spec.at:[rng.range(.14,1.36),south?rng.range(.59,.89):rng.range(.09,.36)];
+      const [tx,ty]=seed===undefined?spec.at:[rng.range(.14,1.36),riverRow<0?rng.range(.1,.9):south?rng.range(.59,.89):rng.range(.09,.36)];
       const [width,height]=spec.size;
       let best:Run|undefined, score=Infinity;
-      for(let j=south?riverRow+1:0;j<(south?ny:riverRow);j++){
+      const last=south||riverRow<0?ny:riverRow;
+      for(let j=south?riverRow+1:0;j<last;j++){
         let end=j+1;
         while(end<=ny && ys[end].pos-ys[j].pos<height*(south?1:GROW))end++;
-        if(end>(south?ny:riverRow))break;
+        if(end>last)break;
         for(let i=0;i<nx;i++){
           let right=i+1;
           while(right<=nx && xs[right].pos-xs[i].pos<width*GROW)right++;

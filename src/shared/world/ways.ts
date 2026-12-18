@@ -34,7 +34,7 @@ export function wayCollision(city: City, isWater: (x: number, y: number) => bool
   const boxes: Box2[] = [], circles: Circle2[] = [];
   const rail = city.railway;
   if (rail && rail.strip) {
-    for (const c of railColumns(rail, city.nodes, isWater)) circles.push({ x: c.x, y: c.y, r: 0.35, h: rail.z });
+    for (const c of railColumns(rail, city, isWater)) circles.push({ x: c.x, y: c.y, r: 0.35, h: rail.z });
     for (const s of rail.stations) for (const t of s.towers) boxes.push({ ...t, h: 4 });
   }
   return { boxes, circles };

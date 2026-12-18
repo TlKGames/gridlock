@@ -80,6 +80,7 @@ try{
   const sea=exits.find(e=>e.kind==='ocean')!;
   a.r.world.calendarShift=271-a.r.world.gameDay;
   a.r.world.gameMinutes=755;
+  a.r.world.weather={from:1,to:2,t:.6,until:a.r.world.time+200};
   const outbound=drive(a,'boat',sea);
   outbound.radio=3;
   const vin=outbound.vin;
@@ -94,6 +95,9 @@ try{
   const boat=b.r.world.vehicles.get(b.ped.vehicle)!;
   assert.equal(b.r.world.calendarDay,271);
   assert.equal(b.r.world.gameMinutes,755);
+  assert.equal(b.r.world.weather.to,2);
+  assert.equal(b.r.world.weather.from,1);
+  assert.equal(b.r.world.weather.until-b.r.world.time,194); // cross advances the departure clock six seconds
   assert.equal(boat.radio,3);
   assert(b.s.got.some(m=>m.t==='radio'&&m.vid===boat.id&&m.station===3));
   assert(!b.s.got.some(m=>m.t==='msg'&&m.text==='Captain joined'));

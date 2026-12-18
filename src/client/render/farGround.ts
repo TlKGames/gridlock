@@ -1,3 +1,4 @@
+import { cutValley } from './valleyMask';
 // The ground out along the view at eye level (ground.ts): coarse chunks out to the fog, a pixel a
 // meter, all drawn as ONE mesh (one scene object, one draw call) from a texture array, a layer a chunk.
 // A far chunk goes once it's been out of the view a while, when there are too many (twice what the
@@ -75,6 +76,7 @@ export class FarGround {
           diffuseColor.rgb = mix(diffuseColor.rgb, snowGround(diffuseColor.rgb, vFarW.xy, farGrass), smoothstep(0.55, 0.8, vFarW.z));`)}`;
     };
     mat.customProgramCacheKey = () => 'farGround|season';
+    cutValley(mat,map.city);
     this.material = mat;
     this.mesh = new THREE.Mesh(this.buffers(0, 0), mat);
     this.mesh.frustumCulled = false; // (it's round the camera: always partly in view)
