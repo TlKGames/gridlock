@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { City } from '../../shared/world/cityTypes';
 import { doorsOf } from '../../shared/world/doors';
 import { LEVEL_BAND } from '../../shared/world/levels';
-import { streetPlan, hasStreetShell } from './streetWindows';
+import { streetPlan, streetProfile, hasStreetShell } from './streetWindows';
 import { upperPlan } from './floorShell';
 import { lookOf } from './doorStyle';
 
@@ -23,7 +23,9 @@ export function* facadePlan(city: City) {
     if(!hasStreetShell(city,i))continue;
     const start=values.length/4;
     starts.set(i.building,start);
-    values.push(i.floors.length,i.wallH,i.terminal?1:0,0);
+    // Store linear RGB in the spare header component. A float holds 24 exact bits.
+    const trim = new THREE.Color(streetProfile(i).trim).getHex(THREE.LinearSRGBColorSpace);
+    values.push(i.floors.length,i.wallH,i.terminal?1:0,trim);
     const offset=values.length;
     for(let j=0;j<=i.floors.length;j++)values.push(...Array(16).fill(0));
     for(let f=0;f<=i.floors.length;f++){

@@ -3,6 +3,9 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 759, date: '2026-12-18', title: 'Windows along the street', items: [
+    'Distant windows show shaded rooms instead of bright rectangles. As you walk past trailers and storefronts, the view blends into the furnished interior and the frames keep their color.',
+  ] },
   { id: 758, date: '2026-12-17', title: 'From the street to the front door', items: [
     'Trailer skirting stays outside the living room. The floor, rugs and furniture stay in view as you walk through the door.',
     'Windows clear gradually as you approach. Upper windows follow tower setbacks, and the chase camera keeps the exterior in view until it crosses the threshold.',

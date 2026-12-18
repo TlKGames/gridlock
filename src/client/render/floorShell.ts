@@ -14,8 +14,11 @@ type Add = (r: Rect, y: number, h: number, color: string) => void;
 
 const CEIL = 0.15;
 const GLASS = new THREE.MeshLambertMaterial({ color: WORLD.modern ? '#9fb6c8' : '#b9b29a', transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide });
-const OUTER = facadeGlass(GLASS.clone());
-const APRON = facadeGlass(GLASS.clone(), true);
+// Each solid pane already has an outward and an inward face. Blending
+// backfaces too would apply the room transition twice upstairs.
+const outerPane = () => { const m = GLASS.clone(); m.side = THREE.FrontSide; return m; };
+const OUTER = facadeGlass(outerPane());
+const APRON = facadeGlass(outerPane(), true);
 export const isPaneMaterial=(m:THREE.Material)=>m===GLASS || m===OUTER || m===APRON;
 const SILL = WORLD.modern ? '#d9d9d4' : '#6a4a2e';
 const PANE_GEO = UNIT.box();

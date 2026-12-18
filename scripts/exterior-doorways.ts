@@ -191,7 +191,14 @@ for (const version of [5, 6, 7] as const) {
     const group = new THREE.Group();
     const boxes: { r: Rect; y: number; h: number }[] = [];
     const add = (r: Rect, y: number, h: number) => boxes.push({ r, y, h });
-    const { holes } = streetWindows(town, i, group, add, add, '#ffffff');
+    const trimColors = new Set<string>();
+    const frame = (r: Rect, y: number, h: number, color: string) => {
+      trimColors.add(color);
+      add(r,y,h);
+    };
+    const { holes } = streetWindows(town, i, group, add, frame, '#ffffff');
+    for (const trim of trimColors)
+      assert.equal(data[4*start+3], new THREE.Color(trim).getHex(THREE.LinearSRGBColorSpace), 'distant window trim');
     const panes = group.children[0];
     assert(panes instanceof THREE.InstancedMesh && panes.count === holes.length, i.layout);
     assert(panes.material.transparent && !panes.material.depthWrite);

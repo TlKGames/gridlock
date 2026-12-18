@@ -29,6 +29,7 @@ const styles:Record<string,Profile>={
   casino:privateRoom,club:privateRoom,stripclub_dive:privateRoom,stripclub:privateRoom,arcade:privateRoom,
   warehouse:high,workshop:high,plant:high,stalls:high,barn:high,
 };
+export const streetProfile=(i:Interior)=>styles[i.layout]??(i.layout.startsWith('stripclub')?privateRoom:civic);
 const glass=new THREE.MeshStandardMaterial({color:'#a2cdda',transparent:true,opacity:.21,roughness:.14,
   metalness:.08,depthWrite:false});
 const hallGlass=facadeGlass(glass.clone(),true);
@@ -45,7 +46,7 @@ export function streetPlan(city:City,i:Interior):Map<Box,Opening[]> {
 
   if(!hasStreetShell(city,i))return walls;
   const b=city.buildings[i.building],r=b.rect;
-  const style=styles[i.layout]??(i.layout.startsWith('stripclub')?privateRoom:civic);
+  const style=streetProfile(i);
   const ladder=fireEscapes(city).find(l=>l.bi===i.building);
 
   for(const w of i.walls){
@@ -79,7 +80,7 @@ export function streetPlan(city:City,i:Interior):Map<Box,Opening[]> {
 export function streetWindows(city:City,i:Interior,group:THREE.Group,paint:Add,add:Add,inner:string){
   const done=new Set<Box>(),holes:Rect[]=[];
   const panes=new Batch(unit,i.terminal?hallGlass:glass,{cast:false,receive:false});
-  const style=styles[i.layout]??(i.layout.startsWith('stripclub')?privateRoom:civic);
+  const style=streetProfile(i);
   for (const [w,openings] of streetPlan(city,i)) {
     const q=w.rect,h=q.x1-q.x0>q.y1-q.y0;
     const lo=h?q.x0:q.y0,hi=h?q.x1:q.y1;

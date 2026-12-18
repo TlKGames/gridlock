@@ -1,4 +1,4 @@
-import { STREET_GLASS, HALL_GLASS } from './facadeGlass';
+import { ROOM_GLSL, STREET_GLASS, HALL_GLASS } from './facadeGlass';
 import { PLAN_GLSL } from './facadePlan';
 // Lambert material for instanced building masses: per-instance wall/roof colors, procedural
 // facades (window grid, frames, floor bands, storefronts) that light up at night, and roof
@@ -58,6 +58,7 @@ export function buildingMaterial(plan?: THREE.DataTexture): { mat: THREE.MeshLam
           vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
           return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y);
         }
+        ${ROOM_GLSL}
         ${FINISH_FNS}
         vec3 gWindowGlow = vec3(0.0);`)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -137,7 +138,7 @@ export function buildingMaterial(plan?: THREE.DataTexture): { mat: THREE.MeshLam
             // What the wall is made of (buildingFinish.ts), and floor bands.
             int row = int(floor(max(0.0,v)/${FLOOR_H}));
             int first = int(vPlan.y);
-            vec3 header=planAt(first).xyz;
+            vec4 header=planAt(first);
             if(first>0 && header.x==0.0 && v<header.y)row=0;
             if(first>0 && row<=int(header.x)){
               vec3 index=planAt(first+1+4*row+int(vPlan.z)).xyz;
@@ -171,8 +172,23 @@ export function buildingMaterial(plan?: THREE.DataTexture): { mat: THREE.MeshLam
                 }
                 bool wood=door && slot.z> -4.;
                 col=wood?vec3(.19,.085,.038):vec3(.096,.145,.18);
-                if(min(dx,dy)<.065||bar)col=wood?vec3(.09,.045,.022):vec3(.27,.28,.27);
-                else if(!wood)gWindowGlow=vec3(.34,.23,.12)*uNight;
+                if(door && (min(dx,dy)<.065||bar))col=wood?vec3(.09,.045,.022):vec3(.27,.28,.27);
+                else if(!door && (dx<(row==0?.08:.07)||dy<(row==0?.065:.06)||bar)){
+                  int trim=int(header.w);
+                  col=vec3((trim>>16)&255,(trim>>8)&255,trim&255)/255.;
+                  if(row>0)col=dy<.06?vec3(.694,.694,.658):vec3(.098,.12,.141);
+                  // Frame paint already receives scene lighting like the real mesh.
+                  col/=mix(.6,1.,smoothstep(0.,3.5,v));
+                }
+                else if(!wood){
+                  vec2 ray=cameraPosition.xz-vGW.xz;
+                  vec2 view=vec2(dot(ray,vec2(vGN.z,-vGN.x)),dot(ray,vGN.xz));
+                  float across=(u-slot.x)/(slot.y-slot.x);
+                  if(vGN.z-vGN.x<0.)across=1.-across;
+                  vec2 uv=door?vec2(.5):vec2(across,(localY-slot.z)/(slot.w-slot.z));
+                  col=vec3(0.);
+                  gWindowGlow=roomView(uv,door?vec2(0.,dist):view,uNight);
+                }
                 break;
               }
             }else{

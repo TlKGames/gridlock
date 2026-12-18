@@ -1618,7 +1618,7 @@ export class Game {
     // Up on a roof you're outside: the building stays whole under you.
     if (own && up) this.interiors.update(up.x, up.y, grounded, isWayStrip(up.f) ? 0 : up.f);
     if (own) this.doorLeaves.update(dt, own.x, own.y, now / 1000);
-    this.interiors.putGlows(this.fx.glow, lit);
+    this.interiors.putGlows(this.fx.glow, lit, night);
     this.placed.show(this.interiors.openIndex);
     this.placed.putGlows(this.fx.glow);
     // The camps' burn barrels, alight from dusk (render/campView.ts).

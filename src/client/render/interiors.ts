@@ -515,11 +515,11 @@ export class Interiors {
   }
 
   /** The open place's lights, so it isn't a black hole at night. */
-  putGlows(layer: ParticleLayer, night: number): void {
+  putGlows(layer: ParticleLayer, night: number, skyNight = night): void {
     const i = this.open < 0 ? undefined : this.city.interiors[this.open];
     // At eye level, only once you're in: from the street the building stands round the room.
     const base = i ? this.rooms.get(this.open)!.position.y : 0;
-    paneNight.value = night;
+    paneNight.value = skyNight;
     this.fill.set(i, this.eyes && this.within, night, base, this.f);
     if (!i || (this.eyes && !this.within)) return;
     if (this.f > 0) return;
