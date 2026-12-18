@@ -99,6 +99,9 @@ export interface Building {
   use?: GenUse;
   /** Land use for an unassigned regional block, shared by housing and floor plans. */
   planned?: boolean;
+  spacious?: boolean;
+  /** Minimum wall height needed under a pitched roof for the generated floors. */
+  eaves?: number;
   occupancy?: 'office'|'flats'|'workshop';
   /** Turned to any angle (a hand-made map): the exact box; `rect` then bounds it. */
   obb?: Obb2;

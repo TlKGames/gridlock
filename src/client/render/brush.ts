@@ -1,3 +1,4 @@
+import { survey, inside, type Patch } from '../../shared/world/roadSurface';
 // Brush in open country: layered organic wild shrubs (coastal bayberry/hedgerow scrub in Bayhaven,
 // sage/greasewood in Redrock), non-solid, tinted through all 4 seasons with wind quiver and snow
 // caps. Scattered deterministically per ground chunk from the world seed, keeping strictly clear of
@@ -181,8 +182,14 @@ function clearedRects(city: City): Rect[] {
     if (f.village) rects.push(f.village);
     if (f.tracks) rects.push(...f.tracks);
   }
+  for (const b of city.buildings) rects.push(b.rect);
+  for (const s of city.segs) if (s.ux === undefined) {
+    const d = s.width / 2 + (s.sidewalk ?? 2.5);
+    rects.push({ x0: Math.min(s.x0,s.x1)-d, y0: Math.min(s.y0,s.y1)-d,
+      x1: Math.max(s.x0,s.x1)+d, y1: Math.max(s.y0,s.y1)+d });
+  }
   for (const l of city.lots) {
-    if (l.use === 'reserve' || l.use === 'airfield' || l.use === 'pad' || l.use === 'parking' || l.service !== undefined) {
+    if (l.building || l.use === 'reserve' || l.use === 'airfield' || l.use === 'pad' || l.use === 'parking' || l.service !== undefined) {
       rects.push(l.rect);
     }
   }
@@ -191,12 +198,28 @@ function clearedRects(city: City): Rect[] {
   return rects;
 }
 
+// Include the outer lobes, even when the center is on grass beside a curved walk.
+export function touchesWalk(p: Patch, x: number, y: number, radius: number) {
+  if (!rectContains(p,x,y,radius)) return false;
+  if (inside(p,x,y)) return true;
+  let a = p.points[p.points.length-1];
+  for (const b of p.points) {
+    const dx=b.x-a.x, dy=b.y-a.y;
+    const t=Math.max(0,Math.min(1,((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy || 1)));
+    if ((x-a.x-t*dx)**2+(y-a.y-t*dy)**2 <= radius*radius) return true;
+    a=b;
+  }
+  return false;
+}
+
 /** The brush in one ground chunk, added to the scene; returns its meshes (to drop with the chunk). */
 export function buildBrush(scene: THREE.Scene, map: CityMap, X0: number, Y0: number, size: number): THREE.InstancedMesh[] {
   const seed = map.city.seed;
   const cleared = clearedRects(map.city).filter(
     (r) => r.x1 >= X0 - 4 && r.x0 <= X0 + size + 4 && r.y1 >= Y0 - 4 && r.y0 <= Y0 + size + 4,
   );
+  const walks = map.city.geography?.valley ? survey(map.city).walks.filter(
+    r => r.x1 >= X0-5 && r.x0 <= X0+size+5 && r.y1 >= Y0-5 && r.y0 <= Y0+size+5) : [];
   const batch = new Batch(bushGeo(), brushMaterial(), { cast: false, receive: true });
   for (let cy = Y0; cy < Y0 + size; cy += CELL) {
     for (let cx = X0; cx < X0 + size; cx += CELL) {
@@ -211,9 +234,13 @@ export function buildBrush(scene: THREE.Scene, map: CityMap, X0: number, Y0: num
       for (let k = 0; k < n; k++) {
         const x = cx + rng.next() * CELL, y = cy + rng.next() * CELL;
         const s = rng.range(b.size[0], b.size[1]), color = rng.pick(b.colors), rot = rng.next() * 6.28;
-        if (map.onRoad(x, y) || map.isWater(x, y)) continue;
-        if (map.shore.walks.some((w) => rectContains(w, x, y, s / 2))) continue;
-        if (cleared.some((r) => rectContains(r, x, y, s * 0.45))) continue;
+        const radius = s*.78+.1;
+        if (map.onRoad(x,y) || map.isWater(x,y) || map.zoneAt(x,y)!==z ||
+            walks.some(p => touchesWalk(p,x,y,radius))) continue;
+        if ([[radius,0],[-radius,0],[0,radius],[0,-radius]].some(([a,b]) =>
+          map.onRoad(x+a,y+b) || map.isWater(x+a,y+b))) continue;
+        if (map.shore.walks.some((w) => rectContains(w, x, y, radius))) continue;
+        if (cleared.some((r) => rectContains(r, x, y, radius))) continue;
         // Not on a cliff face (world/terrain.ts).
         if (Math.abs(groundAt(x + 0.6, y) - groundAt(x - 0.6, y)) + Math.abs(groundAt(x, y + 0.6) - groundAt(x, y - 0.6)) > 1.2) continue;
         if (rocksNear(map, x, y).some((r) => (r.x - x) ** 2 + (r.y - y) ** 2 < (r.r + s * 0.5) ** 2)) continue;

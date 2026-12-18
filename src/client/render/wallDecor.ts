@@ -1,3 +1,4 @@
+import { stairDivider } from '../../shared/world/stairs';
 // What hangs on a walk-in room's walls, seen at eye level only (render/interiors.ts shows it with the
 // ceiling; from above it would be lines along the walls): first a venue's own pieces where they belong
 // (a diner's lit menu board over the counter, a bar's mirror over the bottles, aisle signs hung over
@@ -54,11 +55,14 @@ const inside = (r: Rect, x: number, y: number) => x > r.x0 && x < r.x1 && y > r.
  *  room's dressing stood against its walls (render/interiorDressing.ts). */
 export function wallDecor(i: Interior, k: number, stood: { r: Rect; h: number }[], wall: string, head: Head): THREE.Group | null {
   // (Nothing hangs on glass.)
-  const b = new WallBuilder(), used: Used = [], faces = facesOf(i.room, i.walls.filter((w) => !w.glass)), rng = new Rng(k * 2654435761 + 17);
+  const b = new WallBuilder(), used: Used = [], faces = facesOf(i.room, i.walls.filter((w) => !w.glass && !stairDivider(w))), rng = new Rng(k * 2654435761 + 17);
   const tall = [...i.props.map((p) => ({ r: p.rect, h: p.h })), ...stood, ...i.walls.map((w) => ({ r: w.rect, h: 9 }))];
   const fits: Fits = (f, s0, s1, y0, out = 0.6, free = false) => {
     if (s0 < f.lo + 0.15 || s1 > f.hi - 0.15) return false;
     for (const s of [s0, (s0 + s1) / 2, s1]) { const p = pointOf(f, s, -0.1); if (!i.walls.some((w) => inside(w.rect, p.x, p.y))) return false; }
+    // A wall-mounted piece starts in the wall, behind the old forward-only clearance test.
+    const back = footOf(f, s0 - .07, s1 + .07, -.14, .04);
+    if (stood.some(t => t.h > y0 - .05 && hit(t.r, back))) return false;
     const foot = footOf(f, s0 - 0.05, s1 + 0.05, 0.02, out);
     if (tall.some((t) => t.h > y0 - 0.05 && hit(t.r, foot))) return false;
     return free || !used.some((u) => u.f === f && u.s0 < s1 && u.s1 > s0);

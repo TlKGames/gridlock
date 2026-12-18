@@ -64,14 +64,15 @@ export const LIFT_W = 2.0, LIFT_D = 1.5, LIFT_WAIT = 1.8;
 export function addRoofStair(i: Interior, b: Building, F: Frame, doorA: number, wish: CoreWish = { n: 0 }): StairPlan | null {
   if (i.stairs || i.floors.length || (!wish.n && !hasRoofStair(b))) return null;
   const c = wish.core;
-  const ia0 = Math.max(T, c?.a0 ?? T), ia1 = Math.min(F.W - T, c?.a1 ?? F.W - T), iD = Math.min(F.D - T, c?.d1 ?? F.D - T), d0 = iD - SD;
+  const ia0 = Math.max(T, c?.a0 ?? T), ia1 = Math.min(F.W - T, c?.a1 ?? F.W - T), iD = Math.min(F.D - T, c?.d1 ?? F.D - T), d0 = iD - (b.spacious && iD-(c?.d0??0)>11 ? 5.5 : SD);
+  const width = b.spacious && ia1-ia0>=10 ? 3.2 : SW;
   const front = wish.lift ? LIFT_D + LIFT_WAIT : 0;
-  if (ia1 - ia0 < SW + CLEAR + 1 || d0 - T - front < CLEAR_D + 0.6 || d0 - T - front < (c?.d0 ?? 0)) return null;
+  if (ia1 - ia0 < width + CLEAR + 1 || d0 - T - front < CLEAR_D + 0.6 || d0 - T - front < (c?.d0 ?? 0)) return null;
   const bar = i.layout === 'club' || i.layout === 'saloon' || i.layout === 'barroom';
   const first = roofStairLeft(i.layout, doorA, ia0, ia1);
   // The corner away from the door (a bar's: off the bar side); else the other one, if that's clear.
   const fit = (left: boolean) => {
-    const plan: StairPlan = left ? { a0: ia0, a1: ia0 + SW, d0, d1: iD, door: 1 } : { a0: ia1 - SW, a1: ia1, d0, d1: iD, door: -1 };
+    const plan: StairPlan = left ? { a0: ia0, a1: ia0 + width, d0, d1: iD, door: 1 } : { a0: ia1 - width, a1: ia1, d0, d1: iD, door: -1 };
     // With a strip kept clear in front of it, so no partition or doorway's left hard against it.
     const box = F.rect(plan.a0 - T, plan.a1 + T, d0 - T - front - APPROACH, iD + (iD < F.D - T - 0.01 ? T : 0));
     const e0 = d0 - T - front - APPROACH;

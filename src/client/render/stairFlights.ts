@@ -50,7 +50,7 @@ export class StairFlights {
   }
 
   /** The stairwell of the building you're in (null: none) seen from floor f. */
-  update(i: Interior | null, f: number, wall: string): void {
+  update(i: Interior | null, f: number, wall: string, elevation=0): void {
     const key = i?.stairs ? `${i.building}:${f}` : '';
     if (key === this.key) return;
     this.key = key;
@@ -59,11 +59,12 @@ export class StairFlights {
       this.group.traverse((o) => { if (o instanceof THREE.InstancedMesh) { o.dispose(); (o.material as THREE.Material).dispose(); } });
       this.group = this.above = null;
     }
-    if (i?.stairs) this.build(i, f, wall);
+    if (i?.stairs) this.build(i, f, wall, elevation);
   }
 
-  private build(i: Interior, f: number, wall: string): void {
+  private build(i: Interior, f: number, wall: string, elevation:number): void {
     const group = new THREE.Group(), above = new THREE.Group();
+    group.position.y=elevation;
     group.add(above);
     above.visible = this.eyes;
     const low = new Batch(UNIT.box(), lambert()), high = new Batch(UNIT.box(), lambert());
@@ -89,6 +90,12 @@ export class StairFlights {
         // A handrail up each side, at hand height over the line of the nosings.
         for (const c of [lane[0] + Math.sign(lane[1] - lane[0]) * 0.07, lane[1] - Math.sign(lane[1] - lane[0]) * 0.07]) {
           const y0 = B + dirn * fl.rise * 0.5 + RAIL_H, y1 = B + dirn * (fl.steps - 0.5) * fl.rise + RAIL_H;
+          // Pickets on the open side, with the last post before the turn.
+          if (Math.abs(c)<.25) for(let j=0;j<fl.steps;j++){
+            const a=Math.min(fl.run-.025,j*fl.going+.025);
+            const bottom=B+dirn*(j+1)*fl.rise;
+            put(span(s,a-.021,a+.021,c-.021,c+.021),bottom-.03,y0+(y1-y0)*a/fl.run,LOOK.rail);
+          }
           this.rail(Math.min(y0, y1) > f * FLOOR_H + WALL_H ? above : group, s, c, y0, fl.run, y1);
         }
       };
@@ -99,7 +106,10 @@ export class StairFlights {
       // Off your floor: its landing, the wall between the flights and the shaft's walls round it.
       const lo = g === f ? B + WALL_H : B, hi = B + FLOOR_H;
       if (g !== f) put(groundRect(fl.land), B - 0.25, B + 0.02, LOOK.land);
-      put(span(s, 0, fl.turn ? fl.run : fl.depth, -RAIL, RAIL), lo, hi, wall);
+      // A recessed linear fixture above each landing and a contrasting
+      // stripe along its edge make the next flight easy to read.
+      put(span(s,-.86,-.64,-.57,.57), B+WALL_H-.055,B+WALL_H,'#fff4cf');
+      put(span(s,-.105,-.055,L.u[1],L.w[1]),B+.052,B+.059,'#cea564');
       for (const w of ring(groundRect(s.rect))) put(w, lo, hi, wall);
     }
     // A lid over the top of the shaft (the roof's flight carries on up to the roof door).

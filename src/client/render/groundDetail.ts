@@ -48,17 +48,18 @@ export function withGroundDetail<M extends THREE.Material>(mat: M, overview?: Gr
     trackUniforms(sh);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
-        varying vec3 vGroundW;
+        varying vec3 vGroundW; varying float vCurb;
         ${bedMask?'attribute float roadBed; varying float vRoadBed;':''}
         ${overview ? 'uniform float uGroundTime, uHeightStart;' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         ${overview ? `transformed.y = mix(-${KERB_H.toFixed(3)}, transformed.y, smoothstep(0.0, 0.35, uGroundTime - uHeightStart));` : ''}`)
       .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
         ${bedMask?'vRoadBed=roadBed;':''}
+        vCurb = 1.0 - smoothstep(0.05,0.5,abs(normal.y));
         vGroundW = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec3 vGroundW;
+        varying vec3 vGroundW; varying float vCurb;
         ${overview ? 'uniform sampler2D uGroundOverview; uniform vec4 uGroundBounds; uniform float uGroundTime, uGroundStart;' : ''}
         ${river?'uniform vec2 uChannel;':''}
         ${map?bedGLSL:''}
@@ -87,6 +88,10 @@ export function withGroundDetail<M extends THREE.Material>(mat: M, overview?: Gr
         // How much of a lawn this is: green well over red and blue.
         // A flower bed, by the time of year (seasonLook.ts).
         diffuseColor.rgb = seasonBed(diffuseColor.rgb, diffuseColor.a);
+        // A vertical curb cannot use the top-down street texture. It stretches
+        // a single fluctuating asphalt/sidewalk texel down the entire riser.
+        vec3 concrete = vec3(.39,.37,.34) * (.93+.1*gdNoise(vGroundW.xz*5.0));
+        diffuseColor.rgb = mix(diffuseColor.rgb, concrete, vCurb);
         float gdGrass = smoothstep(0.02, 0.08, diffuseColor.g - max(diffuseColor.r, diffuseColor.b));
         // The time of year on the lawns, including autumn leaf carpet in Oct-Nov (seasonLook.ts).
         diffuseColor.rgb = mix(diffuseColor.rgb, seasonGrass(diffuseColor.rgb, vGroundW.xz), gdGrass);

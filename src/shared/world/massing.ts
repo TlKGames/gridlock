@@ -52,5 +52,5 @@ export function massesFor(b: Building, seed: number, bi: number): Mass[] {
     const cy = r.y0 + D(r) * t;
     return [{ ...base, r: { ...r, y1: cy }, base: 0, h: b.h }, { ...base, r: { ...r, y0: cy }, base: 0, h: lower }];
   }
-  return [{ ...base, r, base: 0, h: b.kind === 'house' ? b.h - 1.6 : b.h }];
+  return [{ ...base, r, base: 0, h: b.kind === 'house' ? Math.max(b.eaves??0,b.h-1.6) : b.h }];
 }

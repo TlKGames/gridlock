@@ -1,3 +1,4 @@
+import { stairDivider } from '../../shared/world/stairs';
 import { streetWindows,hasStreetShell } from './streetWindows';
 import {reliefOf} from '../../shared/world/districtRelief';
 // Ground-floor cutaways. The interior perimeter shares the exterior footprint:
@@ -29,7 +30,7 @@ import type { ParticleLayer } from './particles';
 import { StairShade } from './stairShade';
 import { StairSigns } from './stairSigns';
 import { holed, StairFlights } from './stairFlights';
-import { floorCeiling, glazedWall, windowedShell } from './floorShell';
+import { floorCeiling, glazedWall, windowedShell, upperGlass, isPaneMaterial } from './floorShell';
 
 const MODERN_FLOOR: Record<Interior['layout'], string> = {
   shop: '#d9d4c7', kiosk: '#d6d2c6', showroom: '#e4e6e8', diner: '#e3d7c0', club: '#2b2531', saloon: '#6a4a30', warehouse: '#8f8d86', bank: '#cfc6b4', precinct: '#a9aeb3',
@@ -173,9 +174,14 @@ export class Interiors {
     }
   }
 
+  private baseOf(i:Interior) {
+    const r=this.city.buildings[i.building]?.rect??i.room;
+    return reliefOf(this.city)?.height((r.x0+r.x1)/2,(r.y0+r.y1)/2)??0;
+  }
+
   private build(i: Interior, k: number): THREE.Group {
     const group = new RoomRoot();
-    group.position.y=reliefOf(this.city)?.height((i.room.x0+i.room.x1)/2,(i.room.y0+i.room.y1)/2)??0;
+    group.position.y=this.baseOf(i);
     shown(group, false);
     this.rooms.set(k, group);
     this.scene.add(group);
@@ -221,6 +227,7 @@ export class Interiors {
     const {done,holes}=streetWindows(this.city,i,group,into(paint),add,tintOf(upper,wallOf(i)));
     for (const w of i.walls) {
       // A terminal's glass onto the apron: a sill, the pane, mullions.
+      if(stairDivider(w))continue;
       if(done.has(w)){inFp(w.rect,i.wallH,.04,cap);continue;}
       if (w.glass) glazedWall(w.rect, i.wallH, (r, y, h, c) => inFp(r, y, h, c, into(paint)), group, tintOf(upper, wallOf(i)));
       else inFp(w.rect, 0, i.wallH, tintOf(upper, wallOf(i)), into(paint));
@@ -255,6 +262,44 @@ export class Interiors {
   // Leave the active room, building cutaway, floor and interactions alone.
   // Only nearby eye-level facades need the furnished room. This lease
   // is independent of an open door, interaction focus or overhead cutaway.
+  // All upper rooms in a nearby building share two draws. Retain a small
+  // number across corners, and release instance buffers as we travel.
+  private upper = new Map<number,THREE.Group>();
+  private upperMaterial = lambert();
+  private upperView(k:number) {
+    const existing=this.upper.get(k);
+    if(existing){this.upper.delete(k);this.upper.set(k,existing);return existing;}
+    const i=this.city.interiors[k], group=new RoomRoot();
+    const box=new Batch(this.unit,this.upperMaterial,{cast:false,receive:false}), panes=upperGlass();
+    for(const fl of i.floors){
+      const base=fl.f*FLOOR_H;
+      const add=(r:Interior['room'],y:number,h:number,c:string)=>{
+        const center=groundOf((r.x0+r.x1)/2,(r.y0+r.y1)/2);
+        box.add(center.x,base+y,center.y,r.x1-r.x0,h,r.y1-r.y0,c);
+      };
+      add(fl.rect,-.23,.26,floorOf(i));
+      add(fl.rect,2.8,.15,'#ece8db');
+      const outer=windowedShell(this.city,i,fl,add,group,wallOf(i),wallOf(i),panes);
+      for(const w of fl.walls)if(!outer.has(w))add(w.rect,0,w.h,wallOf(i));
+      for(const p of fl.props)for(const q of furnitureParts(p,fl.rect))
+        add(q.r,q.y,Math.max(.05,q.h),shaded(PROP[p.kind],q.shade));
+    }
+    box.buildTile(group);
+    panes.buildTile(group);
+    group.position.y=this.rooms.get(k)!.position.y;
+    this.scene.add(group);
+    markBuilding(group,i.place.lot);
+    this.upper.set(k,group);
+    if(this.upper.size>9){
+      for(const [old,g] of this.upper)if(!g.visible){
+        this.scene.remove(g);
+        for(const m of g.children)if(m instanceof THREE.InstancedMesh)m.dispose();
+        this.upper.delete(old);
+        break;
+      }
+    }
+    return group;
+  }
   private street=new Set<number>();
   private lastStreet?:{x:number;y:number;enabled:boolean};
   private updateStreet(x:number,y:number,enabled:boolean){
@@ -266,17 +311,20 @@ export class Interiors {
     if(enabled)for(const k of roomsNear(all,x,y)){
       const i=all[k],r=i.room;
       const d=Math.hypot(Math.max(0,x-r.x1,r.x0-x),Math.max(0,y-r.y1,r.y0-y));
-      if(d<18&&hasStreetShell(this.city,i))candidates.push({k,d:d-(this.street.has(k)?2:0)});
+      if(d<32&&hasStreetShell(this.city,i))candidates.push({k,d:d-(this.street.has(k)?2:0)});
     }
     candidates.sort((a,b)=>a.d-b.d);
-    const next=new Set(candidates.slice(0,3).map(c=>c.k));
+    const next=new Set(candidates.slice(0,5).map(c=>c.k));
     for(const k of this.street)if(!next.has(k)){
       streetRoom(all[k].building,0);
+      const upper=this.upper.get(k);
+      if(upper)shown(upper,false);
       if(k!==this.open&&!this.previews.has(k))shown(this.rooms.get(k)!,false);
     }
     for(const k of next)if(!this.street.has(k)){
       const i=all[k];
       shown(this.rooms.get(k)??this.build(i,k),true);
+      if(i.floors.length)shown(this.upperView(k),true);
       streetRoom(i.building,i.wallH);
     }
     this.street=next;
@@ -323,16 +371,21 @@ export class Interiors {
   /** Opens the walk-in place you're at or in (on foot); closes it again when you leave. (x, y) is
    *  where you are over the map and `f` your floor: upstairs, that floor is drawn at its height. */
   update(x: number, y: number, onFoot: boolean, f = 0): void {
-    this.updateStreet(x,y,this.eyes&&f===0);
-    this.shade.update(x, y, f, onFoot);
+    this.updateStreet(x,y,this.eyes);
+    this.shade.update(x, y, f, onFoot && !this.eyes);
     this.signs.update(x, y, f, onFoot);
     let want = -1, inside: Interior | undefined;
     if (onFoot || f > 0) {
       const all = this.city.interiors;
       for (const k of roomsNear(all, x, y)) if (this.at(all[k], x, y)) { want = k; inside = all[k]; break; }
     }
+    // Only the occupied building uses the full cutaway and live stairwell.
+    for(const index of this.street){
+      const upper=this.upper.get(index);
+      if(upper)shown(upper,index!==want || (f===0 && !inRoom(this.city.interiors[index],x,y)));
+    }
     this.showFloor(f > 0 && inside ? inside : null, f, want);
-    this.flights.update(inside ?? null, f, inside ? wallOf(inside) : '');
+    this.flights.update(inside ?? null, f, inside ? wallOf(inside) : '', inside ? this.baseOf(inside) : 0);
     // Through the door, not in it (IN_CUT); once in, out again as you reach the frame (IN_KEEP).
     const was = this.within && want === this.open;
     this.within = !!inside && (f > 0 || inset(inside, x, y) > (was ? IN_KEEP : IN_CUT));
@@ -359,7 +412,12 @@ export class Interiors {
       const gone = this.floor.group;
       this.ceilings = this.ceilings.filter((c) => c.parent !== gone);
       this.scene.remove(this.floor.group);
-      this.floor.group.traverse((o) => { if (o instanceof THREE.Mesh) (o.material as THREE.Material).dispose(); });
+      gone.traverse(o=>{
+        if(!(o instanceof THREE.Mesh))return;
+        if(o instanceof THREE.InstancedMesh)o.dispose();
+        const m=o.material as THREE.MeshLambertMaterial;
+        if(!isPaneMaterial(m)){m.map?.dispose();m.dispose();}
+      });
       this.floor = null;
     }
     const fl = i?.floors[f - 1];
@@ -377,17 +435,25 @@ export class Interiors {
     const cap = shaded(wallOf(i), CAP_SHADE);
     // The outer walls with the facade's windows through them, and a ceiling at eye level (render/floorShell.ts).
     const outer = windowedShell(this.city, i, fl, add, group, wallOf(i), cap);
-    for (const w of fl.walls) if (!outer.has(w)) { add(w.rect, 0, w.h, wallOf(i)); add(w.rect, w.h, 0.04, cap); }
+    for (const w of fl.walls) if (!outer.has(w) && !stairDivider(w)) { add(w.rect, 0, w.h, wallOf(i)); add(w.rect, w.h, 0.04, cap); }
     const ceiling = floorCeiling(fl, shaded(wallOf(i), 0.97));
     ceiling.visible = this.eyes;
     group.add(ceiling);
     this.ceilings.push(ceiling);
-    const whole = stockRoom(fl.use === 'flats' || fl.use === 'house' ? 'flats' : fl.use === 'storeroom' ? 'warehouse' : 'office', fl.rect, fl.props, add);
+    const type = fl.use==='wards'?'hospital':fl.use==='house'?'home':fl.use==='flats'?'flats':fl.use==='storeroom'?'warehouse':'office';
+    const whole = stockRoom(type, fl.rect, fl.props, add);
+    // A contrasting threshold on the corridor side of each real room.
+    for(const d of fl.doors){
+      const side=Math.abs(Math.cos(d.angle))>.5;
+      const w=side?.42:.68, depth=side?.68:.42;
+      add({x0:d.x-w,x1:d.x+w,y0:d.y-depth,y1:d.y+depth},.052,.012,
+        fl.use==='wards'?'#719d97':fl.use==='offices'?'#526878':'#936e4e');
+    }
     for (const p of fl.props) if (!whole.has(p)) for (const q of furnitureParts(p, fl.rect)) add(q.r, q.y, Math.max(0.05, q.h), shaded(PROP[p.kind], q.shade));
     box.build(group);
     this.scene.add(group);
     markBuilding(group, i.place.lot);
-    group.position.y=reliefOf(this.city)?.height(g0.x,g0.y)??0;
+    group.position.y=this.baseOf(i);
     this.floor = { key, group };
   }
 

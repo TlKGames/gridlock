@@ -52,7 +52,8 @@ for (const height of [courtRoom.wallH, 0]) {
   masses.forEach(({ bi }, j) => assert.equal(heights.getX(j), bi === courtRoom.building ? Math.fround(height) : 0));
 }
 const preview = new Set<number>();
-const leaves = new DoorLeaves(new THREE.Scene(), city, observer.doors, { play() {} }, {
+const scene=new THREE.Scene();
+const leaves = new DoorLeaves(scene, city, observer.doors, { play() {} }, {
   preview(k, on) { if (on) preview.add(k); else preview.delete(k); },
 });
 const camera = new THREE.PerspectiveCamera();
@@ -89,8 +90,17 @@ function move(offset: number, use: boolean, open: boolean) {
   draw();
   check(open);
 }
+function checkDirection(direction:number) {
+  const root=scene.children.find(o=>o.position.x===d.x && o.position.z===d.y);
+  assert(root && root.children.length===d.leaves);
+  for(const pivot of root.children){
+    const tip=new THREE.Vector3(1,0,0).applyQuaternion(pivot.quaternion);
+    assert(tip.z*direction>.95,'both hinged leaves should move away from the walker');
+  }
+}
 move(1.2, false, false);
 move(1.2, true, true);
+checkDirection(-1);
 move(0.01, false, true);
 move(0.01, true, true); // occupied threshold
 move(1.2, true, false);
@@ -112,6 +122,7 @@ draw();
 check(true);
 move(-1.2, true, false);
 move(-1.2, true, true);
+checkDirection(1);
 move(0.05, false, true);
 move(1.2, true, false);
 for (const control of [list.find(q => q.locked)!, list.find(q => q.k === d.k && q.f > 0)!, list.find(q => q.roof)!])
@@ -130,14 +141,48 @@ import { generateCity } from '../src/shared/world/city';
 import { defaultLandscape, generationFor } from '../src/shared/landscape';
 import { hasStreetShell, streetWindows } from '../src/client/render/streetWindows';
 import type { Rect } from '../src/shared/math';
-for (const version of [5, 6] as const) {
+import { facadePlan } from '../src/client/render/facadePlan';
+import { upperPlan } from '../src/client/render/floorShell';
+import { FLOOR_H, LEVEL_BAND } from '../src/shared/world/levels';
+import { touchesWalk } from '../src/client/render/brush';
+import { survey } from '../src/shared/world/roadSurface';
+for (const version of [5, 6, 7] as const) {
   const generation = { ...generationFor(0, {}, 'southwest')!, version };
   const town = generateCity(0, { landscape: { ...defaultLandscape(), generation } });
+  const builder=facadePlan(town);
+  let step=builder.next();
+  while(!step.done)step=builder.next();
+  const {texture,starts}=step.value, data=texture.image.data;
+  let upstairs=0;
+  for(const p of survey(town).walks.slice(0,100)){
+    const a=p.points[0],b=p.points[1];
+    assert(touchesWalk(p,(a.x+b.x)/2,(a.y+b.y)/2,.75));
+    assert(!touchesWalk(p,p.x1+2,p.y1+2,.75));
+  }
   let windows = 0;
   for (const i of town.interiors) {
     if (!hasStreetShell(town, i)) continue;
     const b = town.buildings[i.building];
     assert(massesFor(b, town.seed, i.building).every(m => m.h >= i.wallH), i.layout);
+    const start=starts.get(i.building);
+    assert(start && data[4*start]===i.floors.length);
+    const masses=massesFor(b,town.seed,i.building);
+    for(const fl of i.floors){
+      const dx=fl.f*LEVEL_BAND;
+      for(const [wall,openings] of upperPlan(fl)){
+        const q=wall.rect,h=q.x1-q.x0>q.y1-q.y0;
+        const face=h?(q.y0<fl.rect.y0?0:2):(q.x0<fl.rect.x0?3:1);
+        const index:number=4*(start+1+fl.f*4+face);
+        assert.equal(data[index+1],openings.length);
+        openings.forEach(({rect:r,sill,head},j)=>{
+          const at=4*(data[index]+j);
+          assert.deepEqual(Array.from(data.slice(at,at+4)),[h?r.x0-dx:r.y0,h?r.x1-dx:r.y1,sill,head].map(Math.fround));
+          const edge=[r.y0,r.x1-dx,r.y1,r.x0-dx][face];
+          assert(masses.some(m=>m.h>=fl.f*FLOOR_H+head && Math.abs(edge-[m.r.y0,m.r.x1,m.r.y1,m.r.x0][face])<.01));
+          upstairs++;
+        });
+      }
+    }
     const group = new THREE.Group();
     const boxes: { r: Rect; y: number; h: number }[] = [];
     const add = (r: Rect, y: number, h: number) => boxes.push({ r, y, h });
@@ -158,5 +203,7 @@ for (const version of [5, 6] as const) {
     panes.dispose();
   }
   assert(windows > 10000);
-  console.log('Street windows', version, windows);
+  assert(upstairs>10000);
+  texture.dispose();
+  console.log('Window geometry', version, windows, upstairs);
 }

@@ -12,6 +12,7 @@ export const GENERIC = new Set<string>(['home', 'flats', 'office', 'workshop', '
 /** What the shell hands the furnisher: the room's inside faces, the door, and how to place things. */
 export interface Kit {
   planned?:boolean;
+  spacious?:boolean;
   W: number; rearA?: number; doorA: number; ia0: number; ia1: number; iD: number;
   /** A partition (room height, or `wh`). */
   wall(a0: number, a1: number, d0: number, d1: number, wh?: number): void;
@@ -75,7 +76,15 @@ export function furnish(layout: GenericLayout, k: Kit): { counter: Spot; clerk: 
     // the kitchen and the bedroom meets it.
     const inLine = Math.max(k.ia0 + 1, Math.min(k.ia1 - 1, k.doorA)), off = GAP / 2 + T / 2 + 0.4;
     const through = k.rearA ?? (wide >= 8.5 && Math.abs(inLine - mid) < off ? mid + (inLine < mid ? -off : off) : inLine);
-    if (k.iD - split >= 2.6) across(split, [through]);
+    // Leave the living space open to the kitchen. Only the bedroom
+    // needs a full partition. Keep the garage passage clear.
+    if(k.spacious && k.rearA===undefined && wide>=8.5 && k.iD-split>=2.6) {
+      const a=through<mid?mid:k.ia0, b=through<mid?k.ia1:mid;
+      const gap=through<mid?a+1.12:b-1.12;
+      k.wall(a,gap-.61,split-T/2,split+T/2);
+      k.wall(gap+.61,b,split-T/2,split+T/2);
+      clear.push([gap-1,gap+1,split-1.25,split+1.25]);
+    } else if (k.iD - split >= 2.6 && !k.spacious) across(split, [through]);
     // The front room: a sofa on the wall away from the door, a coffee table, the television.
     const sofa = doorLeft ? [k.ia1 - 0.9, k.ia1 - 0.05] : [k.ia0 + 0.05, k.ia0 + 0.9];
     prop('couch', sofa[0], sofa[1], 1.0, Math.min(3.2, split - 0.8), 0.8);
@@ -86,7 +95,7 @@ export function furnish(layout: GenericLayout, k: Kit): { counter: Spot; clerk: 
     if (k.iD - split < 2.6) return { counter: inside, clerk: inside };
     // Behind: the kitchen on the doorway's side, the bedroom beside it.
     const kitchenLeft = through < mid;
-    if (wide >= 8.5) along(mid, split + T / 2, k.iD, (split + k.iD) / 2);
+    if (wide >= 8.5) along(mid, split + T / 2, k.iD, k.spacious&&k.rearA===undefined?undefined:(split + k.iD) / 2);
     const [k0, k1] = wide >= 8.5 ? (kitchenLeft ? [k.ia0, mid - T] : [mid + T, k.ia1]) : [k.ia0, k.ia1];
     if(k.planned && k.rearA===undefined && k1-k0>3.3){
       // A continuous kitchen run with the prep surface between appliances.
@@ -116,7 +125,13 @@ export function furnish(layout: GenericLayout, k: Kit): { counter: Spot; clerk: 
     prop('shelf', boxes[0], boxes[1], 1.2, 2.8, 1.5);
     // Only the actual circulation core may draw stairs. A decorative
     // flight in this lobby led to a solid ceiling on single-floor plans.
-    const corridor = lobby + 1.8;
+    const corridor = k.spacious ? Math.max(3.3,Math.min(5,k.iD-5.2)) : lobby+1.8;
+    // A single shared hall, with seating off the entry axis and direct
+    // apartment doors. No second, empty, fully enclosed vestibule.
+    if(k.spacious && wide>=7 && corridor>=3.8){
+      const edge=doorLeft?k.ia0+.06:k.ia1-.66;
+      prop('bench',edge,edge+.6,1.05,2.94,.48);
+    }
     if (k.iD - corridor < 5 || wide < 8) {
       // Narrow lots get a studio beyond the entry instead of an empty lobby.
       if(k.planned&&k.iD>=6.8&&wide>=5.3){
@@ -129,7 +144,7 @@ export function furnish(layout: GenericLayout, k: Kit): { counter: Spot; clerk: 
       }
       return { counter: inside, clerk: inside };
     }
-    across(lobby, [Math.max(k.ia0 + 1, Math.min(k.ia1 - 1, k.doorA))]);
+    if(!k.spacious) across(lobby, [Math.max(k.ia0 + 1, Math.min(k.ia1 - 1, k.doorA))]);
     const doors = [(k.ia0 + mid) / 2, (mid + k.ia1) / 2];
     across(corridor, doors);
     along(mid, corridor + T / 2, k.iD);
@@ -163,7 +178,7 @@ export function furnish(layout: GenericLayout, k: Kit): { counter: Spot; clerk: 
     }
     // Rows of desks, an aisle up from the door.
     for (let d = 4.2; d + 0.7 <= meeting - 1.2; d += 2.8) {
-      for (let a = k.ia0 + 0.6; a + 1.4 <= k.ia1 - 0.4; a += 2.6) {
+      for (let a = k.ia0 + 0.6; a + 1.4 <= k.ia1 - 0.4; a += k.spacious?3.15:2.6) {
         if (Math.abs(a + 0.7 - k.doorA) < 1.8) continue;
         prop('desk', a, a + 1.4, d, d + 0.7, 0.75);
         if(k.planned)prop('seat',a+.46,a+.94,d+.78,d+1.23,.45);

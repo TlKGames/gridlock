@@ -1,3 +1,4 @@
+import { facadePlan } from './facadePlan';
 import { fireEscapes } from '../../shared/world/fireEscapes';
 import { rainIndex } from './rainCover';
 import {reliefOf} from '../../shared/world/districtRelief';
@@ -104,14 +105,14 @@ function wallBases(m: Mass, group: Mass[]): number[] {
 type CityMass = Mass & { rear?: number; lot: number; owner: number; front: number; wallBases: number[]; door: number };
 
 /** Where the street door is along a mass's front wall (m from its start, the shader's `vAcross`):
- *  the lot's own door if it's on this mass, else the middle; -1 for none (an upper mass, a turned
+ *  the lot's own door only on the mass containing it; -1 for none (an upper mass, a turned
  *  building, a lot with no street front). */
 function doorAlong(m: Mass, lot: Lot | undefined): number {
   if (!lot || lot.front < 0 || m.base > 0.5 || m.o) return -1;
   const side = lot.front === 1 || lot.front === 3, r = m.r;
   const lo = side ? r.y0 : r.x0, hi = side ? r.y1 : r.x1;
   const at = lot.door ? (side ? lot.door.y : lot.door.x) : (lo + hi) / 2;
-  return at > lo + 0.9 && at < hi - 0.9 ? at - lo : (hi - lo > 3 ? (hi - lo) / 2 : -1);
+  return at > lo + 0.9 && at < hi - 0.9 ? at - lo : -1;
 }
 
 export class CityMeshes {
@@ -302,7 +303,9 @@ export class CityMeshes {
   /** One instanced mesh per map tile so off-screen blocks are culled (also from the shadow pass);
    *  a tile a step. */
   private *buildMasses(scene: THREE.Scene, masses: CityMass[], rng: Rng): Generator<void> {
-    const { mat, uniforms } = buildingMaterial();
+    const plan = yield* facadePlan(this.city);
+    const { mat, uniforms } = buildingMaterial(plan.texture);
+    mat.addEventListener('dispose',()=>plan.texture.dispose());
     this.uniforms = uniforms;
     const base = UNIT.box();
     const m4 = new THREE.Matrix4(), c = new THREE.Color();
@@ -311,7 +314,7 @@ export class CityMeshes {
       const n = group.length;
       const geo = base.clone();
       const wall = new Float32Array(n * 3), roof = new Float32Array(n * 3), win = new Float32Array(n * 4);
-      const pads = new Float32Array(n), rear = new Float32Array(n), bases = new Float32Array(n * 4), door = new Float32Array(n * 4);
+      const rooms = new Float32Array(n*2), pads = new Float32Array(n), rear = new Float32Array(n), bases = new Float32Array(n * 4), door = new Float32Array(n * 4);
       const mesh = new THREE.InstancedMesh(geo, mat, n);
       group.forEach((ms, i) => {
         const r = ms.r, o = ms.o;
@@ -320,7 +323,9 @@ export class CityMeshes {
           xa.set(o.ux, 0, o.uy); za.set(-o.uy, 0, o.ux);
           m4.makeBasis(xa, ya, za).scale(sv.set(o.hl * 2, ms.h - ms.base, o.hw * 2)).setPosition(o.cx, ms.base, o.cy);
         } else m4.makeScale(r.x1 - r.x0, ms.h - ms.base, r.y1 - r.y0).setPosition((r.x0 + r.x1) / 2, ms.base, (r.y0 + r.y1) / 2);
-        pads[i]=reliefOf(this.city)?.height(m4.elements[12],m4.elements[14])??0;
+        rooms[i*2+1]=plan.starts.get(ms.owner)??0;
+        const plot=this.city.buildings[ms.owner]?.rect??r;
+        pads[i]=reliefOf(this.city)?.height((plot.x0+plot.x1)/2,(plot.y0+plot.y1)/2)??0;
         m4.elements[13]+=pads[i];
         mesh.setMatrixAt(i, m4);
         if (ms.owner >= 0) ownInstance(ms.owner, mesh, i, m4);
@@ -333,7 +338,7 @@ export class CityMeshes {
         door[i * 4] = ms.door;
         rear[i] = ms.rear ?? 0;
       });
-      geo.setAttribute('aRoomH',new THREE.InstancedBufferAttribute(new Float32Array(n),1));
+      geo.setAttribute('aRoomH',new THREE.InstancedBufferAttribute(rooms,2));
       geo.setAttribute('aPad',new THREE.InstancedBufferAttribute(pads,1));
       geo.setAttribute('aRear', new THREE.InstancedBufferAttribute(rear, 1));
       geo.setAttribute('aDoor', new THREE.InstancedBufferAttribute(door, 4));

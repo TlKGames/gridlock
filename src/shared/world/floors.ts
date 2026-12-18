@@ -29,7 +29,7 @@ const MIN_ROOM = 2.2;
 
 /** What a building's floors are: its plates (index f - 1), each floor's use, its stairwell's plan,
  *  whether it has an elevator, and whether its top floor is a house's (no stairs on up). */
-export interface FloorsPlan { plates: Plate[]; uses: StoreyUse[]; stairs: StairPlan; lift: boolean; cap: boolean }
+export interface FloorsPlan { spacious?: boolean; plates: Plate[]; uses: StoreyUse[]; stairs: StairPlan; lift: boolean; cap: boolean }
 
 /** The corridor beside a stairwell, on its door's side (across, from c0 to c1). */
 export function corridorOf(s: StairPlan): [number, number] {
@@ -61,7 +61,9 @@ export function upperFloors(
     const well = stairwell(s, f, n, (a0, a1, e0, e1) => lift(rect(a0, a1, e0, e1)), on, inward, wall, prop, plan.cap);
     if (plan.lift) prop('lift', am - LIFT_W / 2, am + LIFT_W / 2, liftE - LIFT_D, liftE, WALL_H);
     // The corridor beside the core, front to back; the rooms either side of it.
-    const [c0, c1] = corridorOf(s).map((c) => Math.max(P.a0, Math.min(P.a1, c))) as [number, number];
+    const corridor = corridorOf(s);
+    if(plan.spacious && P.a1-P.a0>=12) corridor[s.door>0?1:0]+=s.door*.6;
+    const [c0, c1] = corridor.map((c) => Math.max(P.a0, Math.min(P.a1, c))) as [number, number];
     const left = s.door > 0;
     const coreFront = plan.lift ? liftE - LIFT_D - LIFT_WAIT : s.d0 - T;
     // Stairwell side: in front of the core, and behind it where the plate's deeper.
@@ -78,24 +80,25 @@ export function upperFloors(
     let k = 0;
     for (const z of zones) {
       const [s0, s1] = z.s, [e0, e1] = z.e;
-      if (s1 - s0 < MIN_ROOM || e1 - e0 < 2.4) continue;
+      if (s1 - s0 < (plan.spacious?2.85:MIN_ROOM) || e1 - e0 < (plan.spacious?3.15:2.4)) continue;
       // Which side the corridor's on, and the wall along it.
       const corr = (left ? z.s === sideB : z.s === sideA) ? s0 : s1, outer = corr === s0 ? s1 : s0;
       const ws: [number, number] = corr === s0 ? [s0 - T, s0] : [s1, s1 + T];
       // Closing the zone off at its ends where they're not the shell.
       if (e0 > P.d0 + 0.01) wall(s0, s1, e0 - T, e0);
       if (e1 < P.d1 - 0.01) wall(s0, s1, e1, e1 + T);
-      const len = unitLength(use, Math.abs(outer - corr));
+      const len = unitLength(use, Math.abs(outer - corr)) * (plan.spacious ? 1.22 : 1);
+      const gap = plan.spacious ? (use==='offices'||use==='wards'?1.68:1.22) : DOOR;
       const count = Math.max(1, Math.round((e1 - e0) / len)), step = (e1 - e0) / count;
       for (let u = 0; u < count; u++) {
         const u0 = e0 + u * step, u1 = u0 + step, dm = (u0 + u1) / 2;
-        wall(ws[0], ws[1], u0, dm - DOOR / 2);
-        wall(ws[0], ws[1], dm + DOOR / 2, u1);
+        wall(ws[0], ws[1], u0, dm - gap / 2);
+        wall(ws[0], ws[1], dm + gap / 2, u1);
         if (u > 0) wall(s0, s1, u0 - T / 2, u0 + T / 2);
         const dir = Math.sign(outer - corr);
         const outside = on(corr - dir * 0.6, dm), inside = on(corr + dir * 0.6, dm);
         doors.push({ x: outside.x, y: outside.y, angle: Math.atan2(inside.y - outside.y, inside.x - outside.x) });
-        furnishUnit(use, { corr, outer, u0, u1, door: dm, k: k++, f, n, wall, prop });
+        furnishUnit(use, { spacious:plan.spacious, corr, outer, u0, u1, door: dm, k: k++, f, n, wall, prop });
       }
     }
     const at = on(am, waitD);

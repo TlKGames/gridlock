@@ -1,3 +1,4 @@
+import { PLAN_GLSL } from './facadePlan';
 // Lambert material for instanced building masses: per-instance wall/roof colors, procedural
 // facades (window grid, frames, floor bands, storefronts) that light up at night, and roof
 // surfaces (gravel/tar for flat roofs, corrugated metal for industrial ones).
@@ -11,25 +12,30 @@ import { SEASON_GLSL, seasonUniforms } from './seasonLook';
 
 export interface BuildingUniforms { uNight: { value: number } }
 
-export function buildingMaterial(): { mat: THREE.MeshLambertMaterial; uniforms: BuildingUniforms } {
+export function buildingMaterial(plan?: THREE.DataTexture): { mat: THREE.MeshLambertMaterial; uniforms: BuildingUniforms } {
   const uniforms: BuildingUniforms = { uNight: { value: 0 } };
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
   // Before glass and tar (WORLD.modern off): board roofs, clapboard, small sash windows, lamplight.
   if (!WORLD.modern) mat.defines = { OLD_ERA: '' };
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uNight = uniforms.uNight;
+    sh.uniforms.uPlan = {value:plan??null};
     seasonUniforms(sh);
     // Interpolating the per-building seed can change the window hash within a single pane.
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
-        attribute vec3 aWall; attribute vec3 aRoof; attribute vec4 aWin; attribute vec4 aWallBases; attribute vec4 aDoor; attribute float aRear; attribute float aPad; attribute float aRoomH; flat varying float vRoomH;
+        attribute vec3 aWall; attribute vec3 aRoof; attribute vec4 aWin; attribute vec4 aWallBases; attribute vec4 aDoor; attribute float aRear; attribute float aPad; attribute vec2 aRoomH; flat varying vec3 vPlan;
         varying vec3 vWall; varying vec3 vRoof; flat varying vec3 vWin; varying vec3 vGW; varying vec3 vGN;
         varying float vAcross; flat varying vec4 vFace; flat varying vec4 vEntry; flat varying float vSeed;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vRoomH = aRoomH; vWall = aWall; vRoof = aRoof; vEntry = aDoor; vSeed = aWin.y;
+        vWall = aWall; vRoof = aRoof; vEntry = aDoor; vSeed = aWin.y;
         bool side = abs(normal.x) > 0.5;
         int face = side ? (normal.x > 0.0 ? 1 : 3) : (normal.z > 0.0 ? 2 : 0);
         vWin = vec3(aWin.x, aWin.y + float(face) * 13.0, aWin.z);
+        // Give the outer skin a small stand-off from the interior finish.
+        if (aRoomH.y>0. && abs(normal.y)<.5)
+          transformed += normal * .009 / max(.01,length(mat3(instanceMatrix)*normal));
+        vPlan = vec3(aRoomH,float(face));
         float width = side ? instanceMatrix[2].z : instanceMatrix[0].x;
         vAcross = ((side ? position.z : position.x) + 0.5) * width;
         vFace = vec4(width, instanceMatrix[3].y + instanceMatrix[1].y - aPad, aWallBases[face], float(face) == aWin.w ? 1.0 : 0.0);
@@ -42,7 +48,7 @@ export function buildingMaterial(): { mat: THREE.MeshLambertMaterial; uniforms: 
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         ${SEASON_GLSL}
-        uniform float uNight; flat varying float vRoomH;
+        uniform float uNight; ${PLAN_GLSL}
         varying vec3 vWall; varying vec3 vRoof; flat varying vec3 vWin; varying vec3 vGW; varying vec3 vGN;
         varying float vAcross; flat varying vec4 vFace; flat varying vec4 vEntry; flat varying float vSeed;
         float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -59,9 +65,9 @@ export function buildingMaterial(): { mat: THREE.MeshLambertMaterial; uniforms: 
           // How fine a wall's texture can be here before it shimmers (derivatives outside any branch).
           float aaU = 1.0 - smoothstep(0.012, 0.035, fwidth(abs(vGN.x) > 0.5 ? vGW.z : vGW.x));
           float aaV = 1.0 - smoothstep(0.012, 0.035, fwidth(vGW.y));
-          // The furnished ground floor now supplies the actual envelope.
-          // Keep all floors above, even on overlapping tower masses.
-          if (!roof && vRoomH > 0.0 && vGW.y < vRoomH) discard;
+          // Behind a transparent aperture, never draw the other side of
+          // a split mass or the nested shaft inside a tower podium.
+          if (!roof && vPlan.x>0.0 && vFace.z>vGW.y) discard;
           float vDoor = vEntry.x;
           // Only the live door's own front face, between its hinges and below its lintel.
           if ((vFace.w > 0.5 || vEntry.z < 0.0) && vGW.y < vEntry.w && abs(vAcross - vEntry.y) < abs(vEntry.z)) discard;
@@ -99,7 +105,7 @@ export function buildingMaterial(): { mat: THREE.MeshLambertMaterial; uniforms: 
             float bayWidth = vFace.x / bays;
             float bay = vAcross / bayWidth;
             float paneWidth = min(kind > 1.5 ? 1.3 : 1.65, bayWidth - 0.9);
-            float floorH = kind > 1.5 ? min(2.8, vFace.y) : ${FLOOR_H};
+            float floorH = kind > 1.5 && vPlan.y==0. ? min(2.8, vFace.y) : ${FLOOR_H};
             vec2 cell = vec2(floor(bay), floor(v / floorH));
             vec2 f = vec2(0.5 + (fract(bay) - 0.5) * bayWidth / max(0.1, paneWidth), fract(v / floorH));
             float bottom = cell.y * floorH;
@@ -124,8 +130,43 @@ export function buildingMaterial(): { mat: THREE.MeshLambertMaterial; uniforms: 
             // Lamplight: oil lamps, all warm.
             float lit = step(0.5, h21(cell + vWin.y * 7.0)) * inWin * wins * (1.0 - muntin);
             vec3 warm = mix(vec3(1.0, 0.66, 0.3), vec3(1.0, 0.74, 0.4), h21(cell * 1.3));
+            gWindowGlow = warm * lit * uNight * 0.85;
           #else
             // What the wall is made of (buildingFinish.ts), and floor bands.
+            int row = int(floor(max(0.0,v)/${FLOOR_H}));
+            int first = int(vPlan.y);
+            vec2 header=planAt(first).xy;
+            if(first>0 && header.x==0.0 && v<header.y)row=0;
+            if(first>0 && row<=int(header.x)){
+              vec2 index=planAt(first+1+4*row+int(vPlan.z)).xy;
+              float localY=v-float(row)*${FLOOR_H};
+              // Both halves of a stepped roof share one continuous finish.
+              float seed=float(first);
+              col=wallFinish(vWall,finishOf(vWall,seed,kind),u,v,u,seed,vFace.y,aaU,aaV);
+              col*=1.0-.17*step(v,.28);
+              for(int j=0;j<int(index.y);j++){
+                vec4 slot=planAt(int(index.x)+j);
+                float dx=min(u-slot.x,slot.y-u);
+                if(dx<-.055)continue;
+                bool door=slot.z<0.;
+                float dy=min(localY-max(slot.z,0.),slot.w-localY);
+                if(dy<-.055)continue;
+                bool pair=door && mod(-slot.z,2.)>.5;
+                float center=abs(u-.5*(slot.x+slot.y));
+                if(min(dx,dy)<0.){col=vec3(.16,.17,.18);break;}
+                if(vPlan.x>0.) discard;
+                bool bar=(door?pair:slot.y-slot.x>(row==0?1.5:1.8))&&center<.04;
+                bool wood=door && slot.z> -4.;
+                col=wood?vec3(.19,.085,.038):vec3(.096,.145,.18);
+                if(min(dx,dy)<.065||bar)col=wood?vec3(.09,.045,.022):vec3(.27,.28,.27);
+                else if(!wood)gWindowGlow=vec3(.34,.23,.12)*uNight;
+                break;
+              }
+            }else if(first>0 && (kind>1.5 || v < ${FLOOR_H}+1.4)){
+              // The short band above a single-storey room is not a storefront.
+              float seed=float(first);
+              col=wallFinish(vWall,finishOf(vWall,seed,kind),u,v,u,seed,vFace.y,aaU,aaV);
+            }else{
             float fin = finishOf(vWall, vSeed, kind);
             col = wallFinish(col, fin, u, v, vAcross, vSeed, vFace.y, aaU, aaV);
             vec3 wallTex = col;
@@ -146,8 +187,9 @@ export function buildingMaterial(): { mat: THREE.MeshLambertMaterial; uniforms: 
             ${WINDOW_TRIM}
             ${FACADE_TOP}
             ${STREET_FLOOR}
-          #endif
             gWindowGlow = warm * lit * uNight * 0.85;
+            }
+          #endif
             col *= mix(0.6, 1.0, smoothstep(0.0, 3.5, v));
           }
           // Snow lying on the roof (seasonLook.ts).

@@ -40,7 +40,7 @@ const hit = (a: Rect, b: Rect) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a
 interface Gap { ax: 'x' | 'y'; c0: number; c1: number; s0: number; s1: number }
 
 /** The gaps in a room's runs of wall a person walks through (render/wallDetails.ts doorways). */
-function gaps(walls: Box[], vault?: Rect): Gap[] {
+export function gaps(walls: Box[], vault?: Rect): Gap[] {
   const runs = new Map<string, { ax: 'x' | 'y'; c0: number; c1: number; s: [number, number][] }>();
   for (const { rect: r } of walls) {
     const alongX = r.x1 - r.x0 >= r.y1 - r.y0, ax = alongX ? 'y' : 'x';

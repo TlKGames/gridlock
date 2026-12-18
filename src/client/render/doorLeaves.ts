@@ -1,10 +1,10 @@
+import { reliefOf } from '../../shared/world/districtRelief';
 // The doors (world/doors.ts) drawn round you, swinging as world/doorState.ts says: open quickly as
-// someone walks into one (away from them; a street door always inward), shut more slowly after,
+// someone walks into one (away from them, including street doors), shut more slowly after,
 // settling on the latch. Their sounds are recordings (audio/sound.ts door_*): the latch going as
 // one opens, the leaf meeting the frame as it shuts, a locked one rattling in its frame when a
 // player tries it.
 import * as THREE from 'three';
-import type { Rect } from '../../shared/math';
 import type { City } from '../../shared/world/cityTypes';
 import type { Door } from '../../shared/world/doors';
 import { DoorWorld } from '../../shared/world/doorState';
@@ -20,9 +20,8 @@ import { leaf, lookOf, paintOf } from './doorStyle';
 const NEAR = 40, OPEN = Math.PI * 0.53, OPEN_RATE = 9, SHUT_RATE = 4.2, RATTLE = 0.35;
 const WALL = '#e8e4da';
 
-/** `t` how far open (0..1) and `v` how fast it's going; `side` the way it last swung. `inside`: for a
- *  door in the building's outer wall (the street door), the way in (±1 along n), else 0. */
-interface Drawn { d: Door; root: THREE.Group; leaves: THREE.Group[]; t: number; v: number; shake: number; side: number; inside: number; cut: boolean }
+/** `t` how far open (0..1) and `v` how fast it's going; `side` the way it last swung. */
+interface Drawn { d: Door; root: THREE.Group; leaves: THREE.Group[]; t: number; v: number; shake: number; side: number; cut: boolean }
 
 export interface DoorSounds { play(voice: string, x: number | null, y: number | null): void }
 
@@ -48,7 +47,9 @@ export class DoorLeaves {
     const paint = paintOf(INTERIOR_PLANS[i.layout]?.wall ?? WALL);
     const root = new DoorRoot(), leaves: THREE.Group[] = [];
     const g = groundOf(d.x, d.y);
-    root.position.set(g.x, d.z, g.y);
+    const r=this.city.buildings[i.building]?.rect??i.room;
+    const base=reliefOf(this.city)?.height((r.x0+r.x1)/2,(r.y0+r.y1)/2)??0;
+    root.position.set(g.x, base+d.z, g.y);
     const w = d.leaves === 2 ? d.half : d.half * 2;
     const key = [look, w, d.h, look === 'panel' ? paint : ''].join('/');
     let template = this.templates.get(key);
@@ -66,9 +67,8 @@ export class DoorLeaves {
       leaves.push(pivot);
     }
     this.scene.add(root);
-    const inside = outerWall(d, i.room);
-    const out: Drawn = { d, root, leaves, t: this.doors.swing[d.id] ? 1 : 0, v: 0, shake: 0, side: 1, inside, cut: false };
-    out.side = this.way(out) || inside || 1;
+    const out: Drawn = { d, root, leaves, t: this.doors.swing[d.id] ? 1 : 0, v: 0, shake: 0, side: 1, cut: false };
+    out.side = this.way(out) || 1;
     this.pose(out);
     return out;
   }
@@ -76,7 +76,7 @@ export class DoorLeaves {
   /** Leaves at the door's openness (0 shut, 1 open), the way it swung. */
   private pose(o: Drawn): void {
     const { d } = o, s = o.side;
-    const a = Math.abs(o.t) * OPEN + Math.sin(o.shake * 70) * o.shake * 0.08;
+    const a = o.t * OPEN + Math.sin(o.shake * 70) * o.shake * 0.08;
     o.leaves.forEach((p, k) => {
       // Shut, the leaf runs from its hinge along the wall toward the middle; open, out along n.
       const along = k === 0 ? 1 : -1, c = Math.cos(a), sn = Math.sin(a) * s;
@@ -154,18 +154,16 @@ export class DoorLeaves {
     return hit >= 0;
   }
 
-  /** The way an open door swings (0 shut): the way the walker pushed it (world/doorState.ts), but a
-   *  door in the outer wall always opens into the building. */
+  // Both leaves follow the same signed push broadcast to every observer.
   private way(o: Drawn): number {
-    const s = this.doors.swing[o.d.id];
-    return s && o.inside ? o.inside : s;
+    return this.doors.swing[o.d.id];
   }
 
   private step(o: Drawn, dt: number): void {
     const swing = this.way(o), open = swing !== 0, target = open ? 1 : 0, was = o.t;
     if (open && was === 0) this.sound.play('door_open', o.d.x, o.d.y);
     // Swung back the other way before it had shut: it goes through shut to the other side.
-    if (open && swing !== o.side) { if (o.t > 0.05) { o.t = -o.t; o.v = -o.v; } o.side = swing; }
+    if (open && swing !== o.side) { o.t = -o.t; o.v = -o.v; o.side = swing; }
     // A spring toward where it's going: briskly open, slower shut, a little bounce on the stop.
     const k = open ? OPEN_RATE : SHUT_RATE;
     o.v += (k * k * (target - o.t) - 2 * 0.7 * k * o.v) * dt;
@@ -178,13 +176,4 @@ export class DoorLeaves {
     o.shake = Math.max(0, o.shake - dt);
     this.pose(o);
   }
-}
-
-/** A street-floor door with the room on one side only: the way in (±1 along n). Otherwise 0. */
-function outerWall(d: Door, room: Rect): number {
-  if (d.f !== 0 || d.roof) return 0;
-  const nx = -d.uy, ny = d.ux, k = Math.max(0.6, d.thick);
-  const at = (s: number) => d.x + nx * k * s > room.x0 && d.x + nx * k * s < room.x1 && d.y + ny * k * s > room.y0 && d.y + ny * k * s < room.y1;
-  const plus = at(1), minus = at(-1);
-  return plus === minus ? 0 : plus ? 1 : -1;
 }

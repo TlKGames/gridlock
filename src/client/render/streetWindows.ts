@@ -37,13 +37,15 @@ export function hasStreetShell(city:City,i:Interior){
   return WORLD.modern&&!!b&&!i.model&&!b.obb&&!b.gen&&!(b.kind==='house'&&ZONES[city.lots[b.lot]?.zone]?.lot.models);
 }
 const touches=(a:Rect,b:Rect,m:number)=>a.x0<b.x1+m&&a.x1>b.x0-m&&a.y0<b.y1+m&&a.y1>b.y0-m;
-export function streetWindows(city:City,i:Interior,group:THREE.Group,paint:Add,add:Add,inner:string){
-  const done=new Set<Box>(),holes:Rect[]=[];
-  if(!hasStreetShell(city,i))return {done,holes};
+export type Opening = { rect: Rect; sill: number; head: number };
+export function streetPlan(city:City,i:Interior):Map<Box,Opening[]> {
+  const walls = new Map<Box,Opening[]>();
+
+  if(!hasStreetShell(city,i))return walls;
   const b=city.buildings[i.building],r=b.rect;
   const style=styles[i.layout]??(i.layout.startsWith('stripclub')?privateRoom:civic);
   const ladder=fireEscapes(city).find(l=>l.bi===i.building);
-  const panes=new Batch(unit,glass,{cast:false,receive:false});
+
   for(const w of i.walls){
     if(w.glass)continue;
     const q=w.rect,h=q.x1-q.x0>q.y1-q.y0;
@@ -53,21 +55,36 @@ export function streetWindows(city:City,i:Interior,group:THREE.Group,paint:Add,a
     const edge=h?(neg?r.y0:r.y1):(neg?r.x0:r.x1);
     const front=Math.abs((h?i.place.y:i.place.x)-edge)<1.2;
     const span=(a:number,z:number)=>h?{...q,x0:a,x1:z}:{...q,y0:a,y1:z};
-    const solid=(piece:Rect,y:number,height:number)=>{
-      paint(piece,y,height,inner);
-      const outer=neg?edge-.006:edge-.03;
-      add(h?{...piece,y0:outer,y1:outer+.036}:{...piece,x0:outer,x1:outer+.036},y,height,b.wall);
-    };
+    const openings:Opening[]=[];
+    walls.set(w,openings);
     const sill=style.sill,head=Math.min(i.wallH-.28,style===high?3.45:2.42);
     const count=style.frontOnly&&!front?0:Math.max(1,Math.round((hi-lo)/style.pitch));
     const pitch=(hi-lo)/Math.max(1,count),width=Math.min(style.width,pitch-.96);
-    let at=lo;
+
     for(let j=0;j<count&&width>=.78&&head-sill>.42;j++){
       const mid=lo+(j+.5)*pitch,a=mid-width/2,z=mid+width/2,p=span(a,z);
       if(ladder&&touches(p,{x0:ladder.at.x,x1:ladder.at.x,y0:ladder.at.y,y1:ladder.at.y},.58))continue;
       if(i.walls.some(other=>other!==w&&touches(p,other.rect,.14))||
          i.props.some(o=>(o.h+(o.on??0)>sill||o.kind==='stairs'||o.kind==='step')&&touches(p,o.rect,.27))||
          (i.vault&&touches(p,i.vault.room,.35)))continue;
+      openings.push({rect:p,sill,head});
+    }
+  }
+  return walls;
+}
+
+export function streetWindows(city:City,i:Interior,group:THREE.Group,paint:Add,add:Add,inner:string){
+  const done=new Set<Box>(),holes:Rect[]=[];
+  const panes=new Batch(unit,glass,{cast:false,receive:false});
+  const style=styles[i.layout]??(i.layout.startsWith('stripclub')?privateRoom:civic);
+  for (const [w,openings] of streetPlan(city,i)) {
+    const q=w.rect,h=q.x1-q.x0>q.y1-q.y0;
+    const lo=h?q.x0:q.y0,hi=h?q.x1:q.y1;
+    const span=(a:number,z:number)=>h?{...q,x0:a,x1:z}:{...q,y0:a,y1:z};
+    const solid=(piece:Rect,y:number,height:number)=>paint(piece,y,height,inner);
+    let at=lo;
+    for(const {rect:p,sill,head} of openings){
+      const a=h?p.x0:p.y0,z=h?p.x1:p.y1,width=z-a,mid=(a+z)/2;
       solid(span(at,a),0,i.wallH);
       solid(p,0,sill);solid(p,head,i.wallH-head);
       add(p,sill,.065,style.trim);add(p,head-.065,.065,style.trim);

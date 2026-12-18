@@ -87,7 +87,7 @@ export class DoorWorld {
       const reach = r + 0.12 + Math.abs(vn) * LEAD;
       if (Math.abs(across) > reach || (!inIt && across * vn >= 0) || Math.abs(vn) < 0.1 && !inIt) return;
       if (d.locked && !key) { this.rattled = d.id; return; }
-      this.open(d.id, across < 0 ? 1 : -1);
+      this.open(d.id, (Math.abs(vn) > .1 ? vn > 0 : across < 0) ? 1 : -1);
     });
   }
 

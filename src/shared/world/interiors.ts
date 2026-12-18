@@ -181,7 +181,7 @@ function buildRoom(place: Place, property: boolean, building: number, lot: Lot, 
   const front = F.inward + Math.PI; // facing the street
   if (generic) {
     const spots = furnish(layout as GenericLayout, {
-      planned:lot.building!.planned, W: F.W, doorA, rearA, ia0, ia1, iD, inward: F.inward, front,
+      planned:lot.building!.planned, spacious:lot.building!.spacious, W: F.W, doorA, rearA, ia0, ia1, iD, inward: F.inward, front,
       wall: (s0, s1, e0, e1, wh) => wall(s0, s1, e0, e1, wh ?? WALL_H), prop,
       at: (a, d, face) => ({ ...F.point(a, d), angle: face }),
     });
@@ -232,7 +232,7 @@ function buildRoom(place: Place, property: boolean, building: number, lot: Lot, 
     const tower = layout === 'tower';
     const plates = storeyPlates(lot.building!, building, seed, F.point), core = corePlate(plates);
     const cm = core ? (core.a0 + core.a1) / 2 : am;
-    const plan = stairPlan(core?.a0 ?? ia0, core?.a1 ?? ia1, core?.d1 ?? iD, cm - CORR / 2, cm + CORR / 2);
+    const plan = stairPlan(core?.a0 ?? ia0, core?.a1 ?? ia1, core?.d1 ?? iD, cm - CORR / 2, cm + CORR / 2, lot.building!.spacious);
     const n = plan ? plates.length : 0;
     const stairs = plan ? stairwell(plan, 0, n, F.rect, F.point, F.inward, (s0, s1, e0, e1, wh) => wall(s0, s1, e0, e1, wh), prop) : undefined;
     if (plan && plan.d1 < iD - 0.01) wall(plan.a0 - T, plan.a1 + T, plan.d1, plan.d1 + T, WALL_H);

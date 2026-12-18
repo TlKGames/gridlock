@@ -13,6 +13,12 @@ import type { City } from './cityTypes';
 import type { Interior, PropKind, Spot } from './interiors';
 import { FLOOR_H, LEVEL_BAND } from './levels';
 
+export const DIVIDER_H = .96;
+export function stairDivider(w:{rect:Rect;h:number}){
+  const r=w.rect;
+  return w.h===DIVIDER_H && Math.abs(Math.min(r.x1-r.x0,r.y1-r.y0)-2*RAIL)<.001;
+}
+
 export interface Stairwell {
   f: number;
   /** Inside the stairwell's walls (on its floor's strip, world/levels.ts). */
@@ -64,17 +70,20 @@ const SIGN = 0.4;
  *  (c0..c1, the lines the units' corridor walls stand on), at the back. Left of the corridor with
  *  the lobby's front 4.6 m clear when there's room; in a small block, a compact one on whichever side
  *  fits. Null only when the room can't take a stairwell at all. */
-export function stairPlan(ia0: number, ia1: number, iD: number, c0: number, c1: number): StairPlan | null {
-  const d1 = iD, d0 = iD - SD;
-  const left = { a0: c0 - T - SW, a1: c0 - T, d0, d1, door: 1 as const };
+export function stairPlan(ia0: number, ia1: number, iD: number, c0: number, c1: number, spacious=false): StairPlan | null {
+  // Two wider runs and a deeper turn when the lobby can spare the space.
+  const width = spacious && ia1-ia0>=10 ? 3.2 : SW;
+  const depth = spacious && iD>=10.8 ? 5.5 : SD;
+  const d1 = iD, d0 = iD - depth;
+  const left = { a0: c0 - T - width, a1: c0 - T, d0, d1, door: 1 as const };
   if (left.a0 - T >= ia0 + 0.6 && d0 - T >= 4.8) return left;
   // Compact: just room in front of it for the door and the landing.
   if (d0 - T < 1.4) return null;
   if (left.a0 - T >= ia0 + 0.2) return left;
-  const right = { a0: c1 + T, a1: c1 + T + SW, d0, d1, door: -1 as const };
+  const right = { a0: c1 + T, a1: c1 + T + width, d0, d1, door: -1 as const };
   if (right.a1 + T <= ia1 - 0.2) return right;
   // A narrow block: against its side wall, the door onto the middle of the floor.
-  const side = { a0: ia0, a1: ia0 + SW, d0, d1, door: 1 as const };
+  const side = { a0: ia0, a1: ia0 + width, d0, d1, door: 1 as const };
   if (side.a1 + T + 1.0 <= ia1) return side;
   return null;
 }
@@ -93,7 +102,8 @@ export function stairwell(
   prop: (kind: PropKind, a0: number, a1: number, d0: number, d1: number, h: number) => void,
   cap = false,
 ): Stairwell {
-  const { a0, a1, d0, d1 } = s, am = (a0 + a1) / 2, f0 = d0 + LANDING, dm = d1 - HALF;
+  const { a0, a1, d0, d1 } = s, am = (a0 + a1) / 2, wide = d1-d0 > SD+.1,
+    f0 = d0 + (wide ? 1.8 : LANDING), dm = d1 - (wide ? 1.32 : HALF);
   // Stairs to the roof from a ground floor alone have no turn: the flight up ends at the roof door.
   const turn = !(f === 0 && f === n);
   // Walls: the front, the far side, and the corridor side with the door onto the landing. The back
@@ -102,9 +112,10 @@ export function stairwell(
   const [blind0, blind1, door0, door1] = s.door > 0 ? [a0 - T, a0, a1, a1 + T] : [a1, a1 + T, a0 - T, a0];
   wall(blind0, blind1, d0, d1, WALL_H);
   wall(door0, door1, d0, d0 + 0.25, WALL_H);
-  wall(door0, door1, d0 + 0.25 + DOOR, d1, WALL_H);
-  // The wall between the flights, up to the ceiling, stopping short of the back for the half-landing.
-  wall(am - RAIL, am + RAIL, f0, turn ? dm : d1, WALL_H);
+  wall(door0, door1, d0 + 0.25 + (wide ? 1.48 : DOOR), d1, WALL_H);
+  // Collision spine under the open rail. The handrails and pickets follow
+  // the rising treads, leaving the turn unobstructed.
+  wall(am - RAIL, am + RAIL, f0, turn ? dm : d1, DIVIDER_H);
   // The flight up is on the side away from the door on every floor (stacked, as real stairs are);
   // the flight down beside it.
   const [u0, u1]: [number, number] = s.door > 0 ? [a0, am - RAIL] : [am + RAIL, a1];
@@ -120,7 +131,7 @@ export function stairwell(
   const d = unit(land, back);
   const sign = (a: [number, number], up: boolean): StairSign => ({ ...point((a[0] + a[1]) / 2, f0 - SIGN), d, up });
   return {
-    signs: f > 0 ? [sign([u0, u1], true), sign([w0, w1], false)] : [sign([u0, u1], true)],
+    signs: capped ? [sign([w0,w1],false)] : f > 0 ? [sign([u0, u1], true), sign([w0, w1], false)] : [sign([u0, u1], true)],
     out: unit(land, toward),
     f, rect: rect(a0, a1, d0, d1),
     up: rect(u0, u1, dm, d1),

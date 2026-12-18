@@ -1,3 +1,4 @@
+import { reliefOf } from '../../shared/world/districtRelief';
 // In a stairwell (world/stairs.ts), everything but the stairwell is grayed out: a flat gray veil
 // drawn over the whole view, with a hole cut where the stairwell is. It's laid at the stairwell's
 // wall tops so the hole lines up with its walls from the overhead camera, and drawn last without a
@@ -14,9 +15,9 @@ export class StairShade {
   private mesh: THREE.Mesh;
   private on: Stairwell | null = null;
 
-  constructor(scene: THREE.Scene, city: City) {
+  constructor(scene: THREE.Scene, private city: City) {
     this.index = new StairIndex(city);
-    const mat = new THREE.MeshBasicMaterial({ color: '#7d8186', transparent: true, opacity: 0.78, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
+    const mat = new THREE.MeshBasicMaterial({ color: '#7d8186', transparent: true, opacity: 0.32, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
     this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat);
     this.mesh.renderOrder = 999;
     this.mesh.visible = false;
@@ -45,6 +46,6 @@ export class StairShade {
     const geo = new THREE.ShapeGeometry(outer).rotateX(Math.PI / 2);
     this.mesh.geometry.dispose();
     this.mesh.geometry = geo;
-    this.mesh.position.y = s.f * FLOOR_H + WALL_H;
+    this.mesh.position.y = s.f * FLOOR_H + WALL_H + (reliefOf(this.city)?.height(x,y)??0);
   }
 }

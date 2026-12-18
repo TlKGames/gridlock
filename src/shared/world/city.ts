@@ -36,7 +36,7 @@ import { generatedPlaces } from './placeLooks';
 import { fountainObstacles } from './parkLayout';
 import { rinkObstacles } from './rinks';
 import { buildInterior, interiorsOf, type Interior } from './interiors';
-import { floorOf, LEVEL_BAND } from './levels';
+import { floorOf, LEVEL_BAND, FLOOR_H } from './levels';
 import { PlaceBuilder } from './placegen';
 import { streetNetwork } from './roadgen';
 import { buildRailway } from './railgen';
@@ -158,9 +158,10 @@ export function generateCity(seed: number, options: { landscape?: Landscape; sub
     ...(sites.length ? { sites } : {}),
     ...(lo.circuits.length ? { circuits: lo.circuits } : {}),
   };
-  if(geography?.frontage)avenueLots(city,lotBuilder,generation?.version===6);
-  if(generation?.version===6)for(const b of buildings){
+  if(geography?.frontage)avenueLots(city,lotBuilder,(generation?.version??0)>=6);
+  if(generation && generation.version>=6)for(const b of buildings){
     b.planned=true;
+    if(generation.version>=7)b.spacious=true;
     const lot=city.lots[b.lot];
     if(b.kind!=='block'||b.use||b.gen||lot.building!==b||lot.service!==undefined||
        lot.property!==undefined||lot.premises!==undefined||lot.airport!==undefined)continue;
@@ -232,6 +233,13 @@ export function generateCity(seed: number, options: { landscape?: Landscape; sub
         city.interiors.push(room);
       }
     }
+  }
+  for(const i of city.interiors){
+    // Legacy house rows used a 2.8 m pitch. Keep the exact floor count
+    // while giving every occupied storey its actual headroom.
+    const building=city.buildings[i.building];
+    if(building?.kind==='house' && !building.gen && !i.model && i.floors.length)
+      building.eaves=i.floors.length*FLOOR_H+2.96;
   }
   city.region=generation?.region??DEFAULT_REGION;
   plantBanks(city);

@@ -10,6 +10,7 @@ export type StoreyUse = 'offices' | 'flats' | 'storeroom' | 'wards' | 'house';
 /** A room: across from `corr` (the corridor wall's face) to `outer` (the window wall's), along from
  *  u0 to u1, its doorway onto the corridor at `door`; `k` counts the floor's rooms; floor f of n. */
 export interface UnitKit {
+  spacious?: boolean;
   corr: number; outer: number; u0: number; u1: number; door: number; k: number; f: number; n: number;
   wall(a0: number, a1: number, d0: number, d1: number): void;
   prop(kind: PropKind, a0: number, a1: number, d0: number, d1: number, h: number): void;
@@ -69,7 +70,7 @@ const ROOMS: Record<StoreyUse, (k: UnitKit) => void> = {
     }
     // Desks facing the window wall, in rows; a cabinet by the door.
     for (let x = w - 1.6; x >= 1.6; x -= 2.6) {
-      for (let v = k.u0 + 0.5; v + 1.4 <= k.u1 - 0.4; v += 1.8) {
+      for (let v = k.u0 + 0.5; v + 1.4 <= k.u1 - 0.4; v += k.spacious ? 2.25 : 1.8) {
         if (put('desk', x, x + 0.7, v, v + 1.4, 0.75)) put('seat', x - 0.5, x - 0.05, v + 0.475, v + 0.925, 0.45);
       }
     }
@@ -82,7 +83,17 @@ const ROOMS: Record<StoreyUse, (k: UnitKit) => void> = {
     if (w >= 7.5) split(bed, k.door < mid ? k.u1 - 1.2 : k.u0 + 1.2);
     // Kitchen worktop along the far end wall, a table and chairs, a sofa.
     const far = k.door < mid ? k.u1 : k.u0, s = Math.sign(k.door - far);
-    put('counter', 0.4, Math.min(bed - 0.4, 2.8), Math.min(far, far + s * 0.62), Math.max(far, far + s * 0.62), 0.95);
+    // Keep the run inside the end wall. A zero setback is rejected by put().
+    if(k.spacious && bed>2 && k.u1-k.u0>4.25) {
+      const start=far+s*.18,end=start+s*.62;
+      const edge=Math.min(bed-.32,3.45);
+      const run=(kind:PropKind,a:number,b:number,h:number)=>put(kind,a,b,Math.min(start,end),Math.max(start,end),h);
+      if(edge>=2.85){
+        run('fridge',.18,.9,1.88);
+        run('counter',.9,edge-.7,.94);
+        run('stove',edge-.7,edge,.94);
+      }else run('counter',.18,edge,.94);
+    }
     const tv = far + s * 1.9;
     if (put('table', 1.6, 2.4, Math.min(tv, tv + s * 0.8), Math.max(tv, tv + s * 0.8), 0.75)) chairs(put, 1.6, 2.4, tv + s * 0.4, 0);
     if (w >= 7.5) put('couch', bed - 1.05, bed - T / 2 - 0.05, mid - 1.0, mid + 1.0, 0.8);

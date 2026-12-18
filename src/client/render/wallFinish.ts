@@ -1,3 +1,4 @@
+import { stairDivider } from '../../shared/world/stairs';
 // What a walk-in room's walls are finished with low down, where you see them at eye level: a skirting
 // board on every wall, and by venue a lower finish to a rail: a bar's wood panelling, a diner's red
 // band under a chrome rail, the hospital's bumper rail, a precinct's painted dado, a bank's stone, a
@@ -42,6 +43,7 @@ export function wallFinish(i: Interior, wall: string, add: Add, lower: Add = add
   const f: Finish = WORLD.modern ? FINISH[i.layout] ?? {} : { dado: { h: 1.0, color: shaded(wall, 0.62), rail: shaded(wall, 0.4) } };
   const skirt = f.skirt ?? shaded(wall, 0.5);
   for (const w of i.walls) {
+    if(stairDivider(w))continue;
     if (f.dado) {
       lower(proud(w.rect, 0.012), 0, f.dado.h, f.dado.color);
       add(proud(w.rect, 0.03), f.dado.h - 0.02, 0.05, f.dado.rail);

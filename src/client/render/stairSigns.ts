@@ -1,3 +1,4 @@
+import { reliefOf } from '../../shared/world/districtRelief';
 // UP and DOWN painted on a stairwell's landing at the foot of each flight (world/stairs.ts signs),
 // reading up the flight with a chevron the way you walk onto it. Drawn for the stairwell you're in.
 import * as THREE from 'three';
@@ -33,7 +34,7 @@ export class StairSigns {
   private mats: { up: THREE.MeshBasicMaterial; down: THREE.MeshBasicMaterial } | null = null;
   private plane = new THREE.PlaneGeometry(W, H).rotateX(-Math.PI / 2);
 
-  constructor(scene: THREE.Scene, city: City) {
+  constructor(scene: THREE.Scene, private city: City) {
     this.index = new StairIndex(city);
     scene.add(this.group);
   }
@@ -53,7 +54,7 @@ export class StairSigns {
     for (const sign of s.signs) {
       const m = new THREE.Mesh(this.plane, sign.up ? mats.up : mats.down);
       const g = groundOf(sign.x, sign.y);
-      m.position.set(g.x, s.f * FLOOR_H + 0.08, g.y);
+      m.position.set(g.x, s.f * FLOOR_H + 0.08 + (reliefOf(this.city)?.height(g.x,g.y)??0), g.y);
       // The texture's top toward the flight: a turn about the vertical taking -z onto (d.x, d.y).
       m.rotation.y = Math.atan2(-sign.d.x, -sign.d.y);
       this.group.add(m);
