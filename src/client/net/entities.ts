@@ -1,7 +1,7 @@
 // Client entity store: snapshot buffers and interpolation at a delayed render time.
 import { blendPose, rowPose, type CombatPose, PED_ALT } from '../../shared/sim/combatPose';
 import { lerp, lerpAngle } from '../../shared/math';
-import { ROAD_GRAVITY as GRAVITY } from '../../shared/world/practiceRamp';
+import { GRAVITY } from '../../shared/world/practiceRamp';
 import { EK, VF, INTERP_DELAY_MS, SNAP_EVERY, TICK_HZ } from '../../shared/protocol';
 
 export interface Sample { t: number; d: number[] }

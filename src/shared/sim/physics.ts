@@ -2,7 +2,7 @@ import {floodDepth,head as floodHead} from '../world/flood';
 // Deterministic movement steps shared by the server simulation and client prediction.
 import { stepTrainer } from './trainer';
 import { takeoff, stepRoll, roadBody } from './launch';
-import { ROAD_GRAVITY as GRAVITY } from '../world/practiceRamp';
+import { GRAVITY } from '../world/practiceRamp';
 import { approach, clamp, wrapAngle } from '../math';
 import { CROUCH_PACE } from './combatStance';
 import type { VehicleSpec } from '../packs';
@@ -63,6 +63,7 @@ export interface Body {
   crashed?: boolean; // trainer awaiting server recovery
   /** Normal speed on this step's touchdown, consumed once by the server. */
   landing?: number;
+  frameSide?: number; // first contact on bodywork, in damage panel order
   x: number; y: number; angle: number;
   vx: number; vy: number; av: number;
   alt: number;
@@ -98,7 +99,7 @@ export function copyBody(dst: Body, src: Body): Body {
   dst.roll = src.roll; dst.spin = src.spin; dst.tumble = src.tumble;
   dst.crashed = src.crashed;
   dst.dive = src.dive;
-  dst.payload = src.payload; dst.flight = src.flight; dst.pitch = src.pitch; dst.pitchRate = src.pitchRate; dst.landing = src.landing;
+  dst.payload = src.payload; dst.flight = src.flight; dst.pitch = src.pitch; dst.pitchRate = src.pitchRate; dst.landing = src.landing; dst.frameSide = src.frameSide;
   dst.skid = src.skid; dst.vz = src.vz; dst.bed = src.bed;
   return dst;
 }
@@ -166,14 +167,14 @@ export function stepVehicle(b: Body, spec: VehicleSpec, c: Controls, dt: number,
     if (strike) strike.runs.length = 0;
     return stepTrainer(b, spec, c, dt, world, driven);
   }
-  if (b.landing !== undefined) b.landing = undefined;
+  if (b.landing !== undefined) b.landing = b.frameSide = undefined;
   if (b.flight !== undefined) {
     if (strike) strike.runs.length = 0;
     const z = world.flightFloor(b.x, b.y) + b.alt;
     b.x += b.vx * dt; b.y += b.vy * dt;
     b.angle += b.av * dt;
     stepRoll(b, spec, dt, 0, false);
-    fall(b, world, z, dt);
+    fall(b, spec, world, z, dt);
     return collideStatic(b, spec, world, b.alt);
   }
   if (Math.abs(b.roll ?? 0) > .8) {
@@ -197,28 +198,49 @@ export function stepVehicle(b: Body, spec: VehicleSpec, c: Controls, dt: number,
     const left = takeoff(world, spec, b, x, y);
     if (b.flight !== undefined) {
       const z = world.flightFloor(b.x + (x-b.x)*left, b.y + (y-b.y)*left);
-      fall(b, world, z, dt * left);
+      fall(b, spec, world, z, dt * left);
     }
   }
   return impact;
 }
 
-function fall(b: Body, world: StaticWorld, z: number, dt: number): void {
+function fall(b: Body, spec: VehicleSpec, world: StaticWorld, z: number, dt: number): void {
   const up = b.flight!;
   const floor = world.flightFloor(b.x, b.y), rise = floor - (z-b.alt);
   b.alt = z + (up - GRAVITY * dt / 2) * dt - floor;
   b.flight = up - GRAVITY * dt;
   // Gravity acts through the center of mass and produces no torque.
   b.pitch = (b.pitch ?? 0) + (b.pitchRate ?? 0)*dt;
-  if (b.alt <= 0) {
-    // Resolve the velocity into the landing slope, including a rising
-    // road catching the chassis before the top of its arc.
-    const roadRate = rise/Math.max(dt,1e-6);
-    const grade = roadRate/Math.max(.01,speedOf(b));
-    b.landing = Math.sqrt(Math.max(0,(b.flight-roadRate)**2 + 2*GRAVITY*b.alt)/(1+grade*grade));
-    b.alt = 0;
-    b.flight = b.pitch = b.pitchRate = undefined;
+  const roadRate = rise/Math.max(dt,1e-6);
+  const normalSpeed = roadRate-b.flight;
+  if (b.alt>0 && (normalSpeed<=0 || b.alt>spec.length*.5)) return;
+  // Test the axles and the overhangs against the surface under each,
+  // including the transition between a slope and its flat runout.
+  const pitch=b.pitch, sin=Math.sin(pitch), cos=Math.cos(pitch);
+  const xAxis=Math.cos(b.angle)*cos, yAxis=Math.sin(b.angle)*cos;
+  const clearance=clamp(spec.height*.16,.14,.38);
+  let contact=0, lever=0, support=floor;
+  for (let i=0;i<4;i++) {
+    const distance=(i<2 ? .34 : .5)*spec.length*(i%2 ? -1 : 1);
+    const ground=world.flightFloor(b.x+distance*xAxis,b.y+distance*yAxis);
+    const height=ground-floor-distance*sin-(i<2 ? 0 : clearance*cos);
+    if (height>contact) { contact=height; lever=distance; support=ground; }
   }
+  if (b.alt>contact) return;
+  const roll=b.roll??0;
+  if (Math.cos(roll)<.45) b.frameSide=Math.sin(roll)>0 ? 3 : 2;
+  else if (Math.abs(lever)>.4*spec.length) b.frameSide=lever<0 ? 1 : 0;
+  let rate=roadRate;
+  if (lever && dt>1e-6) {
+    const x=b.x+lever*xAxis, y=b.y+lever*yAxis;
+    rate=(support-world.flightFloor(x-b.vx*dt,y-b.vy*dt))/dt;
+  }
+  const grade=rate/Math.max(.01,speedOf(b));
+  const closing=Math.max(0,rate-b.flight-lever*cos*(b.pitchRate??0));
+  // Subtract the distance integrated beyond first contact.
+  b.landing=Math.sqrt(Math.max(0,closing*closing-2*GRAVITY*Math.min(contact-b.alt,closing*dt/2))/(1+grade*grade));
+  b.alt = 0;
+  b.flight = b.pitch = b.pitchRate = undefined;
 }
 
 // Approximate intake height from body height, bounded for tall box bodies.

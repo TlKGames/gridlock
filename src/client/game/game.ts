@@ -1456,7 +1456,7 @@ export class Game {
     if (eyes && ride && own) {
       // rideOf is from the previous render. Sample this frame's ramp
       // height during flight so the camera never adds a stale downslope.
-      eyes.floor = (own.alt > 0 && riding && roadBody(riding) ? heightAt(own.x, own.y) : ride.z) + own.alt;
+      eyes.floor = (own.alt > 0 && riding && roadBody(riding) ? heightAt(own.x, own.y) : ride.z+(ride.support??0)) + own.alt;
       if (eyes.back === undefined) eyes.pitch = (eyes.pitch ?? 0) - ride.p;
     }
     // Aiming at eye level up against a wall or a car: hug it, lean out past its edge (game/coverView.ts).

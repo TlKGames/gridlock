@@ -38,20 +38,36 @@ export function takeoff(w: StaticWorld, s: VehicleSpec, b: Body, x: number, y: n
   // Heavier sprung loads take longer to unload at the same suspension stiffness.
   const inertia = Math.cbrt(rigMass(s)/1500);
   if (bend <= 0 || speed2*bend <= GRAVITY*(span+ds)*(1+incoming*incoming)*Math.max(.55, inertia)) return 0;
+  // Springs can follow an isolated step, even if the one-tick slope
+  // looks like a steep ramp. Check the relief beyond both axles.
+  const back = w.flightFloor(x-2*ux*span,y-2*uy*span);
+  const reach = Math.max(4,2*span);
+  const ahead = w.flightFloor(b.x+ux*reach,b.y+uy*reach);
+  const rear = z0-incoming*span, front = z1+outgoing*span;
+  const relief = Math.max(back,rear,z0,z1,front,ahead)-Math.min(back,rear,z0,z1,front,ahead);
+  if (relief <= .17) return 0;
+  // The unloaded suspension must extend before all four tires leave.
+  // At low speeds the axles cross the crest separately. A genuine drop
+  // still leaves the car unsupported even at low forward speed.
+  if (drop <= .2 && (speed2 < GRAVITY*span*8 || speed2*bend*bend < 2*GRAVITY*.18*inertia)) return 0;
   const left = Math.min(1, (incoming-across)/bend);
   if (left <= 0 || Math.abs(incoming) > 1.25) return 0;
   // Redirect speed, never add kinetic energy. A flat lip starts with zero
   // vertical speed. A falling road can still fall away faster than the body.
-  const scale = 1/Math.hypot(1,incoming);
+  // A short, slow climb spends part of its vertical motion unloading
+  // the suspension. Blend back to the approach tangent at speed.
+  const release = Math.min(1,Math.max(0,(speed2/(GRAVITY*Math.min(1.6,span))-8)/15));
+  const slope = incoming>0 ? incoming*release : incoming;
+  const scale = 1/Math.hypot(1,slope);
   b.vx *= scale; b.vy *= scale;
-  b.flight = Math.sqrt(speed2)*scale*incoming;
+  b.flight = Math.sqrt(speed2)*scale*slope;
   const facing = ux*Math.cos(b.angle)+uy*Math.sin(b.angle);
   b.pitch = Math.atan(incoming*facing);
   // Carry the angular speed of the approach into free flight. A straight
   // ramp has zero pitch rate, even when the flight path later turns down.
-  const prior = (w.flightFloor(x-ux*span,y-uy*span)-w.flightFloor(x-2*ux*span,y-2*uy*span))/span;
+  const prior = (rear-back)/span;
   const rate = (b.pitch-Math.atan(prior*facing))*Math.sqrt(speed2)/span;
-  b.pitchRate = Math.max(-1.5,Math.min(1.5,rate));
+  b.pitchRate = Math.max(-.55,Math.min(.55,rate*release));
   return left;
 }
 

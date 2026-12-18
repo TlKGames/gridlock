@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { VEHICLES } from '../../shared/packs';
 import { EK } from '../../shared/protocol';
 import { PED_RADIUS } from '../../shared/sim/physics';
-import type { Hedges } from '../../shared/world/hedges';
+import { STUBBLE, type Hedges } from '../../shared/world/hedges';
 import { groundAt } from '../../shared/world/terrain';
 import type { EntityStore } from '../net/entities';
 import { hedgeGeo, hedgeMaterial, seasonalHedgeLeafRGB } from './hedgeLook';
@@ -15,8 +15,6 @@ import type { ParticleLayer } from './particles';
 import type { BatchSlot, TileBatches } from './tileBatches';
 
 const GREEN = new THREE.Color('#537e37'), TWIGS = new THREE.Color('#6e6038');
-/** Flattened all the way, a length stands this share of its height. */
-const STUBBLE = 0.22;
 /** A shaken length rocks this far (rad) at most, this many times a second, settling in SETTLE s. */
 const ROCK = 0.1, ROCK_HZ = 2.6, SETTLE = 0.9;
 /** Leaves a second knocked off by someone pushing through, and in a break. */
@@ -35,7 +33,7 @@ export class HedgeView {
   /** Flattened by your own car, before the server said so: when (ms). */
   private mine = new Map<number, number>();
   /** Lengths the server has as flattened at all. */
-  private known = new Set<number>();
+  private known = new Map<number,number>();
   private m = new THREE.Matrix4();
   private r = new THREE.Matrix4();
   private ry = new THREE.Matrix4().makeRotationY(Math.PI / 2);
@@ -72,11 +70,11 @@ export class HedgeView {
 
   /** The server's list of flattened lengths (index, twentieths). A fresh break bursts. */
   setFlat(list: [number, number][], steps: number): void {
-    const flat = this.hedges.flat, now = performance.now(), touched = new Set(this.known);
+    const flat = this.hedges.flat, now = performance.now(), touched = new Set([...this.known.keys(),...this.mine.keys()]);
     const was = new Map([...touched].map((i) => [i, flat[i]]));
-    for (const i of this.known) flat[i] = 0;
-    this.known = new Set(list.map(([i]) => i));
-    for (const [i, s] of list) { flat[i] = s / steps; touched.add(i); }
+    for (const i of touched) flat[i] = 0;
+    this.known.clear();
+    for (const [i, s] of list) { flat[i] = s / steps; this.known.set(i,flat[i]); touched.add(i); }
     for (const [i, t] of this.mine) {
       if (now - t > MINE_MS || flat[i] >= 1) { this.mine.delete(i); continue; }
       flat[i] = 1;
@@ -96,6 +94,14 @@ export class HedgeView {
   /** Every frame: lengths someone's pushing through rock and shed leaves; rocking ones settle. */
   update(dt: number, store: EntityStore, view: { x0: number; y0: number; x1: number; y1: number }): void {
     this.clock += dt;
+    if (this.mine.size) {
+      const now=performance.now();
+      for (const [i,t] of this.mine) if (now-t>MINE_MS) {
+        this.mine.delete(i);
+        this.hedges.flat[i]=this.known.get(i)??0;
+        this.place(i);
+      }
+    }
     for (const [i, t] of this.shaken) {
       if (t + dt > SETTLE) this.shaken.delete(i); else this.shaken.set(i, t + dt);
       this.place(i);

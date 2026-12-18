@@ -1,3 +1,4 @@
+import { groundAt } from '../../shared/world/terrain';
 import {reliefOf} from '../../shared/world/districtRelief';
 import * as THREE from 'three';
 import type { City } from '../../shared/world/cityTypes';
@@ -99,10 +100,10 @@ export function addBasins(scene:THREE.Scene,city:City){
     if(p)pools.push(rectPosition(p,.047+(reliefOf(city)?.height(p.x0,p.y0)??0)));
   }
   for(const p of parkPieces(city))if(p.kind==='fountain'){
-    const r=p.r??4,k=THREE.MathUtils.clamp(r/4,.45,1.25);
+    const z=groundAt(p.x,p.y),r=p.r??4,k=THREE.MathUtils.clamp(r/4,.45,1.25);
     for(const [radius,y] of [[r*.915,.414],[1.395*k,1.542*k],[.597*k,2.402*k]])
-      bowls.push(new THREE.Matrix4().makeScale(radius,1,radius).setPosition(p.x,y,p.y));
-    jets.push(new THREE.Matrix4().makeScale(k,k,k).setPosition(p.x,0,p.y));
+      bowls.push(new THREE.Matrix4().makeScale(radius,1,radius).setPosition(p.x,z+y,p.y));
+    jets.push(new THREE.Matrix4().makeScale(k,k,k).setPosition(p.x,z,p.y));
   }
   const batch=(name:string,geometry:THREE.BufferGeometry,material:THREE.Material,poses:THREE.Matrix4[])=>{
     const mesh=new THREE.InstancedMesh(geometry,material,poses.length);

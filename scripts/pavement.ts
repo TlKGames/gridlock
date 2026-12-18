@@ -13,6 +13,7 @@ import { DECK, DROP, KERB_H, pavementEdges, raisedPavements, roadAt, streetLift 
 import { newBody } from '../src/shared/sim/physics';
 import { groundAt, installGroundLift } from '../src/shared/world/terrain';
 import { groundSpans } from '../src/client/render/groundSpans';
+import { streetGrades } from '../src/shared/world/streetGrades';
 import { streetGround } from '../src/client/render/streetGround';
 
 let failed = 0;
@@ -21,7 +22,13 @@ const check = (ok: boolean, what: string) => { console.log(`${ok ? 'ok  ' : 'FAI
 const seed = Number(process.argv[2] ?? 1337);
 const city = generateCity(seed);
 const map = new CityMap(city);
-const lift = (x: number, y: number) => streetLift(map, x, y);
+const grades=streetGrades(map);
+// The block edges are in the survey grid. Query the corresponding world
+// position on curved streets, as the street mesh does for its vertices.
+const lift = (x: number, y: number) => {
+  const point=grades.district?.transform(x,y);
+  return streetLift(map,point?.x??x,point?.y??y);
+};
 check(raisedPavements(map), 'this town has curbs');
 
 // Every curb: the sidewalk at 0 just inside it, the road outside a curb's height down.
@@ -75,7 +82,7 @@ if (r && br) {
   check(Math.abs(lift(x, r.y0 - 3.01) + KERB_H) < 0.01 && lift(x, r.y0 - 1.5) > -KERB_H && lift(x, r.y0 - 1.5) < DECK, 'its approach ramps from the street up onto the deck');
 } else console.log('  (no bridge in this town)');
 
-// The ground's mesh lies where the height says: every upward face's middle within 2 cm of streetLift
+// The ground mesh includes both streetLift and surveyed grades. Check each upward face within 2 cm
 // (the curb face's 2 cm row where a curb meets a dropped curb at a corner is a little off), but
 // under a bridge's deck, where it stays down out of sight.
 installGroundLift(lift);
@@ -88,7 +95,7 @@ for (const [i, j] of [[10, 10], [12, 14], [15, 9], [8, 16], [20, 20]]) {
     if (n[k + 1] < 0.9) continue;
     const x = (p[k] + p[k + 3] + p[k + 6]) / 3 + i * 64 + 32, h = (p[k + 1] + p[k + 4] + p[k + 7]) / 3, y = (p[k + 2] + p[k + 5] + p[k + 8]) / 3 + j * 64 + 32;
     if (r && y > r.y0 && y < r.y1) continue;
-    tris++; if (Math.abs(h - lift(x, y)) > 0.02) off++;
+    tris++; if (Math.abs(h - (streetLift(map,x,y)+grades.surface(x,y))) > 0.02) off++;
   }
 }
 check(tris > 500 && off === 0, `the ground's mesh lies within 2 cm of the street's height (${tris} faces, ${off} off)`);

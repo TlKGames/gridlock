@@ -59,7 +59,7 @@ assert(peak>.4 && drop.flight===undefined);
 function land(slope:number){
   const b = newBody(0,0);
   b.vx=20; b.alt=.04; b.flight=-5;
-  stepVehicle(b,sedan,ctl,DT,road(0,slope),true);
+  stepVehicle(b,sedan,ctl,DT,road(slope,slope),true);
   return b.landing!;
 }
 assert(land(-.15)<land(0) && land(0)<land(.15));
@@ -176,3 +176,31 @@ carBody.vx=19;
 throwPed(walkerBody,sedan,19,0,1,0,carBody);
 assert(Math.abs(78*walkerBody.vx+sedan.mass*(carBody.vx-19))<1e-6);
 console.log('Glancing contact and pedestrian recoil conserve planar momentum.');
+
+// Cover the whole curb crossing, including the tick after the front
+// has climbed the step and the high part is behind the center.
+for(const speed of [4,9,15,25,40]) for(const sign of [-1,1]) {
+  const curb={...flat,flightFloor:(x:number)=>x<0 ? 0 : sign*.13} as unknown as StaticWorld;
+  const b=newBody(-4,0);
+  b.vx=speed;
+  for(let i=0;i<Math.ceil(9/(speed*DT));i++) {
+    const x=b.x; b.x+=speed*DT;
+    takeoff(curb,sedan,b,x,0);
+    assert.equal(b.flight,undefined);
+    assert.equal(b.pitchRate,undefined);
+  }
+}
+for(const speed of [4,7,10]) assert.equal(crest(speed,.25,-.25).flight,undefined);
+for(const fps of [30,60,144]) {
+  const ride=newRide();
+  rideOver(ride,sedan,100,100,0,14,1/fps,.2,-6);
+  let bottom=0, rebound=0;
+  for(let i=0;i<fps;i++){
+    rideOver(ride,sedan,100,100,0,14,1/fps);
+    bottom=Math.min(bottom,ride.z-ride.tz);
+    rebound=Math.max(rebound,ride.z-ride.tz);
+  }
+  assert.ok(bottom<-.05 && bottom>-.14 && rebound>.01 && rebound<.06);
+  assert.ok(Math.abs(ride.z-ride.tz)<.002);
+  console.log(fps,'fps landing travel (cm)',(bottom*100).toFixed(1),(rebound*100).toFixed(1));
+}

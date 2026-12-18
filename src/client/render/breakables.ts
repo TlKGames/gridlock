@@ -39,7 +39,7 @@ export class StreetPropsView {
   /** Down, from the server: prop → the way it fell. */
   private down = new Map<number, number>();
   /** Knocked by your own car, before the server has said so. */
-  private mine = new Map<number, number>();
+  private mine = new Map<number, { angle:number; until:number }>();
   private m = new THREE.Matrix4();
   private q = new THREE.Quaternion();
 
@@ -84,7 +84,7 @@ export class StreetPropsView {
           { at: batches.add(p.x, p.y, 'solid', sigGeo.pole), turn },
           { at: batches.add(p.x, p.y, 'solid', sigGeo.arm), turn, sx: (p.reach ?? 3) + 0.08 },
         );
-      } else if (pieces) for (const pc of pieces) {
+      } else if (pieces?.length) for (const pc of pieces) {
         const mat = pc.material !== streetVertexColored && pc.material !== lampHeadMaterial ? pc.material : undefined;
         const at = batches.add(p.x, p.y, pc.material === lampHeadMaterial ? 'lamp' : 'solid', pc.geometry, mat);
         slots.push({ at, turn: Math.atan2(-p.oy, p.ox) });
@@ -178,7 +178,7 @@ export class StreetPropsView {
   /** Your own car knocked it over: it starts to fall at once, ahead of the server. */
   knock(i: number, angle: number): void {
     if (!this.down.has(i) && !this.mine.has(i)) { this.falling.set(i, 0); this.onHit(i, true); }
-    this.mine.set(i, angle);
+    this.mine.set(i, {angle,until:performance.now()+1500});
     this.place(i);
   }
 
@@ -197,6 +197,16 @@ export class StreetPropsView {
   /** Every frame: the tiles in reach of the camera (at `eye`), and props on their way down. */
   update(dt: number, eye: THREE.Vector3): void {
     this.cull(eye);
+    // A rejected prediction produces no broadcast when the server's
+    // list stayed unchanged. Restore both the model and its collision.
+    if (this.mine.size) {
+      const now=performance.now();
+      for (const [i,p] of this.mine) if (now>=p.until) {
+        this.mine.delete(i);
+        this.falling.delete(i);
+        this.place(i);
+      }
+    }
     for (const [i, t] of this.falling) {
       const done = t + dt >= this.fallTime(i) + BOUNCE;
       if (done) this.falling.delete(i); else this.falling.set(i, t + dt);
@@ -229,7 +239,7 @@ export class StreetPropsView {
   /** Puts a prop's parts standing, or tipped over about its foot the way it was hit. */
   private place(i: number): void {
     const p = this.props.list[i];
-    const fell = this.down.get(i) ?? this.mine.get(i);
+    const fell = this.down.get(i) ?? this.mine.get(i)?.angle;
     const lamp = this.lampOf.get(i);
     if (lamp !== undefined) this.lamps[lamp].off = fell !== undefined;
     if (p.signal !== undefined) this.onSignal(p.signal, fell !== undefined);

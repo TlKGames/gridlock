@@ -224,7 +224,7 @@ export class Predictor {
       // Yard hedges hold it up, or it breaks through (shared/world/hedges.ts, as the server's
       // systems/hedges.ts): a break shows at once (live ticks only).
       if (!floats(spec) && !(flies(spec) && b.alt > 1)) {
-        this.world.hedges.meet(b, spec, DT, (hit) => { if (hit.broke && this.live) this.hedges?.broke(hit.i); });
+        this.world.hedges.meet(b, spec, DT, (hit) => { if (hit.broke && this.live) this.hedges?.broke(hit.i); }, this.live);
       }
       // A rig's trailer is predicted with the cab, so it answers the steering without lag, pushes
       // and pulls on it, and stops or drags it against a wall the way the server does
@@ -380,7 +380,7 @@ export class Predictor {
     // A snowmobile's jump and the depth it last rode on (shared/sim/sled.ts).
     b.dive = you.dive;
     b.stalled = you.stalled;
-    b.payload = you.payload; b.flight = you.flight; b.pitch = you.attitude?.[0]; b.pitchRate = you.attitude?.[1]; b.roll = you.roll?.[0]; b.spin = you.roll?.[1]; b.landing = undefined;
+    b.payload = you.payload; b.flight = you.flight; b.pitch = you.attitude?.[0]; b.pitchRate = you.attitude?.[1]; b.roll = you.roll?.[0]; b.spin = you.roll?.[1]; b.landing = b.frameSide = undefined;
     b.crashed = undefined;
     b.vz = you.climbRate ?? you.sl?.[0] ?? 0; b.bed = you.sl && you.sl[1] >= 0 ? you.sl[1] : undefined;
     this.trailer = trailer ?? angle;

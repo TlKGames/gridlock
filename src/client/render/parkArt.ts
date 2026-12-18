@@ -1,3 +1,4 @@
+import { groundAt } from '../../shared/world/terrain';
 // High-res municipal canvas textures & instanced decal plaques for Bayhaven park furniture:
 // 1. Classic white-on-blue 3-arrow municipal RECYCLE plaque (mounted on park_rec & park_rec_sq).
 // 2. Crisp PET WASTE STATION aluminum sign (mounted on top of pet_station).
@@ -194,7 +195,7 @@ export function buildParkPlaques(scene: THREE.Scene, spots: PlaqueSpot[], mat: T
   for (let i = 0; i < spots.length; i++) {
     const sp = spots[i];
     const ca = Math.cos(sp.angle), sa = Math.sin(sp.angle);
-    p.set(sp.x + sp.lx * ca, sp.lz, sp.y + sp.lx * sa);
+    p.set(sp.x + sp.lx * ca, groundAt(sp.x,sp.y)+sp.lz, sp.y + sp.lx * sa);
     q.setFromAxisAngle(up, -sp.angle);
     s.set(1, sp.h, sp.w);
     m.compose(p, q, s);

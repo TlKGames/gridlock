@@ -1,4 +1,4 @@
-import { ROAD_GRAVITY } from '../src/shared/world/practiceRamp';
+import { GRAVITY } from '../src/shared/world/practiceRamp';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { Room } from '../src/server/room';
@@ -48,7 +48,7 @@ function run(speed: number, offset = 0, model = spec) {
       assert.equal(b.vy, before.vy);
       assert.equal(b.av, before.av);
       assert.equal(b.angle, before.angle + before.av * DT);
-      if (b.flight !== undefined) assert(Math.abs(b.flight - before.flight + ROAD_GRAVITY * DT) < 1e-8);
+      if (b.flight !== undefined) assert(Math.abs(b.flight - before.flight + GRAVITY * DT) < 1e-8);
     } else if (b.flight !== undefined) b.av = .6;
     peak = Math.max(peak, b.alt);
     if (b.landing !== undefined) { impact = b.landing; hits++; }
@@ -167,10 +167,10 @@ for (const { mode, heights } of views) {
   assert(gain > 2 && Math.abs(heights.at(-1)! - heights[5]) < .45);
 }
 
-// Repeat with the same registered car. A gentle landing and a fast, level
-// drive beside the ramp must both leave the remaining health unchanged.
+// On the slower jump the rear overhang clips the downslope before
+// the tires touch. A level drive beside the ramp must leave health alone.
 for (const [offset, speed] of [[0, 18], [16, 31]]) {
-  const health = car.hp;
+  const health = car.hp, rear=car.dents[1];
   Object.assign(car.body, newBody(r.x - 12, r.y + offset), { vx: speed });
   let flew = false;
   for (let i = 0; i < 70; i++) {
@@ -183,5 +183,29 @@ for (const [offset, speed] of [[0, 18], [16, 31]]) {
   }
   assert.equal(flew, offset === 0);
   assert.equal(car.body.alt, 0);
-  assert.equal(car.hp, health);
+  if (offset===0) assert(car.hp<health && car.dents[1]>rear);
+  else assert.equal(car.hp,health);
+}
+
+// Equal drops onto flat ground. Tires absorb a moderate impact. Body
+// contact at either end must apply damage once to the correct panel.
+for(const pitch of [0,-.55,.55]) {
+  const b=car.body;
+  Object.assign(b,newBody(r.x,r.y+16),{vx:0,vy:0,alt:1.5,flight:-3,pitch,pitchRate:0});
+  const hp=car.hp, dents=[...car.dents];
+  for(let i=0;i<24;i++){
+    w.time+=DT;
+    driver.queue.push([driver.ack+1,0,0,0,0,0,0,-1]); processPlayers(w,DT);
+    updateVehicles(w,DT);
+  }
+  assert.equal(b.flight,undefined);
+  if(!pitch) assert.equal(car.hp,hp);
+  else {
+    const side=pitch<0 ? 0 : 1;
+    assert.ok(car.hp<hp && car.dents[side]>dents[side]);
+    assert.equal(car.dents[1-side],dents[1-side]);
+  }
+  const after=car.hp;
+  updateVehicles(w,DT);
+  assert.equal(car.hp,after);
 }

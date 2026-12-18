@@ -3,6 +3,12 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 746, date: '2026-12-17', title: 'Curbs, landings and street furniture', items: [
+    'Curbs move the suspension without pitching the car skyward. Slower crests give less airtime, with gravity restored to its earlier setting.',
+    'Land on the tires and the suspension compresses and rebounds. Catch a bumper or the frame first and the impact can damage that end.',
+    'Benches, fountains and other park furniture now sit on the ground in raised neighborhoods, including the plaza near Herring Quay.',
+    'Cars can clear low street props in a jump. Unconfirmed knockdowns now reset so street furniture and hedges match the server.',
+  ] },
   { id: 745, date: '2026-12-17', title: 'First contact and flooded roads', items: [
     'See the dent and feel the jolt together when you hit another car. Its slide and spin now carry through incoming network updates.',
     'Vehicles fall faster after a jump and carry more speed through hedges.',

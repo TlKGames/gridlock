@@ -12,6 +12,8 @@ import type { City, Lot } from './cityTypes';
 import { obbVsAabb } from './shapes';
 import { WORLD } from './worldSpec';
 
+export const STUBBLE = .22;
+
 type R = { x0: number; y0: number; x1: number; y1: number };
 
 /** One length of hedge: its footprint, height (m), green (× the hedge color) and how far its
@@ -147,7 +149,7 @@ export class Hedges {
   /** A vehicle `dt` seconds on meets the lengths it's touching: fast enough, it breaks through
    *  (flattening them here and now) and keeps the packs' `keep` of its speed (less for a light one);
    *  slower, the hedge drags at it, harder the faster it goes. `hit` hears of each. */
-  meet(b: Body, spec: VehicleSpec, dt: number, hit?: (h: HedgeHit) => void): void {
+  meet(b: Body, spec: VehicleSpec, dt: number, hit?: (h: HedgeHit) => void, commit=true): void {
     const speed = Math.hypot(b.vx, b.vy);
     if (speed < 0.05 || !this.cells.size) return;
     const hl = spec.length / 2, hw = spec.width / 2, c = Math.cos(b.angle), s = Math.sin(b.angle);
@@ -156,9 +158,11 @@ export class Hedges {
     let thick = 0, broke = false;
     this.near(b.x - ex, b.y - ey, b.x + ex, b.y + ey, (i) => {
       const h = this.list[i];
+      if (b.alt>=h.h*(1-(1-STUBBLE)*this.flat[i])) return;
       if (!obbVsAabb(b.x, b.y, c, s, hl, hw, h)) return;
       if (speed >= HEDGE.breakSpeed) {
-        this.flat[i] = 1; broke = true;
+        if (commit) this.flat[i] = 1;
+        broke = true;
         hit?.({ i, broke: true });
         return;
       }

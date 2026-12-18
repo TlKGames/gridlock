@@ -240,7 +240,15 @@ export function damageVehicle(w: World, v: Vehicle, amount: number, attackerId: 
 export function landingDamage(w: World, v: Vehicle): void {
   const speed = v.body.landing;
   if (speed === undefined) return;
-  v.body.landing = undefined;
+  const side=v.body.frameSide;
+  v.body.landing = v.body.frameSide = undefined;
+  if (side!==undefined) {
+    // No spring travel when the bumper, sill or roof hits first.
+    const a=v.body.angle+[0,Math.PI,-Math.PI/2,Math.PI/2][side];
+    damageVehicle(w,v,Math.max(0,speed-.5)*RULES.wallDamage,0,
+      {x:v.body.x+Math.cos(a),y:v.body.y+Math.sin(a)});
+    return;
+  }
   // Vertical impact only. Never credit the car's forward speed as a wall hit.
   if (speed > RULES.wallSafe) damageVehicle(w, v, (speed - RULES.wallSafe) * RULES.wallDamage, 0);
 }

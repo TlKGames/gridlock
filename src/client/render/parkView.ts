@@ -1,3 +1,4 @@
+import { groundAt } from '../../shared/world/terrain';
 // Parks, plazas and the zoo's walks furnished (world/parkLayout.ts places everything, so the server
 // seats you on the bench drawn here): benches, post-top lamps that light up at night, Option C trash
 // & municipal blue recycling twins (flared metal baskets on park trails, square teal-and-wood bins
@@ -90,7 +91,7 @@ function addPetStations(
     for (const c of candidates) {
       if (zoos.some((z) => c.x > z.x0 - 2 && c.x < z.x1 + 2 && c.y > z.y0 - 2 && c.y < z.y1 + 2)) continue;
       if (occupied.some((o) => Math.hypot(o.x - c.x, o.y - c.y) < 1.8)) continue;
-      props.add(mid, c.x, c.y, c.angle);
+      props.add(mid, c.x, c.y, c.angle, 1, 1, 1, groundAt(c.x,c.y));
       const spot: PlaqueSpot = { x: c.x, y: c.y, angle: c.angle, lx: 0.036, lz: 1.66, w: 0.285, h: 0.355 };
       (mid === 'pet_station' ? petPlaques : dogPlaques).push(spot);
       occupied.push(c);
@@ -104,6 +105,7 @@ function addPetStations(
 export function buildParks(scene: THREE.Scene, city: City, monuments: THREE.Object3D = scene): { x: number; y: number; h: number }[] {
   const props = new PropBatches(parkModel), heart = new PropBatches(parkModel);
   const boxes = new Batch(UNIT.box(), lambert());
+  const basins = new Batch(UNIT.cyl(32), lambert());
   const lamps: { x: number; y: number; h: number }[] = [];
   const recPlaques: PlaqueSpot[] = [], petPlaques: PlaqueSpot[] = [], dogPlaques: PlaqueSpot[] = [];
   const pieces = parkPieces(city);
@@ -112,18 +114,21 @@ export function buildParks(scene: THREE.Scene, city: City, monuments: THREE.Obje
   for (let i = 0; i < pieces.length; i++) {
     const p = pieces[i];
     if (benches && p.kind === 'bench') continue;
+    const z=groundAt(p.x,p.y);
     if (p.kind === 'fountain') {
       const r = p.r ?? BASIN_R, s = r / BASIN_R;
-      props.add('fountain_basin', p.x, p.y, 0, s, 1, s);
+      if (!props.add('fountain_basin', p.x, p.y, 0, s, 1, s, z)) {
+        basins.add(p.x,z,p.y,2*r,.4,2*r,'#aaa69a');
+      }
       const t = Math.min(1.25, Math.max(0.45, r / BASIN_R));
-      props.add('fountain_tier', p.x, p.y, 0, t, t, t);
+      props.add('fountain_tier', p.x, p.y, 0, t, t, t, z);
       continue;
     }
     const scale = p.kind === 'planter' ? (p.r ?? 1.1) / 1.1 : p.kind === 'bandstand' ? (p.r ?? BANDSTAND_R) / BANDSTAND_R : 1;
-    if (p.kind === 'memorial' || p.kind === 'statue') { heart.add(MODEL[p.kind], p.x, p.y, p.angle); continue; }
+    if (p.kind === 'memorial' || p.kind === 'statue') { heart.add(MODEL[p.kind], p.x, p.y, p.angle, 1, 1, 1, z); continue; }
     if (p.kind === 'bin') {
       const { trash, rec, angle } = chooseBin(city, p.x, p.y, i);
-      const placed = props.add(trash, p.x, p.y, angle) || props.add('park_bin', p.x, p.y, angle);
+      const placed = props.add(trash, p.x, p.y, angle, 1, 1, 1, z) || props.add('park_bin', p.x, p.y, angle, 1, 1, 1, z);
       if (placed && rec && props.has(rec)) {
         // Place the blue recycling twin 0.74 m cleanly to the side away from nearby benches/props.
         const tx = -Math.sin(angle), ty = Math.cos(angle);
@@ -132,7 +137,7 @@ export function buildParks(scene: THREE.Scene, city: City, monuments: THREE.Obje
         for (const side of [1, -1]) {
           const rx = p.x + tx * 0.74 * side, ry = p.y + ty * 0.74 * side;
           if (!clear(rx, ry)) continue;
-          props.add(rec, rx, ry, angle);
+          props.add(rec, rx, ry, angle, 1, 1, 1, groundAt(rx,ry));
           const sq = rec === 'park_rec_sq';
           recPlaques.push({ x: rx, y: ry, angle, lx: sq ? 0.268 : 0.288, lz: sq ? 0.57 : 0.55, w: sq ? 0.24 : 0.21, h: sq ? 0.24 : 0.21 });
           occupied.push({ x: rx, y: ry });
@@ -141,22 +146,22 @@ export function buildParks(scene: THREE.Scene, city: City, monuments: THREE.Obje
       }
       continue;
     }
-    if (props.add(MODEL[p.kind], p.x, p.y, p.angle, scale, 1, scale)) {
-      if (p.kind === 'lamp') lamps.push({ x: p.x, y: p.y, h: LANTERN_Y });
+    if (props.add(MODEL[p.kind], p.x, p.y, p.angle, scale, 1, scale, z)) {
+      if (p.kind === 'lamp') lamps.push({ x: p.x, y: p.y, h: z+LANTERN_Y });
       continue;
     }
     // Stand-in: a seat at the right height with a back.
     if (p.kind === 'bench') {
       const bx = -Math.cos(p.angle) * (BENCH_D / 2 - 0.05), by = -Math.sin(p.angle) * (BENCH_D / 2 - 0.05);
-      const along = Math.abs(Math.cos(p.angle)) < 0.7;
-      boxes.add(p.x, 0, p.y, along ? BENCH_L : 0.45, 0.45, along ? 0.45 : BENCH_L, '#6b4a30');
-      boxes.add(p.x + bx, 0.45, p.y + by, along ? BENCH_L : 0.06, 0.42, along ? 0.06 : BENCH_L, '#6b4a30');
+      boxes.add(p.x, z, p.y, .45, .45, BENCH_L, '#6b4a30', -p.angle);
+      boxes.add(p.x + bx, z+.45, p.y + by, .06, .42, BENCH_L, '#6b4a30', -p.angle);
     }
   }
   addPetStations(city, props, petPlaques, dogPlaques, occupied);
   props.build(scene);
   heart.build(monuments);
   boxes.build(scene);
+  basins.build(scene);
   buildParkPlaques(scene, recPlaques, recyclePlaqueMaterial(), 'Park recycling plaques');
   buildParkPlaques(scene, petPlaques, petStationSignMaterial(), 'Park pet station signs');
   buildParkPlaques(scene, dogPlaques, dogStationSignMaterial(), 'Park dog station signs');

@@ -652,11 +652,11 @@ export class WorldView {
     const jet = isJet(spec);
     const ride = !onRails(spec) && !boat && !jet && !plane
       ? rideOver(this.rides.get(e.id) ?? this.rides.set(e.id, newRide()).get(e.id)!, spec, rx, ry, a,
-        Math.hypot(mine ? own!.vx : e.vx, mine ? own!.vy : e.vy), dt, mine ? own!.alt : e.alt)
+        Math.hypot(mine ? own!.vx : e.vx, mine ? own!.vy : e.vy), dt, mine ? own!.alt : e.alt, mine ? own!.flight : flags & VF.flight ? d[14] : undefined)
       : undefined;
     // Down in deep snow on its wheels or legs, on the ground (render/roadSnowMap.ts).
     const sink = ride && (mine ? own!.alt : e.alt) < 0.3 ? Math.min(0.12, snowUnder(rx, ry) * 0.5) : 0;
-    const lift = (ride ? ride.z : heightAt(rx, ry)) - sink;
+    const lift = (ride ? ride.z+(ride.support??0) : heightAt(rx, ry)) - sink;
     const x = g.x, y = g.y, alt = (mine ? own!.alt : e.alt) + lift;
     // Its height over the hillside under it (a viaduct still counts as up).
     const above = alt - groundAt(x, y);
@@ -708,7 +708,7 @@ export class WorldView {
       v.root.rotation.x += v.bank;
       v.root.position.y += Math.abs(Math.sin(bank))*spec.width*.5 + Math.max(0,-Math.cos(bank))*spec.height;
       const airPitch = mine ? own!.pitch : e.contactPitch ?? (flags & VF.flight ? d[15] : undefined);
-      if (ride && airPitch !== undefined) {
+      if (ride && airPitch !== undefined && ride.airGap!==undefined) {
         ride.p = ride.tp = airPitch;
         v.root.rotation.z = airPitch;
       }

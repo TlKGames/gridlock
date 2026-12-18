@@ -51,6 +51,10 @@ function initialSignals(city: City): { x: number; y: number; rx: number; ry: num
 
 const CELL = 16;
 
+// Wall-mounted lights have no post at street level. Other parts use
+// the same base heights as the fallback meshes in StreetPropsView.
+const propTops = STREET_PROPS.map(s=>Math.max(0,...s.parts.map(p=>(p.y??0)+p.h)));
+
 export class Breakables {
   readonly list: StreetProp[] = [];
   private cells = new Map<number, number[]>();
@@ -197,6 +201,7 @@ export class Breakables {
     this.near(b.x, b.y, hl + 1, (i) => {
       if (!standing(i)) return;
       const p = this.list[i], spec = STREET_PROPS[p.kind];
+      if (spec.onWall || b.alt>=propTops[p.kind]) return;
       const h = obbVsCircle(b.x, b.y, c, s, hl, hw, { x: p.x, y: p.y, r: spec.radius });
       if (!h) return;
       const speed = Math.hypot(b.vx, b.vy);
