@@ -55,13 +55,30 @@ export function decorate(b: Building, lot: Lot | undefined, masses: Mass[], rng:
       const r = b.rect, h = masses[0].h, along = W(r) > D(r);
       out.gable.add(cx(r),h,cy(r),Math.max(W(r),D(r))+.56,.58,Math.min(W(r),D(r))+.46,b.roof,along?0:Math.PI/2);
       out.box.add(cx(r),h-.13,cy(r),W(r)+.16,.14,D(r)+.16,'#e0dacf');
-      out.box.add(cx(r),.015,cy(r),W(r)+.1,.24,D(r)+.1,'#747a77');
+      // Skirting wraps the perimeter. A solid plinth would bury the
+      // floor and the bottoms of the furniture when seen from outside.
+      const front = b.front ?? lot.front;
+      for (const [side,[nx,ny]] of DIR_VEC.entries()) {
+        const length = nx ? D(r) : W(r);
+        const edgeX = cx(r)+nx*(W(r)/2+.035), edgeZ = cy(r)+ny*(D(r)/2+.035);
+        const skirt = (offset:number, span:number) =>
+          out.box.add(edgeX+ny*offset,-.09,edgeZ+nx*offset,
+            nx?.07:span,.34,ny?.07:span,'#747a77');
+        if (side === front) {
+          const run = length/2-.59;
+          skirt(-.59-run/2,run);
+          skirt(.59+run/2,run);
+          out.flat.add(edgeX,.012,edgeZ,nx?.56:1.18,.045,ny?.56:1.18,'#928e84');
+        } else skirt(0,length);
+      }
+      for (const sx of [-1,1]) for (const sz of [-1,1])
+        out.box.add(cx(r)+sx*W(r)/2,.01,cy(r)+sz*D(r)/2,.15,h-.14,.15,'#e0dacf');
       out.box.add(cx(r),h+.48,cy(r),1.1,.36,.84,'#a0a4a2');
       const [dx,dy] = DIR_VEC[b.front ?? lot.front];
       const x = cx(r)+dx*W(r)/2, y = cy(r)+dy*D(r)/2;
       out.box.add(x+dx*.52,2.6,y+dy*.52,dx?1.1:2.12,.1,dy?1.1:2.12,b.roof);
       for (const sign of [-1,1]) {
-        out.box.add(x+.06*dx+sign*.65*dy,.05,y+.06*dy+sign*.65*dx,.12,2.49,.12,'#e8e6d9');
+        out.box.add(x+.06*dx+sign*.65*dy,.01,y+.06*dy+sign*.65*dx,.12,2.59,.12,'#e8e6d9');
       }
     } else house(b, masses[0], rng, out);
     if (lot?.use === 'yard' && WORLD.modern) yard(lot, out);

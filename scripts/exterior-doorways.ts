@@ -106,6 +106,10 @@ move(0.01, true, true); // occupied threshold
 move(1.2, true, false);
 move(1.2, true, true);
 move(-1.5, false, true);
+camera.position.set(d.x,2,d.y+30);
+draw(1,d.y+42);
+check(true); // Lens can see the entrance even with the player out of range.
+camera.position.z=d.y+60;
 setHidden(owner, true);
 draw(1, d.y + 60);
 check(false);
@@ -178,6 +182,7 @@ for (const version of [5, 6, 7] as const) {
           const at=4*(data[index]+j);
           assert.deepEqual(Array.from(data.slice(at,at+4)),[h?r.x0-dx:r.y0,h?r.x1-dx:r.y1,sill,head].map(Math.fround));
           const edge=[r.y0,r.x1-dx,r.y1,r.x0-dx][face];
+          assert.equal(data[index+2],Math.fround(edge),"setback window on wrong wall plane");
           assert(masses.some(m=>m.h>=fl.f*FLOOR_H+head && Math.abs(edge-[m.r.y0,m.r.x1,m.r.y1,m.r.x0][face])<.01));
           upstairs++;
         });
@@ -194,7 +199,8 @@ for (const version of [5, 6, 7] as const) {
       const matrix = new THREE.Matrix4();
       panes.getMatrixAt(index, matrix);
       const e = matrix.elements;
-      const x = e[12] - .23 * e[0], z = e[14] - .23 * e[10], y = e[13] + .5 * e[5];
+      assert((e[12]-(i.room.x0+i.room.x1)/2)*e[8]+(e[14]-(i.room.y0+i.room.y1)/2)*e[10]>0,"pane must face outside");
+      const x = e[12] - .23 * e[0], z = e[14] - .23 * e[2], y = e[13] + .5 * e[5];
       assert(x > p.x0 && x < p.x1 && z > p.y0 && z < p.y1);
       assert(!boxes.some(o => o.r.x0 < x && x < o.r.x1 && o.r.y0 < z && z < o.r.y1 &&
         o.y < y && y < o.y + o.h), i.layout);
@@ -211,9 +217,15 @@ for (const version of [5, 6, 7] as const) {
 // Inventory the actual city, including the buildings that used to bypass
 // facadePlan entirely. A room-only loop cannot detect a missing interior.
 import { ZONES } from '../src/shared/packs';
+import { decorate } from '../src/client/render/buildingDetail';
+import { BuildingTrim } from '../src/client/render/buildingTrim';
+import { Batch, UNIT } from '../src/client/render/instancing';
+import { Rng } from '../src/shared/rng';
 import { streetPlan } from '../src/client/render/streetWindows';
 const byBuilding = new Map(city.interiors.map((i,k)=>[i.building,k]));
 const streetEntries = new Set(list.filter(d=>d.street).map(d=>d.k));
+const trimBox = new Batch(UNIT.box(),new THREE.MeshLambertMaterial());
+const details = {box:trimBox, flat:trimBox, gable:trimBox, cyl:trimBox, glass:trimBox};
 let trailers=0, houses=0, barns=0;
 for (const [bi,b] of city.buildings.entries()) {
   if (b.gen==='silo' || b.gen==='bin') continue;
@@ -223,6 +235,19 @@ for (const [bi,b] of city.buildings.entries()) {
   assert(hasStreetShell(city,i) && [...streetPlan(city,i).values()].some(p=>p.length), 'no glazing on '+bi);
   if (b.kind==='house' && ZONES[lot.zone].lot.models) {
     trailers++;
+    decorate(b,lot,massesFor(b,city.seed,bi),new Rng(bi),details,undefined,new BuildingTrim(),bi);
+    const trim = new THREE.Group();
+    trimBox.buildTile(trim);
+    const parts = trim.children[0] as THREE.InstancedMesh;
+    const matrix = new THREE.Matrix4();
+    for (let n=0;n<parts.count;n++) {
+      parts.getMatrixAt(n,matrix);
+      const piece = new THREE.Box3().setFromBufferAttribute(parts.geometry.getAttribute('position') as THREE.BufferAttribute).applyMatrix4(matrix);
+      if (piece.min.y>2.5 || piece.max.y<.06) continue;
+      assert(piece.max.x<=i.room.x0 || piece.min.x>=i.room.x1 ||
+        piece.max.z<=i.room.y0 || piece.min.z>=i.room.y1,'exterior trim buried trailer floor '+bi);
+    }
+    parts.dispose();
     assert.equal(i.props.filter(p=>p.kind==='table').length,2,'missing trailer table '+bi);
     const galley=i.props.find(p=>p.kind==='counter')!.rect;
     assert(Math.max(galley.x1-galley.x0,galley.y1-galley.y0)<3.5);

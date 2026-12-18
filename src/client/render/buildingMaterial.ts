@@ -1,3 +1,4 @@
+import { STREET_GLASS, HALL_GLASS } from './facadeGlass';
 import { PLAN_GLSL } from './facadePlan';
 // Lambert material for instanced building masses: per-instance wall/roof colors, procedural
 // facades (window grid, frames, floor bands, storefronts) that light up at night, and roof
@@ -139,7 +140,10 @@ export function buildingMaterial(plan?: THREE.DataTexture): { mat: THREE.MeshLam
             vec3 header=planAt(first).xyz;
             if(first>0 && header.x==0.0 && v<header.y)row=0;
             if(first>0 && row<=int(header.x)){
-              vec2 index=planAt(first+1+4*row+int(vPlan.z)).xy;
+              vec3 index=planAt(first+1+4*row+int(vPlan.z)).xyz;
+              // A recessed tower and its podium share the plan but not the wall plane.
+              float plane = abs(vGN.x) > .5 ? vGW.x : vGW.z;
+              if (abs(plane-index.z)>.025) index.y=0.;
               float localY=v-float(row)*${FLOOR_H};
               // Both halves of a stepped roof share one continuous finish.
               float seed=float(first);
@@ -155,13 +159,11 @@ export function buildingMaterial(plan?: THREE.DataTexture): { mat: THREE.MeshLam
                 bool pair=door && mod(-slot.z,2.)>.5;
                 float center=abs(u-.5*(slot.x+slot.y));
                 if(min(dx,dy)<0.){col=vec3(.16,.17,.18);break;}
-                // Fade to the real room over a band instead of switching
-                // the whole frontage on a single frame. Use the same mullion
-                // pitch as glazedWall even in the far view.
+                // The near glass reaches its distant tint before the shell takes over.
+                // Use the same mullion pitch as glazedWall even in the far view.
                 float dist=length(cameraPosition.xz-vGW.xz);
-                float fade=header.z>0. ? smoothstep(70.,120.,dist) : smoothstep(16.,27.,dist);
-                float noise=fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));
-                if(vPlan.x>0. && (door ? dist<36. : noise>=fade)) discard;
+                float reach=header.z>0. ? ${HALL_GLASS[1]+2}. : ${STREET_GLASS[1]+2}.;
+                if(vPlan.x>0. && dist<(door ? 34. : reach)) discard;
                 bool bar=(door?pair:slot.y-slot.x>(row==0?1.5:1.8))&&center<.04;
                 if(!door && slot.y-slot.x>4.){
                   float pitch=(slot.y-slot.x)/round((slot.y-slot.x)/3.);

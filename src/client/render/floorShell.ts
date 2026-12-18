@@ -1,3 +1,4 @@
+import { facadeGlass, paneYaw } from './facadeGlass';
 import { gaps } from '../../shared/world/doors';
 import * as THREE from 'three';
 import type { Rect } from '../../shared/math';
@@ -13,7 +14,9 @@ type Add = (r: Rect, y: number, h: number, color: string) => void;
 
 const CEIL = 0.15;
 const GLASS = new THREE.MeshLambertMaterial({ color: WORLD.modern ? '#9fb6c8' : '#b9b29a', transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide });
-export const isPaneMaterial=(m:THREE.Material)=>m===GLASS;
+const OUTER = facadeGlass(GLASS.clone());
+const APRON = facadeGlass(GLASS.clone(), true);
+export const isPaneMaterial=(m:THREE.Material)=>m===GLASS || m===OUTER || m===APRON;
 const SILL = WORLD.modern ? '#d9d9d4' : '#6a4a2e';
 const PANE_GEO = UNIT.box();
 
@@ -66,7 +69,8 @@ export function windowedShell(_city:City,_i:Interior,fl:UpperFloor,add:Add,group
       for(const u of [a+.035,b-.035,...(b-a>1.8?[(a+b)/2]:[])])
         add(span(u-.035,u+.035),sill,head-sill,'#586169');
       const g=groundOf((q.x0+q.x1)/2,(q.y0+q.y1)/2);
-      panes.add(g.x,base+sill,g.y,h?b-a:.014,head-sill,h?.014:b-a,'#ffffff');
+      panes.add(g.x,base+sill,g.y,b-a,head-sill,.014,'#ffffff',
+        paneYaw(h,h?q.y0<(fl.rect.y0+fl.rect.y1)/2:q.x0<(fl.rect.x0+fl.rect.x1)/2));
       at=b;
     }
     add(span(at,h?r.x1:r.y1),0,WALL_H,wall);
@@ -75,17 +79,18 @@ export function windowedShell(_city:City,_i:Interior,fl:UpperFloor,add:Add,group
   if(!shared)panes.buildTile(group);
   return new Set(plan.keys());
 }
-export const upperGlass=()=>new Batch(PANE_GEO,GLASS,{cast:false,receive:false});
+export const upperGlass=(outside=false)=>new Batch(PANE_GEO,outside?OUTER:GLASS,{cast:false,receive:false});
 
 /** A ground-floor wall that's glazed (Box `glass`: a terminal's onto the apron): a sill, the glass to a
  *  head under the ceiling, mullions every few meters. `add` lays the solid parts. */
-export function glazedWall(r: Rect, wallH: number, add: Add, group: THREE.Group, wall: string): void {
+export function glazedWall(r: Rect, room: Rect, wallH: number, add: Add, group: THREE.Group, wall: string): void {
   const SILL_H = 0.5, HEAD = 0.35, alongX = r.x1 - r.x0 >= r.y1 - r.y0;
   add(r, 0, SILL_H, wall);
   add(r, wallH - HEAD, HEAD, wall);
-  const glass = new THREE.Mesh(PANE_GEO, GLASS);
+  const glass = new THREE.Mesh(PANE_GEO, APRON);
   glass.position.set((r.x0 + r.x1) / 2, SILL_H, (r.y0 + r.y1) / 2);
-  glass.scale.set(alongX ? r.x1 - r.x0 : 0.02, wallH - HEAD - SILL_H, alongX ? 0.02 : r.y1 - r.y0);
+  glass.scale.set(alongX ? r.x1-r.x0 : r.y1-r.y0, wallH - HEAD - SILL_H, .02);
+  glass.rotation.y = paneYaw(alongX, alongX ? r.y0<room.y0 : r.x0<room.x0);
   group.add(glass);
   const [s0, s1] = alongX ? [r.x0, r.x1] : [r.y0, r.y1], n = Math.max(1, Math.round((s1 - s0) / 3));
   for (let k = 0; k <= n; k++) {

@@ -10,7 +10,7 @@ import type { Door } from '../../shared/world/doors';
 import { DoorWorld } from '../../shared/world/doorState';
 import { groundOf } from '../../shared/world/levels';
 import { INTERIOR_PLANS } from '../../shared/packs';
-import { atEyeLevel } from './eyeLevel';
+import { atEyeLevel, eyeCamera } from './eyeLevel';
 import type { Interiors } from './interiors';
 import { streetOpening } from './hideable';
 import { leaf, lookOf, paintOf } from './doorStyle';
@@ -111,9 +111,13 @@ export class DoorLeaves {
     };
     this.doors.near(x, y, NEAR, show);
     const ground = groundOf(x,y);
-    if (ground.f && atEyeLevel()) this.doors.near(ground.x,y,NEAR,d=>{
-      if (d.street || d.rear) show(d);
-    });
+    const lens = atEyeLevel() ? eyeCamera()?.position : undefined;
+    // A distant chase camera can expose a doorway beyond the player's draw radius.
+    if (lens && (ground.f || Math.abs(lens.x-ground.x)>4 || Math.abs(lens.z-y)>4)) {
+      this.doors.near(lens.x,lens.z,NEAR,d=>{
+        if ((d.street || d.rear) && !this.seen.has(d.id)) show(d);
+      });
+    }
     for (const [id, o] of this.drawn) {
       if (this.seen.has(id)) continue;
       if (o.cut) this.opening(o, false);

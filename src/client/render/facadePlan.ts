@@ -30,10 +30,14 @@ export function* facadePlan(city: City) {
       const floor=i.floors[f-1], room=floor?.rect??i.room;
       const plan=floor?upperPlan(floor):streetPlan(city,i);
       const sides:number[][]=[[],[],[],[]];
+      const r=city.buildings[i.building].rect;
+      const planes=[r.y0,r.x1,r.y1,r.x0];
       const side=(h:boolean,x:number,y:number)=>h?(y<(room.y0+room.y1)/2?0:2):(x<(room.x0+room.x1)/2?3:1);
       for(const [w,openings] of plan){
         const q=w.rect,h=q.x1-q.x0>q.y1-q.y0;
-        const list=sides[side(h,q.x0,q.y0)];
+        const face=side(h,q.x0,q.y0);
+        if (floor) planes[face]=[q.y0,q.x1-f*LEVEL_BAND,q.y1,q.x0-f*LEVEL_BAND][face];
+        const list=sides[face];
         for(const {rect:r,sill,head} of openings)
           list.push(h?r.x0-f*LEVEL_BAND:r.y0,h?r.x1-f*LEVEL_BAND:r.y1,sill,head);
       }
@@ -50,6 +54,7 @@ export function* facadePlan(city: City) {
         const j=offset+16*f+face*4;
         values[j]=values.length/4;
         values[j+1]=list.length/4;
+        values[j+2]=planes[face];
         values.push(...list);
       });
     }

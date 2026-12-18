@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 758, date: '2026-12-17', title: 'From the street to the front door', items: [
+    'Trailer skirting stays outside the living room. The floor, rugs and furniture stay in view as you walk through the door.',
+    'Windows clear gradually as you approach. Upper windows follow tower setbacks, and the chase camera keeps the exterior in view until it crosses the threshold.',
+  ] },
   { id: 757, date: '2026-12-17', title: 'From the trailer park to the runway', items: [
     'Trailer homes have a galley, a separate bedroom and windows onto the park. Farmhouses have stairs to upstairs rooms. Use the interact key to slide open the large barn doors.',
     'Look through the airport concourse and walk into the cargo sheds, hangars and control tower. Windows and doors follow the actual rooms across town, including workshops, homes and speedway buildings.',

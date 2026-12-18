@@ -2,6 +2,7 @@
 // push bar, a paneled door painted or in timber for rooms and homes, a steel door to the stairs and
 // out onto a roof, and a saloon's batwing doors swinging at chest height. Each leaf is built hinged
 // at its local origin, running along +x, its faces toward ±z.
+import { facadeGlass } from './facadeGlass';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Door } from '../../shared/world/doors';
@@ -19,6 +20,7 @@ const mat = (color: string, glass = false): THREE.Material => {
     m = glass
       ? new THREE.MeshStandardMaterial({ color, transparent: true, opacity: 0.32, roughness: 0.08, metalness: 0.1, depthWrite: false })
       : new THREE.MeshStandardMaterial({ color, roughness: 0.6, metalness: color === STEEL || color === ALU ? 0.55 : 0.05 });
+    if (glass) facadeGlass(m, false, true);
     mats.set(key, m);
   }
   return m;

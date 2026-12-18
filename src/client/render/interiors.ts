@@ -15,7 +15,8 @@ import { floorDecals, roomZones } from './floorZones';
 import { ClubLights } from './clubLights';
 import { workFloor } from './workFloors';
 import { CAP_SHADE, floorSlab, lightPools } from './interiorKit';
-import { onEyeLevel } from './eyeLevel';
+import { paneNight, STREET_GLASS } from './facadeGlass';
+import { eyeCamera, onEyeLevel } from './eyeLevel';
 import { RoomFill, roomCeiling } from './roomCeiling';
 import { wallDecor } from './wallDecor';
 import { wallFinish } from './wallFinish';
@@ -90,7 +91,7 @@ const FELT = '#1f6b3e';
 const floorOf = (i: Interior) => INTERIOR_PLANS[i.layout]?.floor ?? FLOOR[i.layout] ?? '#8f8a80';
 const wallOf = (i: Interior) => INTERIOR_PLANS[i.layout]?.wall ?? WALL[i.layout] ?? '#d8d4cc';
 /** How far the shell's walls reach out from the room: the wall's thickness less a hair. */
-const SHELL = 0.28;
+const SHELL = 0.25;
 /** A room's under its roof: the sun's shadows never fall on anything in it (it still casts them out
  *  onto the street, which its building would). */
 const INDOORS = { cast: true, receive: false };
@@ -224,7 +225,9 @@ export class Interiors {
       if (q.x1 > q.x0 && q.y1 > q.y0) to(q, y, h, c);
     };
     const cap = shaded(wallOf(i), CAP_SHADE);
-    const {done,holes}=streetWindows(this.city,i,group,into(paint),add,tintOf(upper,wallOf(i)));
+    const lining = into(paint);
+    const {done,holes}=streetWindows(this.city,i,group,
+      (r,y,h,c)=>inFp(r,y,h,c,lining), (r,y,h,c)=>inFp(r,y,h,c), tintOf(upper,wallOf(i)));
     for (const w of i.walls) {
       // A terminal's glass onto the apron: a sill, the pane, mullions.
       if(stairDivider(w))continue;
@@ -234,7 +237,7 @@ export class Interiors {
         continue;
       }
       if(done.has(w)){inFp(w.rect,i.wallH,.04,cap);continue;}
-      if (w.glass) glazedWall(w.rect, i.wallH, (r, y, h, c) => inFp(r, y, h, c, into(paint)), group, tintOf(upper, wallOf(i)));
+      if (w.glass) glazedWall(w.rect, i.room, i.wallH, (r, y, h, c) => inFp(r, y, h, c, into(paint)), group, tintOf(upper, wallOf(i)));
       else inFp(w.rect, 0, i.wallH, tintOf(upper, wallOf(i)), into(paint));
       inFp(w.rect, i.wallH, 0.04, cap);
     }
@@ -283,7 +286,7 @@ export class Interiors {
     const existing=this.upper.get(k);
     if(existing){this.upper.delete(k);this.upper.set(k,existing);return existing;}
     const i=this.city.interiors[k], group=new RoomRoot();
-    const box=new Batch(this.unit,this.upperMaterial,{cast:false,receive:false}), panes=upperGlass();
+    const box=new Batch(this.unit,this.upperMaterial,{cast:false,receive:false}), panes=upperGlass(true);
     for(const fl of i.floors){
       const base=fl.f*FLOOR_H;
       const add=(r:Interior['room'],y:number,h:number,c:string)=>{
@@ -292,7 +295,12 @@ export class Interiors {
       };
       add(fl.rect,-.23,.26,floorOf(i));
       add(fl.rect,UPPER_WALL_H,.15,'#ece8db');
-      const outer=windowedShell(this.city,i,fl,add,group,wallOf(i),wallOf(i),panes);
+      // Keep the preview finish behind the cladding, even at shallow angles.
+      const lining: typeof add = (r,y,h,c) => add({
+        x0:Math.max(r.x0,fl.rect.x0-SHELL), x1:Math.min(r.x1,fl.rect.x1+SHELL),
+        y0:Math.max(r.y0,fl.rect.y0-SHELL), y1:Math.min(r.y1,fl.rect.y1+SHELL),
+      },y,h,c);
+      const outer=windowedShell(this.city,i,fl,lining,group,wallOf(i),wallOf(i),panes);
       for(const w of fl.walls)if(!outer.has(w))add(w.rect,0,w.h,wallOf(i));
       for(const p of fl.props)for(const q of furnitureParts(p,fl.rect))
         add(q.r,q.y,Math.max(.05,q.h),shaded(PROP[p.kind],q.shade));
@@ -333,7 +341,7 @@ export class Interiors {
       if(d<(i.terminal?136:32)&&hasStreetShell(this.city,i))candidates.push({k,d:d-(this.street.has(k)?2:0)});
     }
     candidates.sort((a,b)=>a.d-b.d);
-    const next=new Set(candidates.filter((c,j)=>j<5 || all[c.k].terminal || c.d<12).map(c=>c.k));
+    const next=new Set(candidates.filter((c,j)=>j<5 || all[c.k].terminal || c.d<STREET_GLASS[1]+3).map(c=>c.k));
     for(const k of this.street)if(!next.has(k)){
       streetRoom(all[k].building,0);
       const upper=this.upper.get(k);
@@ -371,7 +379,11 @@ export class Interiors {
   private within = false;
   private f = 0;
   private cutaway(): void {
-    const k = this.open >= 0 && (!this.eyes || this.within) ? this.open : -1;
+    // A chase camera can remain on the porch after the player enters.
+    const eye = eyeCamera();
+    const entered = this.within && (this.f > 0 || !eye ||
+      inset(this.city.interiors[this.open],eye.position.x,eye.position.z) > 0);
+    const k = this.open >= 0 && (!this.eyes || entered) ? this.open : -1;
     const want = k >= 0 && !(this.city.interiors[k].model && this.eyes) ? { k, f: this.f } : null;
     if (want?.k === this.hid?.k && want?.f === this.hid?.f) return;
     if (this.hid) this.cut(this.hid, false);
@@ -390,7 +402,10 @@ export class Interiors {
   /** Opens the walk-in place you're at or in (on foot); closes it again when you leave. (x, y) is
    *  where you are over the map and `f` your floor: upstairs, that floor is drawn at its height. */
   update(x: number, y: number, onFoot: boolean, f = 0): void {
-    this.updateStreet(x,y,this.eyes);
+    // The lens, especially while backing away in chase view, can be
+    // several metres closer to a window than the player is.
+    const lens = this.eyes ? eyeCamera()?.position : undefined;
+    this.updateStreet(lens?.x ?? x,lens?.z ?? y,this.eyes);
     this.shade.update(x, y, f, onFoot && !this.eyes);
     this.signs.update(x, y, f, onFoot);
     let want = -1, inside: Interior | undefined;
@@ -399,10 +414,6 @@ export class Interiors {
       for (const k of roomsNear(all, x, y)) if (this.at(all[k], x, y)) { want = k; inside = all[k]; break; }
     }
     // Only the occupied building uses the full cutaway and live stairwell.
-    for(const index of this.street){
-      const upper=this.upper.get(index);
-      if(upper)shown(upper,index!==want || (f===0 && !inRoom(this.city.interiors[index],x,y)));
-    }
     this.showFloor(f > 0 && inside ? inside : null, f, want);
     this.flights.update(inside ?? null, f, inside ? wallOf(inside) : '', inside ? this.baseOf(inside) : 0);
     // Through the door, not in it (IN_CUT); once in, out again as you reach the frame (IN_KEEP).
@@ -415,6 +426,10 @@ export class Interiors {
       this.open = want;
     }
     this.cutaway();
+    for(const index of this.street){
+      const upper=this.upper.get(index);
+      if(upper)shown(upper,index!==this.hid?.k);
+    }
   }
 
   /** Upper floors are built when someone's on one and dropped when they leave. */
@@ -504,6 +519,7 @@ export class Interiors {
     const i = this.open < 0 ? undefined : this.city.interiors[this.open];
     // At eye level, only once you're in: from the street the building stands round the room.
     const base = i ? this.rooms.get(this.open)!.position.y : 0;
+    paneNight.value = night;
     this.fill.set(i, this.eyes && this.within, night, base, this.f);
     if (!i || (this.eyes && !this.within)) return;
     if (this.f > 0) return;

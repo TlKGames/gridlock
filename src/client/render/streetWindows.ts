@@ -1,5 +1,6 @@
 // Fit openings to the real perimeter, never to a painted grid. Walls stay
 // solid to physics. Each visible room shares a single batch of glass.
+import { facadeGlass, paneYaw } from './facadeGlass';
 import * as THREE from 'three';
 import type { Rect } from '../../shared/math';
 import type { City } from '../../shared/world/cityTypes';
@@ -30,6 +31,8 @@ const styles:Record<string,Profile>={
 };
 const glass=new THREE.MeshStandardMaterial({color:'#a2cdda',transparent:true,opacity:.21,roughness:.14,
   metalness:.08,depthWrite:false});
+const hallGlass=facadeGlass(glass.clone(),true);
+facadeGlass(glass);
 const unit=UNIT.box();
 export function hasStreetShell(city:City,i:Interior){
   const b=city.buildings[i.building];
@@ -75,7 +78,7 @@ export function streetPlan(city:City,i:Interior):Map<Box,Opening[]> {
 
 export function streetWindows(city:City,i:Interior,group:THREE.Group,paint:Add,add:Add,inner:string){
   const done=new Set<Box>(),holes:Rect[]=[];
-  const panes=new Batch(unit,glass,{cast:false,receive:false});
+  const panes=new Batch(unit,i.terminal?hallGlass:glass,{cast:false,receive:false});
   const style=styles[i.layout]??(i.layout.startsWith('stripclub')?privateRoom:civic);
   for (const [w,openings] of streetPlan(city,i)) {
     const q=w.rect,h=q.x1-q.x0>q.y1-q.y0;
@@ -89,7 +92,8 @@ export function streetWindows(city:City,i:Interior,group:THREE.Group,paint:Add,a
       solid(p,0,sill);solid(p,head,i.wallH-head);
       add(p,sill,.065,style.trim);add(p,head-.065,.065,style.trim);
       for(const u of [a+.04,z-.04,...(width>1.5?[mid]:[])])add(span(u-.04,u+.04),sill,head-sill,style.trim);
-      panes.add((p.x0+p.x1)/2,sill,(p.y0+p.y1)/2,h?width:.012,head-sill,h?.012:width,'#ffffff');
+      panes.add((p.x0+p.x1)/2,sill,(p.y0+p.y1)/2,width,head-sill,.012,'#ffffff',
+        paneYaw(h,h?p.y0<i.room.y0:p.x0<i.room.x0));
       holes.push(p);at=z;
     }
     if(hi>at)solid(span(at,hi),0,i.wallH);
