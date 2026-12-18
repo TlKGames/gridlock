@@ -13,8 +13,16 @@ import { resolveContacts } from '../src/server/game/systems/contacts';
 
 const w = new World(RULES.citySeed);
 const dt = 1 / 30;
-const block = w.city.buildings.find((b, id) => b.rect.x1 - b.rect.x0 > 8 && b.rect.x1 - b.rect.x0 < 14 &&
-  b.rect.y1 - b.rect.y0 < 16 && !w.city.interiors.some(i => i.building === id))!.rect;
+// Plain buildings now have interiors too. Select by the actual obstacle and
+// the two clear endpoints, regardless of whether there's a door on another wall.
+const fixture = w.city.buildings.find(({rect: r}) => {
+  if (r.x1 - r.x0 <= 8 || r.x1 - r.x0 >= 14 || r.y1 - r.y0 >= 16) return false;
+  const y = (r.y0 + r.y1) / 2;
+  return [r.x0 - 1, r.x1 + 1].every(x => !w.map.isWater(x, y) &&
+    !w.statics.resolveCircle({x, y}, PED_RADIUS)) && w.statics.raycast(r.x0 - 1, y, r.x1 + 1, y);
+});
+assert(fixture, 'No small building with a blocked path between clear endpoints');
+const block = fixture.rect;
 const y = (block.y0 + block.y1) / 2;
 const ped = spawnPed(w, pedIndex('tourist'), block.x0 - 1, y);
 setTask(ped, 'stand');

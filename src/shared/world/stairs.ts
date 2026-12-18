@@ -219,6 +219,7 @@ export class StairIndex {
  *  goes onto the strip the flight it turned onto belongs to (same spot, same height). Round to the
  *  roof door's side on the top floor, the turn is the roof door's (server systems/lifts.ts): held. */
 export function crossLanding(stairs: StairIndex, b: { x: number; y: number }, px: number, py: number): void {
+  if (px === b.x && py === b.y) return;
   const hit = stairs.at(b.x, b.y);
   if (!hit || !hit.s.flight.turn) return;
   const fl = hit.s.flight, now = place(fl, b.x, b.y), was = place(fl, px, py);

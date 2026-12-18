@@ -15,7 +15,7 @@ import type { City } from '../../shared/world/cityTypes';
 import { curbZones } from '../../shared/world/driveway';
 import { Fences } from './systems/fences';
 import { StaticWorld } from '../../shared/world/collision';
-import { groundOf, isWayStrip } from '../../shared/world/levels';
+import { floorOf, LEVEL_BAND, isWayStrip } from '../../shared/world/levels';
 import { compactFloors } from './compactFloors';
 import type { StairIndex } from '../../shared/world/stairs';
 import type { Fire, Pickup, Ped, Player, Projectile, Squad, Vehicle } from './entities';
@@ -208,15 +208,18 @@ export class World {
   nearestPlayerDist2(x: number, y: number): number {
     let best = Infinity;
     // A point on a train's viaduct counts where it is over the map (world/ways.ts).
-    const q = groundOf(x, y);
-    const qx = isWayStrip(q.f) ? q.x : x;
+    const floor = floorOf(x);
+    const qx = isWayStrip(floor) ? x - floor * LEVEL_BAND : x;
     for (const pl of this.players.values()) {
       const p = this.peds.get(pl.pid);
       if (!p) continue;
       const pos = this.pedPos(p);
       // Upstairs (or up on a train) counts as over the building too, so the street round it stays alive.
-      const g = groundOf(pos.x, pos.y);
-      best = Math.min(best, dist2(x, y, pos.x, pos.y), dist2(qx, y, g.x, g.y));
+      best = Math.min(best, dist2(x, y, pos.x, pos.y));
+      // Most resident and traffic queries compare two street-level points.
+      // Only project when one position actually changes on the ground.
+      if (qx !== x || pos.x >= LEVEL_BAND)
+        best = Math.min(best, dist2(qx, y, pos.x - floorOf(pos.x) * LEVEL_BAND, pos.y));
     }
     return best;
   }

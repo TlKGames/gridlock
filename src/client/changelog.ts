@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 768, date: '2026-12-18', title: 'Less work on busy streets', items: [
+    'Drivers reuse road lookups at stops and junctions. Pedestrians skip empty door searches, and the server only checks open doors for automatic closing.',
+    'Nearby traffic and pedestrian updates skip empty elevated areas while keeping the same population limits and physics rate.',
+  ] },
   { id: 767, date: '2026-12-18', title: 'Fishing towns and open river mouths', items: [
     'Towns short on harbor space can use existing storefronts for Bait & Tackle and fish buyers. Trade offers flag tagged fish that only the original angler can sell at market.',
     'Boats can cross from generated rivers into the sea at low and high tide. Watch the fresh water mix with salt water as the tide turns.',

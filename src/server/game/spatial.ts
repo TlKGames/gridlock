@@ -21,7 +21,15 @@ export class SpatialHash<T extends { id: number }> {
   private active: RowStrip<T>[] = [];
   private spare: RowStrip<T>[] = [];
 
+  // Sparse strips include every upper floor and elevated transit line.
+  // Snapshots also ask for empty lines every frame. Track their occupied
+  // column range, independently of the dense street grid.
+  private sparseMin = Infinity;
+  private sparseMax = -Infinity;
+
   clear(): void {
+    this.sparseMin = Infinity;
+    this.sparseMax = -Infinity;
     // A room rebuilds twice per tick. Retain the map entries where the same
     // street is still occupied, and recycle a strip after one empty rebuild.
     let kept = 0;
@@ -48,6 +56,10 @@ export class SpatialHash<T extends { id: number }> {
     const i = Math.floor(x / CELL), j = Math.floor(y / CELL);
     const block = Math.floor(i / STRIP), key = j * DIM + block;
     const slot = j >= 0 && j < ROWS && block >= 0 && block < COLUMNS ? j * COLUMNS + block : -1;
+    if (slot < 0) {
+      this.sparseMin = Math.min(this.sparseMin, block);
+      this.sparseMax = Math.max(this.sparseMax, block);
+    }
     let strip = slot >= 0 ? this.grid[slot] : this.strips.get(key);
     if (!strip) {
       strip = this.spare.pop() ?? { key, slot, mask: 0, cells: [] };
@@ -68,6 +80,13 @@ export class SpatialHash<T extends { id: number }> {
     const i0 = Math.floor((x - r) / CELL), i1 = Math.floor((x + r) / CELL);
     const j0 = Math.floor((y - r) / CELL), j1 = Math.floor((y + r) / CELL);
     const first = Math.floor(i0 / STRIP), last = Math.floor(i1 / STRIP);
+    if ((first >= COLUMNS || last < 0) && (first > this.sparseMax || last < this.sparseMin)) return;
+    // Single-cell pedestrian contacts need no strip masks.
+    if (!position && i0 === i1 && j0 === j1 && first >= 0 && first < COLUMNS && j0 >= 0 && j0 < ROWS) {
+      const cell = this.grid[j0 * COLUMNS + first]?.cells[i0 & (STRIP - 1)];
+      if (cell) for (let i = 0; i < cell.length; i++) fn(cell[i]);
+      return;
+    }
     const left = -1 << (i0 & (STRIP - 1)), right = (2 << (i1 & (STRIP - 1))) - 1;
     if (first >= 0 && last < COLUMNS && j0 >= 0 && j1 < ROWS && last - first <= 1) {
       // The 108 m oncoming check often straddles two strips. Join the

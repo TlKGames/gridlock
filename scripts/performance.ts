@@ -9,7 +9,13 @@ import { Rng } from '../src/shared/rng';
 import { MAP_H } from '../src/shared/world/cityTypes';
 
 const traceStalls = process.argv.includes('--trace-stalls');
-const [duration, scenario = 'quiet', checkpoint] = process.argv.slice(2).filter(arg => arg !== '--trace-stalls');
+// Replay the original mountainous three-observer ride without a saved room.
+// node --expose-gc --import tsx scripts/performance.ts 10 ride --g20 --trace-stalls
+const auditRide = process.argv.includes('--g20');
+const fixedWork = process.argv.includes('--deterministic');
+const [duration, scenario = 'quiet', checkpoint] = process.argv.slice(2)
+  .filter(arg => !['--trace-stalls', '--g20', '--deterministic'].includes(arg));
+if (auditRide && (scenario !== 'ride' || checkpoint)) throw Error('--g20 requires ride and a fresh room.');
 const minutes = Number(duration ?? 10);
 if (!Number.isSafeInteger(minutes) || minutes < 1) throw new Error('Supply a positive whole number of minutes.');
 if (!['quiet', 'busy', 'ride'].includes(scenario)) throw new Error('Choose quiet, busy or ride.');
@@ -33,9 +39,34 @@ try {
     if (!save || !Number.isSafeInteger(save.seed)) throw new Error('Missing or invalid city seed in the checkpoint.');
     seed = save.seed;
   }
+  // Repeat the same AI work and VIN sequence when comparing revisions.
+  if (fixedWork) (await import('../src/server/game/determinism')).deterministic();
   const { Room } = await import('../src/server/room');
-  const room = new Room('PERF', seed);
+  const { localEnv } = await import('../src/server/db/roomStorage');
+  const { generationFor } = await import('../src/shared/landscape');
+  if (auditRide) seed = 683927;
+  const room = auditRide ? new Room('PERF', seed, undefined, undefined, undefined, false, {
+    ...localEnv('PERF'), landscape: { elevation: 100, coast: 100, river: 100,
+      generation: { ...generationFor(seed, { rail: 'On' }, 'mountains')!, version: 7 } },
+  }) : new Room('PERF', seed);
   const w = room.world;
+  if (auditRide) console.log(JSON.stringify(w.city.landscape));
+  const checkEntities = () => {
+    const vins = new Set<string>();
+    for (const p of w.peds.values()) {
+      if (!Number.isFinite(p.body.x + p.body.y + p.hp)) throw Error('Invalid pedestrian ' + p.id);
+      if (p.vehicle && w.vehicles.get(p.vehicle)?.seats[p.seat] !== p.id) throw Error('Missing seat for ' + p.id);
+    }
+    for (const v of w.vehicles.values()) {
+      if (!Number.isFinite(v.body.x + v.body.y + v.hp)) throw Error('Invalid vehicle ' + v.id);
+      if (v.vin && vins.has(v.vin)) throw Error('Duplicate VIN ' + v.vin);
+      if (v.vin) vins.add(v.vin);
+      v.seats.forEach((id, i) => {
+        const p = id && w.peds.get(id);
+        if (id && (!p || p.vehicle !== v.id || p.seat !== i)) throw Error('Invalid occupant in ' + v.id);
+      });
+    }
+  };
   const joinObserver = (name: string) => {
     const player = room.join(name, { send() {}, close() {} });
     if (typeof player === 'string') throw new Error(player);
@@ -120,6 +151,7 @@ try {
           people: w.peds.size, vehicles: w.vehicles.size, observers: w.players.size });
       }
       if (scenario === 'ride') trackRide();
+      if (auditRide && (i + 1) % TICK_HZ === 0) checkEntities();
       samples.push(ms);
       if (ms > worst) { worst = ms; worstPhase = largest; worstPhaseMs = largestMs; }
     }

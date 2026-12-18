@@ -107,7 +107,7 @@ function clear(w: World, a: Point, b: Point, sidewalk: boolean, rooms: Rooms, li
     point.x = a.x + dx * t; point.y = a.y + dy * t;
     for (let j = 0; j < cars.length; j++) if (touchesCar(point, cars[j])) return false;
     // Garage court lanes count as road even though they lie inside a block.
-    if (w.map.isWater(point.x, point.y) || (sidewalk && w.map.onRoad(point.x, point.y)) ||
+    if (w.map.isWater(point.x, point.y) || (sidewalk && w.map.onDryRoad(point.x, point.y)) ||
         (!vacant && w.statics.resolveCircle(point, PED_RADIUS))) return false;
     if (hedges && w.statics.hedges.densityAt(point.x, point.y, PED_RADIUS) > HEDGE_THICK) return false;
     const room = roomAt(w, point.x, point.y);

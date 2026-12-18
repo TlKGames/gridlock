@@ -10,12 +10,14 @@ import { type Door, shutRect } from './doors';
 const LEAD = 0.22;
 /** How long a door this client opened itself stays open waiting for the server's word (s). */
 const GRACE = 0.8;
-const CELL = 8;
+const CELL = 8, APPROACH = 2.5;
 const SIDE = 512; // Direct lookup in the first 4096 m square, sparse elsewhere.
 
 export class DoorWorld {
   /** Each open door's swing: +1 toward +n, -1 toward -n; 0 shut. */
   readonly swing: Int8Array;
+  private readonly opened = new Set<number>();
+  get openIds(): ReadonlySet<number> { return this.opened; }
   /** When each was opened, or last had someone in its way (clock seconds). */
   readonly held: Float64Array;
   /** Seconds: the world's time on the server, the frame clock on a client. */
@@ -24,6 +26,9 @@ export class DoorWorld {
   version = 0;
   /** A locked door someone without a key just walked into (the client rattles it); -1 none. */
   rattled = -1;
+  // Most foot steps have no nearby door. Mark every street cell from
+  // which ahead() could reach one, including doors across the grid boundary.
+  private readonly approaches = new Uint8Array(SIDE * SIDE);
   private rows: (number[][] | undefined)[] = [];
   private cells = new Map<number, number[]>();
 
@@ -32,6 +37,9 @@ export class DoorWorld {
     this.held = new Float64Array(list.length);
     for (const d of list) {
       const i = Math.floor(d.x / CELL), j = Math.floor(d.y / CELL);
+      for (let y = Math.max(0, Math.floor((d.y - APPROACH) / CELL)); y <= Math.min(SIDE - 1, Math.floor((d.y + APPROACH) / CELL)); y++)
+        for (let x = Math.max(0, Math.floor((d.x - APPROACH) / CELL)); x <= Math.min(SIDE - 1, Math.floor((d.x + APPROACH) / CELL)); x++)
+          this.approaches[y * SIDE + x] = 1;
       if (i >= 0 && i < SIDE && j >= 0 && j < SIDE) {
         const row = this.rows[j] ??= [];
         (row[i] ??= []).push(d.id);
@@ -77,7 +85,9 @@ export class DoorWorld {
   /** A walker (radius r, moving at vx, vy) opens the doors it's about to walk into; one with a key
    *  (anyone but a player) opens locked ones too. Keeps open the doors it's standing in. */
   ahead(b: { x: number; y: number; vx: number; vy: number }, r: number, key: boolean): void {
-    this.near(b.x, b.y, 2.5, (d) => {
+    const i = Math.floor(b.x / CELL), j = Math.floor(b.y / CELL);
+    if (i >= 0 && i < SIDE && j >= 0 && j < SIDE && !this.approaches[j * SIDE + i]) return;
+    this.near(b.x, b.y, APPROACH, (d) => {
       if (d.roof || (d.sliding && !key)) return;
       const { along, across } = DoorWorld.local(d, b.x, b.y);
       if (Math.abs(along) > d.half + r * 0.5) return;
@@ -92,23 +102,27 @@ export class DoorWorld {
   }
 
   open(id: number, swing: 1 | -1): void {
+    if (id < 0 || id >= this.list.length || !Number.isInteger(id)) return;
     this.held[id] = this.clock;
     if (this.swing[id] === swing) return;
     this.swing[id] = swing;
+    this.opened.add(id);
     this.version++;
   }
 
   shut(id: number): void {
     if (!this.swing[id]) return;
     this.swing[id] = 0;
+    this.opened.delete(id);
     this.version++;
   }
 
   /** Every open door, as id * 2 + (1 if it swung toward +n). */
   encode(): number[] {
     const out: number[] = [];
-    this.swing.forEach((s, id) => { if (s) out.push(id * 2 + (s > 0 ? 1 : 0)); });
-    return out;
+    for (const id of this.opened) out.push(id * 2 + (this.swing[id] > 0 ? 1 : 0));
+    // Preserve the wire order even when doors opened in a different order.
+    return out.sort((a, b) => a - b);
   }
 
   /** The server's word (a client): these are open. Doors this client opened itself in the last
@@ -118,7 +132,10 @@ export class DoorWorld {
     for (const e of open) now[e >> 1] = e & 1 ? 1 : -1;
     for (let id = 0; id < now.length; id++) {
       if (!now[id] && this.swing[id] && this.clock - this.held[id] < GRACE) continue;
-      if (now[id] !== this.swing[id]) { this.swing[id] = now[id]; this.version++; }
+      if (now[id] === this.swing[id]) continue;
+      if (now[id]) this.opened.add(id); else this.opened.delete(id);
+      this.swing[id] = now[id];
+      this.version++;
     }
   }
 }

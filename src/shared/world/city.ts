@@ -401,6 +401,15 @@ export class CityMap {
 
   /** True when (x,y) lies on a road surface (not sidewalk/lot). */
   onRoad(x: number, y: number): boolean {
+    return this.roadSurface(x, y, false);
+  }
+
+  /** For callers that have just checked isWater at this exact position. */
+  onDryRoad(x: number, y: number): boolean {
+    return this.roadSurface(x, y, true);
+  }
+
+  private roadSurface(x: number, y: number, dry: boolean): boolean {
     if(edge(this.city,x,y)?.road||onPavement(this.city,x,y))return true;
     // A dedicated rail corridor is a gap between blocks. Only the actual
     // cross streets use the roadway surface under its platforms.
@@ -409,7 +418,7 @@ export class CityMap {
     if(this.city.geography?.valley && this.city.cellBlock[this.cellAt(x,y)]===-1)return roadAt(this,x,y);
     // A hand-made map: on one of its roads (world/authored.ts).
     if (this.city.authored) return this.roadUnder(x, y, false) !== null;
-    if (this.isWater(x, y)) return false;
+    if (!dry && this.isWater(x, y)) return false;
     if(this.river&&y>this.river.y0&&y<this.river.y1&&bankBed(this,x,y)!==undefined)return false;
     const plan=reliefOf(this.city)?.transform(x,y,true);
     if(plan){x=plan.x;y=plan.y;}
@@ -457,19 +466,32 @@ export class CityMap {
     return near;
   }
 
+  // Fixed service destinations, blocked cars and junction midpoints are
+  // queried on consecutive ticks. The hash only chooses a slot. Check exact
+  // coordinates and relief identity (installed late in city assembly).
+  private readonly roadHits: { x: number; y: number; relief?: DistrictRelief; exits: City['exits']; seg: Segment; t: number; d: number }[] = [];
+
   /** Nearest road segment and the distance along it, for snapping vehicles onto the network. */
   nearestSegment(x: number, y: number): { seg: Segment; t: number; d: number } {
     let best = this.city.segs[0], bt = 0, bd = Infinity;
     x -= floorOf(x) * LEVEL_BAND;
+    const relief = reliefOf(this.city);
+    const slot = (Math.imul(Math.floor(x * 4), 73856093) ^ Math.imul(Math.floor(y * 4), 19349663)) & 1023;
+    const hit = this.roadHits[slot];
+    if (hit && hit.x === x && hit.y === y && hit.relief === relief && hit.exits === this.city.exits)
+      return { seg: hit.seg, t: hit.t, d: hit.d };
     const n = this.nearestNode(x, y);
     // A long diagonal can pass a nearby cul-de-sac without joining it.
     const links=linksNear(this.city,x,y);
     const near=this.nearbyStreetIds(n);
-    for (const si of links?[...near,...links.map(s=>s.id)]:near) {
+    // Keep junction order for tie breaks, then consider only extra links.
+    // Avoid projecting the same curved corridor twice.
+    const roads = this.city.geography?.valley ? survey(this.city).roads : undefined;
+    for (const si of near) {
       const s = this.city.segs[si];
       if (s.ux !== undefined) {
-        if(this.city.geography?.valley){
-          const {d2,t}=project(survey(this.city).roads.get(si)!,x,y);
+        if(roads){
+          const {d2,t}=project(roads.get(si)!,x,y);
           if(d2<bd){bd=d2;best=s;bt=t;}
           continue;
         }
@@ -479,7 +501,7 @@ export class CityMap {
         if (d < bd) { bd = d; best = s; bt = t; }
         continue;
       }
-      const bend=reliefOf(this.city)?.bends.get(si);
+      const bend=relief?.bends.get(si);
       if(bend){
         const a=s.axis==='h'?x:y,off=bend.offset(a);
         const start=s.axis==='h'?s.x0:s.y0,end=s.axis==='h'?s.x1:s.y1;
@@ -495,7 +517,14 @@ export class CityMap {
       const d = (px - x) ** 2 + (py - y) ** 2;
       if (d < bd) { bd = d; best = s; bt = t; }
     }
-    return { seg: best, t: bt, d: Math.sqrt(bd) };
+    if (links && roads) for (const s of links) {
+      if (near.has(s.id)) continue;
+      const { d2, t } = project(roads.get(s.id)!, x, y);
+      if (d2 < bd) { bd = d2; best = s; bt = t; }
+    }
+    const d = Math.sqrt(bd);
+    this.roadHits[slot] = { x, y, relief, exits: this.city.exits, seg: best, t: bt, d };
+    return { seg: best, t: bt, d };
   }
 
   // A hand-made map's lookups (world/authored.ts): by its polygons and roads instead of the grid.

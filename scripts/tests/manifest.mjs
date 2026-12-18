@@ -90,6 +90,7 @@ export const CHECKS = [
   { script: 'input-budget', covers: ['src/server/room.ts', 'src/server/game/systems/{players,inputBudget}.ts', 'src/shared/protocol.ts'] },
   { script: 'netcode', weight: 4, covers: ['src/server/game/systems/{players,inputBudget,snapshot}.ts', 'src/client/game/game.ts'] },
   { script: 'terrain-prediction', covers: ['src/shared/sim/{offshore,boat,hull}.ts','src/shared/world/{flood,coastHeight}.ts','src/client/game/predict.ts','src/server/game/systems/stormSurge.ts'] },
+  { script: 'simulation-lookups', covers: ['src/shared/world/{city,doorState,stairs}.ts','src/server/game/{world,spatial,systems/doorways,ai/footNavigation}.ts'] },
   { script: 'snapshot-sharing', covers: ['src/server/game/systems/{movement,pedestrianSweep}.ts'] },
   { script: 'multiplayer-motion', engine: false, covers: ['src/client/game/{game,predict,obstacles}.ts', 'src/client/net/entities.ts'] },
   { script: 'nearby-playback', engine: false, covers: ['src/client/net/entities.ts', 'src/client/game/obstacles.ts'] },
