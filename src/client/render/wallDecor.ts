@@ -68,7 +68,7 @@ const inside = (r: Rect, x: number, y: number) => x > r.x0 && x < r.x1 && y > r.
  *  room's dressing stood against its walls (render/interiorDressing.ts). */
 export function wallDecor(i: Interior, k: number, stood: { r: Rect; h: number }[], wall: string, head: Head): THREE.Group | null {
   // (Nothing hangs on glass.)
-  const b = new WallBuilder(), used: Used = [], faces = facesOf(i.room, i.walls.filter((w) => !w.glass && !stairDivider(w))), rng = new Rng(k * 2654435761 + 17);
+  const b = new WallBuilder(), used: Used = [], faces = facesOf(i.room, i.walls.filter((w) => !w.glass && !stairDivider(w) && (i.layout !== 'stalls' || w.h >= i.wallH))), rng = new Rng(k * 2654435761 + 17);
   const tall = [...i.props.map((p) => ({ r: p.rect, h: p.h })), ...stood, ...i.walls.map((w) => ({ r: w.rect, h: 9 }))];
   const fits: Fits = (f, s0, s1, y0, out = 0.6, free = false) => {
     if (s0 < f.lo + 0.15 || s1 > f.hi - 0.15) return false;

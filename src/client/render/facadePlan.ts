@@ -23,7 +23,7 @@ export function* facadePlan(city: City) {
     if(!hasStreetShell(city,i))continue;
     const start=values.length/4;
     starts.set(i.building,start);
-    values.push(i.floors.length,i.wallH,0,0);
+    values.push(i.floors.length,i.wallH,i.terminal?1:0,0);
     const offset=values.length;
     for(let j=0;j<=i.floors.length;j++)values.push(...Array(16).fill(0));
     for(let f=0;f<=i.floors.length;f++){

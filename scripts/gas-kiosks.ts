@@ -36,8 +36,8 @@ for (const [index, seed] of [RULES.citySeed, 606, 5, 9].entries()) {
     const otherRooms = interiorsOf(noGas);
     assert.ok(otherRooms.length && !otherRooms.some(i => i.place.verb === 'gas'));
     // Compare the two kiosk-era layouts before garage courts appended rooms.
-    const legacy = generateCity(seed, { compactKiosks: false, garageBlock: false, swiftboxFloor: false });
-    const kiosks = generateCity(seed, { garageBlock: false, swiftboxFloor: false });
+    const legacy = generateCity(seed, { compactKiosks: false, garageBlock: false, swiftboxFloor: false, annexes: false });
+    const kiosks = generateCity(seed, { garageBlock: false, swiftboxFloor: false, annexes: false });
     assert.equal(kiosks.interiors.length, legacy.interiors.length + 1);
     assert.equal(city.interiors[legacy.interiors.length].layout, 'kiosk');
     assert.ok(legacy.interiors.every((i, n) => i.building === city.interiors[n].building &&

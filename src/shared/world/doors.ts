@@ -23,6 +23,7 @@ export interface Door {
   leaves: 1 | 2;
   /** The building's street door. */
   street: boolean;
+  sliding?: boolean;
   rear?: boolean;
   /** Staff only: shut to anyone without a key (players); it rattles. */
   locked: boolean;
@@ -37,10 +38,10 @@ const OPEN_PLAN = new Set<Interior['layout']>(['hospital', 'showroom']);
 
 const hit = (a: Rect, b: Rect) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
 
-interface Gap { ax: 'x' | 'y'; c0: number; c1: number; s0: number; s1: number }
+export interface Gap { ax: 'x' | 'y'; c0: number; c1: number; s0: number; s1: number }
 
 /** The gaps in a room's runs of wall a person walks through (render/wallDetails.ts doorways). */
-export function gaps(walls: Box[], vault?: Rect): Gap[] {
+export function gaps(walls: Box[], vault?: Rect, barn = false): Gap[] {
   const runs = new Map<string, { ax: 'x' | 'y'; c0: number; c1: number; s: [number, number][] }>();
   for (const { rect: r } of walls) {
     const alongX = r.x1 - r.x0 >= r.y1 - r.y0, ax = alongX ? 'y' : 'x';
@@ -57,7 +58,7 @@ export function gaps(walls: Box[], vault?: Rect): Gap[] {
     for (let j = 1; j < run.s.length; j++) {
       const [s0, s1] = run.s[j];
       const w = s0 - end;
-      if (w > MIN_GAP && w < MAX_GAP) {
+      if (w > MIN_GAP && w < (barn && run.c1-run.c0 > .25 ? 3.61 : MAX_GAP)) {
         const g: Gap = { ax: run.ax, c0: run.c0, c1: run.c1, s0: end, s1: s0 };
         const r = g.ax === 'y' ? { x0: end + 0.05, x1: s0 - 0.05, y0: g.c0 + 0.02, y1: g.c1 - 0.02 } : { x0: g.c0 + 0.02, x1: g.c1 - 0.02, y0: end + 0.05, y1: s0 - 0.05 };
         if (!walls.some((x) => hit(x.rect, r)) && !(vault && hit(vault, r))) out.push(g);
@@ -87,18 +88,22 @@ export function doorsOf(city: City): Door[] {
   const addRoom = (i: Interior, k: number, rear?: { x: number; y: number }) => {
     const rooms: { f: number; walls: Box[] }[] = [{ f: 0, walls: i.walls }, ...i.floors.map((fl) => ({ f: fl.f, walls: fl.walls }))];
     for (const { f, walls } of rooms) {
-      const found = gaps(walls, f === 0 ? i.vault?.door : undefined);
+      const barn = f === 0 && i.layout === 'stalls';
+      const found = gaps(walls, f === 0 ? i.vault?.door : undefined, barn);
       // The street door: the ground floor's nearest the place's door, if near enough.
       const mid = (g: Gap) => g.ax === 'y' ? { x: (g.s0 + g.s1) / 2, y: (g.c0 + g.c1) / 2 } : { x: (g.c0 + g.c1) / 2, y: (g.s0 + g.s1) / 2 };
       let street: Gap | undefined, best = 3;
       if (f === 0) for (const g of found) { const m = mid(g), d = Math.hypot(m.x - i.place.x, m.y - i.place.y); if (d < best) { best = d; street = g; } }
       for (const g of found) {
         const m = mid(g), ux = g.ax === 'y' ? 1 : 0, uy = g.ax === 'y' ? 0 : 1, half = (g.s1 - g.s0) / 2;
-        const isStreet = g === street;
+        const isStreet = g === street || (!!i.terminal && !f &&
+          (ux ? m.y < i.room.y0 || m.y > i.room.y1 : m.x < i.room.x0 || m.x > i.room.x1));
+        const sliding = barn && isStreet;
         const back = rear && f === 0 && Math.hypot(m.x - rear.x, m.y - rear.y) < .4;
         (back && city.suburbanLayout === 2 ? rearDoors : out).push({
           id: out.length, k, f, x: m.x, y: m.y, ux, uy, half, thick: g.c1 - g.c0,
-          h: (isStreet ? STREET_TOP : INNER_TOP) - 0.04, z: f * FLOOR_H, leaves: half * 2 > PAIR ? 2 : 1,
+          ...(sliding ? { sliding: true } : {}),
+          h: (sliding ? 3.7 : isStreet ? STREET_TOP : INNER_TOP) - 0.04, z: f * FLOOR_H, leaves: half * 2 > PAIR + 1e-6 ? 2 : 1,
           ...(back ? { rear: true } : {}),
           street: isStreet, locked: f === 0 && !isStreet && staffOnly(i, m.x, m.y, -uy, ux),
         });

@@ -111,7 +111,7 @@ function audit(seed: number) {
   }
 
   // Pre-infill saves predate compact kiosks, garage courts and the Swiftbox floor.
-  const legacy = generateCity(seed, { harbourInfill: false, compactKiosks: false, garageBlock: false, swiftboxFloor: false });
+  const legacy = generateCity(seed, { harbourInfill: false, compactKiosks: false, garageBlock: false, swiftboxFloor: false, annexes: false });
   check(legacy.lots.every((l, i) => city.lots[i]?.block === l.block && city.lots[i].property === l.property && city.lots[i].service === l.service) &&
     legacy.properties.every((p, i) => city.properties[i]?.lot === p.lot && city.properties[i].spec === p.spec) &&
     legacy.buildings.every((b, i) => city.buildings[i]?.lot === b.lot) &&

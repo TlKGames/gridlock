@@ -50,6 +50,12 @@ export class DoorLeaves {
     const r=this.city.buildings[i.building]?.rect??i.room;
     const base=reliefOf(this.city)?.height((r.x0+r.x1)/2,(r.y0+r.y1)/2)??0;
     root.position.set(g.x, base+d.z, g.y);
+    if (d.sliding) {
+      // Slide on a track outside the cladding, clear of both jambs.
+      const place = i.place;
+      root.position.x += d.uy * Math.sign(place.x-d.x) * .26;
+      root.position.z += d.ux * Math.sign(place.y-d.y) * .26;
+    }
     const w = d.leaves === 2 ? d.half : d.half * 2;
     const key = [look, w, d.h, look === 'panel' ? paint : ''].join('/');
     let template = this.templates.get(key);
@@ -81,6 +87,12 @@ export class DoorLeaves {
       // Shut, the leaf runs from its hinge along the wall toward the middle; open, out along n.
       const along = k === 0 ? 1 : -1, c = Math.cos(a), sn = Math.sin(a) * s;
       const dx = d.ux * along * c - d.uy * sn, dy = d.uy * along * c + d.ux * sn;
+      if (d.sliding) {
+        const offset = -along * (d.half + (d.half+.06)*Math.min(1,Math.abs(o.t)));
+        p.position.set(d.ux*offset,0,d.uy*offset);
+        p.rotation.y = -Math.atan2(d.uy*along,d.ux*along);
+        return;
+      }
       p.rotation.y = -Math.atan2(dy, dx);
     });
   }
@@ -89,13 +101,18 @@ export class DoorLeaves {
   update(dt: number, x: number, y: number, clock: number): void {
     this.doors.clock = clock;
     this.seen.clear();
-    this.doors.near(x, y, NEAR, (d) => {
+    const show = (d: Door) => {
       this.seen.add(d.id);
       let o = this.drawn.get(d.id);
       if (!o) { o = this.build(d); this.drawn.set(d.id, o); }
       o.root.visible = true;
       this.step(o, dt);
       if (d.street || d.rear) this.opening(o, atEyeLevel() && o.t !== 0);
+    };
+    this.doors.near(x, y, NEAR, show);
+    const ground = groundOf(x,y);
+    if (ground.f && atEyeLevel()) this.doors.near(ground.x,y,NEAR,d=>{
+      if (d.street || d.rear) show(d);
     });
     for (const [id, o] of this.drawn) {
       if (this.seen.has(id)) continue;
@@ -127,6 +144,18 @@ export class DoorLeaves {
       const other = !on && [...this.drawn.values()].some(p => p.d.k === k && p.cut);
       this.interiors.preview(k, on || other);
     }
+  }
+
+  barnPrompt(x:number,y:number,angle:number): string | null {
+    let prompt = null;
+    this.doors.near(x,y,2.5,d=>{
+      if (!d.sliding) return;
+      const {along,across} = DoorWorld.local(d,x,y);
+      if (Math.hypot(Math.max(0,Math.abs(along)-d.half),across)<1.5 &&
+          (d.x-x)*Math.cos(angle)+(d.y-y)*Math.sin(angle)>-.2)
+        prompt = this.doors.swing[d.id] ? 'Close barn doors' : 'Open barn doors';
+    });
+    return prompt;
   }
 
   /** Whether you're facing a shut door (the action key opens it, or rattles it, before talking to a
@@ -163,9 +192,9 @@ export class DoorLeaves {
     const swing = this.way(o), open = swing !== 0, target = open ? 1 : 0, was = o.t;
     if (open && was === 0) this.sound.play('door_open', o.d.x, o.d.y);
     // Swung back the other way before it had shut: it goes through shut to the other side.
-    if (open && swing !== o.side) { o.t = -o.t; o.v = -o.v; o.side = swing; }
+    if (open && !o.d.sliding && swing !== o.side) { o.t = -o.t; o.v = -o.v; o.side = swing; }
     // A spring toward where it's going: briskly open, slower shut, a little bounce on the stop.
-    const k = open ? OPEN_RATE : SHUT_RATE;
+    const k = o.d.sliding ? 5 : open ? OPEN_RATE : SHUT_RATE;
     o.v += (k * k * (target - o.t) - 2 * 0.7 * k * o.v) * dt;
     o.t += o.v * dt;
     if (!open && o.t <= 0) {

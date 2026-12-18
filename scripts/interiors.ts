@@ -69,7 +69,7 @@ for (const i of city.interiors) {
   // The other three sides are walls: a ray out from the middle of the room hits each before it leaves.
   const r = i.room, m = { x: (r.x0 + r.x1) / 2, y: (r.y0 + r.y1) / 2 };
   const sides = DIR_VEC.filter(([x, y]) => x !== fx || y !== fy);
-  if (sides.every(([x, y]) => statics.raycast(m.x, m.y, m.x + x * 40, m.y + y * 40, 1.0))) walled++;
+  if (sides.every(([x, y]) => statics.raycast(m.x, m.y, m.x + x * Math.max(40,(r.x1-r.x0)/2+1), m.y + y * Math.max(40,(r.y1-r.y0)/2+1), 1.0))) walled++;
 }
 check(walkedIn === city.interiors.length, `walk in through the door (${walkedIn}/${city.interiors.length})`);
 check(reached === city.interiors.length, `reach the counter from the door (${reached}/${city.interiors.length})`);

@@ -177,8 +177,8 @@ export class CityMeshes {
     for (let bi = 0; bi < city.buildings.length; bi++) {
       yield;
       const b = city.buildings[bi];
-      // A generated building (a farm's) is drawn by its generator (rural/ruralView.ts), not as masses.
-      if (b.gen) continue;
+      // Only scenery without a walk-in keeps an independent, closed shell.
+      if (b.gen && !open.has(bi)) continue;
       const owner = open.has(bi) ? bi : -1;
       const ms = massesFor(b, city.seed, bi);
       const lot = city.lots[b.lot];
@@ -190,9 +190,11 @@ export class CityMeshes {
       const elevation=reliefOf(city)?.height((b.rect.x0+b.rect.x1)/2,(b.rect.y0+b.rect.y1)/2)??0;
       for(const batch of Object.values(out))batch.elevation=elevation;
       for (const m of ms) if (!m.o) roofs.add(m.r, elevation + m.base + m.h);
-      if (homes.draw(b, lot, bi, ms[0].base+elevation, owner)) continue; // a trailer home (houseModels.ts)
+      if (owner < 0 && homes.draw(b, lot, bi, ms[0].base+elevation, owner)) continue; // a trailer home (houseModels.ts)
       const rear = lot?.courtYard && city.blocks[lot.block].court?.homes.find(g => g.lot === lot.id)?.rear;
-      masses.push(...ms.map((m) => ({ ...m, lot: b.lot, owner, rear: rear && m.base === 0 ? rear.y - m.r.y0 : 0, front: lot?.front ?? -1, wallBases: wallBases(m, ms), door: doorAlong(m, lot) })));
+      masses.push(...ms.map((m) => ({ ...m, lot: b.lot, owner, rear: rear && m.base === 0 ? rear.y - m.r.y0 : 0, front: b.front ?? lot?.front ?? -1, wallBases: wallBases(m, ms), door: doorAlong(m, lot) })));
+      // The farm generators retain their roofs and trim above these walls.
+      if (b.gen === 'farmhouse' || b.gen === 'barn') continue;
       // A turned building (a hand-made map): a house gets its pitched roof (and often a stovepipe),
       // turned with it; no other rooftop detail or graffiti spots yet.
       if (b.obb) {
@@ -225,7 +227,7 @@ export class CityMeshes {
     const obs = new Batch(UNIT.box(), lambert());
     const boxes = modelContainers(scene, city.obstacles.filter((o) => o.kind === 'container'), docksModel('container'));
     // Sheds' roller-door hoods, guard posts and services; compounds' chain-link (industrialKit.ts).
-    const fenced = industrialKit(scene, city, masses);
+    const fenced = industrialKit(scene, city, masses.filter(m=>m.owner<0));
     this.fences = new FenceView(scene, city);
     this.courts = (city.garageBlocks ?? []).map(c => new GarageCourt(scene, c));
     // Generated buildings, and pieces drawn over what collides (rural/ruralView.ts; the models with

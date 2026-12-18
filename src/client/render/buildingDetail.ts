@@ -1,3 +1,4 @@
+import { ZONES } from '../../shared/packs';
 import { type FireEscape } from '../../shared/world/fireEscapes';
 // Visual detail for buildings: massing (podiums, setbacks, split heights), parapets, rooftop
 // equipment, pitched house roofs, storefront awnings. Footprints never exceed the collision box.
@@ -49,7 +50,20 @@ export interface Decorated { housings: Housing[]; awning: number }
 export function decorate(b: Building, lot: Lot | undefined, masses: Mass[], rng: Rng, out: DetailBatches, exit: RoofDoor | undefined, trim: BuildingTrim, owner: number, roofs?: Roofs, ladder?:FireEscape): Decorated {
   const housings: Housing[] = [];
   if (b.kind === 'house') {
-    house(b, masses[0], rng, out);
+    if (lot && ZONES[lot.zone]?.lot.models) {
+      // Shallow metal roof and skirting, sized to the room below.
+      const r = b.rect, h = masses[0].h, along = W(r) > D(r);
+      out.gable.add(cx(r),h,cy(r),Math.max(W(r),D(r))+.56,.58,Math.min(W(r),D(r))+.46,b.roof,along?0:Math.PI/2);
+      out.box.add(cx(r),h-.13,cy(r),W(r)+.16,.14,D(r)+.16,'#e0dacf');
+      out.box.add(cx(r),.015,cy(r),W(r)+.1,.24,D(r)+.1,'#747a77');
+      out.box.add(cx(r),h+.48,cy(r),1.1,.36,.84,'#a0a4a2');
+      const [dx,dy] = DIR_VEC[b.front ?? lot.front];
+      const x = cx(r)+dx*W(r)/2, y = cy(r)+dy*D(r)/2;
+      out.box.add(x+dx*.52,2.6,y+dy*.52,dx?1.1:2.12,.1,dy?1.1:2.12,b.roof);
+      for (const sign of [-1,1]) {
+        out.box.add(x+.06*dx+sign*.65*dy,.05,y+.06*dy+sign*.65*dx,.12,2.49,.12,'#e8e6d9');
+      }
+    } else house(b, masses[0], rng, out);
     if (lot?.use === 'yard' && WORLD.modern) yard(lot, out);
     return { housings, awning: -1 };
   }

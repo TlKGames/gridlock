@@ -13,7 +13,7 @@ export const AIRPORT_ZONE: ZoneSpec = {
     runway: { length: 580, width: 40 },
     taxiway: { width: 20, offset: 70 },
     apron: { depth: 78, stands: 5, stand: 46 },
-    terminal: { depth: 42, h: [13, 15], wall: ['#9aa6ae', '#8d9aa3'], roof: ['#5a6066', '#4f555b'] },
+    terminal: { depth: 42, h: [6.1, 6.45], wall: ['#9aa6ae', '#8d9aa3'], roof: ['#5a6066', '#4f555b'] },
     tower: { size: 10, h: 38 },
     hangars: { count: 2, w: 48, d: 38, h: 14 },
     cargo: { count: 2, w: 44, d: 34, h: 11 },

@@ -66,7 +66,7 @@ export const COUNTRY_ZONES: ZoneSpec[] = [
         crops: ['#c9b062', '#6f9a3e', '#5f8a3a', '#7a5c3e', '#86a548', '#a89a5a', '#b8a050'],
         bare: 4,
         buildings: [
-          { id: 'farmhouse_country', size: [12, 10], h: 7, color: '#e8e2d0', gen: 'farmhouse', use: 'home', kind: 'house', porch: 2.4 },
+          { id: 'farmhouse_country', size: [12, 10], h: 7.8, color: '#e8e2d0', gen: 'farmhouse', use: 'home', kind: 'house', porch: 2.4 },
           { id: 'barn_country', size: [20, 14], h: 10, color: '#8a2f25', gen: 'barn', use: 'stalls', kind: 'warehouse' },
           { id: 'silo', size: [6, 6], h: 16, color: '#b8bcbc', gen: 'silo', use: 'none', kind: 'warehouse' },
           { id: 'grain_bin', size: [5, 5], h: 8, color: '#c0c4c4', gen: 'bin', use: 'none', kind: 'warehouse' },

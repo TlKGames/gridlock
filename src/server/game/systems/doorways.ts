@@ -26,7 +26,7 @@ export class Doorways {
     // Every door in the city, each tick: a plain loop (forEach over the 36,000 cost 0.4 ms a tick).
     const swing = doors.swing;
     for (let id = 0; id < swing.length; id++) {
-      if (swing[id] && doors.clock - doors.held[id] > (doors.list[id].roof ? ROOF_HOLD : HOLD)) doors.shut(id);
+      if (swing[id] && !doors.list[id].sliding && doors.clock - doors.held[id] > (doors.list[id].roof ? ROOF_HOLD : HOLD)) doors.shut(id);
     }
     if (doors.version !== this.sent) { this.sent = doors.version; this.onChange(doors.encode()); }
   }
@@ -37,7 +37,7 @@ export class Doorways {
     const doors = this.w.statics.doors, b = p.body;
     const fx = Math.cos(b.angle), fy = Math.sin(b.angle);
     let best = -1, bd = 1.5;
-    doors.near(b.x, b.y, 2, (d) => {
+    doors.near(b.x, b.y, 2.5, (d) => {
       if (d.roof) return;
       const { along, across } = DoorWorld.local(d, b.x, b.y);
       const dist = Math.hypot(Math.max(0, Math.abs(along) - d.half), across);
@@ -50,7 +50,7 @@ export class Doorways {
     if (!doors.swing[best]) { if (!d.locked || !p.player) doors.open(best, across < 0 ? 1 : -1); return true; }
     // Shut it, unless someone's standing in the doorway.
     let blocked = false;
-    this.w.pedsNear(d.x, d.y, 2, (q) => {
+    this.w.pedsNear(d.x, d.y, d.half + 1, (q) => {
       const l = DoorWorld.local(d, q.body.x, q.body.y);
       if (!q.dead && Math.abs(l.along) < d.half + 0.3 && Math.abs(l.across) < 0.6) blocked = true;
     });

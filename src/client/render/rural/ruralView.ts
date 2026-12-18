@@ -1,3 +1,4 @@
+import { reliefOf } from '../../../shared/world/districtRelief';
 // The country's buildings, and the town's few others like them, generated (the user, 2026-12-06:
 // buildings are made like the city's, from the ground they stand on, looking like Artist 3's models).
 // Every city building with a generator (`gen`) is laid out from its footprint by the generators in
@@ -74,14 +75,20 @@ export function ruralView(scene: THREE.Scene, city: City, open: ReadonlySet<numb
     const make = MAKERS[gen];
     if (!make) return false;
     const rng = new Rng(seed), [L, D] = size(rect, angle), bi = b ? index.get(b) ?? -1 : -1;
+    // Walk-ins use the same exterior and openings as their room. Only
+    // independent roof/porch assemblies belong in the rural batch.
+    const trimOnly = bi >= 0 && open.has(bi) && gen !== 'farmhouse' && gen !== 'barn';
+    if (trimOnly && !['plant','sale_barn','childrens_home'].includes(gen)) return true;
     const made = make(L, D, h, porch, rng, room), s = 'b' in made ? made : made.s;
     const x = (rect.x0 + rect.x1) / 2, y = (rect.y0 + rect.y1) / 2;
-    const own = open.has(bi) ? new ShapeBatch() : yardOf(lot);
-    s.place(own.b, x, y, 0, angle);
-    if (own !== yardOf(lot)) own.build(scene, mats, bi, lot);
+    const own = bi >= 0 && open.has(bi) ? new ShapeBatch() : yardOf(lot);
+    const r = b?.rect ?? rect;
+    const base = reliefOf(city)?.height((r.x0+r.x1)/2,(r.y0+r.y1)/2) ?? 0;
+    if (!trimOnly) s.place(own.b, x, y, base, angle);
+    if (!trimOnly && own !== yardOf(lot)) own.build(scene, mats, bi, lot);
     if (!('b' in made)) {
-      if (made.signs?.length) placeSigns(scene, made.signs, x, y, 0, angle);
-      made.december?.place(december.b, x, y, 0, angle);
+      if (made.signs?.length) placeSigns(scene, made.signs, x, y, base, angle);
+      made.december?.place(december.b, x, y, base, angle);
     }
     return true;
   };

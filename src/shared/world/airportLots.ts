@@ -76,6 +76,7 @@ export function airportBlock(host: LotHost, block: Block, area: Rect, z: ZoneSpe
     if (slot.kind === 'terminal') {
       terminal = lot; term = [slot.t0, slot.t1]; lot.name = a.name; lot.gates = a.apron.stands;
       const b = build(ub0 + 2, ub1, slot.t0, slot.t1, rng.range(a.terminal.h[0], a.terminal.h[1]), 'block');
+      b.singleSpan = true;
       b.wall = rng.pick(a.terminal.wall); b.roof = rng.pick(a.terminal.roof); b.windows = 0.9;
     } else if (slot.kind === 'tower') {
       tower = lot;

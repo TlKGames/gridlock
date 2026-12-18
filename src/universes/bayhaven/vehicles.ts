@@ -161,7 +161,7 @@ const LIST: VehicleSpec[] = [
 
 const COUNTRY: VehicleSpec[] = [
   { ...car, id: 'farm_tractor', name: 'Fieldhand Tractor', engine: 'engine_suv', horn: 'horn_deep',
-    length: 4.6, width: 2.35, height: 2.85, mass: 3800, seats: 1, wheelRadii: [0.48, 0.79],
+    length: 4.6, width: 2.35, height: 2.85, mass: 3800, seats: 1, eye: { x: -.78, y: 0, z: 2.32 }, wheelRadii: [0.48, 0.79],
     maxSpeed: 10, accel: 3, reverse: 4, hp: 540, colors: [0], price: 0, roles: ['farm'], model: M.farmTractor() },
   { ...LIST.find(v => v.id === 'police_suv')!, id: 'county_suv', name: 'County Sheriff SUV',
     model: [...M.suv(), ...M.stripe('#70502b', 0.28, 0.51), ...M.stripe('#efc558', 0.45, 0.5), ...M.lightbar()] },
@@ -182,7 +182,7 @@ const farmEquipment: VehicleSpec[] = [
     roles: [], model: M.mountedTool(task), maxSpeed: 7,
   })),
   { ...COUNTRY[0], id: 'field_harvest', name: 'Prairie Combine', length: 6.8, width: 3.8, height: 3.5,
-    shape: undefined, wheelRadii: [.88, .55], mass: 9500, roles: [], model: M.combine() },
+    eye: { x: 1.26, y: 0, z: 2.84 }, shape: undefined, wheelRadii: [.88, .55], mass: 9500, roles: [], model: M.combine() },
   { ...heavy, id: 'field_grain', name: 'Grain Truck', seats: 1, price: 0, colors: [0], roles: [],
     length: 6.6, height: 2.9, mass: 8200, model: M.grainTruck() },
 ];

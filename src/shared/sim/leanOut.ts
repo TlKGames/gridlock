@@ -45,6 +45,8 @@ export function leanSide(heading: number, aim: number): 1 | -1 | 0 {
  *  right, z the hips off the ground. On a saddle where there is one; else beside the driver (left-hand
  *  drive) and in rows behind, as game/carEye.ts seats your eyes. */
 export function seatHips(spec: VehicleSpec, seat: number): SeatPoint {
+  if (!seat && spec.wheelRadii && spec.eye && spec.seats === 1)
+    return { x: spec.eye.x-.1, y: spec.eye.y, z: spec.eye.z-.78 };
   const s = spec.saddles?.[seat] ?? bedSpot(spec, seat);
   if (s) return { x: s.x, y: s.y ?? 0, z: s.z };
   const { length: l, width: w, height: h } = spec;

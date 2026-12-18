@@ -228,6 +228,11 @@ export class Interiors {
     for (const w of i.walls) {
       // A terminal's glass onto the apron: a sill, the pane, mullions.
       if(stairDivider(w))continue;
+      if (i.layout === 'stalls' && w.h < i.wallH) {
+        inFp(w.rect,0,w.h,'#91633e');
+        inFp(w.rect,w.h,.08,'#503b29');
+        continue;
+      }
       if(done.has(w)){inFp(w.rect,i.wallH,.04,cap);continue;}
       if (w.glass) glazedWall(w.rect, i.wallH, (r, y, h, c) => inFp(r, y, h, c, into(paint)), group, tintOf(upper, wallOf(i)));
       else inFp(w.rect, 0, i.wallH, tintOf(upper, wallOf(i)), into(paint));
@@ -325,10 +330,10 @@ export class Interiors {
     if(enabled)for(const k of roomsNear(all,x,y)){
       const i=all[k],r=i.room;
       const d=Math.hypot(Math.max(0,x-r.x1,r.x0-x),Math.max(0,y-r.y1,r.y0-y));
-      if(d<32&&hasStreetShell(this.city,i))candidates.push({k,d:d-(this.street.has(k)?2:0)});
+      if(d<(i.terminal?136:32)&&hasStreetShell(this.city,i))candidates.push({k,d:d-(this.street.has(k)?2:0)});
     }
     candidates.sort((a,b)=>a.d-b.d);
-    const next=new Set(candidates.slice(0,5).map(c=>c.k));
+    const next=new Set(candidates.filter((c,j)=>j<5 || all[c.k].terminal || c.d<12).map(c=>c.k));
     for(const k of this.street)if(!next.has(k)){
       streetRoom(all[k].building,0);
       const upper=this.upper.get(k);

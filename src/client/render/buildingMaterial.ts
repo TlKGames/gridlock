@@ -5,9 +5,7 @@ import { PLAN_GLSL } from './facadePlan';
 import * as THREE from 'three';
 import { WORLD } from '../../shared/world/worldSpec';
 import { FLOOR_H } from '../../shared/world/levels';
-import { STREET_FLOOR } from './buildingStreetFloor';
-import { FINISH_FNS, WINDOW_TRIM } from './buildingFinish';
-import { FACADE_COURSES, FACADE_GLASS, FACADE_TOP } from './facadeExtras';
+import { FINISH_FNS } from './buildingFinish';
 import { SEASON_GLSL, seasonUniforms } from './seasonLook';
 
 export interface BuildingUniforms { uNight: { value: number } }
@@ -33,8 +31,11 @@ export function buildingMaterial(plan?: THREE.DataTexture): { mat: THREE.MeshLam
         int face = side ? (normal.x > 0.0 ? 1 : 3) : (normal.z > 0.0 ? 2 : 0);
         vWin = vec3(aWin.x, aWin.y + float(face) * 13.0, aWin.z);
         // Give the outer skin a small stand-off from the interior finish.
-        if (aRoomH.y>0. && abs(normal.y)<.5)
-          transformed += normal * .009 / max(.01,length(mat3(instanceMatrix)*normal));
+        // Offset shared corners identically on both faces and the roof.
+        if (aRoomH.y>0.) {
+          transformed.x += sign(position.x)*.009/max(.01,length(instanceMatrix[0].xyz));
+          transformed.z += sign(position.z)*.009/max(.01,length(instanceMatrix[2].xyz));
+        }
         vPlan = vec3(aRoomH,float(face));
         float width = side ? instanceMatrix[2].z : instanceMatrix[0].x;
         vAcross = ((side ? position.z : position.x) + 0.5) * width;
@@ -135,7 +136,7 @@ export function buildingMaterial(plan?: THREE.DataTexture): { mat: THREE.MeshLam
             // What the wall is made of (buildingFinish.ts), and floor bands.
             int row = int(floor(max(0.0,v)/${FLOOR_H}));
             int first = int(vPlan.y);
-            vec2 header=planAt(first).xy;
+            vec3 header=planAt(first).xyz;
             if(first>0 && header.x==0.0 && v<header.y)row=0;
             if(first>0 && row<=int(header.x)){
               vec2 index=planAt(first+1+4*row+int(vPlan.z)).xy;
@@ -154,40 +155,29 @@ export function buildingMaterial(plan?: THREE.DataTexture): { mat: THREE.MeshLam
                 bool pair=door && mod(-slot.z,2.)>.5;
                 float center=abs(u-.5*(slot.x+slot.y));
                 if(min(dx,dy)<0.){col=vec3(.16,.17,.18);break;}
-                if(vPlan.x>0.) discard;
+                // Fade to the real room over a band instead of switching
+                // the whole frontage on a single frame. Use the same mullion
+                // pitch as glazedWall even in the far view.
+                float dist=length(cameraPosition.xz-vGW.xz);
+                float fade=header.z>0. ? smoothstep(70.,120.,dist) : smoothstep(16.,27.,dist);
+                float noise=fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));
+                if(vPlan.x>0. && (door ? dist<36. : noise>=fade)) discard;
                 bool bar=(door?pair:slot.y-slot.x>(row==0?1.5:1.8))&&center<.04;
+                if(!door && slot.y-slot.x>4.){
+                  float pitch=(slot.y-slot.x)/round((slot.y-slot.x)/3.);
+                  bar=abs(fract((u-slot.x)/pitch+.5)-.5)*pitch<.04;
+                }
                 bool wood=door && slot.z> -4.;
                 col=wood?vec3(.19,.085,.038):vec3(.096,.145,.18);
                 if(min(dx,dy)<.065||bar)col=wood?vec3(.09,.045,.022):vec3(.27,.28,.27);
                 else if(!wood)gWindowGlow=vec3(.34,.23,.12)*uNight;
                 break;
               }
-            }else if(first>0 && (kind>1.5 || v < ${FLOOR_H}+1.4)){
-              // The short band above a single-storey room is not a storefront.
-              float seed=float(first);
-              col=wallFinish(vWall,finishOf(vWall,seed,kind),u,v,u,seed,vFace.y,aaU,aaV);
             }else{
-            float fin = finishOf(vWall, vSeed, kind);
-            col = wallFinish(col, fin, u, v, vAcross, vSeed, vFace.y, aaU, aaV);
-            vec3 wallTex = col;
-            col *= 1.0 - 0.1 * step(f.y, 0.06) * step(3.0, v) * step(fin, 2.5);
-            // String courses, then frames, glass, blinds and curtains (facadeExtras.ts).
-            ${FACADE_COURSES}
-            float inWin = step(0.04, f.x) * step(f.x, 0.96) * step(0.28, f.y) * step(f.y, 0.84);
-            float frame = step(0.0, f.x) * step(f.x, 1.0) * step(0.24, f.y) * step(f.y, 0.88) * (1.0 - inWin);
-            float wins = fits * ((cell.y >= 1.0 || kind > 1.5) ? 1.0 : 0.0);
-            // Storefront glass on the ground floor of dense buildings.
-            float store = fits * vFace.w * step(0.6, density) * step(v, 2.7) * step(0.6, v) * step(0.12, fract(bay)) * step(fract(bay), 0.88);
-            vec3 glass = mix(vec3(0.07, 0.09, 0.12), vec3(0.32, 0.42, 0.52), 0.25 + 0.3 * density + 0.15 * h21(cell + 3.1));
-            ${FACADE_GLASS}
-            col = mix(col, frameC, frame * wins);
-            col = mix(col, mix(glass, shopGlass, store), max(inWin * wins, store) * 0.9);
-            float lit = step(0.55, h21(cell + vWin.y * 7.0)) * inWin * wins * dim + store * 0.8;
-            vec3 warm = mix(vec3(1.0, 0.78, 0.45), vec3(0.75, 0.85, 1.0), step(0.8, h21(cell * 1.3)));
-            ${WINDOW_TRIM}
-            ${FACADE_TOP}
-            ${STREET_FLOOR}
-            gWindowGlow = warm * lit * uNight * 0.85;
+              // No floor at this height: continue the cladding without
+              // inventing another bank of windows or inaccessible doors.
+              float seed=first>0 ? float(first) : vSeed;
+              col=wallFinish(vWall,finishOf(vWall,seed,kind),u,v,u,seed,vFace.y,aaU,aaV);
             }
           #endif
             col *= mix(0.6, 1.0, smoothstep(0.0, 3.5, v));

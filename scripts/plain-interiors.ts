@@ -30,7 +30,7 @@ let streetPlain = 0;
 city.buildings.forEach((b, bi) => {
   const lot = city.lots[b.lot];
   if (lot.front < 0 || b.obb || lot.building !== b || !plainLayout(city.seed, lot, b)) return;
-  if (closedCircuitLot(city, lot.id)) { assert(!inside.has(bi)); return; }
+  if (closedCircuitLot(city, lot.id)) assert(inside.has(bi), 'speedway public entrance');
   streetPlain++;
   if (!inside.has(bi)) {
     const r = b.rect;

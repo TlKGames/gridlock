@@ -14,7 +14,7 @@ import { faces, type LayoutCtx, type LayoutSpots } from './layoutCtx';
 
 /** The floor's ceiling height inside (m); the shell's walls stand to the roof. */
 export const TERMINAL_H = 5.5;
-const SHELL_H = 12;
+const SHELL_H = TERMINAL_H + .5;
 /** The security line (m in from the front wall), its lanes' width, and how many. */
 const SEC = 14, LANE = 4, LANES = 4;
 /** A pair of glass doors at the front (a double door), how far the side doors are from the middle
@@ -59,9 +59,14 @@ export function terminalRoom(c: LayoutCtx, gates: number): LayoutSpots & { termi
   c.wall(a, W, 0, T, SHELL_H);
   c.wall(0, T, 0, Dr, SHELL_H);
   c.wall(W - T, W, 0, Dr, SHELL_H);
-  a = 0;
+  // Return the end walls around the corners. Glass starts inside each
+  // post, so the side cladding cannot show through a cut in the front.
+  const post = T + .18;
+  c.wall(0, post, iD, Dr, SHELL_H);
+  c.wall(W-post, W, iD, Dr, SHELL_H);
+  a = post;
   for (const g of gateA) { c.wall(a, g - GATE / 2, iD, Dr, SHELL_H, true); a = g + GATE / 2; }
-  c.wall(a, W, iD, Dr, SHELL_H, true);
+  c.wall(a, W-post, iD, Dr, SHELL_H, true);
   checkIn(c);
   const screeners = security(c);
   // Duty-free either side of the walk on from the lanes.

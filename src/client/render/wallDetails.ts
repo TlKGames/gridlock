@@ -1,3 +1,4 @@
+import { gaps, type Gap as Doorway } from '../../shared/world/doors';
 // The small fixed things a real room's walls carry, seen at eye level only (render/wallDecor.ts adds
 // them to its group): every doorway framed in a casing with the wall closed over its head (the street
 // door as tall as its painted twin outside, render/buildingStreetFloor.ts), a light switch beside it,
@@ -29,41 +30,8 @@ const VENTS = new Set<Layout>(['office', 'hospital', 'shop', 'kiosk', 'showroom'
 const PIPES = new Set<Layout>(['warehouse', 'workshop', 'club']);
 const THERMO = new Set<Layout>(['home', 'flats', 'office', 'precinct']);
 
-/** A gap in a run of wall a person walks through: across `c0`..`c1` (the wall's thickness, on the
- *  `ax` axis), from `s0` to `s1` along it. */
-interface Doorway { ax: 'x' | 'y'; c0: number; c1: number; s0: number; s1: number }
-
-const hit = (a: Rect, b: Rect) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
 const spanRect = (d: Doorway, s0: number, s1: number, c0: number, c1: number): Rect =>
   d.ax === 'y' ? { x0: s0, x1: s1, y0: c0, y1: c1 } : { x0: c0, x1: c1, y0: s0, y1: s1 };
-
-/** The room's doorways: gaps between wall pieces in line with each other, door-wide, with nothing
- *  standing in them (a cross wall's end, a vault door). */
-function doorways(i: Interior): Doorway[] {
-  const runs = new Map<string, { ax: 'x' | 'y'; c0: number; c1: number; s: [number, number][] }>();
-  for (const { rect: r } of i.walls) {
-    const alongX = r.x1 - r.x0 >= r.y1 - r.y0, ax = alongX ? 'y' : 'x';
-    const c0 = alongX ? r.y0 : r.x0, c1 = alongX ? r.y1 : r.x1, key = `${ax}:${c0.toFixed(2)}:${c1.toFixed(2)}`;
-    let run = runs.get(key);
-    if (!run) runs.set(key, run = { ax, c0, c1, s: [] });
-    run.s.push(alongX ? [r.x0, r.x1] : [r.y0, r.y1]);
-  }
-  const out: Doorway[] = [];
-  for (const run of runs.values()) {
-    run.s.sort((a, b) => a[0] - b[0]);
-    let end = run.s[0][1];
-    for (const [s0, s1] of run.s.slice(1)) {
-      const w = s0 - end;
-      if (w > 0.6 && w < 2.7) {
-        const d: Doorway = { ax: run.ax, c0: run.c0, c1: run.c1, s0: end, s1: s0 };
-        const gap = spanRect(d, end + 0.05, s0 - 0.05, run.c0 + 0.02, run.c1 - 0.02);
-        if (!i.walls.some((x) => hit(x.rect, gap)) && !(i.vault && hit(i.vault.door, gap))) out.push(d);
-      }
-      end = Math.max(end, s1);
-    }
-  }
-  return out;
-}
 
 /** Puts the room's fixed wall details into `b`. */
 export function wallDetails(i: Interior, wall: string, faces: Face[], b: WallBuilder, fits: Fits, take: (f: Face, s0: number, s1: number) => void, rng: Rng, close: Head): void {
@@ -98,7 +66,7 @@ export function wallDetails(i: Interior, wall: string, faces: Face[], b: WallBui
     }
   }
 
-  const doors = doorways(i);
+  const doors = gaps(i.walls,i.vault?.door,L==='stalls');
   const front = doors.reduce<Doorway | undefined>((best, d) => {
     const dist = (x: Doorway) => Math.hypot((x.ax === 'y' ? (x.s0 + x.s1) / 2 : (x.c0 + x.c1) / 2) - i.place.x, (x.ax === 'y' ? (x.c0 + x.c1) / 2 : (x.s0 + x.s1) / 2) - i.place.y);
     return dist(d) < 3 && (!best || dist(d) < dist(best)) ? d : best;
@@ -106,7 +74,8 @@ export function wallDetails(i: Interior, wall: string, faces: Face[], b: WallBui
   const within = (ax: 'x' | 'y', c: number) => (ax === 'x' ? c > r.x0 - 0.01 && c < r.x1 + 0.01 : c > r.y0 - 0.01 && c < r.y1 + 0.01);
   let thermo = !(modern && THERMO.has(L));
   for (const d of doors) {
-    const street = d === front, top = street ? 2.4 : 2.15;
+    const street = d === front || (!!i.terminal && !within(d.ax, (d.c0+d.c1)/2));
+    const top = street && L === 'stalls' ? 3.7 : street ? 2.4 : 2.15;
     // The wall closed over the doorway's head (clipped to the footprint where the walls are).
     close(spanRect(d, d.s0, d.s1, d.c0, d.c1), top, H - top);
     let first = true;

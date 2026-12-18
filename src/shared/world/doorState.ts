@@ -77,8 +77,8 @@ export class DoorWorld {
   /** A walker (radius r, moving at vx, vy) opens the doors it's about to walk into; one with a key
    *  (anyone but a player) opens locked ones too. Keeps open the doors it's standing in. */
   ahead(b: { x: number; y: number; vx: number; vy: number }, r: number, key: boolean): void {
-    this.near(b.x, b.y, 2, (d) => {
-      if (d.roof) return;
+    this.near(b.x, b.y, 2.5, (d) => {
+      if (d.roof || (d.sliding && !key)) return;
       const { along, across } = DoorWorld.local(d, b.x, b.y);
       if (Math.abs(along) > d.half + r * 0.5) return;
       const vn = -b.vx * d.uy + b.vy * d.ux;

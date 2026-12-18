@@ -37,7 +37,7 @@ check(places.every((i) => list.some((d) => d.k === city.interiors.indexOf(i) && 
 const locked = list.filter((d) => d.locked);
 check(locked.length > 0, `staff-only doors: ${locked.length}`);
 check(list.some((d) => d.roof), `roof doors: ${list.filter((d) => d.roof).length}`);
-check(list.every((d) => d.half > 0.3 && d.half < 1.35), 'every doorway is door-wide');
+check(list.every((d) => d.sliding ? Math.abs(d.half-1.8)<1e-6 : d.half > 0.3 && d.half < 1.35), 'every doorway is door-wide');
 
 type Pt = { x: number; y: number };
 const n = (d: (typeof list)[number]) => ({ x: -d.uy, y: d.ux });
@@ -100,6 +100,21 @@ me.body.x = off(front, -1 * inSide).x; me.body.y = off(front, -1 * inSide).y;
 me.body.angle = Math.atan2(front.y - me.body.y, front.x - me.body.x);
 check(w.useDoor(me) && doors.swing[front.id] === inSide, 'the action key opens the door in front of you');
 check(w.useDoor(me) && !doors.swing[front.id], 'and shuts it again');
+
+const sliding = list.filter(d => d.sliding);
+check(sliding.length > 0 && sliding.length === city.interiors.filter(i => i.layout==='stalls').length,
+  'one wide sliding entry per field barn');
+const barn = sliding[0], address = city.interiors[barn.k].place;
+const sign = Math.sign(DoorWorld.local(barn,address.x,address.y).across);
+const outside = off(barn, sign*1.2), through = off(barn,-sign*3);
+const stopped = walk(outside,through,false,1);
+check(!doors.swing[barn.id] && DoorWorld.local(barn,stopped.x,stopped.y).across*sign>0, 'walking into a closed barn does not open it');
+Object.assign(me.body, outside, {angle: Math.atan2(barn.y-outside.y,barn.x-outside.x)});
+check(w.useDoor(me) && !!doors.swing[barn.id], 'use key slides barn doors open');
+check(!list.some(d=>d.k===barn.k && d!==barn), 'no phantom doors across the stall aisle');
+const end = walk(outside,through,false,2);
+check(Math.hypot(end.x-through.x,end.y-through.y)<.3, 'clear passage through barn');
+check(w.useDoor(me) && !doors.swing[barn.id], 'use key closes barn doors');
 
 console.log(failures ? `${failures} check(s) failed` : 'all door checks passed');
 process.exit(failures ? 1 : 0);

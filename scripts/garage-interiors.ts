@@ -43,14 +43,16 @@ function checkRooms(seed: number) {
   const pilot = generateCity(seed, { suburbanLayout: 1 });
   const city = generateCity(seed, { suburbanLayout: 2 });
   for (const [layout, map] of [pilot, city].entries()) {
-    const depot = map.interiors.at(-1)!;
+    const saved = map.interiors.filter(i => !i.annex);
+    assert.deepEqual(saved, map.interiors.slice(0, saved.length));
+    const depot = saved.at(-1)!;
     assert.equal(depot.place.verb, 'depot');
     assert(depot.props.some(p => p.kind === 'belt'));
-    const ids = map.interiors.slice(0, -1).map(i => [i.place.lot, i.building, i.layout]);
+    const ids = saved.slice(0, -1).map(i => [i.place.lot, i.building, i.layout]);
     const hash = createHash('sha256').update(JSON.stringify(ids)).digest('hex').slice(0, 20);
     assert.equal(hash, expected[seed][layout], 'pre-warehouse room order ' + seed);
   }
-  for (const [k, before] of pilot.interiors.slice(0, -1).entries()) {
+  for (const [k, before] of pilot.interiors.filter(i => !i.annex).slice(0, -1).entries()) {
     const after = city.interiors[k], label = `seed ${seed}, saved room ${k}`;
     assert(after, label);
     assert.equal(after.place.lot, before.place.lot, label);

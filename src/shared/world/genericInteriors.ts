@@ -11,6 +11,8 @@ export const GENERIC = new Set<string>(['home', 'flats', 'office', 'workshop', '
 
 /** What the shell hands the furnisher: the room's inside faces, the door, and how to place things. */
 export interface Kit {
+  trailer?: boolean;
+  clearBay?: boolean;
   planned?:boolean;
   spacious?:boolean;
   W: number; rearA?: number; doorA: number; ia0: number; ia1: number; iD: number;
@@ -42,12 +44,12 @@ export function furnish(layout: GenericLayout, k: Kit): { counter: Spot; clerk: 
     if (a0 >= k.ia0 - 0.01 && a1 <= k.ia1 + 0.01 && d0 >= T - 0.01 && d1 <= k.iD + 0.01 && (more?.on || free(a0, a1, d0, d1))) k.prop(kind, a0, a1, d0, d1, h, more);
   };
   /** A wall across the room at depth d with doorways at `gaps` (centers across). */
-  const across = (d: number, gaps: number[]) => {
+  const across = (d: number, gaps: number[], width = GAP) => {
     let a = k.ia0;
     for (const g of [...gaps].sort((x, y) => x - y)) {
-      k.wall(a, g - GAP / 2, d - T / 2, d + T / 2);
+      k.wall(a, g - width / 2, d - T / 2, d + T / 2);
       clear.push([g - 1, g + 1, d - 1.2, d + 1.2]);
-      a = g + GAP / 2;
+      a = g + width / 2;
     }
     k.wall(a, k.ia1, d - T / 2, d + T / 2);
   };
@@ -68,6 +70,33 @@ export function furnish(layout: GenericLayout, k: Kit): { counter: Spot; clerk: 
     prop('counter', mid - 2, mid + 2, 3, 3.7, 1.05);
     prop('workbench', mid - 2, mid + 2, k.iD - 0.7, k.iD, 0.9);
     return { counter: k.at(mid, 2.2, k.inward), clerk: k.at(mid, 4.5, k.front) };
+  }
+
+  if (layout === 'home' && k.trailer && k.iD >= 10 && wide >= 5) {
+    // A single-wide has a lounge, a galley and a private bedroom. Keep a
+    // continuous aisle down the middle between the end door and the bed.
+    const split = k.iD - 3.65, left = k.ia0+.06, right = k.ia1-.06;
+    across(split,[mid],1.08);
+    const galleyEnd = Math.min(split-.24, 8.25);
+    const coffee = Math.min(left+1.91,mid-1.02);
+    prop('couch',left,left+.88,1.05,3.35,.82);
+    prop('table',left+1.13,coffee,1.5,2.83,.44);
+    prop('shelf',right-.45,right,1.22,3.02,.82);
+    prop('fridge',left,left+.70,4,4.82,1.9);
+    prop('counter',left,left+.67,4.82,galleyEnd,.94);
+
+    prop('table',right-1.34,right-.1,4.6,5.47,.75);
+    prop('seat',right-.92,right-.46,4.13,4.59,.45);
+    prop('seat',right-.92,right-.46,5.48,5.94,.45);
+    if (split-galleyEnd >= 2.5) {
+      const study = (galleyEnd+split)/2;
+      prop('desk',right-.72,right,study-.78,study+.78,.75);
+
+      prop('shelf',left,left+.42,study-.88,study+.88,1.22);
+    }
+    prop('bed',left+.21,left+1.81,k.iD-2.2,k.iD-.06,.58);
+    prop('shelf',right-.48,right,split+.55,k.iD-.3,1.7);
+    return { counter:inside, clerk:inside };
   }
 
   if (layout === 'home') {
@@ -196,7 +225,7 @@ export function furnish(layout: GenericLayout, k: Kit): { counter: Spot; clerk: 
       if (a1 - a0 < 2.4) continue;
       const front = a0 === aisle[1] ? a0 : a1;
       for (let d = 1.2; d + every <= k.iD - 0.6; d += every) {
-        k.wall(a0, a1, d - 0.06, d + 0.06);
+        k.wall(a0, a1, d - 0.06, d + 0.06, 1.65);
         prop('rail', Math.min(front, front + (front === a0 ? 0.1 : -0.1)), Math.max(front, front + (front === a0 ? 0.1 : -0.1)), d + 0.1, d + every / 2 - 0.5, 1.2);
       }
     }
@@ -211,7 +240,7 @@ export function furnish(layout: GenericLayout, k: Kit): { counter: Spot; clerk: 
   prop('desk', office[0], office[1], 1.2, 2.0, 0.8);
   if (k.iD - 5.1 > 2) {
     for (let a = k.ia0 + 3.0; a + 1.0 <= k.ia1 - 1.8; a += 3.4) {
-      if (Math.abs(a + 0.5 - k.doorA) < 2) continue;
+      if (Math.abs(a + 0.5 - k.doorA) < (k.clearBay ? wide*.34 : 2)) continue;
       if(k.planned&&k.iD>=12){
         // A transverse picking aisle links both sides to the loading lane.
         const center=(3.5+k.iD-1.6)/2;

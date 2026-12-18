@@ -76,7 +76,7 @@ let rooms = 0, floors = 0;
 const t0 = performance.now();
 for (const i of tall) {
   // Ground: in from the street door to the stairs' landing and the elevator.
-  const [fx, fy] = DIR_VEC[city.lots[i.place.lot].front];
+  const [fx, fy] = DIR_VEC[city.buildings[i.building]?.front ?? city.lots[i.place.lot].front];
   const door = { x: i.place.x - fx * 1.2, y: i.place.y - fy * 1.2 };
   const [toStairs, toLift] = reaches(i.room, door, [i.stairs!.landing, i.lift!]);
   if (!toStairs) miss(i, 'street door to stairs');

@@ -102,6 +102,7 @@ export interface Building {
   spacious?: boolean;
   /** Minimum wall height needed under a pitched roof for the generated floors. */
   eaves?: number;
+  singleSpan?: boolean;
   occupancy?: 'office'|'flats'|'workshop';
   /** Turned to any angle (a hand-made map): the exact box; `rect` then bounds it. */
   obb?: Obb2;

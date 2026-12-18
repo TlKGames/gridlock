@@ -6,7 +6,6 @@ import type { City } from '../../shared/world/cityTypes';
 import type { Interior, Box } from '../../shared/world/interiors';
 import { fireEscapes } from '../../shared/world/fireEscapes';
 import { WORLD } from '../../shared/world/worldSpec';
-import { ZONES } from '../../shared/packs';
 import { Batch, UNIT } from './instancing';
 
 type Add=(r:Rect,y:number,h:number,c:string)=>void;
@@ -22,7 +21,7 @@ const styles:Record<string,Profile>={
   home,flats:home,apartments:home,orphanage:home,
   office,race_office:office,tower:office,newsroom:office,law_office:office,bail_bonds:office,
   hospital:{...office,sill:1.15,trim:'#578883'},vet:office,
-  precinct:{...civic,frontOnly:true},courthouse:civic,city_hall:civic,post_office:civic,
+  precinct:{...civic,sill:1.3,frontOnly:true},courthouse:civic,city_hall:civic,post_office:civic,
   bank:{...civic,frontOnly:true},jail:privateRoom,prison:privateRoom,cells:privateRoom,
   diner:{...shop,sill:1.08,trim:'#933e35'},mess:civic,
   saloon:{...home,sill:1.24},barroom:{...home,sill:1.24,trim:'#553529'},
@@ -34,7 +33,7 @@ const glass=new THREE.MeshStandardMaterial({color:'#a2cdda',transparent:true,opa
 const unit=UNIT.box();
 export function hasStreetShell(city:City,i:Interior){
   const b=city.buildings[i.building];
-  return WORLD.modern&&!!b&&!i.model&&!b.obb&&!b.gen&&!(b.kind==='house'&&ZONES[city.lots[b.lot]?.zone]?.lot.models);
+  return WORLD.modern&&!!b&&!i.model&&!b.obb;
 }
 const touches=(a:Rect,b:Rect,m:number)=>a.x0<b.x1+m&&a.x1>b.x0-m&&a.y0<b.y1+m&&a.y1>b.y0-m;
 export type Opening = { rect: Rect; sill: number; head: number };
@@ -57,12 +56,13 @@ export function streetPlan(city:City,i:Interior):Map<Box,Opening[]> {
     const span=(a:number,z:number)=>h?{...q,x0:a,x1:z}:{...q,y0:a,y1:z};
     const openings:Opening[]=[];
     walls.set(w,openings);
-    const sill=style.sill,head=Math.min(i.wallH-.28,style===high?3.45:2.42);
+    const sill=style.sill,head=Math.min(i.wallH-.28,i.terminal ? i.wallH-.35 : style===high?3.45:2.42);
     const count=style.frontOnly&&!front?0:Math.max(1,Math.round((hi-lo)/style.pitch));
     const pitch=(hi-lo)/Math.max(1,count),width=Math.min(style.width,pitch-.96);
 
     for(let j=0;j<count&&width>=.78&&head-sill>.42;j++){
       const mid=lo+(j+.5)*pitch,a=mid-width/2,z=mid+width/2,p=span(a,z);
+      if(i.layout==='stalls' && front && Math.abs(mid-(h?i.place.x:i.place.y)) < 3.85+width/2)continue;
       if(ladder&&touches(p,{x0:ladder.at.x,x1:ladder.at.x,y0:ladder.at.y,y1:ladder.at.y},.58))continue;
       if(i.walls.some(other=>other!==w&&touches(p,other.rect,.14))||
          i.props.some(o=>(o.h+(o.on??0)>sill||o.kind==='stairs'||o.kind==='step')&&touches(p,o.rect,.27))||

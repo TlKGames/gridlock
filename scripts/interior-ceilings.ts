@@ -85,7 +85,8 @@ const look = { x: 0, y: 0 };
   assert(Math.abs(lights.children[0].position.y - (spot.floor + UPPER_WALL_H - .3)) < 1e-6);
 }
 const escapes = ladders(w), doors = new Map(roofDoors(city).map(d => [d.k, d]));
-assert.equal(escapes.length, 770);
+assert.equal(escapes.filter(l => !city.interiors[l.k].annex).length, 770);
+assert(escapes.some(l => city.interiors[l.k].annex));
 for (const l of escapes) {
   const r = doors.get(l.k)!.house, { x, y } = l.top;
   assert(x < r.x0 - 0.5 || x > r.x1 + 0.5 || y < r.y0 - 0.5 || y > r.y1 + 0.5, 'landing blocked at ' + l.bi);

@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 757, date: '2026-12-17', title: 'From the trailer park to the runway', items: [
+    'Trailer homes have a galley, a separate bedroom and windows onto the park. Farmhouses have stairs to upstairs rooms. Use the interact key to slide open the large barn doors.',
+    'Look through the airport concourse and walk into the cargo sheds, hangars and control tower. Windows and doors follow the actual rooms across town, including workshops, homes and speedway buildings.',
+    'Fieldhand drivers now sit inside their cabs, including when driving with farm tools attached.',
+  ] },
   { id: 756, date: '2026-12-17', title: 'Inside Bayhaven', items: [
     'Upstairs cameras respect the walls and ceiling on your floor. Room lighting follows you upstairs and stays aligned on hills.',
     'Diner counters now fit around stairs. Look through bank teller glass, follow inlaid floors through public halls and see stocked racks in workshops and warehouses. Arcade machines and game tables stay visible through storefronts.',

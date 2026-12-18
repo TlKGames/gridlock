@@ -884,6 +884,12 @@ export class Game {
           }
         }
         if (this.builder.pickUp && !this.interact.current) { this.conn.send({ t: 'place', op: 'take', id: this.builder.pickUp.id }); break; }
+        const nearDoor = this.ownState(1);
+        if (nearDoor && !nearDoor.vid && this.doorLeaves.barnPrompt(nearDoor.x, nearDoor.y,
+            this.viewMode === 'top' ? nearDoor.angle : this.input.fpYaw)) {
+          this.input.pressEnter();
+          break;
+        }
         // Seated: E makes it rain (or talks) if there's someone to, else gets you up. By a free seat it
         // sits you down rather than throwing bills from where you stand (client/game/seats.ts).
         if (this.seats.verb === 'stand' && !this.faceTalk.ped) { this.conn.send({ t: 'sit' }); break; }
@@ -1898,8 +1904,10 @@ export class Game {
     this.fieldSite = freeOnFoot ? fieldAt(this.map.city, own.x, own.y) : undefined;
     const nearbyFish = freeOnFoot ? (atYard(this.map.city,own.x,own.y) ? 'Boatyard' : this.fishing.near(this.map,own.x,own.y)) : undefined;
     this.fishAction=nearbyFish;
+    const barn = freeOnFoot ? this.doorLeaves.barnPrompt(own.x,own.y,facing) : null;
     const prompt = this.fishing.reel?.fishing || this.pane.isOpen || righting.body(you.pid) !== null ? null // (helping a robot up: game/righting.ts)
       : this.downNear ? revivePrompt(this.downNear, you)
+      : barn ? barn
       : this.telescope.near ? 'Look through tripod'
       : you.mode===Mode.Foot && own.alt<=.3 && launchAt(this.map,own.x,own.y) ? 'Launch public skiff'
       : you.workboat ? 'Fishing boat'

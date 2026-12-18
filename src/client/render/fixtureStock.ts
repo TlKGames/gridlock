@@ -61,6 +61,14 @@ export function stockRoom(layout: Interior['layout'], room: Rect, props: Prop[],
       } else if (goods === 'guns') { const fr = f(); if (fr.walled) gunRack(p, fr, rng, add); else gunCase(fr, p.h, rng, add); }
       else if (goods) { const fr = f(); shelf(p, fr, goods, rng, add); if (stepped(p, fr, goods)) whole.add(p); }
       else if (p.h <= 1.1 && (layout === 'home' || layout === 'flats')) tvStand(p, f(), add);
+    } else if (p.kind === 'fridge' && layout === 'home') {
+      const { L, at } = f();
+      add(p.rect,0,p.h,'#717678');
+      for (const [bottom,top] of [[.06,p.h*.68],[p.h*.68+.016,p.h-.02]]) {
+        add(at(.01,L-.01,-.03,.01),bottom,top-bottom,'#d2d5d4');
+        add(at(.06,.095,-.07,-.03),bottom+.08,Math.min(.36,top-bottom-.16),'#52575c');
+      }
+      whole.add(p);
     } else if (p.kind === 'fridge') { fridges(p, f(), add); whole.add(p); }
     else if (p.kind === 'rack' && layout !== 'bank') {
       const frame = f();

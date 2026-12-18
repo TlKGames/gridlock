@@ -29,6 +29,7 @@ export function massesFor(b: Building, seed: number, bi: number): Mass[] {
   const base = { wall: b.wall, roof: b.roof, win, kind: b.kind === 'house' ? KIND.house : b.kind === 'warehouse' || b.kind === 'hangar' ? KIND.metal : KIND.flat };
   const r = b.rect;
   // A turned building is one block, as it's drawn on the map.
+  if (b.gen === 'barn') return [{ ...base, r, base: 0, h: 4.6 }];
   if (b.obb) return [{ ...base, r, o: b.obb, base: 0, h: b.kind === 'house' ? b.h - 1.6 : b.h }];
   if (b.kind === 'tower' && W(r) > 20 && D(r) > 20) {
     const podium = rng.range(7, 13);
@@ -42,7 +43,7 @@ export function massesFor(b: Building, seed: number, bi: number): Mass[] {
     } else out.push({ ...base, r: shaft, base: 0, h: b.h });
     return out;
   }
-  if (b.kind === 'block' && b.h >= 4 && rng.chance(0.45) && Math.max(W(r), D(r)) > 16) {
+  if (!b.singleSpan && b.kind === 'block' && b.h >= 4 && rng.chance(0.45) && Math.max(W(r), D(r)) > 16) {
     const t = rng.range(0.38, 0.62);
     const lower = Math.max(2.95,b.h * rng.range(0.55, 0.85));
     if (W(r) >= D(r)) {

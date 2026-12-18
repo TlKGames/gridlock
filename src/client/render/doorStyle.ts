@@ -8,7 +8,7 @@ import type { Door } from '../../shared/world/doors';
 import type { Interior } from '../../shared/world/interiors';
 import { WORLD } from '../../shared/world/worldSpec';
 
-export type DoorLook = 'glass' | 'panel' | 'timber' | 'steel' | 'batwing';
+export type DoorLook = 'glass' | 'panel' | 'timber' | 'steel' | 'batwing' | 'barn';
 
 const box = new THREE.BoxGeometry(1, 1, 1).translate(0.5, 0.5, 0);
 const mats = new Map<string, THREE.Material>();
@@ -29,9 +29,11 @@ const PUBLIC = new Set<Interior['layout']>(['shop', 'kiosk', 'showroom', 'diner'
 
 /** The look of a door in room `i`. */
 export function lookOf(d: Door, i: Interior): DoorLook {
+  if (d.sliding) return 'barn';
   if (d.roof) return 'steel';
   if (!WORLD.modern) return d.street && i.layout === 'saloon' ? 'batwing' : 'timber';
   if (i.stairs && d.x > i.stairs.rect.x0 - 1 && d.x < i.stairs.rect.x1 + 1 && d.y > i.stairs.rect.y0 - 1 && d.y < i.stairs.rect.y1 + 1 && d.f === i.stairs.f) return 'steel';
+  if (d.street && (i.layout==='workshop' || i.layout==='warehouse' || i.layout==='plant')) return 'steel';
   if (d.f > 0) return HOMES.has(i.layout) ? 'timber' : 'panel';
   if (d.street) return HOMES.has(i.layout) || i.generic && !PUBLIC.has(i.layout) ? 'timber' : PUBLIC.has(i.layout) ? 'glass' : 'panel';
   return HOMES.has(i.layout) ? 'timber' : 'panel';
@@ -58,6 +60,20 @@ export function leaf(look: DoorLook, w: number, h: number, paint: string): THREE
   const handle = (x: number, y: number, color: string) => { for (const s of [-1, 1]) part(x - 0.06, x + 0.06, y - 0.015, y + 0.015, 0.03, mat(color), s * 0.04); };
   const T = 0.045, gap = 0.012;
   w -= gap;
+  if (look === 'barn') {
+    const trim = mat('#f6ebd3');
+    for (let j=0; j<9; j++) part(j*w/9, (j+1)*w/9, 0, h, .085, mat(j%2?'#983731':'#a33e32'));
+    for (const x of [0,w-.09]) part(x,x+.09,0,h,.13,trim);
+    for (const y of [0,h/2-.045,h-.09]) part(0,w,y,y+.09,.135,trim);
+    const a = w-.16, b = h/2-.13;
+    for (const y of [h/4,3*h/4]) for (const sign of [-1,1]) {
+      const length = Math.hypot(a,b);
+      parts.get(trim)!.push(box.clone().translate(-.5,-.5,0).scale(length,.075,.11)
+        .rotateZ(sign*Math.atan2(b,a)).translate(w/2,y,0));
+    }
+    for(const s of [-1,1]) part(w-.22,w-.17,1,1.4,.05,mat(STEEL),s*.08);
+    return finish();
+  }
   if (look === 'glass') {
     // Aluminum stiles and rails round a single pane, a push bar across it.
     const f = mat(ALU), st = 0.07;

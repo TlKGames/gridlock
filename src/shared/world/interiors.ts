@@ -4,9 +4,9 @@
 // do business and the spot where the clerk stands.
 import { counterTrade } from '../counterTrade';
 import type { Rect } from '../math';
-import { INTERIOR_PLANS, type InteriorLayout, PROPERTIES, RULES, SERVICES } from '../packs';
+import { INTERIOR_PLANS, type InteriorLayout, PROPERTIES, RULES, SERVICES, ZONES } from '../packs';
 import type { PlanJob, PostPose } from '../packs/types';
-import { type Building, DIR_VEC, Dir, type Lot, type Place } from './cityTypes';
+import { type Building, type City, DIR_VEC, Dir, type Lot, type Place } from './cityTypes';
 import { KIOSK_MIN_WIDTH } from './gas';
 import { plainLayout } from './buildingUse';
 import { furnish, GENERIC, type GenericLayout } from './genericInteriors';
@@ -62,6 +62,8 @@ export interface Spot { x: number; y: number; angle: number; h?: number }
 
 export interface Interior {
   place: Place;
+  /** Appended after indexed rooms in existing towns. */
+  annex?: boolean;
   property: boolean;
   building: number;     // index into City.buildings
   layout: InteriorLayout;
@@ -143,9 +145,9 @@ function frame(lot: Lot) {
  *  roof (world/storeys.ts). */
 export function buildInterior(place: Place, property: boolean, building: number, lot: Lot, layout: InteriorLayout, seed: number, rearA?: number): Interior | null {
   const i = buildRoom(place, property, building, lot, layout, seed, rearA);
-  // (Not over locked cells: a stairwell up would open one. Not in a generated building, a farm's: its
-  // generator draws no floors above.)
-  if (i && !i.stairs && !i.floors.length && !i.cells && !i.terminal && !lot.building!.gen) {
+  // (Not over locked cells: a stairwell up would open one. Only the farmhouse has upper rooms among
+  // the generated rural shells.)
+  if (i && !i.stairs && !i.floors.length && !i.cells && !i.terminal && (!lot.building!.gen || lot.building!.gen === 'farmhouse') && !['cargo','hangar'].includes(lot.airport ?? '')) {
     const F = frame(lot);
     addStoreys(i, lot.building!, building, seed, F, F.along ? place.x - F.b.x0 : place.y - F.b.y0);
   }
@@ -159,7 +161,9 @@ function buildRoom(place: Place, property: boolean, building: number, lot: Lot, 
   if (F.W < minWidth || F.D < (generic ? 5 : 6) || (plan && (F.W < plan.w || F.D < plan.d))) return null;
   const doorA = F.along ? place.x - F.b.x0 : place.y - F.b.y0;
   const a0 = 0, a1 = F.W, Dr = F.D;
-  if (doorA - GAP / 2 < a0 + T || doorA + GAP / 2 > a1 - T) return null;
+  const trailer = !!ZONES[lot.zone]?.lot.models && lot.building!.kind === 'house';
+  const gap = layout === 'stalls' ? 3.6 : trailer ? 1.14 : GAP;
+  if (doorA - gap / 2 < a0 + T || doorA + gap / 2 > a1 - T) return null;
   const walls: Box[] = [], props: Prop[] = [];
   const h = lot.building!.h;
   const wall = (aa0: number, aa1: number, d0: number, d1: number, wh = h, glass = false) => { if (aa1 - aa0 > 0.05 && d1 - d0 > 0.05) walls.push({ rect: F.rect(aa0, aa1, d0, d1), h: wh, ...(glass ? { glass } : {}) }); };
@@ -167,8 +171,8 @@ function buildRoom(place: Place, property: boolean, building: number, lot: Lot, 
   // Shell: the front wall with the door gap, the sides, the back. (A terminal builds its own.)
   const terminal = layout === 'terminal';
   if (!terminal) {
-    wall(a0, doorA - GAP / 2, 0, T);
-    wall(doorA + GAP / 2, a1, 0, T);
+    wall(a0, doorA - gap / 2, 0, T);
+    wall(doorA + gap / 2, a1, 0, T);
     wall(a0, a0 + T, 0, Dr);
     wall(a1 - T, a1, 0, Dr);
     if (rearA === undefined) wall(a0, a1, Dr - T, Dr);
@@ -181,12 +185,16 @@ function buildRoom(place: Place, property: boolean, building: number, lot: Lot, 
   const front = F.inward + Math.PI; // facing the street
   if (generic) {
     const spots = furnish(layout as GenericLayout, {
+      trailer,
+      clearBay: lot.airport === 'hangar' || lot.building!.kind === 'hangar' || lot.service !== undefined && layout === 'workshop',
       planned:lot.building!.planned, spacious:lot.building!.spacious, W: F.W, doorA, rearA, ia0, ia1, iD, inward: F.inward, front,
       wall: (s0, s1, e0, e1, wh) => wall(s0, s1, e0, e1, wh ?? WALL_H), prop,
       at: (a, d, face) => ({ ...F.point(a, d), angle: face }),
     });
     const { wallH, ...at } = spots;
-    return { place, property, building, layout, room: F.rect(ia0, ia1, T, iD), wallH: wallH ?? WALL_H, walls, props, ...at, clerkArch: '', guards: [], floors: [], generic: true };
+    const highBay = lot.airport === 'hangar' || lot.airport === 'cargo';
+    const ceiling = layout === 'stalls' ? 4.6 : highBay ? h - .45 : wallH ?? WALL_H;
+    return { place, property, building, layout, room: F.rect(ia0, ia1, T, iD), wallH: ceiling, walls, props, ...at, clerkArch: '', guards: [], floors: [], generic: true };
   }
   if (plan) {
     // Keep the casino aisles aligned with the entrance. Other plans anchor their
@@ -377,4 +385,33 @@ export function interiorsOf(city: { seed: number; lots: Lot[]; buildings: Buildi
   // (The generated ones before the walled site's: its halls come after every other building.)
   out.push(...tail, ...late);
   return out;
+}
+
+/** Supply rooms for lots without a public counter. Append after the depot so
+ *  saved room numbers and business interactions stay where they were. */
+export function completeInteriors(city: Pick<City,'buildings'|'lots'|'interiors'|'seed'>): void {
+  const occupied = new Set(city.interiors.map(i => i.building));
+  const inland = city.lots.find(l => l.airport === 'terminal')?.front;
+  city.buildings.forEach((b, bi) => {
+    const lot = city.lots[b.lot];
+    if (occupied.has(bi) || !lot || b.obb || b.gen === 'silo' || b.gen === 'bin') return;
+    const r = b.rect;
+    const stand = lot.campus !== undefined && SERVICES[lot.campus]?.id === 'speedway' && b.h > 10;
+    // Avoid the grandstand seating. Airside buildings face the apron.
+    const front = (lot.airport && inland !== undefined && inland >= 0 ? (inland+2)%4 :
+      stand ? (lot.front+2)%4 : b.front ?? (lot.front >= 0 ? lot.front : Dir.S)) as Dir;
+    const [dx,dy] = DIR_VEC[front];
+    const x = (r.x0+r.x1)/2 + dx*((r.x1-r.x0)/2+.9);
+    const y = (r.y0+r.y1)/2 + dy*((r.y1-r.y0)/2+.9);
+    const place: Place = { id:-1, lot:b.lot, verb:'building', spec:-1, x, y, name:'' };
+    const home = b.kind === 'house' || (lot.property !== undefined && PROPERTIES[lot.property]?.kind === 'home');
+    const layout = home ? 'home' : b.kind === 'tower' || stand || (lot.service !== undefined &&
+      SERVICES[lot.service]?.id === 'precinct') ? 'office' : 'workshop';
+    const room = buildInterior(place,false,bi,{...lot,building:b,front},layout,city.seed);
+    if (!room) return;
+    b.front = front;
+    place.counter = { x:room.counter.x, y:room.counter.y };
+    room.annex = true;
+    city.interiors.push(room);
+  });
 }

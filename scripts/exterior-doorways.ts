@@ -207,3 +207,54 @@ for (const version of [5, 6, 7] as const) {
   texture.dispose();
   console.log('Window geometry', version, windows, upstairs);
 }
+
+// Inventory the actual city, including the buildings that used to bypass
+// facadePlan entirely. A room-only loop cannot detect a missing interior.
+import { ZONES } from '../src/shared/packs';
+import { streetPlan } from '../src/client/render/streetWindows';
+const byBuilding = new Map(city.interiors.map((i,k)=>[i.building,k]));
+const streetEntries = new Set(list.filter(d=>d.street).map(d=>d.k));
+let trailers=0, houses=0, barns=0;
+for (const [bi,b] of city.buildings.entries()) {
+  if (b.gen==='silo' || b.gen==='bin') continue;
+  const k=byBuilding.get(bi);
+  assert(k!==undefined && streetEntries.has(k), 'missing entrance on building '+bi);
+  const i=city.interiors[k], lot=city.lots[b.lot];
+  assert(hasStreetShell(city,i) && [...streetPlan(city,i).values()].some(p=>p.length), 'no glazing on '+bi);
+  if (b.kind==='house' && ZONES[lot.zone].lot.models) {
+    trailers++;
+    assert.equal(i.props.filter(p=>p.kind==='table').length,2,'missing trailer table '+bi);
+    const galley=i.props.find(p=>p.kind==='counter')!.rect;
+    assert(Math.max(galley.x1-galley.x0,galley.y1-galley.y0)<3.5);
+    for (const kind of ['fridge','counter','couch','bed']) assert(i.props.some(p=>p.kind===kind),kind+' missing from '+bi);
+    assert.equal(i.floors.length,0);
+  }
+  if (b.gen==='farmhouse') {
+    houses++;
+    assert(i.stairs && i.floors.length===1 && upperPlan(i.floors[0]).size);
+  }
+  if (b.gen==='barn') {
+    barns++;
+    assert.deepEqual(list.filter(d=>d.k===k).map(d=>d.sliding),[true]);
+  }
+  if (i.terminal) {
+    assert.equal(massesFor(b,city.seed,bi).length,1);
+    assert(b.h>=i.wallH && b.h<i.wallH+1);
+    assert.equal(list.filter(d=>d.k===k && d.street).length,i.terminal.gates.length+i.terminal.arrivals.length);
+  }
+}
+assert(trailers && houses && barns);
+const gate=list.find(d=>d.sliding)!;
+const updateGate=()=>leaves.update(1/60,gate.x,gate.y,w.time);
+updateGate();
+const pair=scene.children.find(o=>Math.hypot(o.position.x-gate.x,o.position.z-gate.y)<.3)!;
+assert(pair && pair.children.length===2);
+const shut=pair.children.map(p=>p.position.clone());
+observer.doors.open(gate.id,1);
+for(let frame=0;frame<70;frame++) updateGate();
+pair.children.forEach((p,j)=>{
+  const shift=p.position.clone().sub(shut[j]);
+  assert(shift.dot(new THREE.Vector3(gate.ux,0,gate.uy))*(j?1:-1)>gate.half);
+  assert(Math.abs(shift.x*gate.uy-shift.z*gate.ux)<1e-6);
+});
+console.log('Verified sliding pair and building inventory', {trailers,houses,barns});

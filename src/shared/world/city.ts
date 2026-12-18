@@ -35,7 +35,7 @@ import { layoutReserveSites } from './reserveSite';
 import { generatedPlaces } from './placeLooks';
 import { fountainObstacles } from './parkLayout';
 import { rinkObstacles } from './rinks';
-import { buildInterior, interiorsOf, type Interior } from './interiors';
+import { completeInteriors, buildInterior, interiorsOf, type Interior } from './interiors';
 import { floorOf, LEVEL_BAND, FLOOR_H } from './levels';
 import { PlaceBuilder } from './placegen';
 import { streetNetwork } from './roadgen';
@@ -71,7 +71,7 @@ export function curbSpots(segs: Segment[], nodes: RoadNode[]): ParkSpot[] {
   return out;
 }
 
-export function generateCity(seed: number, options: { landscape?: Landscape; suburbanLayout?: 1 | 2; garageBlock?: boolean; swiftboxFloor?: boolean; harbourInfill?: boolean; compactKiosks?: boolean } = {}): City {
+export function generateCity(seed: number, options: { landscape?: Landscape; suburbanLayout?: 1 | 2; garageBlock?: boolean; swiftboxFloor?: boolean; harbourInfill?: boolean; compactKiosks?: boolean; annexes?: boolean } = {}): City {
   // A hand-made map (world/authored.ts): built from the universe's data, not generated.
   if (WORLD.map) return buildAuthoredCity(WORLD.map, seed);
   const rng = new Rng(seed);
@@ -234,12 +234,13 @@ export function generateCity(seed: number, options: { landscape?: Landscape; sub
       }
     }
   }
+  if (UNIVERSE.id === 'bayhaven' && options.annexes !== false) completeInteriors(city);
   for(const i of city.interiors){
     // Legacy house rows used a 2.8 m pitch. Keep the exact floor count
     // while giving every occupied storey its actual headroom.
     const building=city.buildings[i.building];
-    if(building?.kind==='house' && !building.gen && !i.model && i.floors.length)
-      building.eaves=i.floors.length*FLOOR_H+2.96;
+    if (building?.kind === 'house' && !i.model)
+      building.eaves = i.floors.length * FLOOR_H + 2.96;
   }
   city.region=generation?.region??DEFAULT_REGION;
   plantBanks(city);
