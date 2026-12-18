@@ -1,3 +1,5 @@
+import type {Region} from '../regions';
+import {SIDEWALK_W} from './cityTypes';
 import type { City } from './cityTypes';
 import type { CityMap } from './city';
 import type { Body } from '../sim/physics';
@@ -6,9 +8,9 @@ import { Rng } from '../rng';
 
 export const sides=['north','east','south','west'] as const;
 export type Side=typeof sides[number];
-export const kinds=['ocean','mountains','forest'] as const;
+export const kinds=['ocean','mountains','forest','prairie','desert'] as const;
 export type Boundary=typeof kinds[number];
-export interface Exit {side:Side; kind:Boundary; at:number}
+export interface Exit {side:Side; kind:Boundary; at:number; curve?:number; width?:number}
 export const opposite=(s:Side)=>sides[(sides.indexOf(s)+2)%4];
 export const horizontal=(side:Side)=>side==='north'||side==='south';
 export const bearing=(side:Side)=>(sides.indexOf(side)-1)*Math.PI/2;
@@ -21,13 +23,31 @@ export function point(side:Side,at:number,d:number){
     case 'west':return {x:-d,y:at};
   }
 }
-export function terrain(seed:number){
+// Weights in kinds order. Draw each shore separately, with an open road
+// guaranteed even on island-like coastal seeds.
+const profiles:Record<Region,number[]>={
+  atlantic:[33,8,39,20,0], northeast:[30,21,46,3,0],
+  greatLakes:[17,0,48,35,0], plains:[0,0,12,88,0],
+  southeast:[21,6,54,19,0], gulf:[36,0,33,31,0],
+  mountains:[0,65,24,11,0], southwest:[0,23,0,7,70],
+  pacific:[37,30,16,6,11], northwest:[28,30,40,2,0],
+};
+export function terrain(seed:number,region?:Region){
   const rng=new Rng(seed^0x1fface);
+  if(region){
+    const draw=(min:number)=>{
+      let n=rng.int(min,99);
+      return kinds.find((_,i)=>(n-=profiles[region][i])<0)!;
+    };
+    const out=sides.map(()=>draw(0));
+    if(!out.some(k=>k!=='ocean'))out[rng.int(0,3)]=draw(profiles[region][0]);
+    return out;
+  }
   return rng.shuffle<Boundary>(['mountains','forest','ocean','ocean']);
 }
 export function borders(map:CityMap):Exit[]{
   const c=map.city;
-  const types:Boundary[]=c.geography ? terrain(c.seed) : sides.map(()=>'ocean');
+  const types:Boundary[]=c.geography ? c.geography.edges ?? terrain(c.seed) : sides.map(()=>'ocean');
   return sides.map((side,i)=>{
     const h=horizontal(side),length=h?MAP_W:MAP_H;
     const candidates=c.nodes.filter(n=>{
@@ -46,19 +66,32 @@ export function borders(map:CityMap):Exit[]{
       const score=Math.abs(a-length/2)+(blocked?10000:0)+(line.highway?0:line.arterial?2000:4000);
       if(score<best){best=score;at=a;}
     }
-    return {side,kind:types[i],at};
+    const line=(h?c.xs:c.ys).find(l=>l.pos===at);
+    const rng=new Rng(c.seed^Math.imul(i+1,0x754aa1));
+    const curve=c.geography?.edges ? rng.range(12,26)*(rng.next()<.5?-1:1) : 0;
+    return {side,kind:types[i],at,curve,width:line?.width};
   });
+}
+export const shoreStart=()=>SIDEWALK_W-LAND0;
+// A broad bend, tangent to both the city junction and straight arrival lane.
+export function center(e:Exit,d:number){
+  if(!e.curve||d<=-40||d>=228)return e.at;
+  const u=(d+40)/268;
+  return e.at+e.curve*16*u*u*(1-u)*(1-u);
 }
 export function edge(c:City,x:number,y:number){
   if(!c.exits || x>MAP_W+490 || (x>100 && y>100 && x<MAP_W-100 && y<MAP_H-100))return;
   const d=Math.max(-y,x-MAP_W,y-MAP_H,-x);
   const exit=c.exits[d===-y?0:d===x-MAP_W?1:d===y-MAP_H?2:3];
-  const lateral=(horizontal(exit.side)?x:y)-exit.at;
+  const lateral=(horizontal(exit.side)?x:y)-center(exit,d);
   return {exit,d,lateral,road:exit.kind!=='ocean'&&Math.abs(lateral)<=half};
 }
 export function onLand(c:City,x:number,y:number){
   const e=edge(c,x,y);
-  return !!e && (e.road || (e.d>=30 && e.exit.kind!=='ocean'));
+  if(!e||e.exit.kind==='ocean')return false;
+  if(e.road)return true;
+  if(e.d<startOf(c))return false;
+  return !c.geography?.edges || shoreDrop(c,e.exit,e.lateral+center(e.exit,e.d),e.d)<1;
 }
 export function roadRect(e:Exit){
   const a=point(e.side,e.at-half,-90),b=point(e.side,e.at+half,limit+650);
@@ -74,11 +107,45 @@ export function bound(c:City,b:Body,air:boolean){
   const side=exit.side;
   let cross=lateral;
   if(!air){
-    if(Math.abs(cross)>half+4 && d<30)return;
+    if(Math.abs(cross)>half+4){
+      if(c.geography?.edges && d>limit)Object.assign(b,point(side,exit.at+cross,limit));
+      if(d<30||c.geography?.edges)return;
+    }
     if(Math.abs(cross)>half-1.5){
       cross=Math.sign(cross)*(half-1.5);
       if(horizontal(side))b.vx=0;else b.vy=0;
     }
   }
-  if(d>limit || cross!==lateral)Object.assign(b,point(side,exit.at+cross,Math.min(d,limit)));
+  if(d>limit || cross!==lateral)Object.assign(b,point(side,center(exit,d)+cross,Math.min(d,limit)));
+}
+
+// Stations spanning the entire ring. Adjacent sides share their diagonal
+// endpoints, even when one side is much longer than its neighbour.
+export const spanOf=(e:Exit)=>horizontal(e.side)?MAP_W:MAP_H;
+export const startOf=(c:City)=>c.geography?.edges?shoreStart():30;
+const smooth=(v:number)=>v<=0?0:v>=1?1:v*v*(3-2*v);
+export function corner(c:City,e:Exit,at:number,d:number){
+  const span=spanOf(e), first=at<span/2;
+  const neighbour=c.exits![horizontal(e.side)?(first?3:1):(first?0:2)];
+  const gap=Math.min(at,span-at)+d;
+  return {neighbour,gap,mix:.5*smooth(1-gap/155)};
+}
+// A low, scalloped shelf instead of a vertical diagonal cut into the sea.
+function shoreDrop(c:City,e:Exit,at:number,d:number){
+  const {neighbour,gap}=corner(c,e,at,d);
+  if(neighbour.kind!=='ocean'||gap>70)return 0;
+  const width=46+14*Math.sin(d*.033+c.seed%97);
+  return 2.4*smooth(1-gap/width)*smooth((d-startOf(c))/65);
+}
+const rise:Record<Boundary,number>={mountains:36,forest:7,prairie:3,desert:14,ocean:0};
+export function borderHeight(c:City,e:Exit,at:number,d:number){
+  if(e.kind==='ocean'||d<=startOf(c))return 0;
+  const lateral=Math.abs(at-center(e,d));
+  if(lateral<24)return 0;
+  const {neighbour,gap,mix}=corner(c,e,at,d);
+  const {x,y}=point(e.side,at,d),seed=c.seed%811;
+  const relief=rise[e.kind]*(1-mix)+rise[neighbour.kind]*mix;
+  const wave=.5+.23*Math.sin(x*.023+seed)+.19*Math.cos(y*.031-seed)+.08*Math.cos((x+y)*.089);
+  const coast=neighbour.kind==='ocean'?smooth(gap/80):1;
+  return relief*wave*coast*smooth((d-startOf(c))/120)*smooth((lateral-24)/94)-(c.geography?.edges?shoreDrop(c,e,at,d):0);
 }

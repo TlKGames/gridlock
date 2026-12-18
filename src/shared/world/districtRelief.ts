@@ -139,6 +139,7 @@ export class DistrictRelief {
       index(this.ridges,{x0:r.x0+8,y0:r.y0+8,x1:r.x1-8,y1:r.y1-8,
         height:span*.26*strength*strength,block:c.lots[farm.lot].block},r);
     }
+    const regional=!!c.geography?.edges;
     for(const s of c.segs){
       if(s.alley||s.trail||s.parking)continue;
       const h=s.axis==='h',center=h?s.y0:s.x0;
@@ -148,11 +149,17 @@ export class DistrictRelief {
         if(!b||h||b===c.bridges[0]||b===c.bridges[c.bridges.length-1])continue;
         start=b.y0;end=b.y1;
       }else{
-        if(end-start<64||s.width<14)continue;
+        if(end-start<(regional?48:64)||s.width<(regional?9:14))continue;
         const flank=(a:number,side:number)=>map.blockAt(h?a:center+side*10,h?center+side*10:a);
-        if(![-1,1].every(side=>[start,(start+end)/2,end].every(a=>home.has(flank(a,side)?.id??-1))))continue;
+        if(![-1,1].every(side=>[start,(start+end)/2,end].every(a=>{
+          const id=flank(a,side)?.id??-1;
+          return home.has(id) || (regional && buildable.has(id));
+        })))continue;
       }
-      const bow=(s.id%2?1:-1)*Math.min(1.55,(end-start)*.024);
+      // Stay inside the three metre sidewalk blend so the inverse is unique.
+      const salt=Math.imul(c.seed^s.id,0x45d9f3b)>>>0;
+      const bow=regional ? (salt&0x10000?1:-1)*Math.min(2.25,(end-start)*(.018+.016*(salt&255)/255))
+        : (s.id%2?1:-1)*Math.min(1.55,(end-start)*.024);
       const bend=new Bend(s,h,start,end,center,s.width/2,bow);
       this.bends.set(s.id,bend);index(this.roads,bend,bend.bounds);
     }

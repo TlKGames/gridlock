@@ -24,7 +24,7 @@ export const MAX_RECOVERY_TICKS = 4 * TICK_HZ;
 export const INPUT_HISTORY = MAX_RECOVERY_TICKS + TICK_HZ;
 export const SNAP_EVERY = 2;             // snapshots at 15 Hz
 export const INTERP_DELAY_MS = 120;
-export const PROTOCOL_VERSION = 99; // 99: linked towns and border crossing requests
+export const PROTOCOL_VERSION = 100; // 100: regional layouts and rotor prediction
 /** A hedge's flattening on the wire ('hedges'): 0 standing .. HEDGE_STEPS flat. */
 export const HEDGE_STEPS = 20;
 /** Every Nth snapshot carries every entity in full (others list unchanged ones in `k`). */

@@ -135,7 +135,7 @@ export function gamesScreen(f: Front): Screen {
         const seed=parseCitySeed(custom);
         if(seed===undefined)return 'Enter a number from 0 to 4294967295';
         if(seed===CLASSIC_SEED)return 'Classic Bayhaven';
-        const plan=cityPlan(seed);
+        const plan=cityPlan(seed,g.settings.region);
         return plan.name+' · '+plan.pattern+' · '+(plan.density<1?'Dense':'Spread out');
       },
     }] : []),
@@ -150,7 +150,7 @@ export function gamesScreen(f: Front): Screen {
     }
     const landscape = { ...terrain() };
     delete landscape.generation;
-    const generation = generationFor(seed,choices);
+    const generation = generationFor(seed,choices,g.settings.region);
     if(generation) landscape.generation=generation;
     f.create({ ...g, settings: { ...g.settings, landscape }, name: cleanGameName(g.name), month: startMonth() });
   };
@@ -188,7 +188,7 @@ export function gamesScreen(f: Front): Screen {
     {
       label: 'US region', value: () => REGIONS[g.settings.region].name,
       step: d => set({ settings: { ...g.settings, region: nextRegion(g.settings.region,d) } }),
-      detail: () => card('US region', ['Sets local fish, foliage, bird populations and weather. Older worlds start in the Mid-Atlantic.']),
+      detail: () => card('US region', ['Sets new city borders, fish, foliage, birds and weather. Older worlds start in the Mid-Atlantic.']),
     },
     ...cityRows(),
     ...terrainRows,

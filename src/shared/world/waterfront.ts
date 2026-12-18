@@ -72,12 +72,13 @@ export function waterfrontRails(city: City, shore: ReturnType<typeof waterfront>
   // The sea front opens onto its beaches (world/beaches.ts) as it does onto the docks, and onto a
   // harbor's wharf, hardstand and breakwater (world/harbour.ts).
   const open = [...(city.exits??[]).filter(e=>e.kind!=='ocean').map(roadRect),...docks, ...(city.beaches ?? []).map((b) => b.rect), ...harbourFronts(city)];
+  const sea=(i:number)=>!city.geography?.edges||city.geography.edges[i]==='ocean';
   const banks = river ? [[lo, river.y0], [river.y1, hiY]] : [[lo, hiY]];
   for (const [north, south] of banks) {
-    edge(true, north, 1, lo, hiX, north === lo ? open : [...docks, ...city.bridges]);
-    edge(true, south, -1, lo, hiX, south === hiY ? open : [...docks, ...city.bridges]);
-    edge(false, lo, 1, north + width, south - width, open);
-    edge(false, hiX, -1, north + width, south - width, open);
+    if(north!==lo||sea(0))edge(true, north, 1, lo, hiX, north === lo ? open : [...docks, ...city.bridges]);
+    if(south!==hiY||sea(2))edge(true, south, -1, lo, hiX, south === hiY ? open : [...docks, ...city.bridges]);
+    if(sea(3))edge(false, lo, 1, north + width, south - width, open);
+    if(sea(1))edge(false, hiX, -1, north + width, south - width, open);
   }
   return runs;
 }

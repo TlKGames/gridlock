@@ -63,15 +63,16 @@ export class Basin {
       if(threshold>=costs[id]||threshold>68)return;
       costs[id]=threshold;buckets[threshold].push(id);
     };
+    const sea=(i:number)=>!map.city.geography?.edges||map.city.geography.edges[i]==='ocean';
     for(let i=0;i<=nx;i++){
       const x=x0+i*this.dx;
-      relax(i,Math.round(100*defense(map,x,y0,y0!==map.shore.lo)[1]));
-      relax(i+ny*this.cols,Math.round(100*defense(map,x,y1,y1!==map.shore.hiY)[1]));
+      if(y0!==map.shore.lo||sea(0))relax(i,Math.round(100*defense(map,x,y0,y0!==map.shore.lo)[1]));
+      if(y1!==map.shore.hiY||sea(2))relax(i+ny*this.cols,Math.round(100*defense(map,x,y1,y1!==map.shore.hiY)[1]));
     }
     for(let j=1;j<ny;j++){
       const y=y0+j*this.dy;
-      relax(j*this.cols,Math.round(100*defense(map,x0,y,false)[1]));
-      relax(j*this.cols+nx,Math.round(100*defense(map,x1,y,false)[1]));
+      if(sea(3))relax(j*this.cols,Math.round(100*defense(map,x0,y,false)[1]));
+      if(sea(1))relax(j*this.cols+nx,Math.round(100*defense(map,x1,y,false)[1]));
     }
     for(let h=0;h<buckets.length;h++)for(const id of buckets[h]){
       if(costs[id]!==h)continue;

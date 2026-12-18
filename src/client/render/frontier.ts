@@ -1,35 +1,87 @@
 import * as THREE from 'three';
 import { Rng } from '../../shared/rng';
 import type { City } from '../../shared/world/cityTypes';
-import { bearing, point, horizontal, type Exit } from '../../shared/world/frontier';
-import { MAP_H, MAP_W } from '../../shared/world/worldSpec';
+import { bearing, point, center, borderHeight, corner, spanOf, startOf, type Exit } from '../../shared/world/frontier';
 
-// Local +Z points out of town. Repeat a full section of highway at the
-// horizon so scenery moves while the vehicle stays inside the network grid.
+const palette={forest:0x496134,mountains:0x777467,prairie:0x989554,desert:0xbe9063,ocean:0xb29e76};
+const horizon=1800;
+function surface(root:THREE.Group,p:number[],rgb:number[],idx:number[]){
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  const mesh=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));
+  mesh.receiveShadow=true;
+  root.add(mesh);
+}
+function quad(indices:number[],i:number,n:number){
+  indices.push(i,i+n,i+1,i+1,i+n,i+n+1);
+}
+
+// Local +Z points out of town. The axis sign converts map stations to local X.
+function countryside(root:THREE.Group,city:City,e:Exit,sign:number){
+  const span=spanOf(e),start=startOf(city);
+  const p:number[]=[],rgb:number[]=[],idx:number[]=[];
+  // Pin columns to the road to keep the flat shoulder intact at all
+  // distances, including where coarse triangles span an entire hillside.
+  const left=Math.ceil(e.at/17),right=Math.ceil((span-e.at)/17);
+  const count=left+right+1;
+  for(let d=start; ;d=Math.min(horizon,d+(d<540?15:55))){
+    for(let i=0;i<=count;i++){
+      const lane=center(e,d);
+      const at=i<=left?-d+i/left*(lane-16+d):lane+16+(i-left-1)/right*(span+d-lane-16);
+      const {neighbour,mix}=corner(city,e,at,d);
+      const color=new THREE.Color(palette[e.kind]).lerp(new THREE.Color(palette[neighbour.kind]),mix);
+      const z=borderHeight(city,e,at,d);
+      color.multiplyScalar(.88+.22*Math.cos(at*.071+d*.05)+z*.009);
+      if(i<count&&d<horizon)quad(idx,p.length/3,count+1);
+      p.push(sign*(at-e.at),z,d);
+      rgb.push(color.r,color.g,color.b);
+    }
+    if(d===horizon)break;
+  }
+  surface(root,p,rgb,idx);
+}
+
+function highway(root:THREE.Group,e:Exit,sign:number){
+  const p:number[]=[],rgb:number[]=[],idx:number[]=[];
+  const band=(from:number,to:number,left:number,right:number,h:number,top:number,tint:number)=>{
+    const color=new THREE.Color(tint);
+    for(let d=from; ;d=Math.min(to,d+3)){
+      const x=sign*(center(e,d)-e.at);
+      const taper=1+(Math.min(1,(e.width??20)/20)-1)*Math.max(0,(-d-40)/48);
+      if(d<to)quad(idx,p.length/3,2);
+      p.push(x+left*taper,h,d,x+right*taper,top,d);
+      for(let i=0;i<2;i++)rgb.push(color.r,color.g,color.b);
+      if(d===to)break;
+    }
+  };
+  band(-88,1450,-10,10,.025,.025,0x383c40);
+  for(const side of [-1,1]){
+    band(-74,1450,side*.08,side*.24,.04,.04,0xffcf55);
+    band(-74,1450,side*8,side*8.16,.04,.04,0xf2efe0);
+    band(-70,1450,side*9.8,side*9.8,0,.83,0x858986);
+    band(-70,1450,side*9.65,side*9.95,.83,.83,0xb5bab9);
+    for(let d=-60;d<228;d+=12)band(d,d+4,side*3.95,side*4.11,.04,.04,0xe1dfd2);
+  }
+  surface(root,p,rgb,idx);
+}
+
 export function frontier(scene:THREE.Scene,city:City){
-  const bands:{exit:Exit;strip:THREE.Group}[]=[];
+  const bands:{exit:Exit;strip:THREE.Group;paint:THREE.Group}[]=[];
   for(const exit of city.exits??[]){
     if(exit.kind==='ocean')continue;
-    const root=new THREE.Group(),strip=new THREE.Group();
+    const root=new THREE.Group(),strip=new THREE.Group(),paint=new THREE.Group();
     const origin=point(exit.side,exit.at,0);
+    const sign=exit.side==='south'||exit.side==='west'?1:-1;
     root.position.set(origin.x,0,origin.y);
     root.rotation.y=Math.PI/2-bearing(exit.side);
     scene.add(root);
-    root.add(strip);
-    bands.push({exit,strip});
-    const span=horizontal(exit.side)?MAP_W:MAP_H;
-    const offset=(span/2-exit.at)*(exit.side==='south'||exit.side==='west'?1:-1);
-    const block=(w:number,h:number,d:number,x:number,y:number,z:number,color:number)=>{
-      const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color}));
-      mesh.position.set(x,y,z);mesh.receiveShadow=true;root.add(mesh);
-    };
-    block(span+60,4,1200,offset,-2,630,exit.kind==='forest'?0x495634:0x666359);
-    block(20,2,1180,0,-.96,502,0x383c40);
-    for(const s of [-1,1]){
-      block(.15,.012,1176,s*.16,.049,502,0xffcf55);
-      block(.16,.012,1176,s*8,.049,502,0xf2efe0);
-      block(.35,.85,1176,s*9.8,.43,502,0x8b9291);
-    }
+    root.add(strip,paint);
+    bands.push({exit,strip,paint});
+    countryside(root,city,exit,sign);
+    highway(root,exit,sign);
     const rng=new Rng(city.seed^Math.round(exit.at));
     const dummy=new THREE.Object3D();
     const batch=(group:THREE.Group,geo:THREE.BufferGeometry,count:number,place:(i:number)=>number)=>{
@@ -39,40 +91,48 @@ export function frontier(scene:THREE.Scene,city:City){
       }
       group.add(m);
     };
-    batch(root,new THREE.BoxGeometry(),24,i=>{
-      dummy.position.set(i%2?4:-4,.056,-88+12*Math.floor(i/2));
-      dummy.scale.set(.16,.012,4);return 0xd6d6ca;
+    batch(paint,new THREE.BoxGeometry(),400,i=>{
+      const post=i%4>=2;
+      dummy.position.set((i%2?1:-1)*(post?9.8:4.03),post ? .92 : .043,230+12*Math.floor(i/4));
+      dummy.scale.set(post ? .22 : .16,post ? .32 : .012,post ? .24 : 4);
+      return post?0xffbc47:0xd6d6ca;
     });
-    batch(strip,new THREE.BoxGeometry(),200,i=>{
-      dummy.position.set(i%2?4:-4,.056,56+12*Math.floor(i/2));
-      dummy.scale.set(.16,.012,4);return 0xd6d6ca;
+    const forest=exit.kind==='forest',dry=exit.kind==='desert',open=exit.kind==='prairie';
+    const plant=()=>({
+      h:dry?rng.range(.6,3):open?rng.range(.4,2):rng.range(6,forest?22:12),
+      color:rng.pick(dry?[0x966447,0x815335]:open?[0x908642,0x787234]:[0x183c2a,0x315332,0x486340])
     });
-    batch(strip,new THREE.BoxGeometry(),200,i=>{
-      dummy.position.set(i%2?9.6:-9.6,.97,56+12*Math.floor(i/2));
-      dummy.scale.set(.22,.4,.24);return 0xffbc47;
+    const geometry=()=>dry||open?new THREE.DodecahedronGeometry(1):new THREE.ConeGeometry(1,1,6);
+    const place=(x:number,d:number,t:ReturnType<typeof plant>,moving=false)=>{
+      const z=moving?0:borderHeight(city,exit,exit.at+x*sign,d);
+      if(z<-.05){dummy.scale.setScalar(0);return t.color;}
+      const r=t.h*(dry||open ? .65 : .22);
+      dummy.position.set(x,z+t.h*.42,d);
+      dummy.scale.set(r,dry||open?t.h*.6:t.h,r);
+      return t.color;
+    };
+    const span=spanOf(exit);
+    batch(root,geometry(),forest?6700:1800,()=>{
+      const d=rng.range(startOf(city)+5,860);
+      let at=rng.range(8-d,span+d-8);
+      const lane=center(exit,d),clear=d>=228?28:17;
+      if(Math.abs(at-lane)<clear)at=lane+(at<lane?-clear:clear);
+      return place((at-exit.at)*sign,d,plant());
     });
-    // Dense roadside pines alternate in height and tint. Each 120m repeat
-    // has the same silhouette at the wrap point.
-    const forest=exit.kind==='forest';
-    const trees=Array.from({length:96},(_,i)=>({x:(i%2?1:-1)*rng.range(17,98),z:rng.range(0,120),h:rng.range(7,forest?22:12),color:rng.pick([0x183c2a,0x315332,0x486340])}));
-    batch(strip,new THREE.ConeGeometry(1,1,6),trees.length*9,i=>{
-      const t=trees[i%trees.length];
-      dummy.position.set(t.x,t.h*.48,156+t.z+120*Math.floor(i/trees.length));
-      dummy.scale.set(t.h*.22,t.h,t.h*.22);return t.color;
-    });
-    batch(root,new THREE.ConeGeometry(1,1,forest?6:9),forest?7800:1300,()=>{
-      const x=rng.range(-span/2,span/2)+offset;
-      const d=rng.range(42,1060), radius=forest?rng.range(3,9):rng.range(41,103);
-      const h=forest?radius*3:rng.range(35,71);
-      dummy.position.set(Math.abs(x)<radius+15?Math.sign(x)*(radius+15):x,h/2-1,Math.max(d,radius+28));
-      dummy.scale.set(radius,h,radius);dummy.rotation.y=rng.range(0,6);
-      return forest?rng.pick([0x244128,0x345137,0x4a6038]):rng.pick([0x72716a,0x82796d,0x5b6359,0x656462]);
+    // The moving shoulder repeats inside the flat verge. Both ends of each
+    // repeat have identical instances, with the far end well beyond the fog.
+    const row=Array.from({length:forest?32:14},(_,i)=>({...plant(),x:(i%2?1:-1)*rng.range(15,23),d:rng.range(0,96)}));
+    batch(strip,geometry(),row.length*13,i=>{
+      const t=row[i%row.length];
+      return place(t.x,324+t.d+96*Math.floor(i/row.length),t,true);
     });
   }
   return (dx:number,dy:number)=>{
-    for(const {exit,strip} of bands){
+    for(const {exit,strip,paint} of bands){
       const a=bearing(exit.side);
-      strip.position.z=-Math.max(0,dx*Math.cos(a)+dy*Math.sin(a))%120;
+      const travel=Math.max(0,Math.round(Math.cos(a))*dx+Math.round(Math.sin(a))*dy);
+      paint.position.z=-(travel%12);
+      strip.position.z=-(travel%96);
     }
   };
 }

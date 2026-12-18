@@ -156,6 +156,7 @@ export class World {
     const generated = performance.now();
     this.corn = new CornEvent(this.city);
     if(this.city.landscape)this.settings.landscape=this.city.landscape;
+    if(this.city.landscape?.generation?.region)this.settings.region=this.city.landscape.generation.region;
     this.fuel = new FuelStations(this.city);
     this.stables = new Stables(this);
     this.registry = new VehicleRegistry(this);

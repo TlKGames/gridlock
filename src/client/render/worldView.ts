@@ -650,18 +650,19 @@ export class WorldView {
     // (render/vehicleRide.ts); a train keeps to its rails and a boat floats.
     const plane = spec.movement === 'plane';
     const jet = isJet(spec);
-    const ride = !onRails(spec) && !boat && !jet && !plane
+    const rotor=spec.movement==='rotor';
+    const ride = !rotor && !onRails(spec) && !boat && !jet && !plane
       ? rideOver(this.rides.get(e.id) ?? this.rides.set(e.id, newRide()).get(e.id)!, spec, rx, ry, a,
         Math.hypot(mine ? own!.vx : e.vx, mine ? own!.vy : e.vy), dt, mine ? own!.alt : e.alt, mine ? own!.flight : flags & VF.flight ? d[14] : undefined)
       : undefined;
     // Down in deep snow on its wheels or legs, on the ground (render/roadSnowMap.ts).
     const sink = ride && (mine ? own!.alt : e.alt) < 0.3 ? Math.min(0.12, snowUnder(rx, ry) * 0.5) : 0;
-    const lift = (ride ? ride.z+(ride.support??0) : heightAt(rx, ry)) - sink;
+    const lift = (ride ? ride.z+(ride.support??0) : rotor?groundAt(rx,ry):heightAt(rx, ry)) - sink;
     const x = g.x, y = g.y, alt = (mine ? own!.alt : e.alt) + lift;
     // Its height over the hillside under it (a viaduct still counts as up).
     const above = alt - groundAt(x, y);
     const cs = Math.cos(a) * 1.6, sn = Math.sin(a) * 1.6;
-    const pitch = jet ? jetPitch(e.id, rx, ry, e.alt, dt) : ride ? ride.p : Math.atan2(heightAt(rx + cs, ry + sn) - heightAt(rx - cs, ry - sn), 3.2);
+    const pitch = rotor?0:jet ? jetPitch(e.id, rx, ry, e.alt, dt) : ride ? ride.p : Math.atan2(heightAt(rx + cs, ry + sn) - heightAt(rx - cs, ry - sn), 3.2);
     v.root.rotation.x = ride ? ride.r : 0;
     // Down for good (a horse, not a wagon in harness): on its side.
     const down = wreck && !!mat.liesDown && !spec.trailer;

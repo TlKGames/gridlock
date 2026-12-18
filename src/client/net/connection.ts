@@ -1,3 +1,4 @@
+import {enterTown} from '../hud/keyboardMode';
 // WebSocket connection to the game server.
 import { type CharacterSave, UNIVERSE } from '../../shared/packs';
 import { type C2S, type NetReport, PROTOCOL_VERSION, type S2C } from '../../shared/protocol';
@@ -65,7 +66,7 @@ export class Connection {
         sessionStorage.setItem('gridlock.crossing',JSON.stringify({code:m.code,id:who.id}));
         history.replaceState(null,'','#'+m.code);
         this.ws.close();
-        location.reload();
+        enterTown();
         return;
       }
       this.preview.receive(m); // before buffering: even snapshots received during city loading count

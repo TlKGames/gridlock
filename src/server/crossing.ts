@@ -66,7 +66,7 @@ export class Crossing {
     if(reg && r.hangar)reg.hangar={key:hangars(w.city)[0]?.key??'',recover:false};
     const plane=v.spec.movement==='plane',air=plane||v.spec.movement==='rotor';
     const speed=plane?Math.max(34,r.speed):Math.min(r.speed,air?18:12);
-    Object.assign(v.body,{alt:plane?Math.max(r.altitude,90):air?Math.min(48,Math.max(40,r.altitude)):0,vx:speed*x,vy:speed*y});
+    Object.assign(v.body,{alt:plane?Math.max(r.altitude,90):air?Math.min(48,Math.max(20,r.altitude))-w.statics.flightFloor(pos.x,pos.y):0,vx:speed*x,vy:speed*y});
     // Loading the renderer can take longer than a plane's approach.
     // Hold its pose until the driver's first live control packet.
     v.awaitingDriver=true;
@@ -83,7 +83,8 @@ export class Crossing {
     if(!e||e.d<300)return;
     const {kind,side}=e.exit,m=v.spec.movement;
     const air=m==='plane'||m==='rotor';
-    if(air ? b.alt<(kind==='mountains'?(m==='rotor'?40:72):20) : m==='boat'?kind!=='ocean':!e.road || (m!=='wheels'&&m!=='bike'))return;
+    const altitude=m==='rotor'?b.alt+w.statics.flightFloor(b.x,b.y):b.alt;
+    if(air ? altitude<(kind==='mountains'?(m==='rotor'?40:72):20) : m==='boat'?kind!=='ocean':!e.road || (m!=='wheels'&&m!=='bike'))return;
     const a=bearing(side);
     if(Math.cos(a)*b.vx+Math.sin(a)*b.vy<2)return;
     return {side,kind,v,verb:air?'Fly':m==='boat'?'Sail':'Drive'};
@@ -121,13 +122,21 @@ export class Crossing {
     let seed=route?.seed;
     // Select a seed whose natural entry matches. Pasting the number into
     // Custom Seed must reproduce the same border without a hidden override.
-    if(seed===undefined)do{seed=rng.int(2000,0x7fffffff);}
-      while(seed===w.seed || terrain(seed)[sides.indexOf(entry.side)]!==kind);
-    const landscape={...w.settings.landscape,generation:generationFor(seed)};
+    const region=w.settings.landscape.generation?.region;
+    let attempts=0;
+    if(seed===undefined)do{
+      if(++attempts>2048){
+        this.busy.delete(side);this.departing.delete(pl);
+        return warn('No matching route found.');
+      }
+      seed=rng.int(2000,0x7fffffff);
+    }
+      while(seed===w.seed || terrain(seed,region)[sides.indexOf(entry.side)]!==kind);
+    const landscape={...w.settings.landscape,generation:generationFor(seed,{},region)};
     const {vin,type,color,hp,fuel,dents,parts,mods,radio,body:b}=v;
     const reg=w.registry.get(v);
     const ride={vin,type,color,hp,fuel,dents:[...dents],parts:{...parts},mods,radio,owner:reg?.owner,
-      hangar:!!reg?.hangar,garage:pl.garageCar===v.id,altitude:b.alt,speed:Math.hypot(b.vx,b.vy)};
+      hangar:!!reg?.hangar,garage:pl.garageCar===v.id,altitude:b.alt+(v.spec.movement==='rotor'?w.statics.flightFloor(b.x,b.y):0),speed:Math.hypot(b.vx,b.vy)};
     v.crossing=true;
     let code:string|undefined;
     try{

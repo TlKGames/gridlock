@@ -34,7 +34,7 @@ import { rinkObstacles } from './rinks';
 import { buildInterior, interiorsOf, type Interior } from './interiors';
 import { floorOf, LEVEL_BAND } from './levels';
 import { PlaceBuilder } from './placegen';
-import { genGraph, genLayout } from './roadgen';
+import { streetNetwork } from './roadgen';
 import { buildRailway } from './railgen';
 import { placeCamps } from './camps';
 import { turfDistrict } from './gangTurf';
@@ -72,10 +72,9 @@ export function generateCity(seed: number, options: { landscape?: Landscape; sub
   if (WORLD.map) return buildAuthoredCity(WORLD.map, seed);
   const rng = new Rng(seed);
   const generation = UNIVERSE.id === 'bayhaven' ? cleanLandscape(options.landscape).generation : undefined;
-  const geography = generation && seed !== 1337 ? cityPlan(seed) : undefined;
+  const geography = generation && seed !== 1337 ? cityPlan(seed,generation.region) : undefined;
   const omit = new Set(generation?.omit);
-  const layout = genLayout(rng, geography, omit);
-  const { nodes, segs, bridges } = genGraph(layout);
+  const { layout, nodes, segs, bridges } = streetNetwork(rng,geography,omit);
   // A railway (world/railgen.ts); an elevated one is a way.
   const ways: Way[] = [];
   const railway = omit.has('rail') ? undefined : buildRailway(layout, { nodes, segs }, ways);
@@ -169,7 +168,8 @@ export function generateCity(seed: number, options: { landscape?: Landscape; sub
   if (harbours.length) city.harbours = harbours;
   if(UNIVERSE.id==='bayhaven')city.landscape=cleanLandscape(options.landscape);
   if(geography)city.islands=islands(map);
-  city.beaches = placeBeaches(city, (x, y) => map.zoneAt(x, y));
+  city.beaches = placeBeaches(city, (x, y) => map.zoneAt(x, y))
+    .filter(b=>!geography?.edges||geography.edges['nesw'.indexOf(b.shore)]==='ocean');
   for(const beach of city.beaches)beach.curvature=city.landscape?.coast;
   city.obstacles.push(...groynes(city), ...harbourObstacles(city, seed));
   const stallIndex = city.obstacles.length;
@@ -215,7 +215,7 @@ export function generateCity(seed: number, options: { landscape?: Landscape; sub
       }
     }
   }
-  city.region=DEFAULT_REGION;
+  city.region=generation?.region??DEFAULT_REGION;
   if(UNIVERSE.id==='bayhaven'){addInland(city);new DistrictRelief(map);city.exits=borders(new CityMap(city));}
   return city;
 }

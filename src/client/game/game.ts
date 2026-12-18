@@ -1385,7 +1385,7 @@ export class Game {
     const riding = own?.vid ? VEHICLES[this.you!.vt] : undefined;
     this.impacts.frame(this.store,this.statics,own,riding,dt,contactLead,!!this.settings?.friendlyFire);
     const waterZ=own?waterLevel(this.map,own.x,own.y):0;
-    const upH = !own?0:riding?.movement==='boat'?waterZ+hullOffset(this.map,{...own,payload:this.you?.payload},riding):heightAt(own.x,own.y);
+    const upH = !own?0:riding?.movement==='rotor'?this.statics.flightFloor(own.x,own.y):riding?.movement==='boat'?waterZ+hullOffset(this.map,{...own,payload:this.you?.payload},riding):heightAt(own.x,own.y);
     const disp = own && up ? { ...own, x: up.x, y: up.y } : null;
     this.railway.fade?.update(up?.x ?? 0, up?.y ?? 0, upH + (own?.alt ?? 0), up?.f === 0);
     playerFade.update(up?.x ?? 0, up?.y ?? 0, upH + (own?.alt ?? 0), !!own, !!own?.vid, dt);
@@ -1404,7 +1404,7 @@ export class Game {
       // the wheel's put it (game/cameraZoom.ts).
       this.cam.zoom = this.viewMode === 'top' ? TOP_ZOOM.now() : 1;
       this.cam.update(dt, disp.x, disp.y, own.vx, own.vy, own.alt + upH, disp.x, disp.y, !!own.vid, this.input.scoped, zoomFloor(this.input), this.touch.active,
-        riding && flies(riding) ? own.alt : 0);
+        riding && flies(riding) ? own.alt+(riding.movement==='rotor'?upH:0) : 0);
       this.sound.listenerX = disp.x; this.sound.listenerY = disp.y; this.sound.listenerZ = upH;
     }
     // Sat down, the view comes down to your eyes until you stand (render/seatView.ts); \ (or L3)

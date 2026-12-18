@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 749, date: '2026-12-17', title: 'Regional roads and skylines', items: [
+    'New seeded cities move neighborhoods, airports and landmarks, with more bends in town and curved interstate approaches. Existing saves keep their layouts.',
+    'Region and seed shape the horizon. Look for prairie, desert, forest, mountains or open coast. Inland towns can have no ocean at all.',
+    'Confirm a crossing once to enter the next town. Helicopters hold altitude over uneven ground until you climb, descend or touch down.',
+  ] },
   { id: 748, date: '2026-12-17', title: 'The next town over', items: [
     'Generated cities have mountain and forest borders with interstate exits. Classic Bayhaven keeps open water on all four sides.',
     'Keep driving, flying or sailing outward to get a travel offer. Choose Y to cross or N to keep going. Turn back to return to town.',

@@ -6,6 +6,14 @@ import { KeyboardCapture } from '../game/keyboardCapture';
 import { fullscreenKeysAllowed, fullscreenOn, menuKeys } from '../game/fullscreen';
 import type { Input } from '../game/input';
 
+let changingTown=false;
+export function enterTown(){
+  changingTown=true;
+  location.reload();
+  // Restore the guard if another browser extension cancels navigation.
+  setTimeout(()=>{changingTown=false;},1500);
+}
+
 export class KeyboardMode {
   readonly capture: KeyboardCapture;
   private events = new AbortController();
@@ -29,7 +37,7 @@ export class KeyboardMode {
     const { signal } = this.events;
     // Browsers may handle Ctrl+W before the page receives any key event.
     if (!desktop) window.addEventListener('beforeunload', e => {
-      if (playing()) { e.preventDefault(); e.returnValue = true; }
+      if (playing() && !changingTown) { e.preventDefault(); e.returnValue = true; }
     }, { signal });
     for (const name of ['blur', 'focus', 'pagehide']) window.addEventListener(name, () => this.update(), { signal });
     for (const name of ['fullscreenchange', 'visibilitychange', 'focusin']) document.addEventListener(name, () => this.update(), { signal });

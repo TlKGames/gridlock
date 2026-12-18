@@ -57,6 +57,7 @@ export function placeHarbours(city: City, zoneAt: (x: number, y: number) => numb
   const railX = city.xs.filter((l) => l.rail).map((l) => l.pos), railY = city.ys.filter((l) => l.rail).map((l) => l.pos);
   const out: Harbour[] = [];
   for (const shore of ['n', 's', 'w', 'e'] as const) {
+    if(city.geography?.edges && city.geography.edges['nesw'.indexOf(shore)]!=='ocean')continue;
     const across = shore === 'n' || shore === 's';
     // The shore's quay, how far the land runs along it, and a point inland of it.
     const hi = shore === 's' ? hiY : hiX, along1 = across ? LAND_X1 : LAND_Y1;

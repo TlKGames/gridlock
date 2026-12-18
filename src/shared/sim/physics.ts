@@ -164,7 +164,7 @@ const BANK_TURN = 0.3, BANK_HOLD = 0.6;
  * is (its engine and parts: sim/wear.ts). `snow`: the surface code under it (sim/snow.ts).
  */
 export function stepVehicle(b: Body, spec: VehicleSpec, c: Controls, dt: number, world: StaticWorld, driven: boolean, onRoad?: (x: number, y: number) => boolean, wear?: Wear, snow = 0, strike?: FenceStrike): number {
-  if(world.launchMap?.city.exits && driven && spec.movement!=='boat')bound(world.launchMap.city,b,spec.movement==='plane'||spec.movement==='rotor');
+  if(world.launchMap?.city.exits && driven && spec.movement!=='boat' && spec.movement!=='rotor')bound(world.launchMap.city,b,spec.movement==='plane');
   if (spec.movement === 'plane') {
     if (strike) strike.runs.length = 0;
     return stepTrainer(b, spec, c, dt, world, driven);
@@ -437,10 +437,12 @@ export const galloping = (b: Body, spec: VehicleSpec, sprint: boolean): boolean 
   !!spec.stamina && !!spec.gaits && sprint && Math.hypot(b.vx, b.vy) > spec.gaits.canter * 1.02;
 
 function stepHeli(b: Body, spec: VehicleSpec, c: Controls, dt: number, world: StaticWorld, driven: boolean): number {
-  // Whatever's under it is the floor: the street, or a roof it can set down on.
+  // alt on the wire is local clearance, shared with passengers and roof
+  // contacts. Integrate in world space and rebase only after horizontal motion.
+  const base=world.flightFloor(b.x,b.y);
   const floor = world.floorAt(b.x, b.y, HELI_PAD);
   const flying = b.alt > floor + 1.5;
-  if (driven && c.up) b.alt = Math.min(HELI_MAX_ALT, b.alt + HELI_CLIMB * dt);
+  if (driven && c.up) b.alt = Math.max(b.alt, Math.min(HELI_MAX_ALT-base, b.alt + HELI_CLIMB * dt));
   else if (driven && c.down) b.alt = Math.max(floor, b.alt - HELI_CLIMB * dt);
   else if (!driven) b.alt = Math.max(floor, b.alt - HELI_CLIMB * 0.8 * dt);
   if (b.alt < floor) b.alt = floor;
@@ -462,9 +464,13 @@ function stepHeli(b: Body, spec: VehicleSpec, c: Controls, dt: number, world: St
   const sp = Math.hypot(b.vx, b.vy);
   if (sp > spec.maxSpeed) { b.vx *= spec.maxSpeed / sp; b.vy *= spec.maxSpeed / sp; }
   b.angle += b.av * dt;
-  b.x += b.vx * dt; // flying: over the cliffs
+  const altitude=base+b.alt;
+  b.x += b.vx * dt;
   b.y += b.vy * dt;
-  return collideStatic(b, spec, world, b.alt);
+  if(driven && world.launchMap?.city.exits)bound(world.launchMap.city,b,true);
+  const hit=collideStatic(b,spec,world,b.alt);
+  b.alt=Math.max(world.floorAt(b.x,b.y,HELI_PAD),altitude-world.flightFloor(b.x,b.y));
+  return hit;
 }
 
 /** Moves a body on the ground by its velocity; a cliff (world/terrain.ts) stops it like a wall,

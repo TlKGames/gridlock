@@ -47,7 +47,7 @@ export function genLines(rng: Rng, riverAt: number | null, land1: number, plan?:
       const factor = plan.pattern === 'Long blocks' ? (vertical ? 1.35 : .85)
         : plan.pattern === 'Ward grid' ? (Math.floor(along*5)%2 ? 1.35 : .84) : 1;
       const distance = Math.min(1, Math.abs(along - plan.core) / .42);
-      space = Math.max(60, (74 + 58*distance) * plan.density * factor * rng.range(.9,1.1));
+      space = Math.max(60, (74 + 58*distance) * plan.density * factor * ((plan.edges)?rng.range(.68,1.38):rng.range(.9,1.1)));
     }
     const next = last + space;
     if (riverAt !== null && riverRow < 0 && next >= riverAt - 40) {
@@ -124,7 +124,10 @@ export function genLayout(rng: Rng, geography?: CityPlan, omit:ReadonlySet<strin
       });
       // Keep enough contiguous quay frontage for the fish market and
       // tackle shop, including in cities with a small port district.
-      if (geography && j===ny-1 && Math.abs(u-.66)<.145) best=districts.findIndex(d=>d.zone==='harbour');
+      const port=geography?.coast;
+      const frontage=port===0?j===0:port===1?i===nx-1:port===2?j===ny-1:port===3?i===0:false;
+      if (geography && (geography.edges ? frontage && Math.abs((port===0||port===2?u:v*1.5)-geography.quay)<.15
+        : j===ny-1 && Math.abs(u-.66)<.145)) best=districts.findIndex(d=>d.zone==='harbour');
       cellDistrict[k] = best;
       cellZone[k] = zoneIndex(districts[best].zone);
     }
@@ -142,16 +145,24 @@ export function genLayout(rng: Rng, geography?: CityPlan, omit:ReadonlySet<strin
   const canCutV = (i: number) => !xs[i].arterial;
   const canCutH = (j: number) => !ys[j].arterial && j !== riverRow && j !== riverRow + 1;
   // Plots kept for places still to come first, whatever their zone (world/reserves.ts).
-  pickReserves(xs, ys, riverRow, (i, j) => cellCluster[j * nx + i] >= 0, (run, reserve) => claim({ ...run, reserve }), omit, !!geography);
+  const reserves=()=>pickReserves(xs, ys, riverRow, (i, j) => cellCluster[j * nx + i] >= 0, (run, reserve) => claim({ ...run, reserve }), omit, !!geography, geography?.layoutSeed);
+  if(!geography?.edges)reserves();
   // Then an airport: its corner of the map, one block, across arterials (world/airportSite.ts).
   districts.forEach((d, di) => {
     const z = zoneIndex(d.zone), a = ZONES[z].airport;
     if (omit.has('airport') || ZONES[z].layout !== 'airport' || !a) return;
-    const c = airportCells(xs, ys, riverRow, d, a);
+    let c = airportCells(xs, ys, riverRow, d, a);
+    if(!c && geography?.edges){
+      for(const [x,y] of [[d.x,1-d.y],[1.5-d.x,d.y],[1.5-d.x,1-d.y]]){
+        c=airportCells(xs,ys,riverRow,{...d,x,y},a);
+        if(c){d.x=x;d.y=y;break;}
+      }
+    }
     if (!c) return;
     for (let j = c.j0; j <= c.j1; j++) for (let i = c.i0; i <= c.i1; i++) { cellZone[j * nx + i] = z; cellDistrict[j * nx + i] = di; }
     claim({ i0: c.i0, j0: c.j0, i1: c.i1, j1: c.j1, airport: c.sea });
   });
+  if(geography?.edges)reserves();
   if(geography){
     // Guarantee room for public gardens, including water and zoo sites,
     // when a small district would otherwise lose its park to the railway.
@@ -171,6 +182,23 @@ export function genLayout(rng: Rng, geography?: CityPlan, omit:ReadonlySet<strin
         cellZone[k]=zoneIndex('park');
       }
     }
+  }
+  // A moved airport or speedway can consume an entire district. Preserve
+  // a usable parcel near its anchor before assigning the remaining blocks.
+  if(geography?.edges)for(const zone of ['base','industrial']){
+    if(omit.has(zone))continue;
+    const id=districts.findIndex(d=>d.zone===zone),d=districts[id];
+    const z=zoneIndex(zone);
+    if(cellZone.some((v,k)=>v===z && cellCluster[k]<0))continue;
+    let best=-1,score=Infinity;
+    for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
+      const k=j*nx+i;
+      if(j===riverRow||cellCluster[k]>=0)continue;
+      if(['base','park','harbour','industrial'].includes(ZONES[cellZone[k]].id))continue;
+      const cost=(xs[i].pos/MAP_H-d.x)**2+(ys[j].pos/MAP_H-d.y)**2;
+      if(cost<score){best=k;score=cost;}
+    }
+    if(best>=0){cellZone[best]=z;cellDistrict[best]=id;}
   }
   // A campus's blocks come next (a fulfillment center needs its whole run).
   pickCampuses(xs, ys, cellZone, riverRow, free, (run, service) => claim({ ...run, campus: service }), omit, !!geography);
@@ -225,6 +253,24 @@ export function genLayout(rng: Rng, geography?: CityPlan, omit:ReadonlySet<strin
   return L;
 }
 
+// Retry only the inexpensive layout pass. Save identifiers are allocated
+// after selecting a connected graph with both river spans and all transfers.
+export function streetNetwork(rng:Rng, plan:CityPlan|undefined, omit:ReadonlySet<string>){
+  for(let attempt=0; ;attempt++){
+    const layout=genLayout(rng,plan,omit);
+    const graph=genGraph(layout);
+    const {nodes,segs}=graph;
+    if(!plan?.edges)return {layout,...graph};
+    const reached=new Set([0]);
+    for(const id of reached)for(const k of nodes[id].segs){
+      reached.add(segs[k].a);reached.add(segs[k].b);
+    }
+    if(reached.size===nodes.length && segs.filter(s=>s.highway&&s.bridge).length===2 &&
+       nodes.filter(n=>n.segs.filter(k=>segs[k].highway).length===4).length===4 &&
+       (omit.has('airport')||layout.clusters.some(c=>c.airport)))return {layout,...graph};
+    if(attempt>=31)throw new Error('No connected street layout for '+plan.layoutSeed);
+  }
+}
 /** Builds the segment/node graph from a layout. */
 export function genGraph(L: RoadLayout): { nodes: RoadNode[]; segs: Segment[]; bridges: Rect[] } {
   const { xs, ys, riverRow, cellCluster } = L;

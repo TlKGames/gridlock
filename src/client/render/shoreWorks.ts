@@ -91,9 +91,12 @@ export function shoreWorks(scene:THREE.Scene,map:CityMap){
     g.setIndex(indices);g.computeVertexNormals();
     const mesh=new THREE.Mesh(g,concrete);mesh.receiveShadow=true;mesh.name='Tidal bank';scene.add(mesh);
   }
-  bank(true,lo,-1,lo,hiX);bank(true,hiY,1,lo,hiX);
+  const sea=(i:number)=>!map.city.geography?.edges||map.city.geography.edges[i]==='ocean';
+  if(sea(0))bank(true,lo,-1,lo,hiX);
+  if(sea(2))bank(true,hiY,1,lo,hiX);
   for(const [y0,y1] of river?[[lo,river.y0],[river.y1,hiY]]:[[lo,hiY]]){
-    bank(false,lo,-1,y0,y1);bank(false,hiX,1,y0,y1);
+    if(sea(3))bank(false,lo,-1,y0,y1);
+    if(sea(1))bank(false,hiX,1,y0,y1);
   }
   if(river){bank(true,river.y0,1,lo,hiX,true);bank(true,river.y1,-1,lo,hiX,true);}
   for(const d of [...map.docks,...map.decks]){

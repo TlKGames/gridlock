@@ -4,6 +4,7 @@
 // more on the nearer side while it's still well short of its size. The lot
 // builder makes the block one open lot marked with its reserve, ringed by paved roads (roadgen.ts).
 // Server and clients both run this: arithmetic only, no randomness.
+import {Rng} from '../rng';
 import { RESERVES } from '../packs';
 import { MAP_H } from './worldSpec';
 import type { RoadLine } from './cityTypes';
@@ -15,7 +16,7 @@ const GROW = 0.92;
 /** Finds each reserve its cells. `taken(i, j)`: the cell is already someone's. A reserve that would
  *  cross a railway's corridor, or overlap one claimed before it, gets none. */
 export function pickReserves(xs: RoadLine[], ys: RoadLine[], riverRow: number,
-  taken: (i: number, j: number) => boolean, claim: (run: Run, reserve: number) => void, omit:ReadonlySet<string>=new Set(), generated=false): void {
+  taken: (i: number, j: number) => boolean, claim: (run: Run, reserve: number) => void, omit:ReadonlySet<string>=new Set(), generated=false, seed?:number): void {
   const nx = xs.length - 1, ny = ys.length - 1;
   const mid = (ls: RoadLine[], k: number) => (ls[k].pos + ls[k + 1].pos) / 2;
   RESERVES.forEach((spec, ri) => {
@@ -24,6 +25,8 @@ export function pickReserves(xs: RoadLine[], ys: RoadLine[], riverRow: number,
     // it even when the channel moves. Slide plots to avoid earlier claims.
     if(generated){
       const south=spec.id==='speedway';
+      const rng=new Rng((seed??0)^Math.imul(ri+1,0x729abcd));
+      const [tx,ty]=seed===undefined?spec.at:[rng.range(.14,1.36),south?rng.range(.59,.89):rng.range(.09,.36)];
       const [width,height]=spec.size;
       let best:Run|undefined, score=Infinity;
       for(let j=south?riverRow+1:0;j<(south?ny:riverRow);j++){
@@ -34,7 +37,7 @@ export function pickReserves(xs: RoadLine[], ys: RoadLine[], riverRow: number,
           let right=i+1;
           while(right<=nx && xs[right].pos-xs[i].pos<width*GROW)right++;
           if(right>nx)break;
-          const cost=Math.abs((xs[right].pos+xs[i].pos)/2-spec.at[0]*MAP_H)+Math.abs((ys[end].pos+ys[j].pos)/2-spec.at[1]*MAP_H);
+          const cost=Math.abs((xs[right].pos+xs[i].pos)/2-tx*MAP_H)+Math.abs((ys[end].pos+ys[j].pos)/2-ty*MAP_H);
           // A rural site's perimeter must meet a through road. Otherwise
           // the surrounding merged farm blocks can strand its entire loop.
           if(!xs[i].arterial && !xs[right].arterial && !ys[j].arterial && !ys[end].arterial)continue;
