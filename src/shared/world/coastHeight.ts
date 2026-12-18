@@ -1,5 +1,6 @@
 import { surge, floodLevel } from './flood';
 import {channelOf,beachContour} from './shoreContours';
+import {onLand} from './frontier';
 import {islandHeight} from './riverIslands';
 import {reliefOf} from './districtRelief';
 // Heights relative to the promenade. Each city owns its own clock, including
@@ -86,7 +87,7 @@ export function bankBed(map:CityMap,x:number,y:number){
 // depthAt supplies the amount a wader stands below the water surface.
 export function coastLift(map:CityMap,x:number,y:number){
   const {lo,hiX,hiY,river}=map.shore;
-  if(x>=LEVEL_BAND||!tidal(map.city))return 0;
+  if(x>=LEVEL_BAND||!tidal(map.city)||onLand(map.city,x,y))return 0;
   const marina=map.marinaHeight(x,y);
   if(marina!==undefined)return Math.max(marina,seaHeight(map.city));
   if(x<lo||x>hiX||y<lo||y>hiY){

@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import { WorkerRoom } from '../src/server/workerRoom';
+import { MemoryStore } from '../src/server/db/memoryStore';
+import { saveText } from '../src/server/db/saveBody';
+import { character } from './players';
+import { vehicleIndex } from '../src/shared/packs';
+import { freshParts } from '../src/shared/sim/parts';
+import { defaultLandscape, generationFor } from '../src/shared/landscape';
+import { randomUUID } from 'node:crypto';
+const store=new MemoryStore();
+const code='NEXT',universe='bayhaven',who=character('Pilot');
+const key='character:'+who.id,vin=randomUUID();
+await store.createWorld(code,universe,who.id);
+const dest=new WorkerRoom({code,universe,saves:[],startOvers:{},landscape:{...defaultLandscape(),generation:generationFor(42)}},store);
+try{
+  const ride={type:vehicleIndex('speedboat'),vin,hp:80,color:1,speed:10,altitude:0,dents:[1,2,3,4],parts:freshParts()};
+  assert(await dest.deliver({key,from:{code:'HOME',seed:1337},side:'south',kind:'ocean',ride},42));
+  const saved=JSON.parse(saveText(store.savesSync(code)[0].body));
+  assert.equal(saved.atlas.incoming[0].ride.vin,vin);
+  assert.equal(saved.atlas.links.south.code,'HOME');
+  const messages:any[]=[];
+  const joined=await dest.join(who.name,{send:data=>messages.push(JSON.parse(data)),close(){}},who);
+  assert('seat' in joined);
+  assert.equal(messages.find(m=>m.t==='welcome')?.seed,42);
+  for(let i=0;i<100 && !messages.some(m=>m.t==='s');i++)await new Promise(resolve=>setTimeout(resolve,50));
+  const first=messages.find(m=>m.t==='s')?.you;
+  assert.equal(first?.vt,ride.type);
+  assert(first.body[1]>2048 && first.body[4]<0);
+  await dest.leave(joined.seat);
+}finally{await dest.close();}
+assert.equal(JSON.parse(saveText(store.savesSync(code)[0].body)).atlas.incoming.length,0);
+console.log('Worker stored the return route and delivered the incoming boat exactly once');

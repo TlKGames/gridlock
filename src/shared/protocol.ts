@@ -24,7 +24,7 @@ export const MAX_RECOVERY_TICKS = 4 * TICK_HZ;
 export const INPUT_HISTORY = MAX_RECOVERY_TICKS + TICK_HZ;
 export const SNAP_EVERY = 2;             // snapshots at 15 Hz
 export const INTERP_DELAY_MS = 120;
-export const PROTOCOL_VERSION = 98; // 98: Grow phone actions and visible workroom stages
+export const PROTOCOL_VERSION = 99; // 99: linked towns and border crossing requests
 /** A hedge's flattening on the wire ('hedges'): 0 standing .. HEDGE_STEPS flat. */
 export const HEDGE_STEPS = 20;
 /** Every Nth snapshot carries every entity in full (others list unchanged ones in `k`). */
@@ -92,6 +92,7 @@ export interface PaymentReceipt {
   id: string; request: string; sender: string; recipient: string; amount: number; note?: string;
 }
 export type C2S =
+  | { t:'cross'; side:import('./world/frontier').Side }
   | { t: 'mapStats' }
   | import('./commercial').FleetCommand
   | import('./voyage').CrewCommand
@@ -492,6 +493,9 @@ export interface FlyoverMark { x: number; y: number; count: number }
 export interface SalvageMark { x: number; y: number; label: string }
 
 export type S2C =
+  | {t:'border';text:string;side?:import('./world/frontier').Side}
+  | {t:'travel';code:string}
+  | {t:'routes';links:Partial<Record<import('./world/frontier').Side,{code:string;seed:number}>>}
   | { t: 'mapStats'; residents:number[]; jobs:number[] }
   | { t: 'fleet'; view: import('./commercial').FleetView | null }
   | { t: 'ship'; view: import('./voyage').ShipView }

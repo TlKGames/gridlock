@@ -1,4 +1,5 @@
 import {marinaSites,deckHeight,type Marina} from './marinas';
+import {borders,onLand,edge} from './frontier';
 import {islands} from './riverIslands';
 import {cityPlan} from './geography';
 import {cleanLandscape,type Landscape} from '../landscape';
@@ -215,7 +216,7 @@ export function generateCity(seed: number, options: { landscape?: Landscape; sub
     }
   }
   city.region=DEFAULT_REGION;
-  if(UNIVERSE.id==='bayhaven'){addInland(city);new DistrictRelief(map);}
+  if(UNIVERSE.id==='bayhaven'){addInland(city);new DistrictRelief(map);city.exits=borders(new CityMap(city));}
   return city;
 }
 
@@ -305,6 +306,7 @@ export class CityMap {
   }
 
   isWater(x: number, y: number): boolean {
+    if(onLand(this.city,x,y))return false;
     if (x >= LEVEL_BAND) return false; // an upper floor: dry
     if (x < this.shore.lo || x > this.shore.hiX || y < this.shore.lo || y > this.shore.hiY) return this.city.edge === 'sea' && !this.onDock(x, y) && (beachBed(this.city,x,y)??-Infinity)<seaHeight(this.city);
     const a = this.city.authored;
@@ -337,6 +339,7 @@ export class CityMap {
 
   /** True when (x,y) lies on a road surface (not sidewalk/lot). */
   onRoad(x: number, y: number): boolean {
+    if(edge(this.city,x,y)?.road)return true;
     // A hand-made map: on one of its roads (world/authored.ts).
     if (this.city.authored) return this.roadUnder(x, y, false) !== null;
     if (this.isWater(x, y)) return false;

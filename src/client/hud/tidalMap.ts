@@ -1,3 +1,5 @@
+import {point,horizontal,roadRect} from '../../shared/world/frontier';
+import {MAP_H,MAP_W} from '../../shared/world/worldSpec';
 import {shelf,fall} from '../../shared/world/riverIslands';
 import { head, closedRoad, floodplain } from '../../shared/world/flood';
 import {reliefOf} from '../../shared/world/districtRelief';
@@ -61,6 +63,15 @@ export function tidalMap(ctx:CanvasRenderingContext2D,map:CityMap,x:number,y:num
   }
   ctx.save();
   ctx.translate(x,y);ctx.scale(scale,scale);
+  for(const e of map.city.exits??[]){
+    if(e.kind==='ocean')continue;
+    const start=point(e.side,0,30),end=point(e.side,horizontal(e.side)?MAP_W:MAP_H,650);
+    ctx.fillStyle=e.kind==='forest'?'#233e29':'#504d47';
+    ctx.fillRect(start.x,start.y,end.x-start.x,end.y-start.y);
+    const r=roadRect(e);
+    ctx.fillStyle='#ae8040';
+    ctx.fillRect(r.x0,r.y0,r.x1-r.x0,r.y1-r.y0);
+  }
   ctx.fillStyle='#8a7a58';ctx.fill(paths.sand);
   ctx.fillStyle='#777b5b';ctx.fill(paths.bank);
   if(head(map.city))drawFlood(ctx,map,scale);

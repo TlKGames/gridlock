@@ -60,6 +60,14 @@ export class Connection {
     };
     this.ws.onmessage = (ev) => {
       const m = JSON.parse(ev.data as string) as S2C;
+      if(m.t==='travel'){
+        this.onClose=()=>{};
+        sessionStorage.setItem('gridlock.crossing',JSON.stringify({code:m.code,id:who.id}));
+        history.replaceState(null,'','#'+m.code);
+        this.ws.close();
+        location.reload();
+        return;
+      }
       this.preview.receive(m); // before buffering: even snapshots received during city loading count
       if (m.t === 'save') saveProgress(m.id, m.p);
       // Onto the character's list of games, with the name its host gave it and whether it's private

@@ -72,7 +72,7 @@ export function stepTrainer(b: Body, s: VehicleSpec, c: Controls, dt: number, wo
     }
   }
   // Leave room to turn over the water without ever entering the indoor map strips.
-  if ((!air && !strip) || b.x < -200 || b.y < -200 || b.x > MAP_W+200 || b.y > MAP_H+200 ||
+  if ((!air && !strip) || (!world.launchMap?.city.exits && (b.x < -200 || b.y < -200 || b.x > MAP_W+200 || b.y > MAP_H+200)) ||
       world.resolveObb(b,s.length/2,s.width/2,b.alt,undefined,s.height)) b.crashed = true;
   if (b.crashed) b.vx = b.vy = b.av = b.vz = 0;
   return 0;

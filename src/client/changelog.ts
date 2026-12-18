@@ -3,6 +3,11 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 748, date: '2026-12-17', title: 'The next town over', items: [
+    'Generated cities have mountain and forest borders with interstate exits. Classic Bayhaven keeps open water on all four sides.',
+    'Keep driving, flying or sailing outward to get a travel offer. Choose Y to cross or N to keep going. Turn back to return to town.',
+    'Travel independently in your vehicle. The map remembers the destination code and seed for each explored direction.',
+  ] },
   { id: 747, date: '2026-12-17', title: 'A different city every game', items: [
     'Start a Random City, enter a Custom Seed, or pick Classic Bayhaven for the original streets. Existing saves keep their layout.',
     'Explore named districts, wider or tighter street grids, paired highways, river islands, lakes and changing stretches of beach.',

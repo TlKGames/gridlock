@@ -16,6 +16,7 @@ export type Seat = unknown;
 export type JoinResult = { seat: Seat } | { error: string };
 
 export interface RoomHost {
+  deliver?(a:import('./crossing').Arrival,seed:number):Promise<boolean>;
   readonly code: string;
   readonly universe: string;
   readonly size: number;
@@ -46,6 +47,7 @@ export class LocalRoom implements RoomHost {
     this.room = new Room(code, seed, mode, month, days, requireSave, env);
   }
 
+  deliver(a:import('./crossing').Arrival,seed:number){return this.room.crossing.deliver(a,seed);}
   get size(): number { return this.room.size; }
   get tickMs(): number { return this.room.tickMs; }
   get emptySince(): number { return this.room.emptySince; }

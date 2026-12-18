@@ -28,6 +28,7 @@ import { Cell, newCell } from './game/missions/cell';
 import { Business } from './game/systems/business';
 import { Robberies } from './game/systems/robbery';
 import { LapDances } from './game/systems/lapDances';
+import { Crossing, type Request as CrossingRequest } from './crossing';
 import { Voyage } from './game/systems/voyage';
 import { Warehouse } from './game/systems/warehouse';
 import { Cultivation } from './game/systems/cultivation';
@@ -138,6 +139,7 @@ import { holdingsOf, type Ownership } from './holdings';
 import { cleanSettings } from '../shared/roomSettings';
 
 export interface Conn {
+  cross?(request:CrossingRequest):Promise<string|undefined>;
   send(data: string, workerMs?: number): void;
   close(): void;
 }
@@ -157,6 +159,7 @@ const SOON_S = 20;
 export class Room {
   private payments = new Payments();
   readonly world: World;
+  readonly crossing:Crossing;
   readonly census: Census;
   private outside?: OutsideWorkers;
   private pop: Population;
@@ -288,6 +291,7 @@ export class Room {
     const landscape = saved ? cleanSettings(saved.settings).landscape : env.landscape;
     if (UNIVERSE.id === 'bayhaven' && landscape?.generation) seed = landscape.generation.seed;
     const w = (this.world = new World(seed, save && save.suburbanLayout !== 2 ? 1 : 2, landscape));
+    this.crossing=new Crossing(this,save?.atlas);
     w.fences.restore(save?.fences);
     // Build the city-wide parking lookup before the first live tow / traffic tick.
     parkingIndex(w);
@@ -705,8 +709,10 @@ export class Room {
         w.rebuildHashes();
       });
     }
+    this.crossing.join(pl,conn);
     pl.send({ t: 'welcome', landscape: w.city.landscape, suburbanLayout: w.city.suburbanLayout ?? 2, id: pl.id, room: this.code, seed: w.seed, maxPlayers: RULES.maxPlayers, dpm: w.calendar.daysPerMonth, cd: w.calendarDay } satisfies S2C);
     pl.send({ t: 'settings', settings: w.settings } satisfies S2C);
+    if(w.city.exits)pl.send({t:'routes',links:this.crossing.data.links} satisfies S2C);
     this.voyage.sync(pl);
     this.warehouse.sync(pl);
     this.cultivation.sync(pl);
@@ -838,6 +844,9 @@ export class Room {
   }
 
   onMessage(pl: Player, msg: C2S): void {
+    if(msg.t==='cross'){void this.crossing.accept(pl,msg.side);return;}
+    const ride=this.world.vehicles.get(this.world.peds.get(pl.pid)?.vehicle??0);
+    if(ride?.crossing)return;
     switch (msg.t) {
       case 'ome':
         void this.payments.app(this.world, this.code, this.storage, pl, msg, () => this.checkpoint())
@@ -848,6 +857,7 @@ export class Room {
           .catch(err => console.error('[payment] delivery failed', err));
         break;
       case 'in':
+        if(ride?.awaitingDriver && ride.seats[0]===pl.pid)ride.awaitingDriver=false;
         enqueueInputs(pl, msg.i);
         break;
       case 'optic':
@@ -1567,6 +1577,12 @@ export class Room {
       if (pl.down && body) wasted(w, pl, body);
       if (pl.mode === Mode.Dead) this.endLife(pl);
     }
+    return this.saveCrossing(mark);
+  }
+
+  // A border transfer checkpoints the town while others continue playing.
+  // Only an actual shutdown should finalize another player's downed state.
+  saveCrossing(mark?: (phase:string)=>void):Promise<void>{
     this.urgentSave = this.saveDue = false;
     const save = this.capture();
     return this.saver.now(save, this.extras(save), mark);
@@ -1620,7 +1636,7 @@ export class Room {
     // Always capture fresh progress for the database. Browser copies already
     // have their own cadence and immediate event notifications.
     for (const pl of this.world.players.values()) this.storeProfile(pl, false);
-    return { suburbanLayout: this.world.city.suburbanLayout, fences: this.world.fences.save(), vehicles:this.world.registry.save(), census: this.census, version: SAVE_VERSION, universe: UNIVERSE.id, seed: this.world.seed, mode: this.rounds.mode.id, settings: this.world.settings, ...(this.world.cheated ? { cheated: true } : {}), gameMinutes: this.world.gameMinutes, gameDay: this.world.gameDay, calendarShift: this.world.calendarShift, salvage: this.world.salvage && { ...this.world.salvage }, voyage: this.voyage.save(), warehouse: this.warehouse.save(), cultivation: this.cultivation.save(), storm: saveStorm(this.world), flyover: this.world.flyover.save(), groundSnow: this.world.snow.ground || undefined, owners: [...this.econ.owners.entries()].map(([id, key]) => { const p = this.world.city.properties[id]; return [id, key, PROPERTIES[p.spec]?.price ?? 0, p.name] as [number, string, number, string]; }), safes: [...this.business.safes.entries()], stashes: this.items.stashes.save(), placed: this.placements.save(), optics: this.optics.save(), grow: this.grow.save(), zoos: this.zoos.save(), estimates: this.estimates.save(), deals: this.deals.save(), owned: this.owned.save(), crews: this.crews.save(), jukeboxes: this.jukeboxes.saved(), arcade: this.arcade.saved(), profiles: this.profiles, bails: this.bails, races: this.races.saved() };
+    return { atlas: this.crossing.data, suburbanLayout: this.world.city.suburbanLayout, fences: this.world.fences.save(), vehicles:this.world.registry.save(), census: this.census, version: SAVE_VERSION, universe: UNIVERSE.id, seed: this.world.seed, mode: this.rounds.mode.id, settings: this.world.settings, ...(this.world.cheated ? { cheated: true } : {}), gameMinutes: this.world.gameMinutes, gameDay: this.world.gameDay, calendarShift: this.world.calendarShift, salvage: this.world.salvage && { ...this.world.salvage }, voyage: this.voyage.save(), warehouse: this.warehouse.save(), cultivation: this.cultivation.save(), storm: saveStorm(this.world), flyover: this.world.flyover.save(), groundSnow: this.world.snow.ground || undefined, owners: [...this.econ.owners.entries()].map(([id, key]) => { const p = this.world.city.properties[id]; return [id, key, PROPERTIES[p.spec]?.price ?? 0, p.name] as [number, string, number, string]; }), safes: [...this.business.safes.entries()], stashes: this.items.stashes.save(), placed: this.placements.save(), optics: this.optics.save(), grow: this.grow.save(), zoos: this.zoos.save(), estimates: this.estimates.save(), deals: this.deals.save(), owned: this.owned.save(), crews: this.crews.save(), jukeboxes: this.jukeboxes.saved(), arcade: this.arcade.saved(), profiles: this.profiles, bails: this.bails, races: this.races.saved() };
   }
 
   start(): void {
@@ -1742,6 +1758,7 @@ export class Room {
     w.time += DT;
     w.gameMinutes += RULES.gameMinutesPerSecond * DT;
     if (w.gameMinutes >= 1440) { w.gameMinutes -= 1440; w.gameDay++; }
+    if(w.city.exits)g.run('Town borders',()=>this.crossing.tick());
     g.run('December flyover', () => w.flyover.update(w));
     g.run('Spatial index', () => w.rebuildHashes());
     mark?.('Spatial index');

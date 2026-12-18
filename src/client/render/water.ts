@@ -1,3 +1,4 @@
+import {frontier} from './frontier';
 import {shelf,fall} from '../../shared/world/riverIslands';
 import { rainIndex } from './rainCover';
 import {FloodWater} from './floodWater';
@@ -61,9 +62,11 @@ export class Water {
   private surface: WaterSurface;
   private moving:THREE.Mesh[]=[];
   private beach:Beaches;
+  private moveRoad:(dx:number,dy:number)=>void;
 
 
   constructor(scene: THREE.Scene, private map: CityMap) {
+    this.moveRoad=frontier(scene,map.city);
     const field=reliefOf(map.city);
     this.fade = new BridgeFade(map.city.bridges.map(b=>{
       const bow=field?.bridgeAt((b.x0+b.x1)/2)?.bow??0;
@@ -254,6 +257,7 @@ export class Water {
   }
 
   scrollSea(dx:number,dy:number) {
+    this.moveRoad(dx,dy);
     this.surface.scroll.value.set(dx,dy);
   }
   update(dt:number,rain=0,storm=0,camera?:THREE.Vector3):void {

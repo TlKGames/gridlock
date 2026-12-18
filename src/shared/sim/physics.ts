@@ -3,6 +3,7 @@ import {floodDepth,head as floodHead} from '../world/flood';
 import { stepTrainer } from './trainer';
 import { takeoff, stepRoll, roadBody } from './launch';
 import { GRAVITY } from '../world/practiceRamp';
+import {bound} from '../world/frontier';
 import { approach, clamp, wrapAngle } from '../math';
 import { CROUCH_PACE } from './combatStance';
 import type { VehicleSpec } from '../packs';
@@ -163,6 +164,7 @@ const BANK_TURN = 0.3, BANK_HOLD = 0.6;
  * is (its engine and parts: sim/wear.ts). `snow`: the surface code under it (sim/snow.ts).
  */
 export function stepVehicle(b: Body, spec: VehicleSpec, c: Controls, dt: number, world: StaticWorld, driven: boolean, onRoad?: (x: number, y: number) => boolean, wear?: Wear, snow = 0, strike?: FenceStrike): number {
+  if(world.launchMap?.city.exits && driven && spec.movement!=='boat')bound(world.launchMap.city,b,spec.movement==='plane'||spec.movement==='rotor');
   if (spec.movement === 'plane') {
     if (strike) strike.runs.length = 0;
     return stepTrainer(b, spec, c, dt, world, driven);

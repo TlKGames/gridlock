@@ -93,7 +93,14 @@ const info = () => post({ t: 'info', size: host.size, names: host.names(), tickM
 setInterval(info, 1000).unref();
 
 /** A socket on the main thread, as the room sees it. */
-const connOf = (cid: number) => ({ send: (data: string) => post({ t: 'send', cid, data, sentAt: performance.now() }), close: () => post({ t: 'drop', cid }) });
+const crossings=new Map<number,(code?:string)=>void>();
+const connOf = (cid: number) => ({
+  cross:(request:import('./crossing').Request)=>new Promise<string|undefined>(resolve=>{
+    const rid=nextRid++;
+    crossings.set(rid,resolve);
+    post({t:'depart',cid,rid,request});
+  }),
+  send: (data: string) => post({ t: 'send', cid, data, sentAt: performance.now() }), close: () => post({ t: 'drop', cid }) });
 
 // One message that throws is logged and the room carries on (a thread that died would drop everyone
 // in it). A join that threw is answered, so the player is told; a failed save keeps the room alive for retry.
@@ -105,6 +112,11 @@ handle = (m) => {
 };
 const run = (m: ToWorker) => {
   switch (m.t) {
+    case 'crossed':crossings.get(m.rid)?.(m.code);crossings.delete(m.rid);break;
+    case 'deliver':{
+      const done=(ok:boolean)=>post({t:'delivered',rid:m.rid,ok});
+      void host.deliver(m.arrival,m.seed).then(done,()=>done(false));break;
+    }
     case 'watch': seats.set(m.cid, host.watch(connOf(m.cid))); break;
     case 'join': {
       const res = host.join(m.name, connOf(m.cid), m.char, m.pass);

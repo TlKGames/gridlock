@@ -1,3 +1,4 @@
+import {point,horizontal,type Side} from '../../shared/world/frontier';
 import { tidalMap } from './tidalMap';
 import { MapLayers } from './mapLayers';
 import { portrait } from '../story/portrait';
@@ -61,6 +62,7 @@ const JOB_COLOR = '#ffd21f';
 
 export class BigMap {
   readonly layers: MapLayers;
+  links:Partial<Record<Side,{code:string;seed:number}>>={};
   private baked: HTMLCanvasElement;
   private cx = MAP_W / 2;
   private cy = MAP_H / 2;
@@ -222,6 +224,14 @@ export class BigMap {
     const sample=this.padMode ? null : this.mouse;
     const focus=this.layers?.draw(ctx,ox,oy,this.zoom,this.toWorld(sample?.x??w/2,sample?.y??h/2));
     this.labels(ctx);
+    for(const e of this.map.city.exits??[]){
+      const link=this.links[e.side],sea=e.kind==='ocean';
+      const at=sea?(horizontal(e.side)?MAP_W:MAP_H)/2:e.at;
+      const p=point(e.side,at,-56),[x,y]=this.toScreen(p.x,p.y);
+      ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 12px '+FONT;
+      halo(ctx,(sea?'OCEAN':'INTERSTATE · '+e.kind.toUpperCase())+(link?' → '+link.code:''),x,y,sea?'#90dbea':'#ffc568');
+      if(link)halo(ctx,'Seed '+link.seed,x,y+15,'#fafafa');
+    }
     this.route(ctx, f);
     this.pins = [];
     if (!focus) {

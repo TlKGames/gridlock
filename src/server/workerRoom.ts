@@ -15,6 +15,8 @@ import { copied } from './db/saveBody';
 
 /** Main thread → worker. */
 export type ToWorker =
+  | {t:'crossed';rid:number;code?:string}
+  | {t:'deliver';rid:number;arrival:import('./crossing').Arrival;seed:number}
   | { t: 'omePage'; rid: number; value?: import('../shared/ome').OMePage }
   | { t: 'receipt'; rid: number; value?: PaymentReceipt | null }
   | { t: 'catalog'; stations: RadioListing['stations'] }
@@ -26,6 +28,8 @@ export type ToWorker =
   | { t: 'stored'; rid: number; error?: string };
 /** Worker → main thread. */
 export type FromWorker =
+  | {t:'depart';rid:number;cid:number;request:import('./crossing').Request}
+  | {t:'delivered';rid:number;ok:boolean}
   | { t: 'omeQuery'; rid: number; actor: string; cmd: import('../shared/ome').OMeQuery }
   | { t: 'lookup'; rid: number; sender: string; request: string }
   | { t: 'ready'; sentAt: number }
@@ -72,6 +76,15 @@ export class WorkerRoom implements RoomHost {
   private conns = new Map<number, Conn>();
   private pending = new Map<number, (r: JoinResult) => void>();
   private nextCid = 1;
+  private deliveries=new Map<number,(ok:boolean)=>void>();
+  deliver(arrival:import('./crossing').Arrival,seed:number):Promise<boolean>{
+    if(this.failed||this.exited)return Promise.resolve(false);
+    const rid=this.nextCid++;
+    return new Promise(resolve=>{
+      this.deliveries.set(rid,resolve);
+      this.post({t:'deliver',rid,arrival,seed});
+    });
+  }
 
   private keep: ReturnType<typeof keeper<Pick<WorldSave, 'body' | 'raw'>>>;
 
@@ -101,6 +114,8 @@ export class WorkerRoom implements RoomHost {
     this.worker.on('error', (err) => this.fail(err));
     this.worker.on('exit', (code) => {
       this.exited = true;
+      for(const done of this.deliveries.values())done(false);
+      this.deliveries.clear();
       for (const done of this.leaving.values()) done();
       this.leaving.clear();
       if (this.saved) {
@@ -214,6 +229,13 @@ export class WorkerRoom implements RoomHost {
         done?.(m.error ? { error: m.error } : { seat: m.cid });
         break;
       }
+      case 'depart':{
+        const done=(code?:string)=>{if(!this.exited)this.post({t:'crossed',rid:m.rid,code});};
+        const cross=this.conns.get(m.cid)?.cross;
+        if(cross)void cross(m.request).then(done,()=>done());else done();
+        break;
+      }
+      case 'delivered':this.deliveries.get(m.rid)?.(m.ok);this.deliveries.delete(m.rid);break;
       case 'send': this.conns.get(m.cid)?.send(m.data, performance.now() - m.sentAt); break;
       case 'drop': this.conns.get(m.cid)?.close(); break;
       // (After their 'keep' writes, which this thread has queued by now: messages come in order.)

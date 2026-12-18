@@ -15,6 +15,8 @@ import { roadBody } from '../../shared/sim/launch';
 import { KeyboardMode } from '../hud/keyboardMode';
 import { BTN, type BuyKind, type ChoirSong, EK, type GearView, HEDGE_STEPS, type InputMsg, LIFT_CLOSE, Mode, PF, type PlayerInfo, type Profile, type S2C, type TableView, TICK_HZ, type YouState } from '../../shared/protocol';
 import type { CityMap } from '../../shared/world/city';
+import { BorderPrompt } from './border';
+import { edge,limit } from '../../shared/world/frontier';
 import { LAND_SIGHT, OFFSHORE_LIMIT, offshore, seaCourse } from '../../shared/sim/offshore';
 import { REGIONS, DEFAULT_REGION } from '../../shared/regions';
 import { setDaysPerMonth } from '../../shared/calendar';
@@ -228,6 +230,7 @@ const PHONE_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', '
 const OVER_MAP = new Set(['map', 'menu', 'inventory', 'chat', 'lookEnd', 'scoreOn', 'scoreOff', 'songPrev', 'songNext']);
 
 export class Game {
+  private border=new BorderPrompt();
   private oceanX=0;
   private oceanY=0;
   private map: CityMap;
@@ -971,6 +974,8 @@ export class Game {
     if (m.t === 'text' && !RULES.cellPhone) { this.hud.notify(`${m.from}: ${m.body}`, 'info'); return; }
     if (this.jobs.onMessage(m) || this.phone.onMessage(m)) return;
     switch (m.t) {
+      case 'routes':this.bigMap.links=m.links;break;
+      case 'border': this.border.show(this.conn,m.text,m.side);break;
       case 'perf': this.performancePanel.server(m.room); break;
       case 'bag': this.bag = m; this.fishing.equip(m.slots.hand); this.hud.setBag(m); this.inventory.set(m); break;
       // Someone you walked up to: their card, and what they say back (after your hello).
@@ -1538,7 +1543,7 @@ export class Game {
     this.telescope.update(own && this.you?.mode === Mode.Foot && !this.you.down && !this.you.hockey && !sat && !shot && !rod?.fishing && depth < SWIM_DEPTH
       ? own : null, dt, Math.max(this.weather.sky.cloud, this.weather.sky.fog));
     this.stage.applyWeather(this.weather.sky, this.weather.flash, this.dust);
-    if(own && riding?.movement==='boat' && this.map.city.edge==='sea'){
+    if(own && riding && this.map.city.edge==='sea' && (riding.movement==='boat'||this.map.city.exits && own.x<MAP_W+490)){
       const d=offshore(own.x,own.y);
       // Sea haze brings the skyline and the radar into range together.
       const fog=this.stage.scene.fog;
@@ -1547,7 +1552,7 @@ export class Game {
         fog.near=Math.min(fog.near,500-390*k);
         fog.far=Math.min(fog.far,900-608*k);
       }
-      if(d>=OFFSHORE_LIMIT-1){
+      if(d>=(riding.movement==='boat'?OFFSHORE_LIMIT:limit)-1){
         const nx=(own.x-Math.max(0,Math.min(MAP_W,own.x)))/d;
         const ny=(own.y-Math.max(0,Math.min(MAP_H,own.y)))/d;
         const drift=Math.max(0,own.vx*nx+own.vy*ny)*dt;
@@ -1846,8 +1851,12 @@ export class Game {
       const load = sortie.kind==='charter' ? 'Charter · 1 passenger' : 'Cargo · 3 crates';
       flight += '\n'+load+' · '+sortie.remaining+' s left\n'+target+' · '+course+' · '+Math.round(Math.hypot(dx,dy)*3.28084)+' ft';
     }
+    const border=own.vid?edge(this.map.city,own.x,own.y):undefined;
     const course=own.vid && VEHICLES[you.vt]?.movement==='boat' && this.map.city.edge==='sea'
-      ? seaCourse(own.x,own.y) : '';
+      ? seaCourse(own.x,own.y) : border && border.d>0 ?
+        (border.road?'Interstate':border.exit.kind)+' · '+border.exit.side+
+        (border.exit.kind==='mountains' && VEHICLES[you.vt]?.movement==='plane' && own.alt<72 ?
+          ' · Climb above 237 ft to cross' : ' · Turn back for town') : '';
     if (you.mode===Mode.Foot && !you.down && swimming(this.map,own) && !this.pane.isOpen && !this.bigMap.isOpen && !this.phone.capturing) {
       const key=(id:'jump'|'crouch')=>this.input.pad.active
         ? padButtonName(this.input.pad.buttonFor(id==='crouch'?this.input.diveButton:id))
@@ -1869,7 +1878,7 @@ export class Game {
     const pier = port(this.map.city);
     this.byPier = freeOnFoot && !!pier && Math.hypot(own.x - pier.x, own.y - pier.y) <= 3;
     const sailing = this.byPier || you.voyage ? voyagePrompt(this.gameMinutes, !!you.voyage) : '';
-    this.hud.setFlight(flight || [sailing, keel, course, this.fleet.course(own, !!you.workboat)].filter(Boolean).join('\n'));
+    this.hud.setFlight(flight ? [flight,course].filter(Boolean).join('\n') : [sailing, keel, course, this.fleet.course(own, !!you.workboat)].filter(Boolean).join('\n'));
     this.byLine = freeOnFoot && this.lineView.near(own.x, own.y);
     this.fieldSite = freeOnFoot ? fieldAt(this.map.city, own.x, own.y) : undefined;
     const nearbyFish = freeOnFoot ? (atYard(this.map.city,own.x,own.y) ? 'Boatyard' : this.fishing.near(this.map,own.x,own.y)) : undefined;

@@ -151,7 +151,22 @@ const synced = syncCharacters().then((why) => {
   return why;
 });
 
-if (guest) {
+function crossingCharacter(){
+  try{
+    const saved=sessionStorage.getItem('gridlock.crossing');
+    sessionStorage.removeItem('gridlock.crossing');
+    const trip=JSON.parse(saved??'null');
+    if(isCode(hash)&&trip?.code===hash)return trip.id;
+  }catch{}
+}
+const traveller=crossingCharacter();
+if(traveller){
+  void synced.then(()=>{
+    const c=characters().find(x=>x.id===traveller);
+    if(c)launch(deps,c,{room:hash,resume:true});
+    else showError('Select your travelling character and join '+hash+'.');
+  });
+}else if (guest) {
   // ?play=Name (dev and testing): this account's character of that name, made if there's none.
   front.hidden = true;
   void synced.then(async () => {

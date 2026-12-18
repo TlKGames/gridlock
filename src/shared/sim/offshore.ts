@@ -34,5 +34,5 @@ export function seaCourse(x:number,y:number) {
   if(offshore(x,y)<LAND_SIGHT)return '';
   const dx=Math.max(0,Math.min(MAP_W,x))-x,dy=Math.max(0,Math.min(MAP_H,y))-y;
   const bearing=['E','SE','S','SW','W','NW','N','NE'][(Math.round(Math.atan2(dy,dx)*4/Math.PI)+8)%8];
-  return 'Open ocean · Mainland '+bearing+'\nNext region · No connecting route yet';
+  return 'Open ocean · Mainland '+bearing;
 }

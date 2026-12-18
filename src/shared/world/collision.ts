@@ -25,6 +25,7 @@ import { fenceRuns, type FenceRun, type FenceStrike } from './fenceRuns';
 import { inlandAt, type Inland } from './waterways';
 import { Hedges } from './hedges';
 import { gangSpots } from './gangSpots';
+import {onLand} from './frontier';
 import { OFFSHORE_LIMIT, offshore } from '../sim/offshore';
 import { WORLD_X } from './levels';
 import { KIND, massesFor } from './massing';
@@ -254,6 +255,7 @@ export class StaticWorld {
   /** Water a boat can be on: the sea round the island, the whole river, under the bridges too (a
    *  boat goes under the deck: from above, the bridge hides it), and ponds. Upper-floor strips are dry. */
   boatWater(x: number, y: number, level?: number): boolean {
+    if(this.launchMap && onLand(this.launchMap.city,x,y))return false;
     if (x >= MAP_W || y >= MAP_H || x < 0 || y < 0)
       return this.sea && offshore(x,y) <= SEA_MARGIN;
     const { lo, hiX, hiY, river } = this.shore;

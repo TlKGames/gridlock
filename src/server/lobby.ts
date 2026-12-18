@@ -107,6 +107,20 @@ export class Lobby {
     /** This player in their game's list (games.ts: who's host), and that game's code. */
     let member: Member | null = null;
     let joined = '';
+    // Only a simulation worker can issue a crossing. A socket can
+    // accept its own offer but cannot supply a VIN, seed or room code.
+    conn.cross=async ({arrival,route,landscape,days,mode})=>{
+      if(closed||!charId||arrival.key!=='character:'+charId||arrival.from.code!==joined||charUniverse!=='bayhaven')return;
+      const code=route?.code??await this.newCode();
+      if(!code||closed||this.closing.has(code)||this.deleting.has(code))return;
+      const target=await this.opener.get({code,universe:charUniverse,host:charId,create:!route,landscape,mode,days,peer});
+      if(closed||'error' in target||!target.deliver||this.games.full(code,target.size))return;
+      const ok=await target.deliver(arrival,route?.seed??landscape.generation!.seed);
+      if(ok){
+        if(!route)this.games.open(code,{public:false,mode,slots:this.opener.maxPlayers(charUniverse),name:'Town '+landscape.generation!.seed});
+        return code;
+      }
+    };
     const unlist = () => { if (member) this.games.leave(joined, member); member = null; };
     const send = (m: S2C) => conn.send(JSON.stringify(m));
     /** Lets the character go (only if it's still this connection's: a takeover moved it on). */

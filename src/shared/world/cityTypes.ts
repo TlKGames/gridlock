@@ -213,6 +213,7 @@ export interface Place {
 export interface City {
   region?: import('../regions').Region;
   inland?: import('./waterways').Inland[];
+  exits?: import('./frontier').Exit[];
   islands?: import('./riverIslands').Island[];
   geography?: import('./geography').CityPlan;
   landscape?: import('../landscape').Landscape;

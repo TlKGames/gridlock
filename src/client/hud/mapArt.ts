@@ -1,6 +1,7 @@
 import {reliefOf} from '../../shared/world/districtRelief';
 // The city map image shared by the radar and the big map: dark land, streets drawn as streets,
 // blocks in muted zone colors, buildings, and gang turf hatched in the gang's color.
+import {roadRect} from '../../shared/world/frontier';
 import { MOUTH, WATER, riverShare } from '../../shared/world/waterways';
 import { FACTIONS, FIXTURES, ZONES } from '../../shared/packs';
 import { fixtureRect } from '../../shared/world/fixtures';
@@ -158,6 +159,11 @@ export function bakeCityMap(map: CityMap, scale: number): HTMLCanvasElement {
       const p = P(s.a - s.half, mid - 6), q = P(s.a + s.half, mid + 6);
       ctx.fillRect(Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.abs(q[0] - p[0]), Math.abs(q[1] - p[1]));
     }
+  }
+  for(const e of city.exits??[])if(e.kind!=='ocean'){
+    const r=roadRect(e);
+    ctx.fillStyle='#e0a552';
+    ctx.fillRect(r.x0,r.y0,r.x1-r.x0,r.y1-r.y0);
   }
   ctx.restore();
   // Gang turf: hatched in the gang's color with a solid edge.

@@ -204,6 +204,8 @@ export interface Ped {
 }
 
 export interface Vehicle {
+  crossing?:boolean;
+  awaitingDriver?:boolean;
   flightSlot?: number;
   fuel?: number;
   pump?: import('../../shared/protocol').YouState['pump'];
