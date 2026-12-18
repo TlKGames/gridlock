@@ -1,48 +1,13 @@
 import {waterLevel} from '../../shared/world/coastHeight';
 import { DoubleSide, MeshBasicMaterial, RingGeometry,TorusGeometry,CylinderGeometry, Group, Mesh, MeshStandardMaterial,
-  SphereGeometry, Vector3, type Camera, type Scene } from 'three';
+  Vector3, type Camera, type Scene } from 'three';
 import type {CityMap} from '../../shared/world/city';
-import {Filament,Shoal} from './fishingWater';
+import {Filament} from './fishingWater';
+import {HookedFish} from './fishModels';
 import {weaponModel} from './weaponMesh';
 import {BAITS,RIGS,REELS,type Tackle,type LineState} from '../../shared/fishing';
 
 // World geometry, lit by the city's sun and occluded by the actual shoreline.
-export class HookedFish extends Group {
-  private scaleColor=new MeshStandardMaterial({roughness:.3,metalness:.14});
-  private tail=new Mesh(new CylinderGeometry(.035,.14,.21,3),this.scaleColor);
-  private first=-1;
-  constructor(){
-    super();
-    const body=new Mesh(new SphereGeometry(.5,12,8),this.scaleColor);
-    body.scale.set(.8,.28,.17);
-    this.tail.rotation.z=Math.PI/2;
-    this.tail.position.x=-.41;
-    this.tail.scale.z=.31;
-    this.add(body,this.tail);
-    for(const side of [-1,1]){
-      const eye=new Mesh(new SphereGeometry(.025,6,5),new MeshStandardMaterial({color:0x172221}));
-      eye.position.set(.27,.04,side*.061);this.add(eye);
-    }
-    this.visible=false;
-  }
-  follow(info:LineState['strike'],point:Vector3,angle:number,time:number){
-    this.visible=!!info;
-    if(!info){this.first=-1;return;}
-    if(this.first<0)this.first=time;
-    const t=time-this.first;
-    const cycle=(t+.06)%4.6;
-    const jump=info.jump&&cycle<.72?4.9*cycle*(.72-cycle):0;
-    this.scaleColor.color.set([0x859348,0x748b93,0x729d99,0xb07846][info.color]);
-    this.scale.setScalar(info.length);
-    this.rotation.order='YXZ';
-    this.rotation.y=Math.PI-angle+.36*Math.sin(t*9);
-    this.rotation.z=jump>0?.7-cycle*1.94:.1;
-    this.tail.rotation.y=.82*Math.sin(t*19);
-    this.position.copy(point);
-    this.position.y+=jump-.11+.048*Math.sin(t*9);
-    point.y+=jump;
-  }
-}
 export class ShoreRod {
   readonly grip={right:new Vector3(),left:new Vector3()};
   private crank=new Group();
@@ -57,7 +22,6 @@ export class ShoreRod {
   private reelType=-1;
   private baitType=-1;
   private catchModel=new HookedFish();
-  private shoal=new Shoal();
   private pieces:Mesh[]=[];
   private line=new Filament();
   private tip=new Vector3();
@@ -69,7 +33,7 @@ export class ShoreRod {
   private wasInFlight=false;
   private ring=new Mesh(new RingGeometry(.91,1,40),new MeshBasicMaterial({color:0xd8ffff,side:DoubleSide,transparent:true,depthWrite:false}));
   constructor(private rod:number){
-    this.root.add(this.stem,this.line,this.terminal,this.catchModel,this.ring,this.shoal);
+    this.root.add(this.stem,this.line,this.terminal,this.catchModel,this.ring);
     this.stem.add(this.blank);
     this.ring.rotation.x=-Math.PI/2;
     for(let i=0;i<16;i++){
@@ -150,9 +114,6 @@ export class ShoreRod {
     if(s&&flight>0&&!this.wasInFlight)this.released=false;
     this.wasInFlight=!!s&&flight>0;
     this.ring.visible=this.catchModel.visible=false;
-    this.shoal.visible=!!map&&!!s&&!s.fish;
-    if(map&&!s)this.shoal.nearby(map,{...own,angle:Math.atan2(-camera.matrixWorld.elements[10],-camera.matrixWorld.elements[8])},time);
-    if(this.shoal.visible&&map&&s)this.shoal.swim(map,own,s.angle,s.distance,time,bite);
     if(!s||flight<=0){
       this.released=false;
       target.copy(this.tip);target.y-=.61;
@@ -190,7 +151,7 @@ export class ShoreRod {
     }
     if(s.fish){
       target.set(-.15,.22,-Math.max(1.15,(s.strike?.length??0)*1.25)).applyQuaternion(camera.quaternion).add(camera.position);
-      this.catchModel.follow(s.strike && {...s.strike,jump:false},target,a+Math.PI/2,time);
+      this.catchModel.follow(s.strike && {...s.strike,jump:false},target,a+Math.PI/2,time,true);
     }else this.catchModel.follow(s.strike,target,a,time);
     if(s.strike)this.terminal.visible=false;
     this.line.span(camera,this.tip,target,Math.max(.012,(1-load)*(wind?.038:.15)+(1-u)*.19),t.line);

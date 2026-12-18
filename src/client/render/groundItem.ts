@@ -1,10 +1,24 @@
-import { Box3, Group, Vector3 } from 'three';
+import { Box3, Group, Vector3, Mesh, MeshLambertMaterial, DoubleSide, type BufferGeometry } from 'three';
 import { ITEMS,WEAPONS } from '../../shared/packs';
 import { PK } from '../../shared/protocol';
 import { weaponModel } from './weaponMesh';
 import { itemModel } from '../../shared/itemModels';
 import type { WeaponPart } from '../../shared/packs/types';
 
+import { catchSpecies,fishGeometry } from './fishModels';
+import { FISH } from '../../shared/fishSpecies';
+
+const catches=new Map<number,BufferGeometry>();
+const scales=new MeshLambertMaterial({vertexColors:true,side:DoubleSide});
+function landed(i:number){
+  let geo=catches.get(i);
+  if(!geo){
+    const length=(FISH[i].min+FISH[i].max)*.0127;
+    geo=fishGeometry(i).scale(length,length,length);
+    catches.set(i,geo);
+  }
+  return new Mesh(geo,scales);
+}
 const cash:WeaponPart[]=[
   {shape:'box',mat:'#498a55',x:[-.09,.09],y:[-.04,.04],z:[-.02,.02]},
   {shape:'box',mat:'#f2ecc9',x:[-.02,.02],y:[-.041,.041],z:[-.021,.021]}];
@@ -20,7 +34,8 @@ export function groundItem(type:number,index:number,gift=false){
   const root=new Group();
   if(!parts?.length)return root;
   const key=gift?'pickup/parcel':type===PK.weapon?spec!.id:'pickup/'+(spec?.id??type);
-  const model=weaponModel(key,parts);
+  const species=!gift&&spec?catchSpecies(spec.id):-1;
+  const model=species>=0?landed(species):weaponModel(key,parts);
   // Lay the broad face up, with the lower bound resting on the actual floor.
   model.rotation.x=-Math.PI/2;
   const bounds=new Box3().setFromObject(model),center=bounds.getCenter(new Vector3());

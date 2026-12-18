@@ -314,7 +314,7 @@ const surfaceGLSL=`
   #endif
   #ifdef BED_WINDOW
     // Lose bottom contrast at grazing angles, under foam and during storms.
-    float transmission=(.52+.48*clearWater)*exp(-.33*bed)*smoothstep(.14,.76,eyeRay.y);
+    float transmission=(.52+.48*clearWater)*exp(-.27*min(2.7,bed))*smoothstep(.09,.64,eyeRay.y);
     diffuseColor.a=1.-transmission*nearbyBed.b*(1.-bubbles)*(1.-.62*wind);
     clearWater*=1.-nearbyBed.b;
   #endif

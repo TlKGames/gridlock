@@ -22,7 +22,7 @@ export interface FishCommand {
   tackle?:Tackle; id?:string; page?:number; aim?:number; power?:number;
   speed?:number; wind?:boolean; lift?:boolean; drag?:number;
 }
-export interface StrikeView {jump:boolean; length:number; color:number}
+export interface StrikeView {species?:number; jump:boolean; length:number; color:number}
 export interface HolderPose {
   surface?:number;
   pid:number; slot:number; rod:number; rig:number; x:number; y:number; height:number;

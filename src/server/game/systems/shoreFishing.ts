@@ -245,7 +245,7 @@ export class ShoreFishing {
   private finish(pl:Player,note:string){this.active.delete(pl);this.reply(pl,note);}
   private push(pl:Player,a:Cast,resumed=false,initial=false) {
     const {phase,angle,distance,tension,energy,drag,running,feet}=a;
-    const strike=phase==='fight'||phase==='landed'?{jump:FISH[a.catch.species].run==='jump',length:a.catch.inches*.0254,color:a.catch.species%4}:undefined;
+    const strike=phase==='fight'||phase==='landed'?{jump:FISH[a.catch.species].run==='jump',length:a.catch.inches*.0254,species:a.catch.species,color:a.catch.species%4}:undefined;
     if(this.w.time>=a.share && phase!=='landed'){
       a.share=this.w.time+.24;
       const pose={surface:waterLevel(this.w.map,a.x+Math.cos(angle)*distance,a.y+Math.sin(angle)*distance),strike,bite:phase==='bite',rig:a.rig.rig,pid:pl.pid,angle,distance,tension,lift:a.lift,wind:a.wind,rod:a.rig.rod};

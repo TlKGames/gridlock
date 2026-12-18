@@ -1,7 +1,7 @@
 import { BoxGeometry, Group, Mesh, MeshLambertMaterial, Vector3, type Camera, type Scene } from 'three';
 import {weaponModel} from './weaponMesh';
 import {BAITS} from '../../shared/fishSpecies';
-import { HookedFish } from './shoreRod';
+import { HookedFish } from './fishModels';
 import type { AnglerPose } from '../../shared/fishing';
 import { POLE_L, POLE_R, reach, SHOULDER_L, SHOULDER_R } from './armIk';
 import type { PedView } from './pedMesh';
@@ -107,7 +107,7 @@ export class Anglers {
     v.body.rotation.y=0;
     v.gun.visible=false;v.weapon=-2;
     s.line.visible=!p.idle;
-    s.float.visible=!p.idle && !p.rig;
+    s.float.visible=!p.idle && !p.rig && !p.strike;
     const pitch=p.idle?.48:.22-(p.bite?.19+.12*Math.sin(now*23):0)+swing*swing*(3-2*swing)*1.18-.22*snap+(p.lift?.45:0)-p.tension*.24;
     const len=[1.95,3.05,1.65][p.rod];
     tip.set(grip.x+Math.cos(pitch)*len,grip.y+Math.sin(pitch)*len,.06);

@@ -6,6 +6,8 @@ import type { GearItem } from '../../../shared/gearView';
 import { itemIndex, WEAPONS } from '../../../shared/packs';
 import { gunWithParts } from '../../render/gunBuild';
 import { weaponThumbs } from '../../render/weaponStage';
+import { fishPicture } from '../fieldArt';
+import { catchSpecies } from '../../render/fishModels';
 import starter from './starterIcon.json';
 import { specOf } from './view';
 
@@ -23,6 +25,8 @@ export function iconsFor(things: Thing[]): (t: Thing) => string {
   for (const t of things) {
     const key = keyOf(t);
     if (made.has(key)) continue;
+    const species=catchSpecies(t.id);
+    if(species>=0){made.set(key,fishPicture(species));continue;}
     const s = specOf(t);
     if (!s.model?.length) { made.set(key, ''); continue; }
     // Reuse the original Bayhaven starter render without creating a second WebGL

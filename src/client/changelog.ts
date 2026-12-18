@@ -3,6 +3,10 @@ import { CHANGELOG as HISTORY, type ChangeEntry } from './changelogHistory';
 export type { ChangeEntry } from './changelogHistory';
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: 761, date: '2026-12-18', title: 'Fish in the wild', items: [
+    'All 27 species have their own 3D models, from the whiskers of a channel catfish to the swept fins of a yellowfin tuna. Look for the same markings in your fishing app and on your catch.',
+    'Schools and solitary fish swim in local habitats. Watch the shallows from a dock, dive to find flounder on the bottom or sail offshore for pelagic fish.',
+  ] },
   { id: 760, date: '2026-12-18', title: 'Mountain roads', items: [
     'Mountainous towns have higher ridges and longer climbs. Roads cut across hillsides with graded bends, rounded shoulders and exposed rock on steep slopes.',
     'Road markings follow the pavement over crests. Storefronts, fences and industrial fixtures rise with their lots.',

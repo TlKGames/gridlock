@@ -1,3 +1,4 @@
+import {Shoal} from './fishingWater';
 import { riverDistance } from '../../shared/world/watershed';
 import { caustics } from './caustics';
 import * as THREE from 'three';
@@ -45,6 +46,7 @@ export class Submerged {
   readonly floor=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshLambertMaterial({vertexColors:true}));
   readonly weeds=new THREE.InstancedMesh(clump,new THREE.MeshLambertMaterial({side:THREE.DoubleSide,vertexColors:true}),count);
   readonly rocks=new THREE.InstancedMesh(stone,new THREE.MeshLambertMaterial({flatShading:true}),count);
+  private fish=new Shoal();
   private clock={value:0};
   private region?:string;
   private lastX=NaN;
@@ -55,6 +57,7 @@ export class Submerged {
   private nextKinds:(WaterKind|undefined)[]=new Array(count);
   private field;
   constructor(scene:THREE.Scene,private map:CityMap){
+    scene.add(this.fish);
     this.field=bedField(map);
     const g=this.floor.geometry;
     g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(count*3),3));
@@ -92,6 +95,8 @@ export class Submerged {
 
   update(dt:number,camera:THREE.Vector3){
     this.clock.value+=dt;
+    this.fish.visible=camera.y<32;
+    if(this.fish.visible)this.fish.nearby(this.map,camera,this.clock.value);
     const x=Math.round(camera.x/2)*2,y=Math.round(camera.z/2)*2;
     const origin=this.field.bedOrigin.value;
     if(this.lastX===x&&this.lastY===y&&this.region===this.map.city.region)return;
@@ -101,7 +106,7 @@ export class Submerged {
     const near=riverDistance(city,x,y)>-25||(river&&y+RADIUS>river.y0&&y-RADIUS<river.y1)||
       x-RADIUS<shore.lo||x+RADIUS>shore.hiX||y-RADIUS<shore.lo||y+RADIUS>shore.hiY||
       [city.inland,city.ponds].some(group=>group?.some(p=>x+RADIUS>p.x0&&x-RADIUS<p.x1&&y+RADIUS>p.y0&&y-RADIUS<p.y1));
-    if(!near||x< -70||x>shore.hiX+160||y< -70||y>shore.hiY+160){
+    if(!near){
       this.floor.visible=this.weeds.visible=this.rocks.visible=false;
       origin.set(-1e6,-1e6);
       return;
